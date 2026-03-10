@@ -29,12 +29,12 @@ import { fr } from "date-fns/locale";
 
 // Format currency in FCFA
 const formatCurrency = (amount) => {
-  return new Intl.NumberFormat('fr-FR', {
-    style: 'currency',
-    currency: 'XOF',
+  if (amount === null || amount === undefined) return '0 FCFA';
+  const formatted = new Intl.NumberFormat('fr-FR', {
     minimumFractionDigits: 0,
     maximumFractionDigits: 0
-  }).format(amount);
+  }).format(Math.abs(amount));
+  return `${formatted} FCFA`;
 };
 
 // Format date in French
@@ -357,7 +357,7 @@ export default function Dashboard() {
                     axisLine={false}
                     tickLine={false}
                     tick={{ fontSize: 12, fill: 'hsl(var(--muted-foreground))' }}
-                    tickFormatter={(value) => `${value}€`}
+                    tickFormatter={(value) => `${value} F`}
                   />
                   <Tooltip 
                     formatter={(value) => formatCurrency(value)}

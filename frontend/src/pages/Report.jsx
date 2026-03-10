@@ -25,19 +25,24 @@ import { fr } from "date-fns/locale";
 
 // Format currency in FCFA
 const formatCurrency = (amount, compact = false) => {
-  if (compact && Math.abs(amount) >= 1000000) {
-    return new Intl.NumberFormat('fr-FR', {
-      notation: 'compact',
-      compactDisplay: 'short',
-      maximumFractionDigits: 1
-    }).format(amount) + ' F';
+  if (amount === null || amount === undefined) return '0 FCFA';
+  const absAmount = Math.abs(amount);
+  
+  if (compact && absAmount >= 1000000) {
+    const millions = absAmount / 1000000;
+    return `${millions.toFixed(1)}M FCFA`;
   }
-  return new Intl.NumberFormat('fr-FR', {
-    style: 'currency',
-    currency: 'XOF',
+  
+  if (compact && absAmount >= 1000) {
+    const thousands = absAmount / 1000;
+    return `${Math.round(thousands)}k FCFA`;
+  }
+  
+  const formatted = new Intl.NumberFormat('fr-FR', {
     minimumFractionDigits: 0,
     maximumFractionDigits: 0
-  }).format(amount);
+  }).format(absAmount);
+  return `${formatted} FCFA`;
 };
 
 // Big stat card
@@ -58,18 +63,18 @@ const BigStatCard = ({ title, value, subtitle, icon: Icon, variant = "default" }
 
   return (
     <Card className="bento-card" data-testid={`report-stat-${variant}`}>
-      <CardContent className="p-4 sm:p-6">
-        <div className="flex items-center gap-3 sm:gap-4">
-          <div className={`p-3 sm:p-4 rounded-2xl ${iconBg[variant]}`}>
-            <Icon className={`w-6 h-6 sm:w-8 sm:h-8 ${variants[variant]}`} strokeWidth={1.5} />
+      <CardContent className="p-3 sm:p-6">
+        <div className="flex items-center gap-2 sm:gap-4">
+          <div className={`p-2 sm:p-4 rounded-xl sm:rounded-2xl ${iconBg[variant]}`}>
+            <Icon className={`w-5 h-5 sm:w-8 sm:h-8 ${variants[variant]}`} strokeWidth={1.5} />
           </div>
           <div className="min-w-0 flex-1">
-            <p className="text-xs sm:text-sm text-muted-foreground font-medium">{title}</p>
-            <p className={`text-xl sm:text-3xl font-heading font-bold mt-1 truncate ${variants[variant]}`}>
+            <p className="text-[10px] sm:text-sm text-muted-foreground font-medium">{title}</p>
+            <p className={`text-base sm:text-3xl font-heading font-bold mt-0.5 sm:mt-1 ${variants[variant]}`}>
               {formatCurrency(value)}
             </p>
             {subtitle && (
-              <p className="text-xs text-muted-foreground mt-1">{subtitle}</p>
+              <p className="text-[10px] sm:text-xs text-muted-foreground mt-0.5 sm:mt-1">{subtitle}</p>
             )}
           </div>
         </div>
@@ -169,7 +174,7 @@ export default function Report() {
                 <p className="text-sm font-medium text-muted-foreground">SOLDE RÉEL ENCAISSÉ</p>
               </div>
               <p className={`text-4xl sm:text-5xl font-heading font-bold ${report.current_balance >= 0 ? 'text-primary' : 'text-destructive'}`}>
-                {formatCurrency(report.current_balance)}
+                {report.current_balance < 0 ? '-' : ''}{formatCurrency(report.current_balance)}
               </p>
               <p className="text-sm text-muted-foreground mt-2">
                 Basé uniquement sur les transactions marquées comme reçues/payées

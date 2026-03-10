@@ -33,7 +33,7 @@ export default function SettingsPage() {
           </div>
           <div className="flex justify-between text-sm">
             <span className="text-muted-foreground">Devise</span>
-            <span className="font-medium">FCFA (XOF)</span>
+            <span className="font-medium">FCFA</span>
           </div>
           <div className="flex justify-between text-sm">
             <span className="text-muted-foreground">Langue</span>

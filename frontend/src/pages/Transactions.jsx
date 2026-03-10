@@ -28,20 +28,19 @@ import {
 
 // Format currency in FCFA
 const formatCurrency = (amount, compact = false) => {
-  if (compact && Math.abs(amount) >= 1000) {
-    const formatted = new Intl.NumberFormat('fr-FR', {
-      notation: 'compact',
-      compactDisplay: 'short',
-      maximumFractionDigits: 0
-    }).format(amount);
-    return formatted + ' F';
+  if (amount === null || amount === undefined) return '0 FCFA';
+  const absAmount = Math.abs(amount);
+  
+  if (compact && absAmount >= 1000) {
+    const thousands = absAmount / 1000;
+    return `${Math.round(thousands)}k FCFA`;
   }
-  return new Intl.NumberFormat('fr-FR', {
-    style: 'currency',
-    currency: 'XOF',
+  
+  const formatted = new Intl.NumberFormat('fr-FR', {
     minimumFractionDigits: 0,
     maximumFractionDigits: 0
-  }).format(amount);
+  }).format(absAmount);
+  return `${formatted} FCFA`;
 };
 
 // Format date in French
