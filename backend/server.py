@@ -450,6 +450,98 @@ async def get_dashboard_stats(
         "daily_summary": daily_summary
     }
 
+# Daily report endpoint - based on actually received/paid transactions
+@api_router.get("/report/daily")
+async def get_daily_report():
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    
+    # Get ALL transactions up to today that are PAID
+    all_paid = await db.transactions.find({
+        "is_paid": True,
+        "date": {"$lte": today}
+    }, {"_id": 0}).sort("date", 1).to_list(10000)
+    
+    # Get all categories
+    categories = await db.categories.find({}, {"_id": 0}).to_list(100)
+    category_map = {c["id"]: c for c in categories}
+    
+    # Calculate cumulative balance day by day
+    daily_balances = {}
+    running_balance = 0
+    
+    for t in all_paid:
+        date = t["date"]
+        if date not in daily_balances:
+            daily_balances[date] = {
+                "date": date,
+                "income": 0,
+                "expenses": 0,
+                "day_balance": 0,
+                "cumulative_balance": 0,
+                "transactions": []
+            }
+        
+        amount = t["amount"]
+        if t["type"] == "income":
+            daily_balances[date]["income"] += amount
+            running_balance += amount
+        else:
+            daily_balances[date]["expenses"] += amount
+            running_balance -= amount
+        
+        daily_balances[date]["day_balance"] = daily_balances[date]["income"] - daily_balances[date]["expenses"]
+        daily_balances[date]["cumulative_balance"] = running_balance
+        
+        # Add transaction details
+        cat = category_map.get(t["category_id"], {"name": "Autre", "color": "#888888"})
+        daily_balances[date]["transactions"].append({
+            "id": t["id"],
+            "description": t["description"],
+            "amount": t["amount"],
+            "type": t["type"],
+            "category_name": cat["name"],
+            "category_color": cat["color"]
+        })
+    
+    # Get today's data
+    today_data = daily_balances.get(today, {
+        "date": today,
+        "income": 0,
+        "expenses": 0,
+        "day_balance": 0,
+        "cumulative_balance": running_balance,
+        "transactions": []
+    })
+    
+    # Get unpaid transactions (pending)
+    pending = await db.transactions.find({
+        "is_paid": False
+    }, {"_id": 0}).to_list(1000)
+    
+    pending_income = sum(t["amount"] for t in pending if t["type"] == "income")
+    pending_expenses = sum(t["amount"] for t in pending if t["type"] == "expense")
+    
+    # Last 30 days for chart
+    sorted_days = sorted(daily_balances.values(), key=lambda x: x["date"])
+    last_30_days = sorted_days[-30:] if len(sorted_days) > 30 else sorted_days
+    
+    # Total encaissé
+    total_income_paid = sum(d["income"] for d in daily_balances.values())
+    total_expenses_paid = sum(d["expenses"] for d in daily_balances.values())
+    
+    return {
+        "today": today,
+        "current_balance": running_balance,
+        "today_income": today_data["income"],
+        "today_expenses": today_data["expenses"],
+        "today_transactions": today_data["transactions"],
+        "total_income_paid": total_income_paid,
+        "total_expenses_paid": total_expenses_paid,
+        "pending_income": pending_income,
+        "pending_expenses": pending_expenses,
+        "daily_history": last_30_days
+    }
+
 # Seed default categories
 @api_router.post("/seed-categories")
 async def seed_default_categories():

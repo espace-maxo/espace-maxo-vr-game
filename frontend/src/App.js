@@ -14,7 +14,8 @@ import {
   X,
   ArrowDownLeft,
   ArrowUpRight,
-  Settings
+  Settings,
+  FileText
 } from "lucide-react";
 
 // Pages
@@ -23,6 +24,7 @@ import Transactions from "@/pages/Transactions";
 import Categories from "@/pages/Categories";
 import Recurring from "@/pages/Recurring";
 import SettingsPage from "@/pages/Settings";
+import Report from "@/pages/Report";
 
 // PWA Components
 import PWAPrompt, { useNotifications } from "@/components/PWANotifications";
@@ -51,6 +53,7 @@ export const useApp = () => useContext(AppContext);
 // Navigation items
 const navItems = [
   { path: "/", label: "Tableau de bord", icon: LayoutDashboard },
+  { path: "/report", label: "Rapport", icon: FileText },
   { path: "/transactions", label: "Transactions", icon: Receipt },
   { path: "/categories", label: "Catégories", icon: Tags },
   { path: "/recurring", label: "Récurrence", icon: Repeat },
@@ -254,6 +257,7 @@ function AppContent() {
             <div className="max-w-7xl mx-auto">
               <Routes>
                 <Route path="/" element={<Dashboard />} />
+                <Route path="/report" element={<Report />} />
                 <Route path="/transactions" element={<Transactions />} />
                 <Route path="/categories" element={<Categories />} />
                 <Route path="/recurring" element={<Recurring />} />
