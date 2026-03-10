@@ -1,34 +1,153 @@
-.App-logo {
-    height: 40vmin;
+/* App-specific styles */
+
+/* Currency formatting */
+.currency {
+    font-feature-settings: 'tnum' on, 'zero' on;
+}
+
+/* Smooth page transitions */
+.page-enter {
+    opacity: 0;
+    transform: translateY(10px);
+}
+
+.page-enter-active {
+    opacity: 1;
+    transform: translateY(0);
+    transition: opacity 300ms ease-out, transform 300ms ease-out;
+}
+
+.page-exit {
+    opacity: 1;
+}
+
+.page-exit-active {
+    opacity: 0;
+    transition: opacity 200ms ease-in;
+}
+
+/* List item stagger animation */
+.list-item {
+    animation: listItemFadeIn 0.3s ease-out forwards;
+    opacity: 0;
+}
+
+@keyframes listItemFadeIn {
+    from {
+        opacity: 0;
+        transform: translateX(-10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+
+/* Transaction row hover */
+.transaction-row {
+    transition: background-color 0.15s ease;
+}
+
+.transaction-row:hover {
+    background-color: hsl(var(--muted) / 0.5);
+}
+
+/* Checkbox animation */
+.checkbox-wrapper {
+    position: relative;
+}
+
+.checkbox-wrapper::after {
+    content: '';
+    position: absolute;
+    inset: -4px;
+    border-radius: 12px;
+    opacity: 0;
+    background: hsl(var(--primary) / 0.1);
+    transition: opacity 0.2s ease;
+}
+
+.checkbox-wrapper:hover::after {
+    opacity: 1;
+}
+
+/* Chart container */
+.chart-container {
+    position: relative;
+    width: 100%;
+    height: 100%;
+}
+
+/* Card gradient subtle effect */
+.card-gradient {
+    position: relative;
+    overflow: hidden;
+}
+
+.card-gradient::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 100px;
+    background: linear-gradient(180deg, hsl(var(--primary) / 0.03) 0%, transparent 100%);
     pointer-events: none;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-    .App-logo {
-        animation: App-logo-spin infinite 20s linear;
+/* Badge pulse for alerts */
+.badge-pulse {
+    animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+@keyframes pulse {
+    0%, 100% {
+        opacity: 1;
+    }
+    50% {
+        opacity: 0.7;
     }
 }
 
-.App-header {
-    background-color: #0f0f10;
-    min-height: 100vh;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    font-size: calc(10px + 2vmin);
-    color: white;
+/* Responsive text truncation */
+.truncate-responsive {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
-.App-link {
-    color: #61dafb;
-}
-
-@keyframes App-logo-spin {
-    from {
-        transform: rotate(0deg);
+@media (min-width: 768px) {
+    .truncate-responsive {
+        white-space: normal;
+        overflow: visible;
     }
-    to {
-        transform: rotate(360deg);
+}
+
+/* Number highlight */
+.number-highlight {
+    font-family: 'Manrope', sans-serif;
+    font-feature-settings: 'tnum' on, 'zero' on;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+}
+
+/* Skeleton loading */
+.skeleton {
+    background: linear-gradient(
+        90deg,
+        hsl(var(--muted)) 0%,
+        hsl(var(--muted) / 0.5) 50%,
+        hsl(var(--muted)) 100%
+    );
+    background-size: 200% 100%;
+    animation: skeleton-loading 1.5s infinite;
+}
+
+@keyframes skeleton-loading {
+    0% {
+        background-position: 200% 0;
+    }
+    100% {
+        background-position: -200% 0;
     }
 }

@@ -1,4 +1,4 @@
-from fastapi import FastAPI, APIRouter
+from fastapi import FastAPI, APIRouter, HTTPException
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
@@ -6,10 +6,10 @@ import os
 import logging
 from pathlib import Path
 from pydantic import BaseModel, Field, ConfigDict
-from typing import List
+from typing import List, Optional
 import uuid
-from datetime import datetime, timezone
-
+from datetime import datetime, timezone, timedelta
+from enum import Enum
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -25,46 +25,459 @@ app = FastAPI()
 # Create a router with the /api prefix
 api_router = APIRouter(prefix="/api")
 
+# Enums
+class TransactionType(str, Enum):
+    INCOME = "income"
+    EXPENSE = "expense"
 
-# Define Models
-class StatusCheck(BaseModel):
-    model_config = ConfigDict(extra="ignore")  # Ignore MongoDB's _id field
-    
+class RecurrenceFrequency(str, Enum):
+    DAILY = "daily"
+    WEEKLY = "weekly"
+    MONTHLY = "monthly"
+    YEARLY = "yearly"
+
+# Models
+class CategoryBase(BaseModel):
+    name: str
+    type: TransactionType
+    color: str = "#2E5C44"
+    icon: str = "tag"
+
+class Category(CategoryBase):
+    model_config = ConfigDict(extra="ignore")
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    client_name: str
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
-class StatusCheckCreate(BaseModel):
-    client_name: str
+class CategoryCreate(CategoryBase):
+    pass
 
-# Add your routes to the router instead of directly to app
+class TransactionBase(BaseModel):
+    description: str
+    amount: float
+    type: TransactionType
+    category_id: str
+    date: str  # ISO format date
+    is_paid: bool = False
+    notes: Optional[str] = None
+
+class Transaction(TransactionBase):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+
+class TransactionCreate(TransactionBase):
+    pass
+
+class TransactionUpdate(BaseModel):
+    description: Optional[str] = None
+    amount: Optional[float] = None
+    type: Optional[TransactionType] = None
+    category_id: Optional[str] = None
+    date: Optional[str] = None
+    is_paid: Optional[bool] = None
+    notes: Optional[str] = None
+
+class RecurringTransactionBase(BaseModel):
+    description: str
+    amount: float
+    type: TransactionType
+    category_id: str
+    frequency: RecurrenceFrequency
+    start_date: str
+    end_date: Optional[str] = None
+    is_active: bool = True
+    next_due_date: Optional[str] = None
+
+class RecurringTransaction(RecurringTransactionBase):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+
+class RecurringTransactionCreate(RecurringTransactionBase):
+    pass
+
+class Alert(BaseModel):
+    id: str
+    transaction_id: str
+    description: str
+    amount: float
+    type: TransactionType
+    due_date: str
+    days_until_due: int
+    is_recurring: bool = False
+
+class DashboardStats(BaseModel):
+    total_income: float
+    total_expenses: float
+    balance: float
+    income_by_category: List[dict]
+    expenses_by_category: List[dict]
+    recent_transactions: List[dict]
+    daily_summary: List[dict]
+
+# Root endpoint
 @api_router.get("/")
 async def root():
-    return {"message": "Hello World"}
+    return {"message": "Fiscus API - Gestion de finances personnelles"}
 
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.model_dump()
-    status_obj = StatusCheck(**status_dict)
-    
-    # Convert to dict and serialize datetime to ISO string for MongoDB
-    doc = status_obj.model_dump()
-    doc['timestamp'] = doc['timestamp'].isoformat()
-    
-    _ = await db.status_checks.insert_one(doc)
-    return status_obj
+# Categories endpoints
+@api_router.post("/categories", response_model=Category)
+async def create_category(category: CategoryCreate):
+    category_obj = Category(**category.model_dump())
+    doc = category_obj.model_dump()
+    await db.categories.insert_one(doc)
+    return category_obj
 
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks():
-    # Exclude MongoDB's _id field from the query results
-    status_checks = await db.status_checks.find({}, {"_id": 0}).to_list(1000)
+@api_router.get("/categories", response_model=List[Category])
+async def get_categories():
+    categories = await db.categories.find({}, {"_id": 0}).to_list(100)
+    return categories
+
+@api_router.get("/categories/{category_id}", response_model=Category)
+async def get_category(category_id: str):
+    category = await db.categories.find_one({"id": category_id}, {"_id": 0})
+    if not category:
+        raise HTTPException(status_code=404, detail="Catégorie non trouvée")
+    return category
+
+@api_router.put("/categories/{category_id}", response_model=Category)
+async def update_category(category_id: str, category: CategoryCreate):
+    existing = await db.categories.find_one({"id": category_id}, {"_id": 0})
+    if not existing:
+        raise HTTPException(status_code=404, detail="Catégorie non trouvée")
     
-    # Convert ISO string timestamps back to datetime objects
-    for check in status_checks:
-        if isinstance(check['timestamp'], str):
-            check['timestamp'] = datetime.fromisoformat(check['timestamp'])
+    update_data = category.model_dump()
+    await db.categories.update_one({"id": category_id}, {"$set": update_data})
+    updated = await db.categories.find_one({"id": category_id}, {"_id": 0})
+    return updated
+
+@api_router.delete("/categories/{category_id}")
+async def delete_category(category_id: str):
+    result = await db.categories.delete_one({"id": category_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Catégorie non trouvée")
+    return {"message": "Catégorie supprimée"}
+
+# Transactions endpoints
+@api_router.post("/transactions", response_model=Transaction)
+async def create_transaction(transaction: TransactionCreate):
+    transaction_obj = Transaction(**transaction.model_dump())
+    doc = transaction_obj.model_dump()
+    await db.transactions.insert_one(doc)
+    return transaction_obj
+
+@api_router.get("/transactions", response_model=List[Transaction])
+async def get_transactions(
+    date: Optional[str] = None,
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
+    type: Optional[TransactionType] = None,
+    category_id: Optional[str] = None,
+    is_paid: Optional[bool] = None
+):
+    query = {}
     
-    return status_checks
+    if date:
+        query["date"] = date
+    elif start_date and end_date:
+        query["date"] = {"$gte": start_date, "$lte": end_date}
+    elif start_date:
+        query["date"] = {"$gte": start_date}
+    elif end_date:
+        query["date"] = {"$lte": end_date}
+    
+    if type:
+        query["type"] = type
+    if category_id:
+        query["category_id"] = category_id
+    if is_paid is not None:
+        query["is_paid"] = is_paid
+    
+    transactions = await db.transactions.find(query, {"_id": 0}).sort("date", -1).to_list(1000)
+    return transactions
+
+@api_router.get("/transactions/{transaction_id}", response_model=Transaction)
+async def get_transaction(transaction_id: str):
+    transaction = await db.transactions.find_one({"id": transaction_id}, {"_id": 0})
+    if not transaction:
+        raise HTTPException(status_code=404, detail="Transaction non trouvée")
+    return transaction
+
+@api_router.put("/transactions/{transaction_id}", response_model=Transaction)
+async def update_transaction(transaction_id: str, transaction: TransactionUpdate):
+    existing = await db.transactions.find_one({"id": transaction_id}, {"_id": 0})
+    if not existing:
+        raise HTTPException(status_code=404, detail="Transaction non trouvée")
+    
+    update_data = {k: v for k, v in transaction.model_dump().items() if v is not None}
+    if update_data:
+        await db.transactions.update_one({"id": transaction_id}, {"$set": update_data})
+    
+    updated = await db.transactions.find_one({"id": transaction_id}, {"_id": 0})
+    return updated
+
+@api_router.patch("/transactions/{transaction_id}/toggle-paid", response_model=Transaction)
+async def toggle_transaction_paid(transaction_id: str):
+    existing = await db.transactions.find_one({"id": transaction_id}, {"_id": 0})
+    if not existing:
+        raise HTTPException(status_code=404, detail="Transaction non trouvée")
+    
+    new_status = not existing.get("is_paid", False)
+    await db.transactions.update_one({"id": transaction_id}, {"$set": {"is_paid": new_status}})
+    
+    updated = await db.transactions.find_one({"id": transaction_id}, {"_id": 0})
+    return updated
+
+@api_router.delete("/transactions/{transaction_id}")
+async def delete_transaction(transaction_id: str):
+    result = await db.transactions.delete_one({"id": transaction_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Transaction non trouvée")
+    return {"message": "Transaction supprimée"}
+
+# Recurring transactions endpoints
+@api_router.post("/recurring", response_model=RecurringTransaction)
+async def create_recurring_transaction(recurring: RecurringTransactionCreate):
+    recurring_data = recurring.model_dump()
+    if not recurring_data.get("next_due_date"):
+        recurring_data["next_due_date"] = recurring_data["start_date"]
+    
+    recurring_obj = RecurringTransaction(**recurring_data)
+    doc = recurring_obj.model_dump()
+    await db.recurring_transactions.insert_one(doc)
+    return recurring_obj
+
+@api_router.get("/recurring", response_model=List[RecurringTransaction])
+async def get_recurring_transactions():
+    recurring = await db.recurring_transactions.find({}, {"_id": 0}).to_list(100)
+    return recurring
+
+@api_router.get("/recurring/{recurring_id}", response_model=RecurringTransaction)
+async def get_recurring_transaction(recurring_id: str):
+    recurring = await db.recurring_transactions.find_one({"id": recurring_id}, {"_id": 0})
+    if not recurring:
+        raise HTTPException(status_code=404, detail="Transaction récurrente non trouvée")
+    return recurring
+
+@api_router.put("/recurring/{recurring_id}", response_model=RecurringTransaction)
+async def update_recurring_transaction(recurring_id: str, recurring: RecurringTransactionCreate):
+    existing = await db.recurring_transactions.find_one({"id": recurring_id}, {"_id": 0})
+    if not existing:
+        raise HTTPException(status_code=404, detail="Transaction récurrente non trouvée")
+    
+    update_data = recurring.model_dump()
+    await db.recurring_transactions.update_one({"id": recurring_id}, {"$set": update_data})
+    updated = await db.recurring_transactions.find_one({"id": recurring_id}, {"_id": 0})
+    return updated
+
+@api_router.delete("/recurring/{recurring_id}")
+async def delete_recurring_transaction(recurring_id: str):
+    result = await db.recurring_transactions.delete_one({"id": recurring_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Transaction récurrente non trouvée")
+    return {"message": "Transaction récurrente supprimée"}
+
+@api_router.post("/recurring/{recurring_id}/generate")
+async def generate_recurring_transaction(recurring_id: str):
+    recurring = await db.recurring_transactions.find_one({"id": recurring_id}, {"_id": 0})
+    if not recurring:
+        raise HTTPException(status_code=404, detail="Transaction récurrente non trouvée")
+    
+    # Create transaction from recurring
+    transaction_data = {
+        "description": recurring["description"],
+        "amount": recurring["amount"],
+        "type": recurring["type"],
+        "category_id": recurring["category_id"],
+        "date": recurring["next_due_date"],
+        "is_paid": False,
+        "notes": f"Généré automatiquement depuis: {recurring['description']}"
+    }
+    
+    transaction_obj = Transaction(**transaction_data)
+    doc = transaction_obj.model_dump()
+    await db.transactions.insert_one(doc)
+    
+    # Update next due date
+    next_date = datetime.fromisoformat(recurring["next_due_date"])
+    frequency = recurring["frequency"]
+    
+    if frequency == "daily":
+        next_date += timedelta(days=1)
+    elif frequency == "weekly":
+        next_date += timedelta(weeks=1)
+    elif frequency == "monthly":
+        next_date = next_date.replace(month=next_date.month + 1) if next_date.month < 12 else next_date.replace(year=next_date.year + 1, month=1)
+    elif frequency == "yearly":
+        next_date = next_date.replace(year=next_date.year + 1)
+    
+    await db.recurring_transactions.update_one(
+        {"id": recurring_id},
+        {"$set": {"next_due_date": next_date.isoformat()[:10]}}
+    )
+    
+    return transaction_obj
+
+# Alerts endpoint
+@api_router.get("/alerts", response_model=List[Alert])
+async def get_alerts(days_ahead: int = 7):
+    today = datetime.now(timezone.utc).date()
+    end_date = today + timedelta(days=days_ahead)
+    
+    alerts = []
+    
+    # Get unpaid transactions with upcoming dates
+    transactions = await db.transactions.find({
+        "is_paid": False,
+        "date": {"$gte": today.isoformat(), "$lte": end_date.isoformat()}
+    }, {"_id": 0}).to_list(100)
+    
+    for t in transactions:
+        due_date = datetime.fromisoformat(t["date"]).date()
+        days_until = (due_date - today).days
+        alerts.append(Alert(
+            id=f"t-{t['id']}",
+            transaction_id=t["id"],
+            description=t["description"],
+            amount=t["amount"],
+            type=t["type"],
+            due_date=t["date"],
+            days_until_due=days_until,
+            is_recurring=False
+        ))
+    
+    # Get recurring transactions with upcoming due dates
+    recurring = await db.recurring_transactions.find({
+        "is_active": True,
+        "next_due_date": {"$gte": today.isoformat(), "$lte": end_date.isoformat()}
+    }, {"_id": 0}).to_list(100)
+    
+    for r in recurring:
+        due_date = datetime.fromisoformat(r["next_due_date"]).date()
+        days_until = (due_date - today).days
+        alerts.append(Alert(
+            id=f"r-{r['id']}",
+            transaction_id=r["id"],
+            description=r["description"],
+            amount=r["amount"],
+            type=r["type"],
+            due_date=r["next_due_date"],
+            days_until_due=days_until,
+            is_recurring=True
+        ))
+    
+    # Sort by due date
+    alerts.sort(key=lambda x: x.days_until_due)
+    return alerts
+
+# Dashboard stats endpoint
+@api_router.get("/dashboard/stats")
+async def get_dashboard_stats(
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None
+):
+    # Default to current month
+    if not start_date:
+        today = datetime.now(timezone.utc)
+        start_date = today.replace(day=1).strftime("%Y-%m-%d")
+    if not end_date:
+        today = datetime.now(timezone.utc)
+        # Last day of current month
+        if today.month == 12:
+            end_date = today.replace(year=today.year + 1, month=1, day=1) - timedelta(days=1)
+        else:
+            end_date = today.replace(month=today.month + 1, day=1) - timedelta(days=1)
+        end_date = end_date.strftime("%Y-%m-%d")
+    
+    # Get all transactions in date range
+    transactions = await db.transactions.find({
+        "date": {"$gte": start_date, "$lte": end_date}
+    }, {"_id": 0}).to_list(1000)
+    
+    # Get all categories
+    categories = await db.categories.find({}, {"_id": 0}).to_list(100)
+    category_map = {c["id"]: c for c in categories}
+    
+    # Calculate totals
+    total_income = sum(t["amount"] for t in transactions if t["type"] == "income")
+    total_expenses = sum(t["amount"] for t in transactions if t["type"] == "expense")
+    balance = total_income - total_expenses
+    
+    # Group by category
+    income_by_category = {}
+    expenses_by_category = {}
+    
+    for t in transactions:
+        cat_id = t["category_id"]
+        cat = category_map.get(cat_id, {"name": "Autre", "color": "#888888"})
+        
+        if t["type"] == "income":
+            if cat_id not in income_by_category:
+                income_by_category[cat_id] = {"name": cat["name"], "color": cat["color"], "amount": 0}
+            income_by_category[cat_id]["amount"] += t["amount"]
+        else:
+            if cat_id not in expenses_by_category:
+                expenses_by_category[cat_id] = {"name": cat["name"], "color": cat["color"], "amount": 0}
+            expenses_by_category[cat_id]["amount"] += t["amount"]
+    
+    # Daily summary
+    daily_data = {}
+    for t in transactions:
+        date = t["date"]
+        if date not in daily_data:
+            daily_data[date] = {"date": date, "income": 0, "expenses": 0}
+        if t["type"] == "income":
+            daily_data[date]["income"] += t["amount"]
+        else:
+            daily_data[date]["expenses"] += t["amount"]
+    
+    daily_summary = sorted(daily_data.values(), key=lambda x: x["date"])
+    
+    # Recent transactions (last 10)
+    recent = sorted(transactions, key=lambda x: x["date"], reverse=True)[:10]
+    for t in recent:
+        cat = category_map.get(t["category_id"], {"name": "Autre", "color": "#888888"})
+        t["category_name"] = cat["name"]
+        t["category_color"] = cat["color"]
+    
+    return {
+        "total_income": total_income,
+        "total_expenses": total_expenses,
+        "balance": balance,
+        "income_by_category": list(income_by_category.values()),
+        "expenses_by_category": list(expenses_by_category.values()),
+        "recent_transactions": recent,
+        "daily_summary": daily_summary
+    }
+
+# Seed default categories
+@api_router.post("/seed-categories")
+async def seed_default_categories():
+    default_categories = [
+        {"name": "Salaire", "type": "income", "color": "#2E5C44", "icon": "wallet"},
+        {"name": "Freelance", "type": "income", "color": "#4A8C6F", "icon": "briefcase"},
+        {"name": "Investissements", "type": "income", "color": "#6BAF92", "icon": "trending-up"},
+        {"name": "Autres revenus", "type": "income", "color": "#D4A373", "icon": "plus-circle"},
+        {"name": "Loyer", "type": "expense", "color": "#BC4B51", "icon": "home"},
+        {"name": "Électricité", "type": "expense", "color": "#D4774C", "icon": "zap"},
+        {"name": "Courses", "type": "expense", "color": "#E09F3E", "icon": "shopping-cart"},
+        {"name": "Transport", "type": "expense", "color": "#9B5DE5", "icon": "car"},
+        {"name": "Santé", "type": "expense", "color": "#F15BB5", "icon": "heart"},
+        {"name": "Loisirs", "type": "expense", "color": "#00BBF9", "icon": "music"},
+        {"name": "Abonnements", "type": "expense", "color": "#00F5D4", "icon": "repeat"},
+        {"name": "Autres dépenses", "type": "expense", "color": "#686866", "icon": "more-horizontal"},
+    ]
+    
+    created = []
+    for cat_data in default_categories:
+        existing = await db.categories.find_one({"name": cat_data["name"]}, {"_id": 0})
+        if not existing:
+            category_obj = Category(**cat_data)
+            doc = category_obj.model_dump()
+            await db.categories.insert_one(doc)
+            created.append(cat_data["name"])
+    
+    return {"message": f"Catégories créées: {', '.join(created) if created else 'Toutes les catégories existent déjà'}"}
 
 # Include the router in the main app
 app.include_router(api_router)
