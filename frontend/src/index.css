@@ -6,30 +6,33 @@
 
 @layer base {
     :root {
-        --background: 45 20% 96%;
-        --foreground: 30 10% 15%;
+        /* Palette Bleu Nuit & Or - Élégante et professionnelle */
+        --background: 220 20% 97%;
+        --foreground: 220 30% 15%;
         --card: 0 0% 100%;
-        --card-foreground: 30 10% 15%;
+        --card-foreground: 220 30% 15%;
         --popover: 0 0% 100%;
-        --popover-foreground: 30 10% 15%;
-        --primary: 45 90% 48%;
-        --primary-foreground: 30 10% 15%;
-        --secondary: 45 30% 92%;
-        --secondary-foreground: 30 10% 15%;
-        --muted: 45 20% 92%;
-        --muted-foreground: 30 5% 45%;
-        --accent: 35 90% 55%;
-        --accent-foreground: 30 10% 15%;
-        --destructive: 0 70% 50%;
+        --popover-foreground: 220 30% 15%;
+        --primary: 220 60% 35%;
+        --primary-foreground: 0 0% 100%;
+        --secondary: 220 15% 92%;
+        --secondary-foreground: 220 30% 15%;
+        --muted: 220 15% 92%;
+        --muted-foreground: 220 10% 45%;
+        --accent: 38 90% 55%;
+        --accent-foreground: 220 30% 15%;
+        --destructive: 0 65% 50%;
         --destructive-foreground: 0 0% 100%;
-        --border: 45 15% 85%;
-        --input: 45 15% 85%;
-        --ring: 45 90% 48%;
-        --chart-1: 45 90% 48%;
-        --chart-2: 0 70% 50%;
-        --chart-3: 35 90% 55%;
-        --chart-4: 200 60% 50%;
-        --chart-5: 150 50% 45%;
+        --success: 150 60% 40%;
+        --success-foreground: 0 0% 100%;
+        --border: 220 15% 88%;
+        --input: 220 15% 88%;
+        --ring: 220 60% 35%;
+        --chart-1: 220 60% 35%;
+        --chart-2: 0 65% 50%;
+        --chart-3: 38 90% 55%;
+        --chart-4: 150 60% 40%;
+        --chart-5: 280 50% 55%;
         --radius: 0.75rem;
     }
 }

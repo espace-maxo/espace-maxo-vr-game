@@ -23,7 +23,7 @@ import {
   Trash2,
   CheckCircle2,
   Filter,
-  X
+  Save
 } from "lucide-react";
 
 // Format currency in FCFA
@@ -44,105 +44,54 @@ const formatDateFr = (dateStr) => {
   return format(date, "EEEE d MMMM yyyy", { locale: fr });
 };
 
-// Liste exhaustive des dépenses par catégorie
-const expenseItems = {
-  // Revenus
-  "Salaire": ["Salaire mensuel", "Prime", "13ème mois", "Bonus performance"],
-  "Freelance": ["Mission consulting", "Projet web", "Formation donnée", "Prestation service"],
-  "Investissements": ["Dividendes", "Intérêts bancaires", "Plus-value", "Loyers perçus"],
-  "Autres revenus": ["Remboursement", "Cadeau reçu", "Vente occasion", "Allocation"],
-  
-  // Dépenses maison
-  "Loyer": ["Loyer mensuel", "Charges locatives", "Caution", "Frais agence"],
-  "Électricité": ["Facture électricité", "Compteur prépayé", "Recharge électricité"],
-  "Courses": ["Supermarché", "Marché", "Épicerie", "Boulangerie", "Boucherie", "Poissonnerie", "Fruits et légumes"],
-  "Transport": ["Taxi", "Bus", "Carburant", "Péage", "Parking", "Entretien véhicule", "Lavage voiture"],
-  "Santé": ["Consultation médecin", "Médicaments", "Analyses", "Radiologie", "Hospitalisation", "Lunettes", "Dentiste"],
-  "Loisirs": ["Restaurant", "Cinéma", "Sortie", "Sport", "Voyage", "Hôtel", "Cadeau offert"],
-  "Abonnements": ["Internet", "Téléphone", "Canal+", "Netflix", "Spotify", "Salle de sport", "Journal"],
-  "Autres dépenses": ["Divers", "Imprévu", "Don", "Cotisation", "Amende"],
-  
-  // Catégories personnalisées
-  "Salaires agents de maison": [
-    "Cuisinière", 
-    "Ménagère", 
-    "Jardinier", 
-    "Gardien", 
-    "Nounou", 
-    "Chauffeur personnel",
-    "Blanchisseuse",
-    "Boy/Domestique",
-    "Prime agent maison",
-    "Avance salaire agent"
-  ],
-  "Salaires restaurant": [
-    "Chef cuisinier",
-    "Commis de cuisine", 
-    "Serveur/Serveuse",
-    "Caissier/Caissière",
-    "Plongeur",
-    "Gérant restaurant",
-    "Agent d'entretien resto",
-    "Prime personnel resto",
-    "Avance salaire resto"
-  ],
-  "Agents de sécurité": [
-    "Vigile jour",
-    "Vigile nuit",
-    "Chef sécurité",
-    "Agent de sécurité",
-    "Gardien de nuit",
-    "Prime sécurité",
-    "Tenue sécurité",
-    "Équipement sécurité"
-  ],
-  "Pharmacie": [
-    "Médicaments",
-    "Ordonnance",
-    "Vitamines",
-    "Paracétamol",
-    "Antibiotiques",
-    "Sirop",
-    "Pommade",
-    "Pansements",
-    "Désinfectant",
-    "Thermomètre",
-    "Préservatifs",
-    "Couches bébé",
-    "Lait bébé"
-  ],
-  "Essence MAZDA": [
-    "Plein essence MAZDA",
-    "Demi-plein MAZDA",
-    "Vidange MAZDA",
-    "Pneus MAZDA",
-    "Réparation MAZDA",
-    "Assurance MAZDA",
-    "Visite technique MAZDA",
-    "Lavage MAZDA",
-    "Batterie MAZDA"
-  ],
-  "Essence RAV4": [
-    "Plein essence RAV4",
-    "Demi-plein RAV4",
-    "Vidange RAV4",
-    "Pneus RAV4",
-    "Réparation RAV4",
-    "Assurance RAV4",
-    "Visite technique RAV4",
-    "Lavage RAV4",
-    "Batterie RAV4"
-  ],
-  "Nikeland": [
-    "Chaussures Nike",
-    "Vêtements Nike",
-    "Accessoires Nike",
-    "Sac Nike",
-    "Casquette Nike",
-    "Chaussettes Nike",
-    "Survêtement Nike",
-    "Maillot Nike"
-  ]
+// Suggestions par défaut
+const defaultSuggestions = {
+  "Salaire": ["Salaire mensuel", "Prime", "13ème mois", "Bonus"],
+  "Freelance": ["Mission", "Projet", "Prestation"],
+  "Investissements": ["Dividendes", "Intérêts", "Loyers perçus"],
+  "Autres revenus": ["Remboursement", "Vente", "Cadeau reçu"],
+  "Loyer": ["Loyer mensuel", "Charges"],
+  "Électricité": ["Facture électricité", "Recharge"],
+  "Courses": ["Supermarché", "Marché", "Épicerie"],
+  "Transport": ["Taxi", "Bus", "Carburant"],
+  "Santé": ["Consultation", "Médicaments", "Analyses"],
+  "Loisirs": ["Restaurant", "Sortie", "Cinéma"],
+  "Abonnements": ["Internet", "Téléphone", "Netflix"],
+  "Autres dépenses": ["Divers", "Imprévu"],
+  "Salaires agents de maison": ["Cuisinière", "Ménagère", "Jardinier", "Gardien", "Nounou", "Chauffeur"],
+  "Salaires restaurant": ["Chef", "Serveur", "Caissier", "Plongeur"],
+  "Agents de sécurité": ["Vigile jour", "Vigile nuit", "Chef sécurité"],
+  "Pharmacie": ["Médicaments", "Ordonnance", "Vitamines"],
+  "Essence MAZDA": ["Plein MAZDA", "Vidange MAZDA", "Réparation MAZDA"],
+  "Essence RAV4": ["Plein RAV4", "Vidange RAV4", "Réparation RAV4"],
+  "Nikeland": ["Chaussures", "Vêtements", "Accessoires"]
+};
+
+// Storage key for saved expense names
+const SAVED_NAMES_KEY = 'fiscus_saved_expense_names';
+
+// Get saved names from localStorage
+const getSavedNames = () => {
+  try {
+    const saved = localStorage.getItem(SAVED_NAMES_KEY);
+    return saved ? JSON.parse(saved) : {};
+  } catch {
+    return {};
+  }
+};
+
+// Save a name to localStorage
+const saveNameToStorage = (categoryName, expenseName) => {
+  const saved = getSavedNames();
+  if (!saved[categoryName]) {
+    saved[categoryName] = [];
+  }
+  if (!saved[categoryName].includes(expenseName)) {
+    saved[categoryName].push(expenseName);
+    localStorage.setItem(SAVED_NAMES_KEY, JSON.stringify(saved));
+    return true;
+  }
+  return false;
 };
 
 // Transaction Form
@@ -158,21 +107,47 @@ const TransactionForm = ({ transaction, categories, onSave, onClose }) => {
   });
   const [dateOpen, setDateOpen] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [showSuggestions, setShowSuggestions] = useState(false);
+  const [savedNames, setSavedNames] = useState(getSavedNames());
 
   const filteredCategories = categories.filter(c => c.type === formData.type);
   
-  // Get expense items for selected category
+  // Get selected category
   const selectedCategory = categories.find(c => c.id === formData.category_id);
-  const availableItems = selectedCategory ? (expenseItems[selectedCategory.name] || [selectedCategory.name]) : [];
+  
+  // Get all suggestions (default + saved)
+  const categoryName = selectedCategory?.name || "";
+  const defaultItems = defaultSuggestions[categoryName] || [];
+  const savedItems = savedNames[categoryName] || [];
+  const allSuggestions = [...new Set([...defaultItems, ...savedItems])];
+  
+  // Filter suggestions based on input
+  const filteredSuggestions = formData.description 
+    ? allSuggestions.filter(item => 
+        item.toLowerCase().includes(formData.description.toLowerCase())
+      )
+    : allSuggestions;
 
-  // Auto-fill description when category is selected
+  // Check if current description is new
+  const isNewName = formData.description.trim() && 
+    !allSuggestions.some(s => s.toLowerCase() === formData.description.toLowerCase().trim());
+
   const handleCategoryChange = (categoryId) => {
-    const category = categories.find(c => c.id === categoryId);
     setFormData({ 
       ...formData, 
       category_id: categoryId,
-      description: "" // Reset description when category changes
+      description: ""
     });
+  };
+
+  const handleSaveName = () => {
+    if (selectedCategory && formData.description.trim()) {
+      const saved = saveNameToStorage(selectedCategory.name, formData.description.trim());
+      if (saved) {
+        setSavedNames(getSavedNames());
+        toast.success(`"${formData.description}" enregistré !`);
+      }
+    }
   };
 
   const handleSubmit = async (e) => {
@@ -205,8 +180,8 @@ const TransactionForm = ({ transaction, categories, onSave, onClose }) => {
           type="button"
           data-testid="type-income-btn"
           variant={formData.type === "income" ? "default" : "outline"}
-          className={`flex-1 ${formData.type === "income" ? "bg-primary" : ""}`}
-          onClick={() => setFormData({ ...formData, type: "income", category_id: "" })}
+          onClick={() => setFormData({ ...formData, type: "income", category_id: "", description: "" })}
+          className="flex-1"
         >
           <ArrowDownLeft className="w-4 h-4 mr-2" />
           Revenu
@@ -216,32 +191,86 @@ const TransactionForm = ({ transaction, categories, onSave, onClose }) => {
           data-testid="type-expense-btn"
           variant={formData.type === "expense" ? "default" : "outline"}
           className={`flex-1 ${formData.type === "expense" ? "bg-destructive hover:bg-destructive/90" : ""}`}
-          onClick={() => setFormData({ ...formData, type: "expense", category_id: "" })}
+          onClick={() => setFormData({ ...formData, type: "expense", category_id: "", description: "" })}
         >
           <ArrowUpRight className="w-4 h-4 mr-2" />
           Dépense
         </Button>
       </div>
 
-      {/* Description - Now a Select dropdown */}
+      {/* Category */}
       <div className="space-y-2">
-        <Label>Nom de la dépense *</Label>
-        <Select
-          value={formData.description}
-          onValueChange={(value) => setFormData({ ...formData, description: value })}
-          disabled={!formData.category_id}
-        >
-          <SelectTrigger data-testid="transaction-description-select">
-            <SelectValue placeholder={formData.category_id ? "Sélectionner une dépense" : "Choisir d'abord une catégorie"} />
+        <Label>Catégorie *</Label>
+        <Select value={formData.category_id} onValueChange={handleCategoryChange}>
+          <SelectTrigger data-testid="category-select">
+            <SelectValue placeholder="Sélectionner une catégorie" />
           </SelectTrigger>
           <SelectContent>
-            {availableItems.map((item) => (
-              <SelectItem key={item} value={item}>
-                {item}
+            {filteredCategories.map((cat) => (
+              <SelectItem key={cat.id} value={cat.id}>
+                <div className="flex items-center gap-2">
+                  <span className="w-3 h-3 rounded-full" style={{ backgroundColor: cat.color }} />
+                  {cat.name}
+                </div>
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
+      </div>
+
+      {/* Description - Free text with suggestions */}
+      <div className="space-y-2">
+        <Label>Nom de la dépense *</Label>
+        <div className="relative">
+          <Input
+            data-testid="transaction-description"
+            value={formData.description}
+            onChange={(e) => {
+              setFormData({ ...formData, description: e.target.value });
+              setShowSuggestions(true);
+            }}
+            onFocus={() => setShowSuggestions(true)}
+            onBlur={() => setTimeout(() => setShowSuggestions(false), 200)}
+            placeholder={formData.category_id ? "Tapez le nom..." : "Choisir d'abord une catégorie"}
+            disabled={!formData.category_id}
+            autoComplete="off"
+          />
+          
+          {/* Suggestions dropdown */}
+          {showSuggestions && formData.category_id && filteredSuggestions.length > 0 && (
+            <div className="absolute z-50 top-full left-0 right-0 mt-1 bg-white border border-border rounded-lg shadow-lg max-h-40 overflow-y-auto">
+              {filteredSuggestions.slice(0, 8).map((item, index) => (
+                <button
+                  key={index}
+                  type="button"
+                  className="w-full px-3 py-2 text-left text-sm hover:bg-muted transition-colors"
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    setFormData({ ...formData, description: item });
+                    setShowSuggestions(false);
+                  }}
+                >
+                  {item}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+        
+        {/* Save name button */}
+        {isNewName && selectedCategory && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="mt-2 text-xs gap-1 border-dashed"
+            onClick={handleSaveName}
+            data-testid="save-name-btn"
+          >
+            <Save className="w-3 h-3" />
+            Enregistrer "{formData.description}" pour plus tard
+          </Button>
+        )}
       </div>
 
       {/* Amount */}
@@ -259,42 +288,12 @@ const TransactionForm = ({ transaction, categories, onSave, onClose }) => {
         />
       </div>
 
-      {/* Category */}
-      <div className="space-y-2">
-        <Label>Catégorie *</Label>
-        <Select
-          value={formData.category_id}
-          onValueChange={handleCategoryChange}
-        >
-          <SelectTrigger data-testid="category-select">
-            <SelectValue placeholder="Sélectionner une catégorie" />
-          </SelectTrigger>
-          <SelectContent>
-            {filteredCategories.map((cat) => (
-              <SelectItem key={cat.id} value={cat.id}>
-                <div className="flex items-center gap-2">
-                  <span 
-                    className="w-3 h-3 rounded-full" 
-                    style={{ backgroundColor: cat.color }}
-                  />
-                  {cat.name}
-                </div>
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-
       {/* Date */}
       <div className="space-y-2">
         <Label>Date</Label>
         <Popover open={dateOpen} onOpenChange={setDateOpen}>
           <PopoverTrigger asChild>
-            <Button
-              variant="outline"
-              data-testid="date-picker-btn"
-              className="w-full justify-start text-left font-normal"
-            >
+            <Button variant="outline" data-testid="date-picker-btn" className="w-full justify-start text-left font-normal">
               <CalendarDays className="mr-2 h-4 w-4" />
               {format(parseISO(formData.date), "PPP", { locale: fr })}
             </Button>
@@ -348,12 +347,7 @@ const TransactionForm = ({ transaction, categories, onSave, onClose }) => {
             Annuler
           </Button>
         </DialogClose>
-        <Button 
-          type="submit" 
-          data-testid="save-transaction-btn"
-          className="flex-1"
-          disabled={loading}
-        >
+        <Button type="submit" data-testid="save-transaction-btn" className="flex-1" disabled={loading}>
           {loading ? "Enregistrement..." : transaction ? "Modifier" : "Ajouter"}
         </Button>
       </div>
@@ -367,7 +361,7 @@ const TransactionRow = ({ transaction, category, onToggle, onEdit, onDelete }) =
   
   return (
     <div 
-      className="flex items-center gap-4 p-4 bg-white rounded-xl border border-border hover:shadow-card-hover transition-all group"
+      className="flex items-center gap-4 p-4 bg-white rounded-xl border border-border hover:shadow-md transition-all group"
       data-testid={`transaction-row-${transaction.id}`}
     >
       <div className="checkbox-wrapper">
@@ -375,7 +369,7 @@ const TransactionRow = ({ transaction, category, onToggle, onEdit, onDelete }) =
           checked={transaction.is_paid}
           onCheckedChange={() => onToggle(transaction.id)}
           data-testid={`toggle-paid-${transaction.id}`}
-          className={`hero-checkbox ${isExpense ? 'hero-checkbox-expense' : ''}`}
+          className={`h-6 w-6 ${isExpense ? 'data-[state=checked]:bg-destructive data-[state=checked]:border-destructive' : ''}`}
         />
       </div>
       
@@ -391,10 +385,7 @@ const TransactionRow = ({ transaction, category, onToggle, onEdit, onDelete }) =
         <div className="flex items-center gap-2 mt-1">
           {category && (
             <>
-              <span 
-                className="w-2 h-2 rounded-full" 
-                style={{ backgroundColor: category.color }}
-              />
+              <span className="w-2 h-2 rounded-full" style={{ backgroundColor: category.color }} />
               <span className="text-xs text-muted-foreground">{category.name}</span>
             </>
           )}
@@ -405,28 +396,16 @@ const TransactionRow = ({ transaction, category, onToggle, onEdit, onDelete }) =
       </div>
       
       <div className="text-right">
-        <p className={`font-semibold stat-number ${isExpense ? 'text-destructive' : 'text-primary'}`}>
+        <p className={`font-semibold ${isExpense ? 'text-destructive' : 'text-primary'}`}>
           {isExpense ? '-' : '+'}{formatCurrency(transaction.amount)}
         </p>
       </div>
       
       <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-        <Button
-          size="icon"
-          variant="ghost"
-          data-testid={`edit-transaction-${transaction.id}`}
-          onClick={() => onEdit(transaction)}
-          className="h-8 w-8"
-        >
+        <Button size="icon" variant="ghost" data-testid={`edit-transaction-${transaction.id}`} onClick={() => onEdit(transaction)} className="h-8 w-8">
           <Pencil className="w-4 h-4" />
         </Button>
-        <Button
-          size="icon"
-          variant="ghost"
-          data-testid={`delete-transaction-${transaction.id}`}
-          onClick={() => onDelete(transaction.id)}
-          className="h-8 w-8 text-destructive hover:text-destructive"
-        >
+        <Button size="icon" variant="ghost" data-testid={`delete-transaction-${transaction.id}`} onClick={() => onDelete(transaction.id)} className="h-8 w-8 text-destructive hover:text-destructive">
           <Trash2 className="w-4 h-4" />
         </Button>
       </div>
@@ -463,12 +442,8 @@ export default function Transactions() {
 
   // Calculate daily totals
   const dailyTotals = useMemo(() => {
-    const income = filteredTransactions
-      .filter(t => t.type === "income")
-      .reduce((sum, t) => sum + t.amount, 0);
-    const expenses = filteredTransactions
-      .filter(t => t.type === "expense")
-      .reduce((sum, t) => sum + t.amount, 0);
+    const income = filteredTransactions.filter(t => t.type === "income").reduce((sum, t) => sum + t.amount, 0);
+    const expenses = filteredTransactions.filter(t => t.type === "expense").reduce((sum, t) => sum + t.amount, 0);
     return { income, expenses, balance: income - expenses };
   }, [filteredTransactions]);
 
@@ -511,7 +486,6 @@ export default function Transactions() {
         <div className="space-y-3">
           <Skeleton className="h-20" />
           <Skeleton className="h-20" />
-          <Skeleton className="h-20" />
         </div>
       </div>
     );
@@ -522,25 +496,18 @@ export default function Transactions() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl lg:text-3xl font-heading font-bold text-foreground">
-            Transactions
-          </h1>
-          <p className="text-muted-foreground mt-1">
-            Gérez vos revenus et dépenses
-          </p>
+          <h1 className="text-2xl lg:text-3xl font-heading font-bold text-foreground">Transactions</h1>
+          <p className="text-muted-foreground mt-1">Gérez vos revenus et dépenses</p>
         </div>
         
-        <Dialog open={isFormOpen} onOpenChange={(open) => {
-          setIsFormOpen(open);
-          if (!open) setEditingTransaction(null);
-        }}>
+        <Dialog open={isFormOpen} onOpenChange={(open) => { setIsFormOpen(open); if (!open) setEditingTransaction(null); }}>
           <DialogTrigger asChild>
             <Button data-testid="add-transaction-btn" className="gap-2">
               <Plus className="w-4 h-4" />
               Nouvelle transaction
             </Button>
           </DialogTrigger>
-          <DialogContent className="sm:max-w-md">
+          <DialogContent className="sm:max-w-md max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle className="font-heading">
                 {editingTransaction ? "Modifier la transaction" : "Nouvelle transaction"}
@@ -550,10 +517,7 @@ export default function Transactions() {
               transaction={editingTransaction}
               categories={categories}
               onSave={handleSave}
-              onClose={() => {
-                setIsFormOpen(false);
-                setEditingTransaction(null);
-              }}
+              onClose={() => { setIsFormOpen(false); setEditingTransaction(null); }}
             />
           </DialogContent>
         </Dialog>
@@ -563,14 +527,9 @@ export default function Transactions() {
       <Card className="bento-card">
         <CardContent className="p-4">
           <div className="flex flex-col sm:flex-row gap-4">
-            {/* Date Picker */}
             <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
               <PopoverTrigger asChild>
-                <Button 
-                  variant="outline" 
-                  data-testid="main-date-picker"
-                  className="justify-start text-left font-normal w-full sm:w-auto"
-                >
+                <Button variant="outline" data-testid="main-date-picker" className="justify-start text-left font-normal w-full sm:w-auto">
                   <CalendarDays className="mr-2 h-4 w-4" />
                   {formatDateFr(format(selectedDate, "yyyy-MM-dd"))}
                 </Button>
@@ -579,19 +538,13 @@ export default function Transactions() {
                 <Calendar
                   mode="single"
                   selected={selectedDate}
-                  onSelect={(date) => {
-                    if (date) {
-                      setSelectedDate(startOfDay(date));
-                      setCalendarOpen(false);
-                    }
-                  }}
+                  onSelect={(date) => { if (date) { setSelectedDate(startOfDay(date)); setCalendarOpen(false); } }}
                   locale={fr}
                   initialFocus
                 />
               </PopoverContent>
             </Popover>
 
-            {/* Type Filter */}
             <Select value={filterType} onValueChange={setFilterType}>
               <SelectTrigger data-testid="filter-type" className="w-full sm:w-40">
                 <Filter className="w-4 h-4 mr-2" />
@@ -604,7 +557,6 @@ export default function Transactions() {
               </SelectContent>
             </Select>
 
-            {/* Paid Filter */}
             <Select value={filterPaid} onValueChange={setFilterPaid}>
               <SelectTrigger data-testid="filter-paid" className="w-full sm:w-40">
                 <SelectValue />
@@ -624,17 +576,13 @@ export default function Transactions() {
         <Card className="bento-card">
           <CardContent className="p-4 text-center">
             <p className="text-sm text-muted-foreground">Revenus</p>
-            <p className="text-xl font-heading font-bold text-primary mt-1">
-              {formatCurrency(dailyTotals.income)}
-            </p>
+            <p className="text-xl font-heading font-bold text-primary mt-1">{formatCurrency(dailyTotals.income)}</p>
           </CardContent>
         </Card>
         <Card className="bento-card">
           <CardContent className="p-4 text-center">
             <p className="text-sm text-muted-foreground">Dépenses</p>
-            <p className="text-xl font-heading font-bold text-destructive mt-1">
-              {formatCurrency(dailyTotals.expenses)}
-            </p>
+            <p className="text-xl font-heading font-bold text-destructive mt-1">{formatCurrency(dailyTotals.expenses)}</p>
           </CardContent>
         </Card>
         <Card className="bento-card">
@@ -655,14 +603,8 @@ export default function Transactions() {
               <div className="w-16 h-16 mx-auto mb-4 bg-muted rounded-full flex items-center justify-center">
                 <CalendarDays className="w-8 h-8 text-muted-foreground" />
               </div>
-              <p className="text-muted-foreground">
-                Aucune transaction pour cette date
-              </p>
-              <Button 
-                className="mt-4"
-                onClick={() => setIsFormOpen(true)}
-                data-testid="add-first-transaction-btn"
-              >
+              <p className="text-muted-foreground">Aucune transaction pour cette date</p>
+              <Button className="mt-4" onClick={() => setIsFormOpen(true)} data-testid="add-first-transaction-btn">
                 <Plus className="w-4 h-4 mr-2" />
                 Ajouter une transaction
               </Button>
@@ -670,11 +612,7 @@ export default function Transactions() {
           </Card>
         ) : (
           filteredTransactions.map((transaction, index) => (
-            <div 
-              key={transaction.id}
-              style={{ animationDelay: `${index * 50}ms` }}
-              className="list-item"
-            >
+            <div key={transaction.id} style={{ animationDelay: `${index * 50}ms` }} className="animate-fade-in">
               <TransactionRow
                 transaction={transaction}
                 category={categoryMap[transaction.category_id]}
