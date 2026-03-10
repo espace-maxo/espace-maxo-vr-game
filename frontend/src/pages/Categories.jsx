@@ -27,7 +27,8 @@ import {
   Heart,
   Music,
   Repeat,
-  MoreHorizontal
+  MoreHorizontal,
+  Shield
 } from "lucide-react";
 
 // Icon mapping
@@ -44,7 +45,8 @@ const iconMap = {
   music: Music,
   repeat: Repeat,
   "more-horizontal": MoreHorizontal,
-  tag: Tag
+  tag: Tag,
+  shield: Shield
 };
 
 const iconOptions = [
@@ -60,7 +62,8 @@ const iconOptions = [
   { value: "music", label: "Loisirs" },
   { value: "repeat", label: "Abonnement" },
   { value: "more-horizontal", label: "Divers" },
-  { value: "tag", label: "Tag" }
+  { value: "tag", label: "Tag" },
+  { value: "shield", label: "Sécurité" }
 ];
 
 const colorOptions = [

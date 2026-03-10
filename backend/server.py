@@ -466,6 +466,14 @@ async def seed_default_categories():
         {"name": "Loisirs", "type": "expense", "color": "#00BBF9", "icon": "music"},
         {"name": "Abonnements", "type": "expense", "color": "#00F5D4", "icon": "repeat"},
         {"name": "Autres dépenses", "type": "expense", "color": "#686866", "icon": "more-horizontal"},
+        # Catégories personnalisées
+        {"name": "Salaires agents de maison", "type": "expense", "color": "#8B5CF6", "icon": "home"},
+        {"name": "Salaires restaurant", "type": "expense", "color": "#EC4899", "icon": "briefcase"},
+        {"name": "Agents de sécurité", "type": "expense", "color": "#3B82F6", "icon": "shield"},
+        {"name": "Pharmacie", "type": "expense", "color": "#10B981", "icon": "heart"},
+        {"name": "Essence MAZDA", "type": "expense", "color": "#F59E0B", "icon": "car"},
+        {"name": "Essence RAV4", "type": "expense", "color": "#EF4444", "icon": "car"},
+        {"name": "Nikeland", "type": "expense", "color": "#6366F1", "icon": "shopping-cart"},
     ]
     
     created = []
