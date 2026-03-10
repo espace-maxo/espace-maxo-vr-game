@@ -61,6 +61,16 @@ const RecurringForm = ({ recurring, categories, onSave, onClose }) => {
 
   const filteredCategories = categories.filter(c => c.type === formData.type);
 
+  // Auto-fill description when category is selected
+  const handleCategoryChange = (categoryId) => {
+    const selectedCategory = categories.find(c => c.id === categoryId);
+    setFormData({ 
+      ...formData, 
+      category_id: categoryId,
+      description: formData.description || (selectedCategory?.name || "")
+    });
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     
@@ -143,7 +153,7 @@ const RecurringForm = ({ recurring, categories, onSave, onClose }) => {
         <Label>Catégorie *</Label>
         <Select
           value={formData.category_id}
-          onValueChange={(value) => setFormData({ ...formData, category_id: value })}
+          onValueChange={handleCategoryChange}
         >
           <SelectTrigger data-testid="recurring-category-select">
             <SelectValue placeholder="Sélectionner une catégorie" />

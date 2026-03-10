@@ -60,6 +60,17 @@ const TransactionForm = ({ transaction, categories, onSave, onClose }) => {
 
   const filteredCategories = categories.filter(c => c.type === formData.type);
 
+  // Auto-fill description when category is selected
+  const handleCategoryChange = (categoryId) => {
+    const selectedCategory = categories.find(c => c.id === categoryId);
+    setFormData({ 
+      ...formData, 
+      category_id: categoryId,
+      // Auto-fill description with category name if description is empty
+      description: formData.description || (selectedCategory?.name || "")
+    });
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     
@@ -140,7 +151,7 @@ const TransactionForm = ({ transaction, categories, onSave, onClose }) => {
         <Label>Catégorie *</Label>
         <Select
           value={formData.category_id}
-          onValueChange={(value) => setFormData({ ...formData, category_id: value })}
+          onValueChange={handleCategoryChange}
         >
           <SelectTrigger data-testid="category-select">
             <SelectValue placeholder="Sélectionner une catégorie" />
