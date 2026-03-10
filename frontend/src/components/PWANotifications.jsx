@@ -137,9 +137,9 @@ export const PWAPrompt = () => {
   if (!showPrompt) return null;
 
   return (
-    <div className="fixed bottom-20 right-4 z-50 animate-slide-up">
-      <Card className="w-80 shadow-lg border-primary/20">
-        <CardContent className="p-4">
+    <div className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-4 sm:bottom-6 z-50 animate-slide-up">
+      <Card className="w-full sm:w-72 shadow-lg border-primary/20">
+        <CardContent className="p-3 sm:p-4">
           <button 
             onClick={() => setShowPrompt(false)}
             className="absolute top-2 right-2 p-1 hover:bg-muted rounded"
@@ -149,23 +149,24 @@ export const PWAPrompt = () => {
           
           <div className="flex items-center gap-3 mb-3">
             <div className="p-2 bg-primary/10 rounded-lg">
-              <Smartphone className="w-6 h-6 text-primary" />
+              <Smartphone className="w-5 h-5 sm:w-6 sm:h-6 text-primary" />
             </div>
             <div>
-              <h3 className="font-heading font-semibold">Installer Fiscus</h3>
-              <p className="text-xs text-muted-foreground">Pour un accès rapide</p>
+              <h3 className="font-heading font-semibold text-sm sm:text-base">Installer Fiscus</h3>
+              <p className="text-xs text-muted-foreground">Accès rapide sur téléphone</p>
             </div>
           </div>
 
-          <div className="space-y-2">
+          <div className="flex gap-2">
             {canInstall && !isInstalled && (
               <Button 
                 onClick={install} 
-                className="w-full gap-2"
+                size="sm"
+                className="flex-1 gap-1 text-xs sm:text-sm"
                 data-testid="install-pwa-btn"
               >
-                <Download className="w-4 h-4" />
-                {isIOS ? "Comment installer" : "Installer l'application"}
+                <Download className="w-3 h-3 sm:w-4 sm:h-4" />
+                {isIOS ? "Installer" : "Installer"}
               </Button>
             )}
             
@@ -173,18 +174,19 @@ export const PWAPrompt = () => {
               <Button 
                 onClick={requestPermission}
                 variant="outline"
-                className="w-full gap-2"
+                size="sm"
+                className="flex-1 gap-1 text-xs sm:text-sm"
                 data-testid="enable-notifications-btn"
               >
-                <BellRing className="w-4 h-4" />
-                Activer les notifications
+                <BellRing className="w-3 h-3 sm:w-4 sm:h-4" />
+                Notifications
               </Button>
             )}
           </div>
 
           {isIOS && canInstall && (
-            <p className="text-xs text-muted-foreground mt-3 text-center">
-              Appuyez sur <strong>Partager</strong> puis <strong>"Sur l'écran d'accueil"</strong>
+            <p className="text-xs text-muted-foreground mt-2 text-center">
+              Partager → "Sur l'écran d'accueil"
             </p>
           )}
         </CardContent>

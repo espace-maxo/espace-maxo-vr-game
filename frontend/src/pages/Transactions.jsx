@@ -27,7 +27,15 @@ import {
 } from "lucide-react";
 
 // Format currency in FCFA
-const formatCurrency = (amount) => {
+const formatCurrency = (amount, compact = false) => {
+  if (compact && Math.abs(amount) >= 1000) {
+    const formatted = new Intl.NumberFormat('fr-FR', {
+      notation: 'compact',
+      compactDisplay: 'short',
+      maximumFractionDigits: 0
+    }).format(amount);
+    return formatted + ' F';
+  }
   return new Intl.NumberFormat('fr-FR', {
     style: 'currency',
     currency: 'XOF',
@@ -572,24 +580,31 @@ export default function Transactions() {
       </Card>
 
       {/* Daily Summary */}
-      <div className="grid grid-cols-3 gap-4">
+      <div className="grid grid-cols-3 gap-2">
         <Card className="bento-card">
-          <CardContent className="p-4 text-center">
-            <p className="text-sm text-muted-foreground">Revenus</p>
-            <p className="text-xl font-heading font-bold text-primary mt-1">{formatCurrency(dailyTotals.income)}</p>
+          <CardContent className="p-2 sm:p-4 text-center">
+            <p className="text-[10px] sm:text-sm text-muted-foreground">Revenus</p>
+            <p className="text-xs sm:text-xl font-heading font-bold text-primary mt-0.5 sm:mt-1">
+              <span className="sm:hidden">{formatCurrency(dailyTotals.income, true)}</span>
+              <span className="hidden sm:inline">{formatCurrency(dailyTotals.income)}</span>
+            </p>
           </CardContent>
         </Card>
         <Card className="bento-card">
-          <CardContent className="p-4 text-center">
-            <p className="text-sm text-muted-foreground">Dépenses</p>
-            <p className="text-xl font-heading font-bold text-destructive mt-1">{formatCurrency(dailyTotals.expenses)}</p>
+          <CardContent className="p-2 sm:p-4 text-center">
+            <p className="text-[10px] sm:text-sm text-muted-foreground">Dépenses</p>
+            <p className="text-xs sm:text-xl font-heading font-bold text-destructive mt-0.5 sm:mt-1">
+              <span className="sm:hidden">{formatCurrency(dailyTotals.expenses, true)}</span>
+              <span className="hidden sm:inline">{formatCurrency(dailyTotals.expenses)}</span>
+            </p>
           </CardContent>
         </Card>
         <Card className="bento-card">
-          <CardContent className="p-4 text-center">
-            <p className="text-sm text-muted-foreground">Solde du jour</p>
-            <p className={`text-xl font-heading font-bold mt-1 ${dailyTotals.balance >= 0 ? 'text-primary' : 'text-destructive'}`}>
-              {formatCurrency(dailyTotals.balance)}
+          <CardContent className="p-2 sm:p-4 text-center">
+            <p className="text-[10px] sm:text-sm text-muted-foreground">Solde</p>
+            <p className={`text-xs sm:text-xl font-heading font-bold mt-0.5 sm:mt-1 ${dailyTotals.balance >= 0 ? 'text-primary' : 'text-destructive'}`}>
+              <span className="sm:hidden">{formatCurrency(dailyTotals.balance, true)}</span>
+              <span className="hidden sm:inline">{formatCurrency(dailyTotals.balance)}</span>
             </p>
           </CardContent>
         </Card>

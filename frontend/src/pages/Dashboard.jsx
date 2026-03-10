@@ -63,28 +63,16 @@ const StatCard = ({ title, value, icon: Icon, trend, trendValue, variant = "defa
 
   return (
     <Card className="bento-card card-hover" data-testid={`stat-${variant}`}>
-      <CardContent className="p-6">
+      <CardContent className="p-4 sm:p-6">
         <div className="flex items-start justify-between">
-          <div>
-            <p className="text-sm text-muted-foreground font-medium">{title}</p>
-            <p className={`text-2xl font-heading font-bold mt-2 ${variants[variant]}`}>
+          <div className="min-w-0 flex-1">
+            <p className="text-xs sm:text-sm text-muted-foreground font-medium">{title}</p>
+            <p className={`text-lg sm:text-2xl font-heading font-bold mt-1 sm:mt-2 truncate ${variants[variant]}`}>
               {formatCurrency(value)}
             </p>
-            {trend && (
-              <div className="flex items-center gap-1 mt-2 text-sm">
-                {trend === 'up' ? (
-                  <TrendingUp className="w-4 h-4 text-primary" />
-                ) : (
-                  <TrendingDown className="w-4 h-4 text-destructive" />
-                )}
-                <span className={trend === 'up' ? 'text-primary' : 'text-destructive'}>
-                  {trendValue}
-                </span>
-              </div>
-            )}
           </div>
-          <div className={`p-3 rounded-xl ${iconBg[variant]}`}>
-            <Icon className={`w-6 h-6 ${variants[variant]}`} strokeWidth={1.5} />
+          <div className={`p-2 sm:p-3 rounded-xl ml-2 flex-shrink-0 ${iconBg[variant]}`}>
+            <Icon className={`w-5 h-5 sm:w-6 sm:h-6 ${variants[variant]}`} strokeWidth={1.5} />
           </div>
         </div>
       </CardContent>
@@ -230,15 +218,15 @@ export default function Dashboard() {
       </div>
 
       {/* Stats Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
         <StatCard
-          title="Revenus totaux"
+          title="Revenus"
           value={stats.total_income}
           icon={ArrowDownLeft}
           variant="income"
         />
         <StatCard
-          title="Dépenses totales"
+          title="Dépenses"
           value={stats.total_expenses}
           icon={ArrowUpRight}
           variant="expense"
@@ -252,23 +240,23 @@ export default function Dashboard() {
       </div>
 
       {/* Upcoming Section - Dépenses et Revenus à venir */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 gap-4">
         {/* Dépenses à venir */}
         <Card className="bento-card" data-testid="upcoming-expenses">
           <CardHeader className="pb-2">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <div className="p-2 bg-destructive/10 rounded-lg">
-                  <ArrowUpRight className="w-5 h-5 text-destructive" />
+                <div className="p-1.5 sm:p-2 bg-destructive/10 rounded-lg">
+                  <ArrowUpRight className="w-4 h-4 sm:w-5 sm:h-5 text-destructive" />
                 </div>
-                <CardTitle className="text-lg font-heading">Dépenses à venir</CardTitle>
+                <CardTitle className="text-sm sm:text-lg font-heading">Dépenses à venir</CardTitle>
               </div>
-              <span className="text-lg font-bold text-destructive">
+              <span className="text-sm sm:text-lg font-bold text-destructive">
                 {formatCurrency(totalUpcomingExpenses)}
               </span>
             </div>
           </CardHeader>
-          <CardContent className="max-h-48 overflow-y-auto">
+          <CardContent className="max-h-40 sm:max-h-48 overflow-y-auto">
             {upcomingExpenses.length === 0 ? (
               <p className="text-sm text-muted-foreground text-center py-4">
                 Aucune dépense prévue
@@ -305,17 +293,17 @@ export default function Dashboard() {
           <CardHeader className="pb-2">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <div className="p-2 bg-primary/10 rounded-lg">
-                  <ArrowDownLeft className="w-5 h-5 text-primary" />
+                <div className="p-1.5 sm:p-2 bg-primary/10 rounded-lg">
+                  <ArrowDownLeft className="w-4 h-4 sm:w-5 sm:h-5 text-primary" />
                 </div>
-                <CardTitle className="text-lg font-heading">Revenus à venir</CardTitle>
+                <CardTitle className="text-sm sm:text-lg font-heading">Revenus à venir</CardTitle>
               </div>
-              <span className="text-lg font-bold text-primary">
+              <span className="text-sm sm:text-lg font-bold text-primary">
                 {formatCurrency(totalUpcomingIncome)}
               </span>
             </div>
           </CardHeader>
-          <CardContent className="max-h-48 overflow-y-auto">
+          <CardContent className="max-h-40 sm:max-h-48 overflow-y-auto">
             {upcomingIncome.length === 0 ? (
               <p className="text-sm text-muted-foreground text-center py-4">
                 Aucun revenu prévu
