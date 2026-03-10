@@ -1,0 +1,165 @@
+{
+  "brand_identity": {
+    "name": "Fiscus",
+    "theme": "Swiss Organic",
+    "archetype": "Organic & Earthy",
+    "emotional_tone": "Calm, Organized, In Control, Tactile",
+    "description": "A personal finance tool that feels like a premium physical notebook. High functionality meets calm aesthetics."
+  },
+  "typography": {
+    "headings": {
+      "family": "Space Grotesk, sans-serif",
+      "weights": ["500", "600", "700"],
+      "usage": "All section titles, dashboard widgets, and major value displays.",
+      "letterSpacing": "-0.02em"
+    },
+    "body": {
+      "family": "Manrope, sans-serif",
+      "weights": ["400", "500", "600"],
+      "usage": "General text, labels, form inputs.",
+      "letterSpacing": "0em"
+    },
+    "numbers": {
+      "family": "Manrope, sans-serif",
+      "featureSettings": "'tnum' on, 'zero' on",
+      "usage": "All financial data, dates, and charts."
+    },
+    "import_url": "https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap"
+  },
+  "colors": {
+    "background": {
+      "default": "#F4F4F0",
+      "paper": "#FFFFFF",
+      "subtle": "#EBEBE6"
+    },
+    "foreground": {
+      "default": "#1C1C1A",
+      "muted": "#686866",
+      "inverse": "#FFFFFF"
+    },
+    "primary": {
+      "DEFAULT": "#2E5C44",
+      "foreground": "#FFFFFF",
+      "hover": "#244A36",
+      "light": "#E8F3ED"
+    },
+    "destructive": {
+      "DEFAULT": "#BC4B51",
+      "foreground": "#FFFFFF",
+      "hover": "#A63F45",
+      "light": "#FBEAEB"
+    },
+    "accent": {
+      "DEFAULT": "#D4A373",
+      "foreground": "#1C1C1A"
+    },
+    "border": {
+      "default": "#E0E0DC",
+      "active": "#1C1C1A"
+    }
+  },
+  "visual_enhancers": {
+    "radius": {
+      "default": "0.75rem",
+      "sm": "0.5rem",
+      "lg": "1rem",
+      "full": "9999px"
+    },
+    "shadows": {
+      "card": "0 1px 2px rgba(0,0,0,0.04), 0 4px 12px rgba(0,0,0,0.02)",
+      "hover": "0 4px 6px rgba(0,0,0,0.05), 0 10px 15px rgba(0,0,0,0.03)",
+      "float": "0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)"
+    },
+    "textures": {
+      "noise": "url(\"data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)' opacity='0.05'/%3E%3C/svg%3E\")"
+    }
+  },
+  "layout_strategy": {
+    "dashboard_grid": {
+      "type": "Bento Grid",
+      "classes": "grid grid-cols-1 md:grid-cols-4 gap-4 md:gap-6",
+      "rules": [
+        "Summary cards (Balance, Income, Expense) -> col-span-1",
+        "Main Chart -> col-span-2 row-span-2 or col-span-4",
+        "Recent Transactions -> col-span-1 md:col-span-2 row-span-2",
+        "Upcoming Alerts -> col-span-1"
+      ]
+    },
+    "container": {
+      "classes": "max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8"
+    },
+    "spacing": {
+      "section_gap": "gap-8",
+      "card_padding": "p-6"
+    }
+  },
+  "components": {
+    "Checkbox": {
+      "style": "custom",
+      "specs": "h-6 w-6 rounded-[6px] border-2 border-muted-foreground/30 data-[state=checked]:bg-primary data-[state=checked]:border-primary transition-all duration-200",
+      "interaction": "Scale animation on click (active:scale-90)"
+    },
+    "Card": {
+      "specs": "bg-white border border-border shadow-card rounded-xl hover:shadow-hover transition-shadow duration-300",
+      "header": "border-b border-border/50 p-6",
+      "content": "p-6"
+    },
+    "Button": {
+      "primary": "bg-primary text-white hover:bg-primary/90 rounded-lg h-10 px-6 font-medium tracking-wide shadow-sm hover:translate-y-[-1px] transition-all",
+      "secondary": "bg-white text-foreground border border-border hover:bg-muted/50 rounded-lg h-10 px-6 font-medium shadow-sm",
+      "ghost": "hover:bg-muted/50 text-muted-foreground hover:text-foreground rounded-lg h-10 px-4"
+    },
+    "Badge": {
+      "success": "bg-primary/10 text-primary border-primary/20",
+      "warning": "bg-accent/15 text-orange-700 border-accent/20",
+      "danger": "bg-destructive/10 text-destructive border-destructive/20"
+    }
+  },
+  "icons": {
+    "library": "lucide-react",
+    "style": "Stroke width 1.5px or 2px. Use consistently.",
+    "preferred_icons": {
+      "income": "ArrowDownLeft",
+      "expense": "ArrowUpRight",
+      "wallet": "Wallet",
+      "chart": "BarChart3",
+      "calendar": "CalendarDays",
+      "check": "CheckCircle2",
+      "alert": "Bell"
+    }
+  },
+  "motion": {
+    "page_transition": {
+      "initial": { "opacity": 0, "y": 10 },
+      "animate": { "opacity": 1, "y": 0 },
+      "exit": { "opacity": 0, "y": -10 },
+      "transition": { "duration": 0.3, "ease": "easeOut" }
+    },
+    "list_item": {
+      "initial": { "opacity": 0, "x": -10 },
+      "animate": { "opacity": 1, "x": 0 },
+      "stagger": 0.05
+    }
+  },
+  "accessibility": {
+    "contrast": "Ensure text colors pass WCAG AA against backgrounds.",
+    "focus_states": "Visible ring-2 ring-primary ring-offset-2 on all interactive elements.",
+    "aria_labels": "Mandatory for all icon-only buttons (like delete, edit)."
+  },
+  "universal_guidelines": [
+    "Do not use gradients for backgrounds. Use solid colors with subtle noise texture.",
+    "Use 'Manrope' for all UI text. Use 'Space Grotesk' for Headings only.",
+    "Input fields should have a height of h-10 or h-12 for better touch targets.",
+    "Use a 'Cardless' look for lists inside the dashboard to reduce visual noise (just dividers).",
+    "Always format currency with the correct locale (fr-FR for this app).",
+    "Dates should be human-readable (e.g., 'Aujourd\\'hui', 'Hier', '24 Oct').",
+    "Use Skeleton loaders instead of spinning circles for data fetching."
+  ],
+  "instructions_to_main_agent": [
+    "1. Setup the font imports in index.css first.",
+    "2. Configure tailwind.config.js with the custom colors and font families.",
+    "3. Build the Dashboard layout using the 'Bento' grid strategy.",
+    "4. Implement the 'TransactionItem' component with the custom checkbox style.",
+    "5. Ensure the sidebar/navigation is simple and collapsible on mobile."
+  ]
+}
