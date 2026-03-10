@@ -26,11 +26,13 @@ import {
   X
 } from "lucide-react";
 
-// Format currency
+// Format currency in FCFA
 const formatCurrency = (amount) => {
   return new Intl.NumberFormat('fr-FR', {
     style: 'currency',
-    currency: 'EUR'
+    currency: 'XOF',
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0
   }).format(amount);
 };
 
@@ -120,16 +122,16 @@ const TransactionForm = ({ transaction, categories, onSave, onClose }) => {
 
       {/* Amount */}
       <div className="space-y-2">
-        <Label htmlFor="amount">Montant (€) *</Label>
+        <Label htmlFor="amount">Montant (FCFA) *</Label>
         <Input
           id="amount"
           data-testid="transaction-amount"
           type="number"
-          step="0.01"
+          step="1"
           min="0"
           value={formData.amount}
           onChange={(e) => setFormData({ ...formData, amount: e.target.value })}
-          placeholder="0.00"
+          placeholder="0"
         />
       </div>
 

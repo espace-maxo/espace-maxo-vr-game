@@ -27,11 +27,13 @@ import { toast } from "sonner";
 import { format, parseISO, isToday, isYesterday } from "date-fns";
 import { fr } from "date-fns/locale";
 
-// Format currency
+// Format currency in FCFA
 const formatCurrency = (amount) => {
   return new Intl.NumberFormat('fr-FR', {
     style: 'currency',
-    currency: 'EUR'
+    currency: 'XOF',
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0
   }).format(amount);
 };
 
@@ -171,6 +173,14 @@ const AlertItem = ({ alert }) => {
 export default function Dashboard() {
   const { stats, alerts, loading, fetchData, API } = useApp();
 
+  // Séparer les alertes par type
+  const upcomingExpenses = alerts.filter(a => a.type === 'expense');
+  const upcomingIncome = alerts.filter(a => a.type === 'income');
+
+  // Calculer totaux à venir
+  const totalUpcomingExpenses = upcomingExpenses.reduce((sum, a) => sum + a.amount, 0);
+  const totalUpcomingIncome = upcomingIncome.reduce((sum, a) => sum + a.amount, 0);
+
   const handleTogglePaid = async (transactionId) => {
     try {
       await axios.patch(`${API}/transactions/${transactionId}/toggle-paid`);
@@ -239,6 +249,103 @@ export default function Dashboard() {
           icon={Wallet}
           variant="balance"
         />
+      </div>
+
+      {/* Upcoming Section - Dépenses et Revenus à venir */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {/* Dépenses à venir */}
+        <Card className="bento-card" data-testid="upcoming-expenses">
+          <CardHeader className="pb-2">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <div className="p-2 bg-destructive/10 rounded-lg">
+                  <ArrowUpRight className="w-5 h-5 text-destructive" />
+                </div>
+                <CardTitle className="text-lg font-heading">Dépenses à venir</CardTitle>
+              </div>
+              <span className="text-lg font-bold text-destructive">
+                {formatCurrency(totalUpcomingExpenses)}
+              </span>
+            </div>
+          </CardHeader>
+          <CardContent className="max-h-48 overflow-y-auto">
+            {upcomingExpenses.length === 0 ? (
+              <p className="text-sm text-muted-foreground text-center py-4">
+                Aucune dépense prévue
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {upcomingExpenses.map((alert, index) => (
+                  <div 
+                    key={alert.id}
+                    className="flex items-center justify-between p-2 bg-destructive/5 rounded-lg"
+                    data-testid={`upcoming-expense-${alert.id}`}
+                  >
+                    <div className="flex-1 min-w-0">
+                      <p className="font-medium text-sm truncate">{alert.description}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {alert.days_until_due === 0 ? "Aujourd'hui" : 
+                         alert.days_until_due === 1 ? "Demain" : 
+                         `Dans ${alert.days_until_due} jours`}
+                        {alert.is_recurring && " • Récurrent"}
+                      </p>
+                    </div>
+                    <p className="font-semibold text-sm text-destructive ml-2">
+                      -{formatCurrency(alert.amount)}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Revenus à venir */}
+        <Card className="bento-card" data-testid="upcoming-income">
+          <CardHeader className="pb-2">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <div className="p-2 bg-primary/10 rounded-lg">
+                  <ArrowDownLeft className="w-5 h-5 text-primary" />
+                </div>
+                <CardTitle className="text-lg font-heading">Revenus à venir</CardTitle>
+              </div>
+              <span className="text-lg font-bold text-primary">
+                {formatCurrency(totalUpcomingIncome)}
+              </span>
+            </div>
+          </CardHeader>
+          <CardContent className="max-h-48 overflow-y-auto">
+            {upcomingIncome.length === 0 ? (
+              <p className="text-sm text-muted-foreground text-center py-4">
+                Aucun revenu prévu
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {upcomingIncome.map((alert, index) => (
+                  <div 
+                    key={alert.id}
+                    className="flex items-center justify-between p-2 bg-primary/5 rounded-lg"
+                    data-testid={`upcoming-income-${alert.id}`}
+                  >
+                    <div className="flex-1 min-w-0">
+                      <p className="font-medium text-sm truncate">{alert.description}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {alert.days_until_due === 0 ? "Aujourd'hui" : 
+                         alert.days_until_due === 1 ? "Demain" : 
+                         `Dans ${alert.days_until_due} jours`}
+                        {alert.is_recurring && " • Récurrent"}
+                      </p>
+                    </div>
+                    <p className="font-semibold text-sm text-primary ml-2">
+                      +{formatCurrency(alert.amount)}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
       </div>
 
       {/* Main Content Grid - Bento Style */}
