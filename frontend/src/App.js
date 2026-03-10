@@ -13,7 +13,8 @@ import {
   Menu, 
   X,
   ArrowDownLeft,
-  ArrowUpRight
+  ArrowUpRight,
+  Settings
 } from "lucide-react";
 
 // Pages
@@ -21,9 +22,26 @@ import Dashboard from "@/pages/Dashboard";
 import Transactions from "@/pages/Transactions";
 import Categories from "@/pages/Categories";
 import Recurring from "@/pages/Recurring";
+import SettingsPage from "@/pages/Settings";
+
+// PWA Components
+import PWAPrompt, { useNotifications } from "@/components/PWANotifications";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
+
+// Register service worker
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js')
+      .then((registration) => {
+        console.log('SW registered:', registration);
+      })
+      .catch((error) => {
+        console.log('SW registration failed:', error);
+      });
+  });
+}
 
 // Context for app data
 export const AppContext = createContext();
@@ -36,6 +54,7 @@ const navItems = [
   { path: "/transactions", label: "Transactions", icon: Receipt },
   { path: "/categories", label: "Catégories", icon: Tags },
   { path: "/recurring", label: "Récurrence", icon: Repeat },
+  { path: "/settings", label: "Paramètres", icon: Settings },
 ];
 
 // Sidebar component
@@ -238,11 +257,13 @@ function AppContent() {
                 <Route path="/transactions" element={<Transactions />} />
                 <Route path="/categories" element={<Categories />} />
                 <Route path="/recurring" element={<Recurring />} />
+                <Route path="/settings" element={<SettingsPage />} />
               </Routes>
             </div>
           </main>
         </div>
       </div>
+      <PWAPrompt />
       <Toaster richColors position="top-right" />
     </AppContext.Provider>
   );
