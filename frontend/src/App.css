@@ -55,6 +55,7 @@
 /* Checkbox animation */
 .checkbox-wrapper {
     position: relative;
+    z-index: 5;
 }
 
 .checkbox-wrapper::after {
@@ -65,6 +66,8 @@
     opacity: 0;
     background: hsl(var(--primary) / 0.1);
     transition: opacity 0.2s ease;
+    pointer-events: none;
+    z-index: -1;
 }
 
 .checkbox-wrapper:hover::after {

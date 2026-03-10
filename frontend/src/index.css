@@ -63,6 +63,8 @@
         @apply border-muted-foreground/30 hover:border-primary/50;
         @apply data-[state=checked]:bg-primary data-[state=checked]:border-primary;
         @apply active:scale-90;
+        position: relative;
+        z-index: 10;
     }
     
     .hero-checkbox-expense {
