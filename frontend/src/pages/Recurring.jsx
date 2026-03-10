@@ -43,6 +43,107 @@ const frequencyLabels = {
   yearly: "Annuel"
 };
 
+// Liste exhaustive des dépenses par catégorie
+const expenseItems = {
+  // Revenus
+  "Salaire": ["Salaire mensuel", "Prime", "13ème mois", "Bonus performance"],
+  "Freelance": ["Mission consulting", "Projet web", "Formation donnée", "Prestation service"],
+  "Investissements": ["Dividendes", "Intérêts bancaires", "Plus-value", "Loyers perçus"],
+  "Autres revenus": ["Remboursement", "Cadeau reçu", "Vente occasion", "Allocation"],
+  
+  // Dépenses maison
+  "Loyer": ["Loyer mensuel", "Charges locatives", "Caution", "Frais agence"],
+  "Électricité": ["Facture électricité", "Compteur prépayé", "Recharge électricité"],
+  "Courses": ["Supermarché", "Marché", "Épicerie", "Boulangerie", "Boucherie", "Poissonnerie", "Fruits et légumes"],
+  "Transport": ["Taxi", "Bus", "Carburant", "Péage", "Parking", "Entretien véhicule", "Lavage voiture"],
+  "Santé": ["Consultation médecin", "Médicaments", "Analyses", "Radiologie", "Hospitalisation", "Lunettes", "Dentiste"],
+  "Loisirs": ["Restaurant", "Cinéma", "Sortie", "Sport", "Voyage", "Hôtel", "Cadeau offert"],
+  "Abonnements": ["Internet", "Téléphone", "Canal+", "Netflix", "Spotify", "Salle de sport", "Journal"],
+  "Autres dépenses": ["Divers", "Imprévu", "Don", "Cotisation", "Amende"],
+  
+  // Catégories personnalisées
+  "Salaires agents de maison": [
+    "Cuisinière", 
+    "Ménagère", 
+    "Jardinier", 
+    "Gardien", 
+    "Nounou", 
+    "Chauffeur personnel",
+    "Blanchisseuse",
+    "Boy/Domestique",
+    "Prime agent maison",
+    "Avance salaire agent"
+  ],
+  "Salaires restaurant": [
+    "Chef cuisinier",
+    "Commis de cuisine", 
+    "Serveur/Serveuse",
+    "Caissier/Caissière",
+    "Plongeur",
+    "Gérant restaurant",
+    "Agent d'entretien resto",
+    "Prime personnel resto",
+    "Avance salaire resto"
+  ],
+  "Agents de sécurité": [
+    "Vigile jour",
+    "Vigile nuit",
+    "Chef sécurité",
+    "Agent de sécurité",
+    "Gardien de nuit",
+    "Prime sécurité",
+    "Tenue sécurité",
+    "Équipement sécurité"
+  ],
+  "Pharmacie": [
+    "Médicaments",
+    "Ordonnance",
+    "Vitamines",
+    "Paracétamol",
+    "Antibiotiques",
+    "Sirop",
+    "Pommade",
+    "Pansements",
+    "Désinfectant",
+    "Thermomètre",
+    "Préservatifs",
+    "Couches bébé",
+    "Lait bébé"
+  ],
+  "Essence MAZDA": [
+    "Plein essence MAZDA",
+    "Demi-plein MAZDA",
+    "Vidange MAZDA",
+    "Pneus MAZDA",
+    "Réparation MAZDA",
+    "Assurance MAZDA",
+    "Visite technique MAZDA",
+    "Lavage MAZDA",
+    "Batterie MAZDA"
+  ],
+  "Essence RAV4": [
+    "Plein essence RAV4",
+    "Demi-plein RAV4",
+    "Vidange RAV4",
+    "Pneus RAV4",
+    "Réparation RAV4",
+    "Assurance RAV4",
+    "Visite technique RAV4",
+    "Lavage RAV4",
+    "Batterie RAV4"
+  ],
+  "Nikeland": [
+    "Chaussures Nike",
+    "Vêtements Nike",
+    "Accessoires Nike",
+    "Sac Nike",
+    "Casquette Nike",
+    "Chaussettes Nike",
+    "Survêtement Nike",
+    "Maillot Nike"
+  ]
+};
+
 // Recurring Form
 const RecurringForm = ({ recurring, categories, onSave, onClose }) => {
   const [formData, setFormData] = useState({
@@ -61,13 +162,16 @@ const RecurringForm = ({ recurring, categories, onSave, onClose }) => {
 
   const filteredCategories = categories.filter(c => c.type === formData.type);
 
+  // Get expense items for selected category
+  const selectedCategory = categories.find(c => c.id === formData.category_id);
+  const availableItems = selectedCategory ? (expenseItems[selectedCategory.name] || [selectedCategory.name]) : [];
+
   // Auto-fill description when category is selected
   const handleCategoryChange = (categoryId) => {
-    const selectedCategory = categories.find(c => c.id === categoryId);
     setFormData({ 
       ...formData, 
       category_id: categoryId,
-      description: formData.description || (selectedCategory?.name || "")
+      description: "" // Reset description when category changes
     });
   };
 
@@ -121,16 +225,25 @@ const RecurringForm = ({ recurring, categories, onSave, onClose }) => {
         </Button>
       </div>
 
-      {/* Description */}
+      {/* Description - Now a Select dropdown */}
       <div className="space-y-2">
-        <Label htmlFor="description">Description *</Label>
-        <Input
-          id="description"
-          data-testid="recurring-description"
+        <Label>Nom de la dépense *</Label>
+        <Select
           value={formData.description}
-          onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-          placeholder="Ex: Loyer, Salaire..."
-        />
+          onValueChange={(value) => setFormData({ ...formData, description: value })}
+          disabled={!formData.category_id}
+        >
+          <SelectTrigger data-testid="recurring-description-select">
+            <SelectValue placeholder={formData.category_id ? "Sélectionner une dépense" : "Choisir d'abord une catégorie"} />
+          </SelectTrigger>
+          <SelectContent>
+            {availableItems.map((item) => (
+              <SelectItem key={item} value={item}>
+                {item}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
 
       {/* Amount */}
