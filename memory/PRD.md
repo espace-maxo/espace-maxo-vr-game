@@ -22,7 +22,7 @@ Application de gestion de mes revenus et de mes charges personnelles. Prioriser 
 9. ✅ Champ texte libre pour nom de dépense avec suggestions
 10. ✅ Rapport journalier instantané avec export PDF
 11. ✅ Interface responsive mobile
-12. ✅ Mon Portefeuille (MoMo, Banque, Emprunts/Dettes)
+12. ✅ Mon Portefeuille (Espèces, MoMo, Banque, Emprunts/Dettes)
 
 ## Architecture
 - **Frontend**: React 19 + Tailwind CSS + Shadcn/UI
@@ -58,13 +58,14 @@ Application de gestion de mes revenus et de mes charges personnelles. Prioriser 
 7. **Paramètres** - Configuration PWA et notifications
 
 ### Fonctionnalités "Mon Portefeuille"
+- ✅ Compte Espèces (créé automatiquement) avec solde initial + solde automatique
 - ✅ Comptes MoMo avec solde initial + solde automatique
 - ✅ Comptes Bancaires avec solde initial + solde automatique
 - ✅ Emprunts/Dettes avec suivi (J'ai prêté / J'ai emprunté)
 - ✅ Remboursements partiels avec historique
 - ✅ Barre de progression des remboursements
 - ✅ Marquage automatique "Soldé" quand remboursé à 100%
-- ✅ Liaison optionnelle des transactions aux comptes
+- ✅ Liaison optionnelle des transactions aux comptes (Espèces, MoMo, Banque)
 
 ### Autres Fonctionnalités
 - ✅ Hero Checkboxes avec animation

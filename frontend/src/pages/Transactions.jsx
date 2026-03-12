@@ -26,7 +26,8 @@ import {
   Save,
   Smartphone,
   Landmark,
-  Wallet
+  Wallet,
+  Banknote
 } from "lucide-react";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
@@ -343,56 +344,67 @@ const TransactionForm = ({ transaction, categories, accounts, onSave, onClose })
       </div>
 
       {/* Wallet Source (Optional) */}
-      {accounts && accounts.length > 0 && (
-        <div className="space-y-2">
-          <Label className="flex items-center gap-2">
-            <Wallet className="w-4 h-4" />
-            Source / Destination (optionnel)
-          </Label>
-          <Select 
-            value={formData.wallet_source || "none"} 
-            onValueChange={(val) => setFormData({ ...formData, wallet_source: val === "none" ? "" : val })}
-          >
-            <SelectTrigger data-testid="wallet-source-select">
-              <SelectValue placeholder="Lier à un compte..." />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="none">
-                <span className="text-muted-foreground">Aucune liaison</span>
-              </SelectItem>
-              {accounts.filter(a => a.account_type === 'momo').length > 0 && (
-                <>
-                  <div className="px-2 py-1 text-xs font-semibold text-muted-foreground bg-muted">MoMo</div>
-                  {accounts.filter(a => a.account_type === 'momo').map(acc => (
-                    <SelectItem key={acc.id} value={acc.id}>
-                      <div className="flex items-center gap-2">
-                        <Smartphone className="w-4 h-4 text-orange-500" />
-                        {acc.name}
-                      </div>
-                    </SelectItem>
-                  ))}
-                </>
-              )}
-              {accounts.filter(a => a.account_type === 'banque').length > 0 && (
-                <>
-                  <div className="px-2 py-1 text-xs font-semibold text-muted-foreground bg-muted">Banque</div>
-                  {accounts.filter(a => a.account_type === 'banque').map(acc => (
-                    <SelectItem key={acc.id} value={acc.id}>
-                      <div className="flex items-center gap-2">
-                        <Landmark className="w-4 h-4 text-blue-500" />
-                        {acc.name}
-                      </div>
-                    </SelectItem>
-                  ))}
-                </>
-              )}
-            </SelectContent>
-          </Select>
-          <p className="text-xs text-muted-foreground">
-            Associez cette transaction à un compte pour le suivi dans "Mon Portefeuille"
-          </p>
-        </div>
-      )}
+      <div className="space-y-2">
+        <Label className="flex items-center gap-2">
+          <Wallet className="w-4 h-4" />
+          Source / Destination (optionnel)
+        </Label>
+        <Select 
+          value={formData.wallet_source || "none"} 
+          onValueChange={(val) => setFormData({ ...formData, wallet_source: val === "none" ? "" : val })}
+        >
+          <SelectTrigger data-testid="wallet-source-select">
+            <SelectValue placeholder="Lier à un compte..." />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="none">
+              <span className="text-muted-foreground">Aucune liaison</span>
+            </SelectItem>
+            {accounts && accounts.filter(a => a.account_type === 'especes').length > 0 && (
+              <>
+                <div className="px-2 py-1 text-xs font-semibold text-muted-foreground bg-muted">Espèces</div>
+                {accounts.filter(a => a.account_type === 'especes').map(acc => (
+                  <SelectItem key={acc.id} value={acc.id}>
+                    <div className="flex items-center gap-2">
+                      <Banknote className="w-4 h-4 text-green-600" />
+                      {acc.name}
+                    </div>
+                  </SelectItem>
+                ))}
+              </>
+            )}
+            {accounts && accounts.filter(a => a.account_type === 'momo').length > 0 && (
+              <>
+                <div className="px-2 py-1 text-xs font-semibold text-muted-foreground bg-muted">MoMo</div>
+                {accounts.filter(a => a.account_type === 'momo').map(acc => (
+                  <SelectItem key={acc.id} value={acc.id}>
+                    <div className="flex items-center gap-2">
+                      <Smartphone className="w-4 h-4 text-orange-500" />
+                      {acc.name}
+                    </div>
+                  </SelectItem>
+                ))}
+              </>
+            )}
+            {accounts && accounts.filter(a => a.account_type === 'banque').length > 0 && (
+              <>
+                <div className="px-2 py-1 text-xs font-semibold text-muted-foreground bg-muted">Banque</div>
+                {accounts.filter(a => a.account_type === 'banque').map(acc => (
+                  <SelectItem key={acc.id} value={acc.id}>
+                    <div className="flex items-center gap-2">
+                      <Landmark className="w-4 h-4 text-blue-500" />
+                      {acc.name}
+                    </div>
+                  </SelectItem>
+                ))}
+              </>
+            )}
+          </SelectContent>
+        </Select>
+        <p className="text-xs text-muted-foreground">
+          Associez cette transaction à un compte pour le suivi dans "Mon Portefeuille"
+        </p>
+      </div>
 
       {/* Notes */}
       <div className="space-y-2">
@@ -492,6 +504,9 @@ export default function Transactions() {
   useEffect(() => {
     const fetchAccounts = async () => {
       try {
+        // First seed default accounts (Espèces)
+        await axios.post(`${BACKEND_URL}/api/seed-accounts`);
+        // Then fetch all accounts
         const res = await axios.get(ACCOUNTS_API);
         setAccounts(res.data);
       } catch (error) {

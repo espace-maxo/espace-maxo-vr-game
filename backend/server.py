@@ -43,6 +43,7 @@ class DebtType(str, Enum):
 class AccountType(str, Enum):
     MOMO = "momo"
     BANQUE = "banque"
+    ESPECES = "especes"
 
 # Models - Emprunts/Dettes
 class DebtBase(BaseModel):
@@ -771,6 +772,24 @@ async def delete_account(account_id: str):
     if result.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Compte non trouvé")
     return {"message": "Compte supprimé"}
+
+@api_router.post("/seed-accounts")
+async def seed_default_accounts():
+    """Create default accounts if they don't exist (Espèces)"""
+    default_accounts = [
+        {"name": "Espèces", "account_type": "especes", "account_number": None, "initial_balance": 0},
+    ]
+    
+    created = []
+    for acc_data in default_accounts:
+        existing = await db.accounts.find_one({"name": acc_data["name"], "account_type": acc_data["account_type"]}, {"_id": 0})
+        if not existing:
+            account_obj = Account(**acc_data)
+            doc = account_obj.model_dump()
+            await db.accounts.insert_one(doc)
+            created.append(acc_data["name"])
+    
+    return {"message": f"Comptes créés: {', '.join(created) if created else 'Le compte Espèces existe déjà'}"}
 
 # ==================== DEBTS ENDPOINTS (Emprunts & Dettes) ====================
 

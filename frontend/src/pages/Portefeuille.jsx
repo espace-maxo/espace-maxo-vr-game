@@ -34,7 +34,8 @@ import {
   CreditCard,
   CheckCircle,
   Clock,
-  AlertCircle
+  AlertCircle,
+  Banknote
 } from "lucide-react";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
@@ -144,7 +145,10 @@ const AccountForm = ({ account, accountType, onSave, onClose }) => {
 
 const AccountCard = ({ account, onEdit, onDelete, linkedTransactions }) => {
   const isMomo = account.account_type === 'momo';
-  const Icon = isMomo ? Smartphone : Landmark;
+  const isEspeces = account.account_type === 'especes';
+  const Icon = isEspeces ? Banknote : (isMomo ? Smartphone : Landmark);
+  const iconBgColor = isEspeces ? 'bg-green-100' : (isMomo ? 'bg-orange-100' : 'bg-blue-100');
+  const iconTextColor = isEspeces ? 'text-green-600' : (isMomo ? 'text-orange-600' : 'text-blue-600');
   
   // Calculate current balance from initial + linked transactions
   const linkedIncome = linkedTransactions
@@ -160,8 +164,8 @@ const AccountCard = ({ account, onEdit, onDelete, linkedTransactions }) => {
       <CardContent className="p-4">
         <div className="flex items-start justify-between">
           <div className="flex items-center gap-3">
-            <div className={`p-2 rounded-xl ${isMomo ? 'bg-orange-100' : 'bg-blue-100'}`}>
-              <Icon className={`w-5 h-5 ${isMomo ? 'text-orange-600' : 'text-blue-600'}`} />
+            <div className={`p-2 rounded-xl ${iconBgColor}`}>
+              <Icon className={`w-5 h-5 ${iconTextColor}`} />
             </div>
             <div>
               <h3 className="font-semibold">{account.name}</h3>
@@ -174,9 +178,11 @@ const AccountCard = ({ account, onEdit, onDelete, linkedTransactions }) => {
             <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => onEdit(account)}>
               <Pencil className="w-4 h-4" />
             </Button>
-            <Button size="icon" variant="ghost" className="h-8 w-8 text-destructive" onClick={() => onDelete(account.id)}>
-              <Trash2 className="w-4 h-4" />
-            </Button>
+            {!isEspeces && (
+              <Button size="icon" variant="ghost" className="h-8 w-8 text-destructive" onClick={() => onDelete(account.id)}>
+                <Trash2 className="w-4 h-4" />
+              </Button>
+            )}
           </div>
         </div>
         
@@ -625,6 +631,8 @@ export default function Portefeuille() {
   const fetchData = async () => {
     try {
       setLoading(true);
+      // Seed default accounts first (Espèces)
+      await axios.post(`${API}/seed-accounts`);
       const [accountsRes, debtsRes] = await Promise.all([
         axios.get(`${API}/accounts`),
         axios.get(`${API}/debts`)
@@ -653,6 +661,7 @@ export default function Portefeuille() {
   }, []);
 
   // Filter data
+  const especesAccounts = accounts.filter(a => a.account_type === 'especes');
   const momoAccounts = accounts.filter(a => a.account_type === 'momo');
   const bankAccounts = accounts.filter(a => a.account_type === 'banque');
   const activeDebts = debts.filter(d => !d.is_settled && (d.amount - (d.amount_paid || 0)) > 0);
@@ -664,6 +673,13 @@ export default function Portefeuille() {
   };
 
   // Calculate totals
+  const totalEspecesBalance = especesAccounts.reduce((sum, acc) => {
+    const linked = getLinkedTransactions(acc.id);
+    const income = linked.filter(t => t.type === 'income' && t.is_paid).reduce((s, t) => s + t.amount, 0);
+    const expense = linked.filter(t => t.type === 'expense' && t.is_paid).reduce((s, t) => s + t.amount, 0);
+    return sum + acc.initial_balance + income - expense;
+  }, 0);
+
   const totalMomoBalance = momoAccounts.reduce((sum, acc) => {
     const linked = getLinkedTransactions(acc.id);
     const income = linked.filter(t => t.type === 'income' && t.is_paid).reduce((s, t) => s + t.amount, 0);
@@ -776,11 +792,21 @@ export default function Portefeuille() {
           <Wallet className="w-8 h-8" />
           Mon Portefeuille
         </h1>
-        <p className="text-muted-foreground mt-1">Gérez vos comptes MoMo, Banque et vos emprunts/dettes</p>
+        <p className="text-muted-foreground mt-1">Gérez vos comptes Espèces, MoMo, Banque et vos emprunts/dettes</p>
       </div>
 
       {/* Overview Stats */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
+        <Card className="bento-card" data-testid="especes-total">
+          <CardContent className="p-4">
+            <div className="flex items-center gap-2 mb-2">
+              <Banknote className="w-4 h-4 text-green-600" />
+              <span className="text-sm text-muted-foreground">Espèces</span>
+            </div>
+            <p className="text-xl font-bold">{formatCurrency(totalEspecesBalance, true)}</p>
+          </CardContent>
+        </Card>
+
         <Card className="bento-card" data-testid="momo-total">
           <CardContent className="p-4">
             <div className="flex items-center gap-2 mb-2">
@@ -824,7 +850,11 @@ export default function Portefeuille() {
 
       {/* Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
-        <TabsList className="grid w-full grid-cols-3">
+        <TabsList className="grid w-full grid-cols-4">
+          <TabsTrigger value="especes" className="gap-2" data-testid="tab-especes">
+            <Banknote className="w-4 h-4" />
+            <span className="hidden sm:inline">Espèces</span>
+          </TabsTrigger>
           <TabsTrigger value="momo" className="gap-2" data-testid="tab-momo">
             <Smartphone className="w-4 h-4" />
             <span className="hidden sm:inline">MoMo</span>
@@ -838,6 +868,34 @@ export default function Portefeuille() {
             <span className="hidden sm:inline">Emprunts</span>
           </TabsTrigger>
         </TabsList>
+
+        {/* Espèces Tab */}
+        <TabsContent value="especes" className="space-y-4">
+          <div className="flex justify-between items-center">
+            <h2 className="text-lg font-semibold">Argent Liquide (Espèces)</h2>
+          </div>
+          
+          {especesAccounts.length === 0 ? (
+            <Card className="bento-card">
+              <CardContent className="p-8 text-center">
+                <Banknote className="w-12 h-12 mx-auto mb-4 text-muted-foreground/30" />
+                <p className="text-muted-foreground">Chargement...</p>
+              </CardContent>
+            </Card>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {especesAccounts.map(account => (
+                <AccountCard
+                  key={account.id}
+                  account={account}
+                  onEdit={openEditAccount}
+                  onDelete={handleDeleteAccount}
+                  linkedTransactions={getLinkedTransactions(account.id)}
+                />
+              ))}
+            </div>
+          )}
+        </TabsContent>
 
         {/* MoMo Tab */}
         <TabsContent value="momo" className="space-y-4">
