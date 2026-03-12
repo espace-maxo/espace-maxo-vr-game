@@ -8,6 +8,7 @@ Application de gestion de mes revenus et de mes charges personnelles. Prioriser 
 - Gère ses finances personnelles au quotidien
 - Souhaite visualiser ses revenus et dépenses par jour
 - A besoin de rappels pour les échéances
+- Gère plusieurs sources de fonds (MoMo, Banque, Emprunts)
 
 ## Exigences Principales (Core Requirements)
 1. ✅ Cases à cocher pour marquer revenus/charges comme payés/reçus
@@ -17,48 +18,75 @@ Application de gestion de mes revenus et de mes charges personnelles. Prioriser 
 5. ✅ Alertes/rappels pour les échéances à venir
 6. ✅ Visualisation par jour
 7. ✅ Application mono-utilisateur (sans authentification)
+8. ✅ Devise FCFA
+9. ✅ Champ texte libre pour nom de dépense avec suggestions
+10. ✅ Rapport journalier instantané avec export PDF
+11. ✅ Interface responsive mobile
+12. ✅ Mon Portefeuille (MoMo, Banque, Emprunts/Dettes)
 
 ## Architecture
 - **Frontend**: React 19 + Tailwind CSS + Shadcn/UI
 - **Backend**: FastAPI (Python)
 - **Database**: MongoDB
-- **Design**: "Swiss Organic" - Fonts: Space Grotesk + Manrope
+- **Design**: "Bleu nuit & Or" - Fonts: Space Grotesk + Manrope
+- **PWA**: Service Worker + Manifest pour installabilité
 
-## Implémenté (10 Mars 2026)
+## Implémenté (12 Mars 2026)
 
 ### Backend API Endpoints
 - `GET/POST /api/categories` - CRUD catégories
-- `GET/POST /api/transactions` - CRUD transactions
+- `GET/POST /api/transactions` - CRUD transactions (avec wallet_source optionnel)
 - `PATCH /api/transactions/{id}/toggle-paid` - Toggle payé/non payé
 - `GET/POST /api/recurring` - Transactions récurrentes
 - `POST /api/recurring/{id}/generate` - Générer transaction depuis récurrence
 - `GET /api/alerts` - Alertes échéances
 - `GET /api/dashboard/stats` - Statistiques tableau de bord
+- `GET /api/report/daily` - Rapport journalier (solde temps réel)
+- `GET /api/report/custom` - Rapport personnalisé avec plage de dates
 - `POST /api/seed-categories` - Catégories par défaut
+- **NEW** `GET/POST/PUT/DELETE /api/accounts` - Comptes MoMo et Banque
+- **NEW** `GET/POST/PUT/DELETE /api/debts` - Emprunts et Dettes
+- **NEW** `GET/POST /api/debts/{id}/repayments` - Remboursements
 
 ### Pages Frontend
 1. **Dashboard** - Vue d'ensemble avec graphiques, solde, transactions récentes, alertes
-2. **Transactions** - Liste par jour avec checkboxes, filtres, ajout/modification
-3. **Catégories** - Gestion des catégories avec icônes et couleurs
-4. **Récurrence** - Configuration des transactions récurrentes
+2. **Rapport PDF** - Solde temps réel, sélection de dates, export PDF
+3. **Transactions** - Liste par jour avec checkboxes, filtres, liaison optionnelle à compte
+4. **Mon Portefeuille** - Onglets MoMo, Banque, Emprunts avec soldes automatiques
+5. **Catégories** - Gestion des catégories avec icônes et couleurs
+6. **Récurrence** - Configuration des transactions récurrentes
+7. **Paramètres** - Configuration PWA et notifications
 
-### Fonctionnalités
+### Fonctionnalités "Mon Portefeuille"
+- ✅ Comptes MoMo avec solde initial + solde automatique
+- ✅ Comptes Bancaires avec solde initial + solde automatique
+- ✅ Emprunts/Dettes avec suivi (J'ai prêté / J'ai emprunté)
+- ✅ Remboursements partiels avec historique
+- ✅ Barre de progression des remboursements
+- ✅ Marquage automatique "Soldé" quand remboursé à 100%
+- ✅ Liaison optionnelle des transactions aux comptes
+
+### Autres Fonctionnalités
 - ✅ Hero Checkboxes avec animation
 - ✅ Calendrier pour sélection de date
 - ✅ Graphiques (BarChart, PieChart) avec Recharts
 - ✅ Filtres par type et statut payé
-- ✅ Format monétaire et dates en français
+- ✅ Format monétaire FCFA et dates en français
 - ✅ Navigation responsive avec sidebar
 - ✅ Toasts de notification (Sonner)
+- ✅ Export PDF avec jspdf et jspdf-autotable
+- ✅ PWA avec possibilité d'installation
 
 ## Backlog P0/P1/P2
 
 ### P0 (Critique) - Complété
 - [x] Toutes les fonctionnalités de base implémentées
+- [x] Export PDF pour rapport
+- [x] Mon Portefeuille (MoMo, Banque, Emprunts)
 
 ### P1 (Important)
-- [ ] Export CSV/PDF des données
-- [ ] Statistiques par période personnalisable
+- [ ] Export CSV des données
+- [ ] Statistiques par période personnalisable améliorées
 - [ ] Graphique d'évolution du solde
 
 ### P2 (Nice-to-have)
@@ -66,8 +94,9 @@ Application de gestion de mes revenus et de mes charges personnelles. Prioriser 
 - [ ] Notifications push pour alertes
 - [ ] Import de données bancaires
 - [ ] Objectifs d'épargne
+- [ ] Transferts entre comptes (MoMo vers Banque)
 
 ## Prochaines Actions
-1. Ajouter export CSV/PDF
-2. Améliorer les statistiques avec période personnalisable
-3. Ajouter graphique d'évolution du solde sur le temps
+1. Améliorer les statistiques avec période personnalisable
+2. Ajouter export CSV
+3. Graphique d'évolution du solde sur le temps
