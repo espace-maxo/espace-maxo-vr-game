@@ -450,6 +450,84 @@ async def get_dashboard_stats(
         "daily_summary": daily_summary
     }
 
+# Report for custom date range - for PDF generation
+@api_router.get("/report/custom")
+async def get_custom_report(start_date: str, end_date: str):
+    # Get all transactions in date range that are PAID
+    paid_transactions = await db.transactions.find({
+        "is_paid": True,
+        "date": {"$gte": start_date, "$lte": end_date}
+    }, {"_id": 0}).sort("date", 1).to_list(10000)
+    
+    # Get all categories
+    categories = await db.categories.find({}, {"_id": 0}).to_list(100)
+    category_map = {c["id"]: c for c in categories}
+    
+    # Group by date
+    daily_data = {}
+    total_income = 0
+    total_expenses = 0
+    
+    for t in paid_transactions:
+        date = t["date"]
+        if date not in daily_data:
+            daily_data[date] = {
+                "date": date,
+                "income": 0,
+                "expenses": 0,
+                "transactions": []
+            }
+        
+        amount = t["amount"]
+        cat = category_map.get(t["category_id"], {"name": "Autre", "color": "#888888"})
+        
+        if t["type"] == "income":
+            daily_data[date]["income"] += amount
+            total_income += amount
+        else:
+            daily_data[date]["expenses"] += amount
+            total_expenses += amount
+        
+        daily_data[date]["transactions"].append({
+            "id": t["id"],
+            "description": t["description"],
+            "amount": t["amount"],
+            "type": t["type"],
+            "category_name": cat["name"],
+            "category_color": cat["color"]
+        })
+    
+    # Get unpaid transactions in date range
+    pending = await db.transactions.find({
+        "is_paid": False,
+        "date": {"$gte": start_date, "$lte": end_date}
+    }, {"_id": 0}).to_list(1000)
+    
+    pending_income = sum(t["amount"] for t in pending if t["type"] == "income")
+    pending_expenses = sum(t["amount"] for t in pending if t["type"] == "expense")
+    
+    # Sort daily data
+    sorted_days = sorted(daily_data.values(), key=lambda x: x["date"])
+    
+    # All transactions for table
+    all_transactions = []
+    for day in sorted_days:
+        for t in day["transactions"]:
+            t["date"] = day["date"]
+            all_transactions.append(t)
+    
+    return {
+        "start_date": start_date,
+        "end_date": end_date,
+        "total_income": total_income,
+        "total_expenses": total_expenses,
+        "balance": total_income - total_expenses,
+        "pending_income": pending_income,
+        "pending_expenses": pending_expenses,
+        "daily_summary": sorted_days,
+        "transactions": all_transactions
+    }
+
 # Daily report endpoint - based on actually received/paid transactions
 @api_router.get("/report/daily")
 async def get_daily_report():
