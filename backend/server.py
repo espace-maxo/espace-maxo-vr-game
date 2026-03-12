@@ -36,6 +36,63 @@ class RecurrenceFrequency(str, Enum):
     MONTHLY = "monthly"
     YEARLY = "yearly"
 
+class DebtType(str, Enum):
+    EMPRUNT = "emprunt"  # J'ai emprunté (je dois rembourser)
+    PRET = "pret"  # J'ai prêté (on me doit)
+
+class AccountType(str, Enum):
+    MOMO = "momo"
+    BANQUE = "banque"
+
+# Models - Emprunts/Dettes
+class DebtBase(BaseModel):
+    person_name: str
+    description: str
+    amount: float
+    debt_type: DebtType
+    date: str
+    due_date: Optional[str] = None
+    is_settled: bool = False
+    notes: Optional[str] = None
+
+class Debt(DebtBase):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+    amount_paid: float = 0
+
+class DebtCreate(DebtBase):
+    pass
+
+# Models - Comptes (MoMo & Banque)
+class AccountBase(BaseModel):
+    name: str
+    account_type: AccountType
+    account_number: Optional[str] = None
+    initial_balance: float = 0
+
+class Account(AccountBase):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+    current_balance: float = 0
+
+class AccountCreate(AccountBase):
+    pass
+
+class AccountMovementBase(BaseModel):
+    account_id: str
+    description: str
+    amount: float
+    movement_type: TransactionType  # income = dépôt, expense = retrait
+    date: str
+    notes: Optional[str] = None
+
+class AccountMovement(AccountMovementBase):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+
 # Models
 class CategoryBase(BaseModel):
     name: str
@@ -59,6 +116,7 @@ class TransactionBase(BaseModel):
     date: str  # ISO format date
     is_paid: bool = False
     notes: Optional[str] = None
+    wallet_source: Optional[str] = None  # Optional link to account (momo/banque)
 
 class Transaction(TransactionBase):
     model_config = ConfigDict(extra="ignore")
@@ -76,6 +134,19 @@ class TransactionUpdate(BaseModel):
     date: Optional[str] = None
     is_paid: Optional[bool] = None
     notes: Optional[str] = None
+    wallet_source: Optional[str] = None
+
+# Models - Repayments (remboursements)
+class RepaymentBase(BaseModel):
+    amount: float
+    date: str
+    notes: Optional[str] = None
+
+class Repayment(RepaymentBase):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    debt_id: str
+    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
 class RecurringTransactionBase(BaseModel):
     description: str
@@ -656,6 +727,148 @@ async def seed_default_categories():
             created.append(cat_data["name"])
     
     return {"message": f"Catégories créées: {', '.join(created) if created else 'Toutes les catégories existent déjà'}"}
+
+# ==================== ACCOUNTS ENDPOINTS (MoMo & Banque) ====================
+
+@api_router.post("/accounts", response_model=Account)
+async def create_account(account: AccountCreate):
+    account_data = account.model_dump()
+    account_data["current_balance"] = account_data.get("initial_balance", 0)
+    account_obj = Account(**account_data)
+    doc = account_obj.model_dump()
+    await db.accounts.insert_one(doc)
+    return account_obj
+
+@api_router.get("/accounts", response_model=List[Account])
+async def get_accounts(account_type: Optional[AccountType] = None):
+    query = {}
+    if account_type:
+        query["account_type"] = account_type
+    accounts = await db.accounts.find(query, {"_id": 0}).to_list(100)
+    return accounts
+
+@api_router.get("/accounts/{account_id}", response_model=Account)
+async def get_account(account_id: str):
+    account = await db.accounts.find_one({"id": account_id}, {"_id": 0})
+    if not account:
+        raise HTTPException(status_code=404, detail="Compte non trouvé")
+    return account
+
+@api_router.put("/accounts/{account_id}", response_model=Account)
+async def update_account(account_id: str, account: AccountCreate):
+    existing = await db.accounts.find_one({"id": account_id}, {"_id": 0})
+    if not existing:
+        raise HTTPException(status_code=404, detail="Compte non trouvé")
+    
+    update_data = account.model_dump()
+    await db.accounts.update_one({"id": account_id}, {"$set": update_data})
+    updated = await db.accounts.find_one({"id": account_id}, {"_id": 0})
+    return updated
+
+@api_router.delete("/accounts/{account_id}")
+async def delete_account(account_id: str):
+    result = await db.accounts.delete_one({"id": account_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Compte non trouvé")
+    return {"message": "Compte supprimé"}
+
+# ==================== DEBTS ENDPOINTS (Emprunts & Dettes) ====================
+
+@api_router.post("/debts", response_model=Debt)
+async def create_debt(debt: DebtCreate):
+    debt_obj = Debt(**debt.model_dump())
+    doc = debt_obj.model_dump()
+    await db.debts.insert_one(doc)
+    return debt_obj
+
+@api_router.get("/debts", response_model=List[Debt])
+async def get_debts(debt_type: Optional[DebtType] = None, is_settled: Optional[bool] = None):
+    query = {}
+    if debt_type:
+        query["debt_type"] = debt_type
+    if is_settled is not None:
+        query["is_settled"] = is_settled
+    debts = await db.debts.find(query, {"_id": 0}).sort("created_at", -1).to_list(1000)
+    return debts
+
+@api_router.get("/debts/{debt_id}", response_model=Debt)
+async def get_debt(debt_id: str):
+    debt = await db.debts.find_one({"id": debt_id}, {"_id": 0})
+    if not debt:
+        raise HTTPException(status_code=404, detail="Emprunt/dette non trouvé")
+    return debt
+
+@api_router.put("/debts/{debt_id}", response_model=Debt)
+async def update_debt(debt_id: str, debt: DebtCreate):
+    existing = await db.debts.find_one({"id": debt_id}, {"_id": 0})
+    if not existing:
+        raise HTTPException(status_code=404, detail="Emprunt/dette non trouvé")
+    
+    update_data = debt.model_dump()
+    await db.debts.update_one({"id": debt_id}, {"$set": update_data})
+    updated = await db.debts.find_one({"id": debt_id}, {"_id": 0})
+    return updated
+
+@api_router.delete("/debts/{debt_id}")
+async def delete_debt(debt_id: str):
+    # Delete associated repayments too
+    await db.repayments.delete_many({"debt_id": debt_id})
+    result = await db.debts.delete_one({"id": debt_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Emprunt/dette non trouvé")
+    return {"message": "Emprunt/dette supprimé"}
+
+# ==================== REPAYMENTS ENDPOINTS ====================
+
+@api_router.post("/debts/{debt_id}/repayments")
+async def create_repayment(debt_id: str, repayment: RepaymentBase):
+    # Get debt
+    debt = await db.debts.find_one({"id": debt_id}, {"_id": 0})
+    if not debt:
+        raise HTTPException(status_code=404, detail="Emprunt/dette non trouvé")
+    
+    # Create repayment
+    repayment_data = repayment.model_dump()
+    repayment_data["debt_id"] = debt_id
+    repayment_obj = Repayment(**repayment_data)
+    doc = repayment_obj.model_dump()
+    await db.repayments.insert_one(doc)
+    
+    # Update debt amount_paid
+    new_amount_paid = (debt.get("amount_paid", 0) or 0) + repayment.amount
+    is_settled = new_amount_paid >= debt["amount"]
+    await db.debts.update_one(
+        {"id": debt_id},
+        {"$set": {"amount_paid": new_amount_paid, "is_settled": is_settled}}
+    )
+    
+    return {"message": "Remboursement enregistré", "repayment": repayment_obj.model_dump()}
+
+@api_router.get("/debts/{debt_id}/repayments")
+async def get_repayments(debt_id: str):
+    repayments = await db.repayments.find({"debt_id": debt_id}, {"_id": 0}).sort("date", -1).to_list(1000)
+    return repayments
+
+@api_router.delete("/repayments/{repayment_id}")
+async def delete_repayment(repayment_id: str):
+    # Get repayment first
+    repayment = await db.repayments.find_one({"id": repayment_id}, {"_id": 0})
+    if not repayment:
+        raise HTTPException(status_code=404, detail="Remboursement non trouvé")
+    
+    # Update debt amount_paid
+    debt = await db.debts.find_one({"id": repayment["debt_id"]}, {"_id": 0})
+    if debt:
+        new_amount_paid = max(0, (debt.get("amount_paid", 0) or 0) - repayment["amount"])
+        is_settled = new_amount_paid >= debt["amount"]
+        await db.debts.update_one(
+            {"id": debt["id"]},
+            {"$set": {"amount_paid": new_amount_paid, "is_settled": is_settled}}
+        )
+    
+    # Delete repayment
+    await db.repayments.delete_one({"id": repayment_id})
+    return {"message": "Remboursement supprimé"}
 
 # Include the router in the main app
 app.include_router(api_router)

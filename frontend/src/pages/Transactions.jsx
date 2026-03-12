@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useApp } from "@/App";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -23,8 +23,14 @@ import {
   Trash2,
   CheckCircle2,
   Filter,
-  Save
+  Save,
+  Smartphone,
+  Landmark,
+  Wallet
 } from "lucide-react";
+
+const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
+const ACCOUNTS_API = `${BACKEND_URL}/api/accounts`;
 
 // Format currency in FCFA
 const formatCurrency = (amount, compact = false) => {
@@ -102,7 +108,7 @@ const saveNameToStorage = (categoryName, expenseName) => {
 };
 
 // Transaction Form
-const TransactionForm = ({ transaction, categories, onSave, onClose }) => {
+const TransactionForm = ({ transaction, categories, accounts, onSave, onClose }) => {
   const [formData, setFormData] = useState({
     description: transaction?.description || "",
     amount: transaction?.amount || "",
@@ -110,7 +116,8 @@ const TransactionForm = ({ transaction, categories, onSave, onClose }) => {
     category_id: transaction?.category_id || "",
     date: transaction?.date || format(new Date(), "yyyy-MM-dd"),
     is_paid: transaction?.is_paid || false,
-    notes: transaction?.notes || ""
+    notes: transaction?.notes || "",
+    wallet_source: transaction?.wallet_source || ""
   });
   const [dateOpen, setDateOpen] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -335,6 +342,58 @@ const TransactionForm = ({ transaction, categories, onSave, onClose }) => {
         </Label>
       </div>
 
+      {/* Wallet Source (Optional) */}
+      {accounts && accounts.length > 0 && (
+        <div className="space-y-2">
+          <Label className="flex items-center gap-2">
+            <Wallet className="w-4 h-4" />
+            Source / Destination (optionnel)
+          </Label>
+          <Select 
+            value={formData.wallet_source || "none"} 
+            onValueChange={(val) => setFormData({ ...formData, wallet_source: val === "none" ? "" : val })}
+          >
+            <SelectTrigger data-testid="wallet-source-select">
+              <SelectValue placeholder="Lier à un compte..." />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="none">
+                <span className="text-muted-foreground">Aucune liaison</span>
+              </SelectItem>
+              {accounts.filter(a => a.account_type === 'momo').length > 0 && (
+                <>
+                  <div className="px-2 py-1 text-xs font-semibold text-muted-foreground bg-muted">MoMo</div>
+                  {accounts.filter(a => a.account_type === 'momo').map(acc => (
+                    <SelectItem key={acc.id} value={acc.id}>
+                      <div className="flex items-center gap-2">
+                        <Smartphone className="w-4 h-4 text-orange-500" />
+                        {acc.name}
+                      </div>
+                    </SelectItem>
+                  ))}
+                </>
+              )}
+              {accounts.filter(a => a.account_type === 'banque').length > 0 && (
+                <>
+                  <div className="px-2 py-1 text-xs font-semibold text-muted-foreground bg-muted">Banque</div>
+                  {accounts.filter(a => a.account_type === 'banque').map(acc => (
+                    <SelectItem key={acc.id} value={acc.id}>
+                      <div className="flex items-center gap-2">
+                        <Landmark className="w-4 h-4 text-blue-500" />
+                        {acc.name}
+                      </div>
+                    </SelectItem>
+                  ))}
+                </>
+              )}
+            </SelectContent>
+          </Select>
+          <p className="text-xs text-muted-foreground">
+            Associez cette transaction à un compte pour le suivi dans "Mon Portefeuille"
+          </p>
+        </div>
+      )}
+
       {/* Notes */}
       <div className="space-y-2">
         <Label htmlFor="notes">Notes (optionnel)</Label>
@@ -427,6 +486,20 @@ export default function Transactions() {
   const [filterType, setFilterType] = useState("all");
   const [filterPaid, setFilterPaid] = useState("all");
   const [calendarOpen, setCalendarOpen] = useState(false);
+  const [accounts, setAccounts] = useState([]);
+
+  // Fetch accounts for wallet source selection
+  useEffect(() => {
+    const fetchAccounts = async () => {
+      try {
+        const res = await axios.get(ACCOUNTS_API);
+        setAccounts(res.data);
+      } catch (error) {
+        console.error("Error fetching accounts:", error);
+      }
+    };
+    fetchAccounts();
+  }, []);
 
   // Get category map
   const categoryMap = useMemo(() => {
@@ -523,6 +596,7 @@ export default function Transactions() {
             <TransactionForm
               transaction={editingTransaction}
               categories={categories}
+              accounts={accounts}
               onSave={handleSave}
               onClose={() => { setIsFormOpen(false); setEditingTransaction(null); }}
             />
