@@ -16,7 +16,8 @@ import {
   ArrowUpRight,
   Settings,
   FileText,
-  Wallet
+  Wallet,
+  FolderKanban
 } from "lucide-react";
 
 // Pages
@@ -27,6 +28,7 @@ import Recurring from "@/pages/Recurring";
 import SettingsPage from "@/pages/Settings";
 import Report from "@/pages/Report";
 import Portefeuille from "@/pages/Portefeuille";
+import Projets from "@/pages/Projets";
 
 // PWA Components
 import PWAPrompt, { useNotifications } from "@/components/PWANotifications";
@@ -58,6 +60,7 @@ const navItems = [
   { path: "/report", label: "Rapport PDF", icon: FileText },
   { path: "/transactions", label: "Transactions", icon: Receipt },
   { path: "/portefeuille", label: "Mon Portefeuille", icon: Wallet },
+  { path: "/projets", label: "Projets", icon: FolderKanban },
   { path: "/categories", label: "Catégories", icon: Tags },
   { path: "/recurring", label: "Récurrence", icon: Repeat },
   { path: "/settings", label: "Paramètres", icon: Settings },
@@ -192,6 +195,8 @@ function AppContent() {
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
   const [selectedDate, setSelectedDate] = useState(new Date());
+  
+  const location = useLocation(); // Track location changes
 
   // Fetch all data
   const fetchData = async () => {
@@ -225,6 +230,15 @@ function AppContent() {
   useEffect(() => {
     fetchData();
   }, []);
+
+  // Control Emergent badge visibility - show only on home page
+  useEffect(() => {
+    const badge = document.getElementById('emergent-badge');
+    if (badge) {
+      const isHomePage = location.pathname === '/' || location.pathname === '';
+      badge.style.display = isHomePage ? 'inline-flex' : 'none';
+    }
+  }, [location.pathname]);
 
   const contextValue = {
     categories,
@@ -263,6 +277,7 @@ function AppContent() {
                 <Route path="/report" element={<Report />} />
                 <Route path="/transactions" element={<Transactions />} />
                 <Route path="/portefeuille" element={<Portefeuille />} />
+                <Route path="/projets" element={<Projets />} />
                 <Route path="/categories" element={<Categories />} />
                 <Route path="/recurring" element={<Recurring />} />
                 <Route path="/settings" element={<SettingsPage />} />

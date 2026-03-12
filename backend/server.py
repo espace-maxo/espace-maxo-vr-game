@@ -45,6 +45,56 @@ class AccountType(str, Enum):
     BANQUE = "banque"
     ESPECES = "especes"
 
+class ProjectCategory(str, Enum):
+    ACHAT = "achat"
+    CONSTRUCTION = "construction"
+    RENOVATION = "renovation"
+    VOYAGE = "voyage"
+    EDUCATION = "education"
+    MARIAGE = "mariage"
+    SANTE = "sante"
+    VEHICULE = "vehicule"
+    AUTRE = "autre"
+
+class ProjectStatus(str, Enum):
+    PLANIFIE = "planifie"
+    EN_COURS = "en_cours"
+    TERMINE = "termine"
+    ANNULE = "annule"
+
+# Models - Projets
+class ProjectExpenseBase(BaseModel):
+    description: str
+    amount: float
+    date: str
+    is_paid: bool = False
+    notes: Optional[str] = None
+
+class ProjectExpense(ProjectExpenseBase):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    project_id: str
+    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+
+class ProjectBase(BaseModel):
+    name: str
+    description: Optional[str] = None
+    category: ProjectCategory
+    budget: float = 0
+    start_date: Optional[str] = None
+    end_date: Optional[str] = None
+    status: ProjectStatus = ProjectStatus.PLANIFIE
+    notes: Optional[str] = None
+
+class Project(ProjectBase):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+    total_spent: float = 0
+
+class ProjectCreate(ProjectBase):
+    pass
+
 # Models - Emprunts/Dettes
 class DebtBase(BaseModel):
     person_name: str
@@ -888,6 +938,119 @@ async def delete_repayment(repayment_id: str):
     # Delete repayment
     await db.repayments.delete_one({"id": repayment_id})
     return {"message": "Remboursement supprimé"}
+
+# ==================== PROJECTS ENDPOINTS ====================
+
+@api_router.post("/projects", response_model=Project)
+async def create_project(project: ProjectCreate):
+    project_obj = Project(**project.model_dump())
+    doc = project_obj.model_dump()
+    await db.projects.insert_one(doc)
+    return project_obj
+
+@api_router.get("/projects", response_model=List[Project])
+async def get_projects(status: Optional[ProjectStatus] = None, category: Optional[ProjectCategory] = None):
+    query = {}
+    if status:
+        query["status"] = status
+    if category:
+        query["category"] = category
+    projects = await db.projects.find(query, {"_id": 0}).sort("created_at", -1).to_list(1000)
+    
+    # Calculate total_spent for each project
+    for project in projects:
+        expenses = await db.project_expenses.find({"project_id": project["id"], "is_paid": True}, {"_id": 0}).to_list(1000)
+        project["total_spent"] = sum(e["amount"] for e in expenses)
+    
+    return projects
+
+@api_router.get("/projects/{project_id}", response_model=Project)
+async def get_project(project_id: str):
+    project = await db.projects.find_one({"id": project_id}, {"_id": 0})
+    if not project:
+        raise HTTPException(status_code=404, detail="Projet non trouvé")
+    
+    # Calculate total_spent
+    expenses = await db.project_expenses.find({"project_id": project_id, "is_paid": True}, {"_id": 0}).to_list(1000)
+    project["total_spent"] = sum(e["amount"] for e in expenses)
+    
+    return project
+
+@api_router.put("/projects/{project_id}", response_model=Project)
+async def update_project(project_id: str, project: ProjectCreate):
+    existing = await db.projects.find_one({"id": project_id}, {"_id": 0})
+    if not existing:
+        raise HTTPException(status_code=404, detail="Projet non trouvé")
+    
+    update_data = project.model_dump()
+    await db.projects.update_one({"id": project_id}, {"$set": update_data})
+    updated = await db.projects.find_one({"id": project_id}, {"_id": 0})
+    
+    # Calculate total_spent
+    expenses = await db.project_expenses.find({"project_id": project_id, "is_paid": True}, {"_id": 0}).to_list(1000)
+    updated["total_spent"] = sum(e["amount"] for e in expenses)
+    
+    return updated
+
+@api_router.delete("/projects/{project_id}")
+async def delete_project(project_id: str):
+    # Delete associated expenses too
+    await db.project_expenses.delete_many({"project_id": project_id})
+    result = await db.projects.delete_one({"id": project_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Projet non trouvé")
+    return {"message": "Projet supprimé"}
+
+# ==================== PROJECT EXPENSES ENDPOINTS ====================
+
+@api_router.post("/projects/{project_id}/expenses")
+async def create_project_expense(project_id: str, expense: ProjectExpenseBase):
+    # Check project exists
+    project = await db.projects.find_one({"id": project_id}, {"_id": 0})
+    if not project:
+        raise HTTPException(status_code=404, detail="Projet non trouvé")
+    
+    expense_data = expense.model_dump()
+    expense_data["project_id"] = project_id
+    expense_obj = ProjectExpense(**expense_data)
+    doc = expense_obj.model_dump()
+    await db.project_expenses.insert_one(doc)
+    
+    return {"message": "Dépense ajoutée", "expense": expense_obj.model_dump()}
+
+@api_router.get("/projects/{project_id}/expenses")
+async def get_project_expenses(project_id: str):
+    expenses = await db.project_expenses.find({"project_id": project_id}, {"_id": 0}).sort("date", -1).to_list(1000)
+    return expenses
+
+@api_router.put("/projects/{project_id}/expenses/{expense_id}")
+async def update_project_expense(project_id: str, expense_id: str, expense: ProjectExpenseBase):
+    existing = await db.project_expenses.find_one({"id": expense_id, "project_id": project_id}, {"_id": 0})
+    if not existing:
+        raise HTTPException(status_code=404, detail="Dépense non trouvée")
+    
+    update_data = expense.model_dump()
+    await db.project_expenses.update_one({"id": expense_id}, {"$set": update_data})
+    updated = await db.project_expenses.find_one({"id": expense_id}, {"_id": 0})
+    return updated
+
+@api_router.delete("/projects/{project_id}/expenses/{expense_id}")
+async def delete_project_expense(project_id: str, expense_id: str):
+    result = await db.project_expenses.delete_one({"id": expense_id, "project_id": project_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Dépense non trouvée")
+    return {"message": "Dépense supprimée"}
+
+@api_router.patch("/projects/{project_id}/expenses/{expense_id}/toggle-paid")
+async def toggle_expense_paid(project_id: str, expense_id: str):
+    expense = await db.project_expenses.find_one({"id": expense_id, "project_id": project_id}, {"_id": 0})
+    if not expense:
+        raise HTTPException(status_code=404, detail="Dépense non trouvée")
+    
+    new_status = not expense.get("is_paid", False)
+    await db.project_expenses.update_one({"id": expense_id}, {"$set": {"is_paid": new_status}})
+    
+    return {"message": "Statut mis à jour", "is_paid": new_status}
 
 # Include the router in the main app
 app.include_router(api_router)

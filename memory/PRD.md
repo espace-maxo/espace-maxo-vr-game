@@ -23,6 +23,7 @@ Application de gestion de mes revenus et de mes charges personnelles. Prioriser 
 10. ✅ Rapport journalier instantané avec export PDF
 11. ✅ Interface responsive mobile
 12. ✅ Mon Portefeuille (Espèces, MoMo, Banque, Emprunts/Dettes)
+13. ✅ Gestion des Projets personnels (achats, construction, rénovation, etc.)
 
 ## Architecture
 - **Frontend**: React 19 + Tailwind CSS + Shadcn/UI
@@ -52,10 +53,11 @@ Application de gestion de mes revenus et de mes charges personnelles. Prioriser 
 1. **Dashboard** - Vue d'ensemble avec graphiques, solde, transactions récentes, alertes
 2. **Rapport PDF** - Solde temps réel, sélection de dates, export PDF
 3. **Transactions** - Liste par jour avec checkboxes, filtres, liaison optionnelle à compte
-4. **Mon Portefeuille** - Onglets MoMo, Banque, Emprunts avec soldes automatiques
-5. **Catégories** - Gestion des catégories avec icônes et couleurs
-6. **Récurrence** - Configuration des transactions récurrentes
-7. **Paramètres** - Configuration PWA et notifications
+4. **Mon Portefeuille** - Onglets Espèces, MoMo, Banque, Emprunts avec soldes automatiques
+5. **Projets** - Gestion de projets personnels avec budget, dépenses, progression
+6. **Catégories** - Gestion des catégories avec icônes et couleurs
+7. **Récurrence** - Configuration des transactions récurrentes
+8. **Paramètres** - Configuration PWA et notifications
 
 ### Fonctionnalités "Mon Portefeuille"
 - ✅ Compte Espèces (créé automatiquement) avec solde initial + solde automatique
@@ -67,6 +69,14 @@ Application de gestion de mes revenus et de mes charges personnelles. Prioriser 
 - ✅ Marquage automatique "Soldé" quand remboursé à 100%
 - ✅ Liaison optionnelle des transactions aux comptes (Espèces, MoMo, Banque)
 
+### Fonctionnalités "Projets"
+- ✅ Création de projets multiples avec catégories (Achat, Construction, Rénovation, Voyage, etc.)
+- ✅ Budget prévisionnel et suivi des dépenses
+- ✅ Statuts de projet (Planifié, En cours, Terminé, Annulé)
+- ✅ Dépenses liées au projet avec checkbox payé/non payé
+- ✅ Barre de progression budget vs dépenses
+- ✅ Vue détaillée avec historique des dépenses
+
 ### Autres Fonctionnalités
 - ✅ Hero Checkboxes avec animation
 - ✅ Calendrier pour sélection de date
@@ -77,6 +87,7 @@ Application de gestion de mes revenus et de mes charges personnelles. Prioriser 
 - ✅ Toasts de notification (Sonner)
 - ✅ Export PDF avec jspdf et jspdf-autotable
 - ✅ PWA avec possibilité d'installation
+- ✅ Badge "Emergent" uniquement sur la page d'accueil (version compacte)
 
 ## Backlog P0/P1/P2
 
