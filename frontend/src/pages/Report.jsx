@@ -19,7 +19,7 @@ import axios from "axios";
 import { format, parseISO, startOfMonth, endOfMonth } from "date-fns";
 import { fr } from "date-fns/locale";
 import jsPDF from "jspdf";
-import "jspdf-autotable";
+import autoTable from "jspdf-autotable";
 import { toast } from "sonner";
 
 // Format currency in FCFA
@@ -132,7 +132,7 @@ const generatePDF = (report, startDate, endDate) => {
       t.type === 'expense' ? `-${formatCurrency(t.amount)}` : `+${formatCurrency(t.amount)}`
     ]);
     
-    doc.autoTable({
+    autoTable(doc, {
       startY: yPos,
       head: [['Date', 'Description', 'Catégorie', 'Montant']],
       body: tableData,
