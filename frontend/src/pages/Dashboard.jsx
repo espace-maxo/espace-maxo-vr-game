@@ -11,15 +11,10 @@ import {
   CheckCircle2
 } from "lucide-react";
 import { 
-  BarChart, 
-  Bar, 
-  XAxis, 
-  YAxis, 
-  Tooltip, 
-  ResponsiveContainer,
   PieChart,
   Pie,
-  Cell
+  Cell,
+  ResponsiveContainer
 } from "recharts";
 import { Checkbox } from "@/components/ui/checkbox";
 import axios from "axios";
@@ -199,12 +194,6 @@ export default function Dashboard() {
     );
   }
 
-  const dailyChartData = stats.daily_summary.map(d => ({
-    date: format(parseISO(d.date), "d MMM", { locale: fr }),
-    Revenus: d.income,
-    Dépenses: d.expenses
-  }));
-
   return (
     <div className="space-y-6 animate-fade-in" data-testid="dashboard">
       {/* Header */}
@@ -337,54 +326,16 @@ export default function Dashboard() {
       </div>
 
       {/* Main Content Grid - Bento Style */}
-      <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
-        {/* Daily Chart - spans 2 columns */}
-        <Card className="bento-card lg:col-span-2" data-testid="daily-chart">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-lg font-heading">Évolution journalière</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="h-64">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={dailyChartData} barGap={4}>
-                  <XAxis 
-                    dataKey="date" 
-                    axisLine={false}
-                    tickLine={false}
-                    tick={{ fontSize: 12, fill: 'hsl(var(--muted-foreground))' }}
-                  />
-                  <YAxis 
-                    axisLine={false}
-                    tickLine={false}
-                    tick={{ fontSize: 12, fill: 'hsl(var(--muted-foreground))' }}
-                    tickFormatter={(value) => `${value} F`}
-                  />
-                  <Tooltip 
-                    formatter={(value) => formatCurrency(value)}
-                    contentStyle={{
-                      backgroundColor: 'white',
-                      border: '1px solid hsl(var(--border))',
-                      borderRadius: '8px',
-                      boxShadow: '0 4px 6px rgba(0,0,0,0.05)'
-                    }}
-                  />
-                  <Bar dataKey="Revenus" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="Dépenses" fill="hsl(var(--destructive))" radius={[4, 4, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Recent Transactions - spans 2 columns */}
-        <Card className="bento-card lg:col-span-2 lg:row-span-2" data-testid="recent-transactions">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Recent Transactions */}
+        <Card className="bento-card lg:row-span-2" data-testid="recent-transactions">
           <CardHeader className="pb-2">
             <CardTitle className="text-lg font-heading">Transactions récentes</CardTitle>
           </CardHeader>
           <CardContent className="max-h-[400px] overflow-y-auto">
             {stats.recent_transactions.length === 0 ? (
               <div className="text-center py-8 text-muted-foreground">
-                <Receipt className="w-12 h-12 mx-auto mb-3 opacity-30" />
+                <Wallet className="w-12 h-12 mx-auto mb-3 opacity-30" />
                 <p>Aucune transaction</p>
               </div>
             ) : (
@@ -407,7 +358,7 @@ export default function Dashboard() {
         </Card>
 
         {/* Expenses by Category Pie Chart */}
-        <Card className="bento-card lg:col-span-2" data-testid="expenses-chart">
+        <Card className="bento-card" data-testid="expenses-chart">
           <CardHeader className="pb-2">
             <CardTitle className="text-lg font-heading">Dépenses par catégorie</CardTitle>
           </CardHeader>
@@ -435,7 +386,6 @@ export default function Dashboard() {
                           <Cell key={`cell-${index}`} fill={entry.color} />
                         ))}
                       </Pie>
-                      <Tooltip formatter={(value) => formatCurrency(value)} />
                     </PieChart>
                   </ResponsiveContainer>
                 </div>
