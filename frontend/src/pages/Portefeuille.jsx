@@ -792,41 +792,51 @@ export default function Portefeuille() {
           <Wallet className="w-8 h-8" />
           Mon Portefeuille
         </h1>
-        <p className="text-muted-foreground mt-1">Gérez vos comptes Espèces, MoMo, Banque et vos emprunts/dettes</p>
+        <p className="text-muted-foreground mt-1">Gérez vos comptes et vos emprunts/dettes</p>
       </div>
 
-      {/* Overview Stats */}
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
-        <Card className="bento-card" data-testid="especes-total">
-          <CardContent className="p-4">
-            <div className="flex items-center gap-2 mb-2">
-              <Banknote className="w-4 h-4 text-green-600" />
-              <span className="text-sm text-muted-foreground">Espèces</span>
+      {/* Disponibilité Card - Total Balance */}
+      <Card className="bento-card bg-gradient-to-br from-primary/5 to-primary/10 border-primary/20" data-testid="disponibilite-card">
+        <CardContent className="p-4 sm:p-6">
+          <div className="flex items-center gap-2 mb-3">
+            <div className="p-2 rounded-xl bg-primary/10">
+              <Wallet className="w-5 h-5 text-primary" />
             </div>
-            <p className="text-xl font-bold">{formatCurrency(totalEspecesBalance, true)}</p>
-          </CardContent>
-        </Card>
+            <span className="text-sm font-medium text-muted-foreground">Disponibilité totale</span>
+          </div>
+          <p className="text-3xl sm:text-4xl font-bold text-primary mb-4">
+            {formatCurrency(totalEspecesBalance + totalMomoBalance + totalBankBalance)}
+          </p>
+          
+          {/* Breakdown */}
+          <div className="grid grid-cols-3 gap-2 sm:gap-4 pt-3 border-t border-primary/10">
+            <div className="text-center">
+              <div className="flex items-center justify-center gap-1 mb-1">
+                <Banknote className="w-3 h-3 text-green-600" />
+                <span className="text-xs text-muted-foreground">Espèces</span>
+              </div>
+              <p className="text-sm font-semibold">{formatCurrency(totalEspecesBalance, true)}</p>
+            </div>
+            <div className="text-center border-x border-primary/10">
+              <div className="flex items-center justify-center gap-1 mb-1">
+                <Smartphone className="w-3 h-3 text-orange-500" />
+                <span className="text-xs text-muted-foreground">MoMo</span>
+              </div>
+              <p className="text-sm font-semibold">{formatCurrency(totalMomoBalance, true)}</p>
+            </div>
+            <div className="text-center">
+              <div className="flex items-center justify-center gap-1 mb-1">
+                <Landmark className="w-3 h-3 text-blue-500" />
+                <span className="text-xs text-muted-foreground">Banque</span>
+              </div>
+              <p className="text-sm font-semibold">{formatCurrency(totalBankBalance, true)}</p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
 
-        <Card className="bento-card" data-testid="momo-total">
-          <CardContent className="p-4">
-            <div className="flex items-center gap-2 mb-2">
-              <Smartphone className="w-4 h-4 text-orange-500" />
-              <span className="text-sm text-muted-foreground">MoMo</span>
-            </div>
-            <p className="text-xl font-bold">{formatCurrency(totalMomoBalance, true)}</p>
-          </CardContent>
-        </Card>
-        
-        <Card className="bento-card" data-testid="bank-total">
-          <CardContent className="p-4">
-            <div className="flex items-center gap-2 mb-2">
-              <Landmark className="w-4 h-4 text-blue-500" />
-              <span className="text-sm text-muted-foreground">Banque</span>
-            </div>
-            <p className="text-xl font-bold">{formatCurrency(totalBankBalance, true)}</p>
-          </CardContent>
-        </Card>
-        
+      {/* Debts Summary */}
+      <div className="grid grid-cols-2 gap-3">
         <Card className="bento-card" data-testid="owed-total">
           <CardContent className="p-4">
             <div className="flex items-center gap-2 mb-2">
@@ -851,19 +861,19 @@ export default function Portefeuille() {
       {/* Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
         <TabsList className="grid w-full grid-cols-4">
-          <TabsTrigger value="especes" className="gap-2" data-testid="tab-especes">
+          <TabsTrigger value="especes" className="gap-1 sm:gap-2 text-xs sm:text-sm" data-testid="tab-especes">
             <Banknote className="w-4 h-4" />
             <span className="hidden sm:inline">Espèces</span>
           </TabsTrigger>
-          <TabsTrigger value="momo" className="gap-2" data-testid="tab-momo">
+          <TabsTrigger value="momo" className="gap-1 sm:gap-2 text-xs sm:text-sm" data-testid="tab-momo">
             <Smartphone className="w-4 h-4" />
             <span className="hidden sm:inline">MoMo</span>
           </TabsTrigger>
-          <TabsTrigger value="banque" className="gap-2" data-testid="tab-banque">
+          <TabsTrigger value="banque" className="gap-1 sm:gap-2 text-xs sm:text-sm" data-testid="tab-banque">
             <Landmark className="w-4 h-4" />
             <span className="hidden sm:inline">Banque</span>
           </TabsTrigger>
-          <TabsTrigger value="emprunts" className="gap-2" data-testid="tab-emprunts">
+          <TabsTrigger value="emprunts" className="gap-1 sm:gap-2 text-xs sm:text-sm" data-testid="tab-emprunts">
             <HandCoins className="w-4 h-4" />
             <span className="hidden sm:inline">Emprunts</span>
           </TabsTrigger>

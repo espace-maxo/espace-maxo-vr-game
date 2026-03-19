@@ -52,12 +52,18 @@
         font-feature-settings: 'tnum' on, 'zero' on;
         -webkit-font-smoothing: antialiased;
         -moz-osx-font-smoothing: grayscale;
+        padding-bottom: env(safe-area-inset-bottom);
     }
     
     h1, h2, h3, h4, h5, h6 {
         font-family: 'Space Grotesk', sans-serif;
         letter-spacing: -0.02em;
     }
+}
+
+/* Safe area for mobile bottom navigation */
+.safe-area-bottom {
+    padding-bottom: env(safe-area-inset-bottom);
 }
 
 @layer components {

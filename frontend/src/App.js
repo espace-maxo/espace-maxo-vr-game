@@ -17,8 +17,12 @@ import {
   Settings,
   FileText,
   Wallet,
-  FolderKanban
+  FolderKanban,
+  MoreHorizontal,
+  Home,
+  AlertTriangle
 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 
 // Pages
 import Dashboard from "@/pages/Dashboard";
@@ -54,7 +58,7 @@ export const AppContext = createContext();
 
 export const useApp = () => useContext(AppContext);
 
-// Navigation items
+// Navigation items for sidebar
 const navItems = [
   { path: "/", label: "Tableau de bord", icon: LayoutDashboard },
   { path: "/report", label: "Rapport PDF", icon: FileText },
@@ -66,7 +70,15 @@ const navItems = [
   { path: "/settings", label: "Paramètres", icon: Settings },
 ];
 
-// Sidebar component
+// Bottom navigation items for mobile
+const bottomNavItems = [
+  { path: "/", label: "Accueil", icon: Home },
+  { path: "/transactions", label: "Transactions", icon: Receipt },
+  { path: "/portefeuille", label: "Portefeuille", icon: Wallet },
+  { path: "/projets", label: "Projets", icon: FolderKanban },
+];
+
+// Sidebar component (for desktop)
 const Sidebar = ({ isOpen, setIsOpen, alerts }) => {
   const location = useLocation();
   
@@ -80,7 +92,7 @@ const Sidebar = ({ isOpen, setIsOpen, alerts }) => {
         />
       )}
       
-      {/* Sidebar */}
+      {/* Sidebar - hidden on mobile, shown on desktop */}
       <aside className={`
         fixed top-0 left-0 h-full w-64 bg-white border-r border-border z-50
         transform transition-transform duration-300 ease-in-out
@@ -99,7 +111,7 @@ const Sidebar = ({ isOpen, setIsOpen, alerts }) => {
           </div>
           
           {/* Navigation */}
-          <nav className="flex-1 p-4 space-y-1">
+          <nav className="flex-1 p-4 space-y-1 overflow-y-auto">
             {navItems.map((item) => {
               const Icon = item.icon;
               const isActive = location.pathname === item.path;
@@ -167,23 +179,130 @@ const Sidebar = ({ isOpen, setIsOpen, alerts }) => {
   );
 };
 
-// Header component
-const Header = ({ setIsSidebarOpen }) => {
+// Header component (for mobile)
+const Header = ({ setIsSidebarOpen, tomorrowAlerts, budgetAlert }) => {
   return (
     <header className="sticky top-0 z-30 bg-white/80 backdrop-blur-xl border-b border-border lg:hidden">
-      <div className="flex items-center justify-between px-4 h-16">
+      <div className="flex items-center justify-between px-4 h-14">
         <button
           onClick={() => setIsSidebarOpen(true)}
           data-testid="mobile-menu-btn"
-          className="p-2 -ml-2 hover:bg-muted rounded-lg transition-colors"
+          className="p-2 -ml-2 hover:bg-muted rounded-lg transition-colors relative"
         >
-          <Menu className="w-6 h-6" />
+          <Menu className="w-5 h-5" />
         </button>
-        <h1 className="font-heading text-xl font-bold text-primary">Fiscus</h1>
-        <div className="w-10" /> {/* Spacer for centering */}
+        <h1 className="font-heading text-lg font-bold text-primary">Fiscus</h1>
+        <div className="flex items-center gap-2">
+          {/* Tomorrow alerts badge */}
+          {tomorrowAlerts > 0 && (
+            <div className="relative">
+              <Bell className="w-5 h-5 text-muted-foreground" />
+              <span className="absolute -top-1 -right-1 bg-destructive text-destructive-foreground text-[10px] font-bold rounded-full w-4 h-4 flex items-center justify-center">
+                {tomorrowAlerts}
+              </span>
+            </div>
+          )}
+          {/* Budget alert */}
+          {budgetAlert && (
+            <AlertTriangle className="w-5 h-5 text-amber-500" />
+          )}
+        </div>
       </div>
     </header>
   );
+};
+
+// Bottom Navigation for mobile
+const BottomNav = ({ tomorrowAlerts }) => {
+  const location = useLocation();
+  
+  return (
+    <nav className="fixed bottom-0 left-0 right-0 bg-white border-t border-border z-40 lg:hidden safe-area-bottom">
+      <div className="flex items-center justify-around h-16 px-2">
+        {bottomNavItems.map((item) => {
+          const Icon = item.icon;
+          const isActive = location.pathname === item.path;
+          const showBadge = item.path === "/" && tomorrowAlerts > 0;
+          
+          return (
+            <NavLink
+              key={item.path}
+              to={item.path}
+              data-testid={`bottom-nav-${item.path.replace('/', '') || 'home'}`}
+              className={`
+                flex flex-col items-center justify-center gap-1 flex-1 py-2 rounded-lg
+                transition-all duration-200 relative
+                ${isActive 
+                  ? 'text-primary' 
+                  : 'text-muted-foreground'
+                }
+              `}
+            >
+              <div className="relative">
+                <Icon className="w-5 h-5" strokeWidth={isActive ? 2 : 1.5} />
+                {showBadge && (
+                  <span className="absolute -top-1 -right-2 bg-destructive text-destructive-foreground text-[9px] font-bold rounded-full w-4 h-4 flex items-center justify-center">
+                    {tomorrowAlerts}
+                  </span>
+                )}
+              </div>
+              <span className={`text-[10px] font-medium ${isActive ? 'font-semibold' : ''}`}>
+                {item.label}
+              </span>
+            </NavLink>
+          );
+        })}
+        
+        {/* More menu */}
+        <NavLink
+          to="/settings"
+          data-testid="bottom-nav-more"
+          className={`
+            flex flex-col items-center justify-center gap-1 flex-1 py-2 rounded-lg
+            transition-all duration-200
+            ${['/settings', '/categories', '/recurring', '/report'].includes(location.pathname)
+              ? 'text-primary' 
+              : 'text-muted-foreground'
+            }
+          `}
+        >
+          <MoreHorizontal className="w-5 h-5" />
+          <span className="text-[10px] font-medium">Plus</span>
+        </NavLink>
+      </div>
+    </nav>
+  );
+};
+
+// Budget Alert Banner
+const BudgetAlertBanner = ({ totalBalance, recurringTotal, show }) => {
+  if (!show) return null;
+  
+  const deficit = recurringTotal - totalBalance;
+  
+  return (
+    <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 mb-4 lg:hidden" data-testid="budget-alert-banner">
+      <div className="flex items-start gap-3">
+        <AlertTriangle className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" />
+        <div className="flex-1">
+          <p className="text-sm font-medium text-amber-800">Alerte budget - Fin de mois</p>
+          <p className="text-xs text-amber-700 mt-1">
+            {totalBalance >= recurringTotal 
+              ? `Votre solde (${formatCompact(totalBalance)}) couvre vos dépenses récurrentes (${formatCompact(recurringTotal)})`
+              : `Attention ! Votre solde (${formatCompact(totalBalance)}) est inférieur aux dépenses récurrentes restantes (${formatCompact(recurringTotal)}). Déficit: ${formatCompact(deficit)}`
+            }
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// Helper to format currency compact
+const formatCompact = (amount) => {
+  if (amount >= 1000000) return `${(amount / 1000000).toFixed(1)}M FCFA`;
+  if (amount >= 1000) return `${Math.round(amount / 1000)}k FCFA`;
+  return `${amount} FCFA`;
 };
 
 function AppContent() {
@@ -195,23 +314,32 @@ function AppContent() {
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
   const [selectedDate, setSelectedDate] = useState(new Date());
+  const [accounts, setAccounts] = useState([]);
+  const [budgetAlertData, setBudgetAlertData] = useState({ show: false, totalBalance: 0, recurringTotal: 0 });
   
-  const location = useLocation(); // Track location changes
+  const location = useLocation();
+
+  // Calculate tomorrow's alerts
+  const tomorrowAlerts = alerts.filter(a => a.days_until_due === 1).length;
 
   // Fetch all data
   const fetchData = async () => {
     try {
       setLoading(true);
       
-      // Seed categories first if needed
-      await axios.post(`${API}/seed-categories`);
+      // Seed categories and accounts first if needed
+      await Promise.all([
+        axios.post(`${API}/seed-categories`),
+        axios.post(`${API}/seed-accounts`)
+      ]);
       
-      const [catRes, transRes, recurRes, alertRes, statsRes] = await Promise.all([
+      const [catRes, transRes, recurRes, alertRes, statsRes, accountsRes] = await Promise.all([
         axios.get(`${API}/categories`),
         axios.get(`${API}/transactions`),
         axios.get(`${API}/recurring`),
         axios.get(`${API}/alerts`),
-        axios.get(`${API}/dashboard/stats`)
+        axios.get(`${API}/dashboard/stats`),
+        axios.get(`${API}/accounts`)
       ]);
       
       setCategories(catRes.data);
@@ -219,6 +347,42 @@ function AppContent() {
       setRecurring(recurRes.data);
       setAlerts(alertRes.data);
       setStats(statsRes.data);
+      setAccounts(accountsRes.data);
+      
+      // Calculate budget alert (show from 20th of month)
+      const today = new Date();
+      const dayOfMonth = today.getDate();
+      
+      if (dayOfMonth >= 20) {
+        // Calculate total balance from all accounts
+        const totalBalance = accountsRes.data.reduce((sum, acc) => {
+          const linkedTrans = transRes.data.filter(t => t.wallet_source === acc.id);
+          const income = linkedTrans.filter(t => t.type === 'income' && t.is_paid).reduce((s, t) => s + t.amount, 0);
+          const expense = linkedTrans.filter(t => t.type === 'expense' && t.is_paid).reduce((s, t) => s + t.amount, 0);
+          return sum + acc.initial_balance + income - expense;
+        }, 0);
+        
+        // Calculate remaining recurring expenses for this month
+        const endOfMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0);
+        const recurringTotal = recurRes.data
+          .filter(r => r.type === 'expense')
+          .reduce((sum, r) => {
+            // Check if this recurring expense is due before end of month
+            const nextDate = new Date(r.next_date);
+            if (nextDate <= endOfMonth && nextDate >= today) {
+              return sum + r.amount;
+            }
+            return sum;
+          }, 0);
+        
+        setBudgetAlertData({
+          show: true,
+          totalBalance,
+          recurringTotal
+        });
+      } else {
+        setBudgetAlertData({ show: false, totalBalance: 0, recurringTotal: 0 });
+      }
     } catch (error) {
       console.error("Error fetching data:", error);
       toast.error("Erreur lors du chargement des données");
@@ -231,13 +395,36 @@ function AppContent() {
     fetchData();
   }, []);
 
-  // Control Emergent badge visibility - show only on home page
+  // Control Emergent badge visibility - hide on mobile, show only on home on desktop
   useEffect(() => {
     const badge = document.getElementById('emergent-badge');
     if (badge) {
-      const isHomePage = location.pathname === '/' || location.pathname === '';
-      badge.style.display = isHomePage ? 'inline-flex' : 'none';
+      // Check if mobile
+      const isMobile = window.innerWidth < 1024;
+      if (isMobile) {
+        badge.style.display = 'none';
+      } else {
+        const isHomePage = location.pathname === '/' || location.pathname === '';
+        badge.style.display = isHomePage ? 'inline-flex' : 'none';
+      }
     }
+    
+    // Also handle resize
+    const handleResize = () => {
+      const badge = document.getElementById('emergent-badge');
+      if (badge) {
+        const isMobile = window.innerWidth < 1024;
+        if (isMobile) {
+          badge.style.display = 'none';
+        } else {
+          const isHomePage = location.pathname === '/' || location.pathname === '';
+          badge.style.display = isHomePage ? 'inline-flex' : 'none';
+        }
+      }
+    };
+    
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
   }, [location.pathname]);
 
   const contextValue = {
@@ -255,6 +442,8 @@ function AppContent() {
     fetchData,
     selectedDate,
     setSelectedDate,
+    accounts,
+    setAccounts,
     API
   };
 
@@ -268,10 +457,23 @@ function AppContent() {
         />
         
         <div className="flex-1 flex flex-col min-w-0">
-          <Header setIsSidebarOpen={setIsSidebarOpen} />
+          <Header 
+            setIsSidebarOpen={setIsSidebarOpen} 
+            tomorrowAlerts={tomorrowAlerts}
+            budgetAlert={budgetAlertData.show}
+          />
           
-          <main className="flex-1 p-4 lg:p-8">
+          <main className="flex-1 p-4 lg:p-8 pb-20 lg:pb-8">
             <div className="max-w-7xl mx-auto">
+              {/* Budget Alert Banner - only on home */}
+              {location.pathname === '/' && (
+                <BudgetAlertBanner 
+                  totalBalance={budgetAlertData.totalBalance}
+                  recurringTotal={budgetAlertData.recurringTotal}
+                  show={budgetAlertData.show}
+                />
+              )}
+              
               <Routes>
                 <Route path="/" element={<Dashboard />} />
                 <Route path="/report" element={<Report />} />
@@ -284,6 +486,9 @@ function AppContent() {
               </Routes>
             </div>
           </main>
+          
+          {/* Bottom Navigation for mobile */}
+          <BottomNav tomorrowAlerts={tomorrowAlerts} />
         </div>
       </div>
       <PWAPrompt />

@@ -60,6 +60,7 @@ Application de gestion de mes revenus et de mes charges personnelles. Prioriser 
 8. **Paramètres** - Configuration PWA et notifications
 
 ### Fonctionnalités "Mon Portefeuille"
+- ✅ **Carte Disponibilité** : Solde total combiné (Espèces + MoMo + Banque) avec breakdown
 - ✅ Compte Espèces (créé automatiquement) avec solde initial + solde automatique
 - ✅ Comptes MoMo avec solde initial + solde automatique
 - ✅ Comptes Bancaires avec solde initial + solde automatique
@@ -83,11 +84,13 @@ Application de gestion de mes revenus et de mes charges personnelles. Prioriser 
 - ✅ Graphiques (BarChart, PieChart) avec Recharts
 - ✅ Filtres par type et statut payé
 - ✅ Format monétaire FCFA et dates en français
-- ✅ Navigation responsive avec sidebar
+- ✅ Navigation responsive avec sidebar (desktop) et bottom nav (mobile)
 - ✅ Toasts de notification (Sonner)
 - ✅ Export PDF avec jspdf et jspdf-autotable
 - ✅ PWA avec possibilité d'installation
-- ✅ Badge "Emergent" uniquement sur la page d'accueil (version compacte)
+- ✅ Badge "Emergent" masqué sur mobile, réduit sur desktop
+- ✅ Badge rappels des dépenses du lendemain sur l'icône Accueil
+- ✅ Alerte budget automatique à partir du 20 du mois
 
 ## Backlog P0/P1/P2
 
