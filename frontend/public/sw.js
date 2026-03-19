@@ -48,6 +48,26 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
+// Handle messages from the app
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SHOW_NOTIFICATION') {
+    const { title, body, icon, badge, url } = event.data;
+    
+    self.registration.showNotification(title || 'Fiscus', {
+      body: body || '',
+      icon: icon || '/icon-192.png',
+      badge: badge || '/icon-192.png',
+      vibrate: [100, 50, 100],
+      data: { url: url || '/' },
+      requireInteraction: true,
+      actions: [
+        { action: 'open', title: 'Ouvrir' },
+        { action: 'close', title: 'Fermer' }
+      ]
+    });
+  }
+});
+
 // Handle push notifications
 self.addEventListener('push', (event) => {
   let data = { title: 'Fiscus', body: 'Nouvelle notification' };

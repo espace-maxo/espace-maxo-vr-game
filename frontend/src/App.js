@@ -395,6 +395,71 @@ function AppContent() {
     fetchData();
   }, []);
 
+  // Send notifications for alerts (tomorrow's expenses)
+  useEffect(() => {
+    // Only send if notifications are enabled and we have alerts
+    if (Notification.permission === 'granted' && alerts.length > 0) {
+      const tomorrowExpenses = alerts.filter(a => a.days_until_due === 1);
+      const todayExpenses = alerts.filter(a => a.days_until_due === 0);
+      
+      // Check if we already sent notification today (use localStorage)
+      const today = new Date().toDateString();
+      const lastNotificationDate = localStorage.getItem('lastAlertNotificationDate');
+      
+      if (lastNotificationDate !== today) {
+        // Send notification for tomorrow's expenses
+        if (tomorrowExpenses.length > 0) {
+          const total = tomorrowExpenses.reduce((sum, a) => sum + a.amount, 0);
+          sendAppNotification(
+            "📅 Rappel - Dépenses de demain",
+            `${tomorrowExpenses.length} dépense(s) prévue(s) demain pour un total de ${formatCompact(total)}`,
+            '/transactions'
+          );
+        }
+        
+        // Send notification for today's expenses
+        if (todayExpenses.length > 0) {
+          const total = todayExpenses.reduce((sum, a) => sum + a.amount, 0);
+          sendAppNotification(
+            "⚠️ Dépenses du jour",
+            `${todayExpenses.length} dépense(s) à payer aujourd'hui: ${formatCompact(total)}`,
+            '/transactions'
+          );
+        }
+        
+        // Send budget alert notification if applicable
+        if (budgetAlertData.show && budgetAlertData.totalBalance < budgetAlertData.recurringTotal) {
+          sendAppNotification(
+            "🔴 Alerte budget fin de mois",
+            `Votre solde (${formatCompact(budgetAlertData.totalBalance)}) est inférieur aux dépenses récurrentes (${formatCompact(budgetAlertData.recurringTotal)})`,
+            '/portefeuille'
+          );
+        }
+        
+        localStorage.setItem('lastAlertNotificationDate', today);
+      }
+    }
+  }, [alerts, budgetAlertData]);
+
+  // Helper function to send notification via service worker
+  const sendAppNotification = (title, body, url = '/') => {
+    if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+      navigator.serviceWorker.controller.postMessage({
+        type: 'SHOW_NOTIFICATION',
+        title,
+        body,
+        url
+      });
+    } else if (Notification.permission === 'granted') {
+      // Fallback to regular notification
+      new Notification(title, {
+        body,
+        icon: '/icon-192.png',
+        badge: '/icon-192.png'
+      });
+    }
+  };
+
   // Control Emergent badge visibility - hide on mobile, show only on home on desktop
   useEffect(() => {
     const badge = document.getElementById('emergent-badge');
