@@ -95,6 +95,19 @@ class Project(ProjectBase):
 class ProjectCreate(ProjectBase):
     pass
 
+# Models - Transferts entre comptes
+class TransferBase(BaseModel):
+    from_account_id: str
+    to_account_id: str
+    amount: float
+    date: str
+    description: Optional[str] = None
+
+class Transfer(TransferBase):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+
 # Models - Emprunts/Dettes
 class DebtBase(BaseModel):
     person_name: str
@@ -840,6 +853,50 @@ async def seed_default_accounts():
             created.append(acc_data["name"])
     
     return {"message": f"Comptes créés: {', '.join(created) if created else 'Le compte Espèces existe déjà'}"}
+
+# ==================== TRANSFERS ENDPOINTS ====================
+
+@api_router.post("/transfers")
+async def create_transfer(transfer: TransferBase):
+    """Create a transfer between two accounts"""
+    # Validate accounts exist
+    from_account = await db.accounts.find_one({"id": transfer.from_account_id}, {"_id": 0})
+    to_account = await db.accounts.find_one({"id": transfer.to_account_id}, {"_id": 0})
+    
+    if not from_account:
+        raise HTTPException(status_code=404, detail="Compte source non trouvé")
+    if not to_account:
+        raise HTTPException(status_code=404, detail="Compte destination non trouvé")
+    if transfer.from_account_id == transfer.to_account_id:
+        raise HTTPException(status_code=400, detail="Les comptes source et destination doivent être différents")
+    if transfer.amount <= 0:
+        raise HTTPException(status_code=400, detail="Le montant doit être positif")
+    
+    # Create transfer record
+    transfer_obj = Transfer(**transfer.model_dump())
+    doc = transfer_obj.model_dump()
+    await db.transfers.insert_one(doc)
+    
+    return {
+        "message": "Transfert effectué",
+        "transfer": transfer_obj.model_dump(),
+        "from_account": from_account["name"],
+        "to_account": to_account["name"]
+    }
+
+@api_router.get("/transfers")
+async def get_transfers():
+    """Get all transfers"""
+    transfers = await db.transfers.find({}, {"_id": 0}).sort("created_at", -1).to_list(1000)
+    return transfers
+
+@api_router.delete("/transfers/{transfer_id}")
+async def delete_transfer(transfer_id: str):
+    """Delete a transfer"""
+    result = await db.transfers.delete_one({"id": transfer_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Transfert non trouvé")
+    return {"message": "Transfert supprimé"}
 
 # ==================== DEBTS ENDPOINTS (Emprunts & Dettes) ====================
 

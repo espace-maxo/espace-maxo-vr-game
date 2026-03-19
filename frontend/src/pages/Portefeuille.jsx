@@ -35,7 +35,9 @@ import {
   CheckCircle,
   Clock,
   AlertCircle,
-  Banknote
+  Banknote,
+  ArrowRightLeft,
+  Settings2
 } from "lucide-react";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
@@ -143,21 +145,27 @@ const AccountForm = ({ account, accountType, onSave, onClose }) => {
   );
 };
 
-const AccountCard = ({ account, onEdit, onDelete, linkedTransactions }) => {
+const AccountCard = ({ account, onEdit, onDelete, linkedTransactions, transfers = [] }) => {
   const isMomo = account.account_type === 'momo';
   const isEspeces = account.account_type === 'especes';
   const Icon = isEspeces ? Banknote : (isMomo ? Smartphone : Landmark);
   const iconBgColor = isEspeces ? 'bg-green-100' : (isMomo ? 'bg-orange-100' : 'bg-blue-100');
   const iconTextColor = isEspeces ? 'text-green-600' : (isMomo ? 'text-orange-600' : 'text-blue-600');
   
-  // Calculate current balance from initial + linked transactions
+  // Calculate current balance from initial + linked transactions + transfers
   const linkedIncome = linkedTransactions
     .filter(t => t.type === 'income' && t.is_paid)
     .reduce((sum, t) => sum + t.amount, 0);
   const linkedExpenses = linkedTransactions
     .filter(t => t.type === 'expense' && t.is_paid)
     .reduce((sum, t) => sum + t.amount, 0);
-  const currentBalance = account.initial_balance + linkedIncome - linkedExpenses;
+  
+  // Calculate transfers impact
+  const transfersIn = transfers.filter(t => t.to_account_id === account.id).reduce((sum, t) => sum + t.amount, 0);
+  const transfersOut = transfers.filter(t => t.from_account_id === account.id).reduce((sum, t) => sum + t.amount, 0);
+  const transferBalance = transfersIn - transfersOut;
+  
+  const currentBalance = account.initial_balance + linkedIncome - linkedExpenses + transferBalance;
 
   return (
     <Card className="bento-card card-hover" data-testid={`account-card-${account.id}`}>
@@ -192,13 +200,21 @@ const AccountCard = ({ account, onEdit, onDelete, linkedTransactions }) => {
             <span>{formatCurrency(account.initial_balance)}</span>
           </div>
           <div className="flex justify-between text-sm">
-            <span className="text-muted-foreground">Transactions liées</span>
+            <span className="text-muted-foreground">Revenus liés</span>
             <span className="text-primary">+{formatCurrency(linkedIncome)}</span>
           </div>
           <div className="flex justify-between text-sm">
             <span className="text-muted-foreground">Dépenses liées</span>
             <span className="text-destructive">-{formatCurrency(linkedExpenses)}</span>
           </div>
+          {transferBalance !== 0 && (
+            <div className="flex justify-between text-sm">
+              <span className="text-muted-foreground">Transferts</span>
+              <span className={transferBalance >= 0 ? 'text-blue-600' : 'text-orange-600'}>
+                {transferBalance >= 0 ? '+' : ''}{formatCurrency(transferBalance)}
+              </span>
+            </div>
+          )}
           <div className="border-t pt-2 mt-2">
             <div className="flex justify-between font-semibold">
               <span>Solde actuel</span>
@@ -210,6 +226,221 @@ const AccountCard = ({ account, onEdit, onDelete, linkedTransactions }) => {
         </div>
       </CardContent>
     </Card>
+  );
+};
+
+// =============== TRANSFERT ENTRE COMPTES ===============
+
+const TransferForm = ({ accounts, onSave, onClose }) => {
+  const [formData, setFormData] = useState({
+    from_account_id: "",
+    to_account_id: "",
+    amount: "",
+    date: format(new Date(), "yyyy-MM-dd"),
+    description: ""
+  });
+  const [dateOpen, setDateOpen] = useState(false);
+  const [loading, setLoading] = useState(false);
+
+  // Get account icon
+  const getAccountIcon = (accountType) => {
+    if (accountType === 'especes') return Banknote;
+    if (accountType === 'momo') return Smartphone;
+    return Landmark;
+  };
+
+  const getAccountColor = (accountType) => {
+    if (accountType === 'especes') return 'text-green-600';
+    if (accountType === 'momo') return 'text-orange-500';
+    return 'text-blue-500';
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!formData.from_account_id || !formData.to_account_id || !formData.amount) {
+      toast.error("Veuillez remplir tous les champs obligatoires");
+      return;
+    }
+    if (formData.from_account_id === formData.to_account_id) {
+      toast.error("Les comptes source et destination doivent être différents");
+      return;
+    }
+    setLoading(true);
+    try {
+      await onSave({
+        ...formData,
+        amount: parseFloat(formData.amount)
+      });
+      onClose();
+    } catch (error) {
+      toast.error("Erreur lors du transfert");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-4">
+      {/* From Account */}
+      <div className="space-y-2">
+        <Label>De (source) *</Label>
+        <Select value={formData.from_account_id} onValueChange={(val) => setFormData({ ...formData, from_account_id: val })}>
+          <SelectTrigger data-testid="transfer-from">
+            <SelectValue placeholder="Sélectionner le compte source" />
+          </SelectTrigger>
+          <SelectContent>
+            {accounts.map(acc => {
+              const Icon = getAccountIcon(acc.account_type);
+              return (
+                <SelectItem key={acc.id} value={acc.id}>
+                  <div className="flex items-center gap-2">
+                    <Icon className={`w-4 h-4 ${getAccountColor(acc.account_type)}`} />
+                    {acc.name}
+                  </div>
+                </SelectItem>
+              );
+            })}
+          </SelectContent>
+        </Select>
+      </div>
+
+      {/* To Account */}
+      <div className="space-y-2">
+        <Label>Vers (destination) *</Label>
+        <Select value={formData.to_account_id} onValueChange={(val) => setFormData({ ...formData, to_account_id: val })}>
+          <SelectTrigger data-testid="transfer-to">
+            <SelectValue placeholder="Sélectionner le compte destination" />
+          </SelectTrigger>
+          <SelectContent>
+            {accounts.filter(a => a.id !== formData.from_account_id).map(acc => {
+              const Icon = getAccountIcon(acc.account_type);
+              return (
+                <SelectItem key={acc.id} value={acc.id}>
+                  <div className="flex items-center gap-2">
+                    <Icon className={`w-4 h-4 ${getAccountColor(acc.account_type)}`} />
+                    {acc.name}
+                  </div>
+                </SelectItem>
+              );
+            })}
+          </SelectContent>
+        </Select>
+      </div>
+
+      {/* Amount */}
+      <div className="space-y-2">
+        <Label>Montant (FCFA) *</Label>
+        <Input
+          data-testid="transfer-amount"
+          type="number"
+          value={formData.amount}
+          onChange={(e) => setFormData({ ...formData, amount: e.target.value })}
+          placeholder="0"
+        />
+      </div>
+
+      {/* Date */}
+      <div className="space-y-2">
+        <Label>Date</Label>
+        <Popover open={dateOpen} onOpenChange={setDateOpen}>
+          <PopoverTrigger asChild>
+            <Button variant="outline" className="w-full justify-start text-left font-normal">
+              <CalendarDays className="mr-2 h-4 w-4" />
+              {formatDateFr(formData.date)}
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent className="w-auto p-0" align="start">
+            <Calendar
+              mode="single"
+              selected={parseISO(formData.date)}
+              onSelect={(date) => {
+                if (date) {
+                  setFormData({ ...formData, date: format(date, "yyyy-MM-dd") });
+                  setDateOpen(false);
+                }
+              }}
+              locale={fr}
+            />
+          </PopoverContent>
+        </Popover>
+      </div>
+
+      {/* Description */}
+      <div className="space-y-2">
+        <Label>Description (optionnel)</Label>
+        <Input
+          data-testid="transfer-description"
+          value={formData.description}
+          onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+          placeholder="Ex: Retrait pour dépenses"
+        />
+      </div>
+
+      <div className="flex gap-2 pt-4">
+        <DialogClose asChild>
+          <Button type="button" variant="outline" className="flex-1">Annuler</Button>
+        </DialogClose>
+        <Button type="submit" data-testid="save-transfer-btn" className="flex-1" disabled={loading}>
+          {loading ? "Transfert..." : "Transférer"}
+        </Button>
+      </div>
+    </form>
+  );
+};
+
+// Quick Balance Adjustment Form
+const QuickBalanceForm = ({ account, onSave, onClose }) => {
+  const [amount, setAmount] = useState(account?.initial_balance?.toString() || "0");
+  const [loading, setLoading] = useState(false);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    try {
+      await onSave({
+        ...account,
+        initial_balance: parseFloat(amount) || 0
+      });
+      toast.success("Solde initial mis à jour");
+      onClose();
+    } catch (error) {
+      toast.error("Erreur lors de la mise à jour");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-4">
+      <div className="p-4 bg-muted rounded-lg">
+        <p className="text-sm text-muted-foreground mb-1">Compte</p>
+        <p className="font-semibold">{account?.name}</p>
+      </div>
+      
+      <div className="space-y-2">
+        <Label>Nouveau solde initial (FCFA)</Label>
+        <Input
+          data-testid="quick-balance-input"
+          type="number"
+          value={amount}
+          onChange={(e) => setAmount(e.target.value)}
+          placeholder="0"
+          autoFocus
+        />
+        <p className="text-xs text-muted-foreground">
+          Entrez le montant actuellement disponible dans ce compte
+        </p>
+      </div>
+
+      <div className="flex gap-2 pt-4">
+        <DialogClose asChild>
+          <Button type="button" variant="outline" className="flex-1">Annuler</Button>
+        </DialogClose>
+        <Button type="submit" data-testid="save-balance-btn" className="flex-1" disabled={loading}>
+          {loading ? "Enregistrement..." : "Enregistrer"}
+        </Button>
+      </div>
+    </form>
   );
 };
 
@@ -614,6 +845,7 @@ export default function Portefeuille() {
   const [activeTab, setActiveTab] = useState("overview");
   const [accounts, setAccounts] = useState([]);
   const [debts, setDebts] = useState([]);
+  const [transfers, setTransfers] = useState([]);
   const [repayments, setRepayments] = useState({});
   const [loading, setLoading] = useState(true);
   
@@ -622,9 +854,12 @@ export default function Portefeuille() {
   const [isDebtFormOpen, setIsDebtFormOpen] = useState(false);
   const [isRepaymentFormOpen, setIsRepaymentFormOpen] = useState(false);
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+  const [isTransferFormOpen, setIsTransferFormOpen] = useState(false);
+  const [isQuickBalanceOpen, setIsQuickBalanceOpen] = useState(false);
   const [editingAccount, setEditingAccount] = useState(null);
   const [editingDebt, setEditingDebt] = useState(null);
   const [selectedDebt, setSelectedDebt] = useState(null);
+  const [selectedAccountForBalance, setSelectedAccountForBalance] = useState(null);
   const [accountTypeToCreate, setAccountTypeToCreate] = useState('momo');
 
   // Fetch data
@@ -633,12 +868,14 @@ export default function Portefeuille() {
       setLoading(true);
       // Seed default accounts first (Espèces)
       await axios.post(`${API}/seed-accounts`);
-      const [accountsRes, debtsRes] = await Promise.all([
+      const [accountsRes, debtsRes, transfersRes] = await Promise.all([
         axios.get(`${API}/accounts`),
-        axios.get(`${API}/debts`)
+        axios.get(`${API}/debts`),
+        axios.get(`${API}/transfers`)
       ]);
       setAccounts(accountsRes.data);
       setDebts(debtsRes.data);
+      setTransfers(transfersRes.data);
       
       // Fetch repayments for each debt
       const repaymentPromises = debtsRes.data.map(debt => 
@@ -667,31 +904,41 @@ export default function Portefeuille() {
   const activeDebts = debts.filter(d => !d.is_settled && (d.amount - (d.amount_paid || 0)) > 0);
   const settledDebts = debts.filter(d => d.is_settled || (d.amount - (d.amount_paid || 0)) <= 0);
 
-  // Get transactions linked to accounts
+  // Get transactions linked to accounts + transfers
   const getLinkedTransactions = (accountId) => {
     return transactions.filter(t => t.wallet_source === accountId);
   };
 
-  // Calculate totals
+  // Calculate transfers impact for an account
+  const getTransferBalance = (accountId) => {
+    const incoming = transfers.filter(t => t.to_account_id === accountId).reduce((sum, t) => sum + t.amount, 0);
+    const outgoing = transfers.filter(t => t.from_account_id === accountId).reduce((sum, t) => sum + t.amount, 0);
+    return incoming - outgoing;
+  };
+
+  // Calculate totals including transfers
   const totalEspecesBalance = especesAccounts.reduce((sum, acc) => {
     const linked = getLinkedTransactions(acc.id);
     const income = linked.filter(t => t.type === 'income' && t.is_paid).reduce((s, t) => s + t.amount, 0);
     const expense = linked.filter(t => t.type === 'expense' && t.is_paid).reduce((s, t) => s + t.amount, 0);
-    return sum + acc.initial_balance + income - expense;
+    const transferBalance = getTransferBalance(acc.id);
+    return sum + acc.initial_balance + income - expense + transferBalance;
   }, 0);
 
   const totalMomoBalance = momoAccounts.reduce((sum, acc) => {
     const linked = getLinkedTransactions(acc.id);
     const income = linked.filter(t => t.type === 'income' && t.is_paid).reduce((s, t) => s + t.amount, 0);
     const expense = linked.filter(t => t.type === 'expense' && t.is_paid).reduce((s, t) => s + t.amount, 0);
-    return sum + acc.initial_balance + income - expense;
+    const transferBalance = getTransferBalance(acc.id);
+    return sum + acc.initial_balance + income - expense + transferBalance;
   }, 0);
 
   const totalBankBalance = bankAccounts.reduce((sum, acc) => {
     const linked = getLinkedTransactions(acc.id);
     const income = linked.filter(t => t.type === 'income' && t.is_paid).reduce((s, t) => s + t.amount, 0);
     const expense = linked.filter(t => t.type === 'expense' && t.is_paid).reduce((s, t) => s + t.amount, 0);
-    return sum + acc.initial_balance + income - expense;
+    const transferBalance = getTransferBalance(acc.id);
+    return sum + acc.initial_balance + income - expense + transferBalance;
   }, 0);
 
   const totalOwed = debts.filter(d => d.debt_type === 'pret' && !d.is_settled)
@@ -748,6 +995,19 @@ export default function Portefeuille() {
     fetchData();
   };
 
+  // Transfer handler
+  const handleSaveTransfer = async (data) => {
+    await axios.post(`${API}/transfers`, data);
+    toast.success("Transfert effectué");
+    fetchData();
+  };
+
+  // Quick balance handler
+  const handleSaveQuickBalance = async (data) => {
+    await axios.put(`${API}/accounts/${data.id}`, data);
+    fetchData();
+  };
+
   const openAccountForm = (type) => {
     setAccountTypeToCreate(type);
     setEditingAccount(null);
@@ -758,6 +1018,11 @@ export default function Portefeuille() {
     setEditingAccount(account);
     setAccountTypeToCreate(account.account_type);
     setIsAccountFormOpen(true);
+  };
+
+  const openQuickBalance = (account) => {
+    setSelectedAccountForBalance(account);
+    setIsQuickBalanceOpen(true);
   };
 
   const openRepaymentForm = (debt) => {
@@ -798,33 +1063,50 @@ export default function Portefeuille() {
       {/* Disponibilité Card - Total Balance */}
       <Card className="bento-card bg-gradient-to-br from-primary/5 to-primary/10 border-primary/20" data-testid="disponibilite-card">
         <CardContent className="p-4 sm:p-6">
-          <div className="flex items-center gap-2 mb-3">
-            <div className="p-2 rounded-xl bg-primary/10">
-              <Wallet className="w-5 h-5 text-primary" />
+          <div className="flex items-center justify-between mb-3">
+            <div className="flex items-center gap-2">
+              <div className="p-2 rounded-xl bg-primary/10">
+                <Wallet className="w-5 h-5 text-primary" />
+              </div>
+              <span className="text-sm font-medium text-muted-foreground">Disponibilité totale</span>
             </div>
-            <span className="text-sm font-medium text-muted-foreground">Disponibilité totale</span>
+            <Button 
+              variant="outline" 
+              size="sm" 
+              onClick={() => setIsTransferFormOpen(true)}
+              data-testid="transfer-btn"
+              className="gap-2"
+            >
+              <ArrowRightLeft className="w-4 h-4" />
+              <span className="hidden sm:inline">Transfert</span>
+            </Button>
           </div>
           <p className="text-3xl sm:text-4xl font-bold text-primary mb-4">
             {formatCurrency(totalEspecesBalance + totalMomoBalance + totalBankBalance)}
           </p>
           
-          {/* Breakdown */}
+          {/* Breakdown - clickable to adjust balance */}
           <div className="grid grid-cols-3 gap-2 sm:gap-4 pt-3 border-t border-primary/10">
-            <div className="text-center">
+            <button 
+              className="text-center hover:bg-primary/5 rounded-lg p-2 transition-colors"
+              onClick={() => especesAccounts[0] && openQuickBalance(especesAccounts[0])}
+              data-testid="adjust-especes"
+            >
               <div className="flex items-center justify-center gap-1 mb-1">
                 <Banknote className="w-3 h-3 text-green-600" />
                 <span className="text-xs text-muted-foreground">Espèces</span>
               </div>
               <p className="text-sm font-semibold">{formatCurrency(totalEspecesBalance, true)}</p>
-            </div>
-            <div className="text-center border-x border-primary/10">
+              <p className="text-[10px] text-muted-foreground mt-1">Cliquer pour ajuster</p>
+            </button>
+            <div className="text-center border-x border-primary/10 p-2">
               <div className="flex items-center justify-center gap-1 mb-1">
                 <Smartphone className="w-3 h-3 text-orange-500" />
                 <span className="text-xs text-muted-foreground">MoMo</span>
               </div>
               <p className="text-sm font-semibold">{formatCurrency(totalMomoBalance, true)}</p>
             </div>
-            <div className="text-center">
+            <div className="text-center p-2">
               <div className="flex items-center justify-center gap-1 mb-1">
                 <Landmark className="w-3 h-3 text-blue-500" />
                 <span className="text-xs text-muted-foreground">Banque</span>
@@ -901,6 +1183,7 @@ export default function Portefeuille() {
                   onEdit={openEditAccount}
                   onDelete={handleDeleteAccount}
                   linkedTransactions={getLinkedTransactions(account.id)}
+                  transfers={transfers}
                 />
               ))}
             </div>
@@ -937,6 +1220,7 @@ export default function Portefeuille() {
                   onEdit={openEditAccount}
                   onDelete={handleDeleteAccount}
                   linkedTransactions={getLinkedTransactions(account.id)}
+                  transfers={transfers}
                 />
               ))}
             </div>
@@ -973,6 +1257,7 @@ export default function Portefeuille() {
                   onEdit={openEditAccount}
                   onDelete={handleDeleteAccount}
                   linkedTransactions={getLinkedTransactions(account.id)}
+                  transfers={transfers}
                 />
               ))}
             </div>
@@ -1109,6 +1394,42 @@ export default function Portefeuille() {
         open={isHistoryOpen}
         onClose={() => { setIsHistoryOpen(false); setSelectedDebt(null); }}
       />
+
+      {/* Transfer Form Dialog */}
+      <Dialog open={isTransferFormOpen} onOpenChange={setIsTransferFormOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="font-heading flex items-center gap-2">
+              <ArrowRightLeft className="w-5 h-5" />
+              Transfert entre comptes
+            </DialogTitle>
+          </DialogHeader>
+          <TransferForm
+            accounts={accounts}
+            onSave={handleSaveTransfer}
+            onClose={() => setIsTransferFormOpen(false)}
+          />
+        </DialogContent>
+      </Dialog>
+
+      {/* Quick Balance Adjustment Dialog */}
+      <Dialog open={isQuickBalanceOpen} onOpenChange={(open) => { setIsQuickBalanceOpen(open); if (!open) setSelectedAccountForBalance(null); }}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="font-heading flex items-center gap-2">
+              <Settings2 className="w-5 h-5" />
+              Ajuster le solde initial
+            </DialogTitle>
+          </DialogHeader>
+          {selectedAccountForBalance && (
+            <QuickBalanceForm
+              account={selectedAccountForBalance}
+              onSave={handleSaveQuickBalance}
+              onClose={() => { setIsQuickBalanceOpen(false); setSelectedAccountForBalance(null); }}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

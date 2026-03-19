@@ -61,6 +61,8 @@ Application de gestion de mes revenus et de mes charges personnelles. Prioriser 
 
 ### Fonctionnalités "Mon Portefeuille"
 - ✅ **Carte Disponibilité** : Solde total combiné (Espèces + MoMo + Banque) avec breakdown
+- ✅ **Ajustement rapide** : Cliquer sur "Espèces" pour modifier le solde initial
+- ✅ **Transferts entre comptes** : Bouton "Transfert" pour déplacer l'argent entre Espèces/MoMo/Banque
 - ✅ Compte Espèces (créé automatiquement) avec solde initial + solde automatique
 - ✅ Comptes MoMo avec solde initial + solde automatique
 - ✅ Comptes Bancaires avec solde initial + solde automatique
