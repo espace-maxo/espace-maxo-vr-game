@@ -20,9 +20,13 @@ import {
   FolderKanban,
   MoreHorizontal,
   Home,
-  AlertTriangle
+  AlertTriangle,
+  WifiOff,
+  Wifi,
+  CloudOff
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { useOfflineMode } from "@/hooks/useOfflineMode";
 
 // Pages
 import Dashboard from "@/pages/Dashboard";
@@ -46,6 +50,10 @@ if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('/sw.js')
       .then((registration) => {
         console.log('SW registered:', registration);
+        // Trigger cache refresh when online
+        if (navigator.onLine) {
+          registration.active?.postMessage({ type: 'REFRESH_CACHE' });
+        }
       })
       .catch((error) => {
         console.log('SW registration failed:', error);
@@ -201,9 +209,16 @@ const Sidebar = ({ isOpen, setIsOpen, alerts, userProfile }) => {
 };
 
 // Header component (for mobile)
-const Header = ({ setIsSidebarOpen, tomorrowAlerts, budgetAlert, userProfile }) => {
+const Header = ({ setIsSidebarOpen, tomorrowAlerts, budgetAlert, userProfile, isOnline }) => {
   return (
     <header className="sticky top-0 z-30 bg-white/80 backdrop-blur-xl border-b border-border lg:hidden">
+      {/* Offline banner */}
+      {!isOnline && (
+        <div className="bg-amber-500 text-white text-xs py-1 px-4 flex items-center justify-center gap-2">
+          <WifiOff className="w-3 h-3" />
+          <span>Mode hors ligne - Les données seront synchronisées</span>
+        </div>
+      )}
       <div className="flex items-center justify-between px-4 h-14">
         <button
           onClick={() => setIsSidebarOpen(true)}
@@ -214,6 +229,7 @@ const Header = ({ setIsSidebarOpen, tomorrowAlerts, budgetAlert, userProfile }) 
         </button>
         <div className="flex items-center gap-2">
           <h1 className="font-heading text-lg font-bold text-primary">Fiscus</h1>
+          {!isOnline && <CloudOff className="w-4 h-4 text-amber-500" />}
         </div>
         <div className="flex items-center gap-2">
           {/* Tomorrow alerts badge */}
@@ -356,9 +372,19 @@ function AppContent() {
   const [userProfile, setUserProfile] = useState({ name: "Omolade", photo_url: "" });
   
   const location = useLocation();
+  const { isOnline, saveCache, getCache, pendingCount } = useOfflineMode();
 
   // Calculate tomorrow's alerts
   const tomorrowAlerts = alerts.filter(a => a.days_until_due === 1).length;
+
+  // Show online/offline toast
+  useEffect(() => {
+    if (isOnline) {
+      toast.success("Connexion rétablie", { duration: 2000 });
+    } else {
+      toast.warning("Mode hors ligne activé", { duration: 3000 });
+    }
+  }, [isOnline]);
 
   // Fetch user settings
   const fetchUserSettings = async () => {
@@ -372,9 +398,14 @@ function AppContent() {
           profile.photo_url = `${BACKEND_URL}${profile.photo_url}`;
         }
         setUserProfile(profile);
+        // Save to cache for offline
+        saveCache('userProfile', profile);
       }
     } catch (error) {
       console.error("Error fetching user settings:", error);
+      // Try to get from cache
+      const cached = await getCache('userProfile');
+      if (cached) setUserProfile(cached);
     }
   };
 
@@ -383,18 +414,22 @@ function AppContent() {
     try {
       setLoading(true);
       
-      // Seed categories and accounts first if needed
-      await Promise.all([
-        axios.post(`${API}/seed-categories`),
-        axios.post(`${API}/seed-accounts`),
-        fetchUserSettings()
-      ]);
+      // Seed categories and accounts first if needed (skip if offline)
+      if (isOnline) {
+        await Promise.all([
+          axios.post(`${API}/seed-categories`).catch(() => {}),
+          axios.post(`${API}/seed-accounts`).catch(() => {}),
+          fetchUserSettings()
+        ]);
+      } else {
+        await fetchUserSettings();
+      }
       
       const [catRes, transRes, recurRes, alertRes, statsRes, accountsRes] = await Promise.all([
         axios.get(`${API}/categories`),
         axios.get(`${API}/transactions`),
         axios.get(`${API}/recurring`),
-        axios.get(`${API}/alerts`),
+        axios.get(`${API}/alerts?days_ahead=15`),
         axios.get(`${API}/dashboard/stats`),
         axios.get(`${API}/accounts`)
       ]);
@@ -405,6 +440,16 @@ function AppContent() {
       setAlerts(alertRes.data);
       setStats(statsRes.data);
       setAccounts(accountsRes.data);
+      
+      // Save to cache for offline access
+      if (isOnline) {
+        saveCache('categories', catRes.data);
+        saveCache('transactions', transRes.data);
+        saveCache('recurring', recurRes.data);
+        saveCache('alerts', alertRes.data);
+        saveCache('stats', statsRes.data);
+        saveCache('accounts', accountsRes.data);
+      }
       
       // Calculate budget alert (show from 20th of month)
       const today = new Date();
@@ -442,7 +487,30 @@ function AppContent() {
       }
     } catch (error) {
       console.error("Error fetching data:", error);
-      toast.error("Erreur lors du chargement des données");
+      
+      // Try to load from cache if offline
+      if (!navigator.onLine) {
+        console.log('[Offline] Loading from cache...');
+        const [cachedCat, cachedTrans, cachedRecur, cachedAlerts, cachedStats, cachedAccounts] = await Promise.all([
+          getCache('categories'),
+          getCache('transactions'),
+          getCache('recurring'),
+          getCache('alerts'),
+          getCache('stats'),
+          getCache('accounts')
+        ]);
+        
+        if (cachedCat) setCategories(cachedCat);
+        if (cachedTrans) setTransactions(cachedTrans);
+        if (cachedRecur) setRecurring(cachedRecur);
+        if (cachedAlerts) setAlerts(cachedAlerts);
+        if (cachedStats) setStats(cachedStats);
+        if (cachedAccounts) setAccounts(cachedAccounts);
+        
+        toast.info("Données chargées depuis le cache", { duration: 2000 });
+      } else {
+        toast.error("Erreur lors du chargement des données");
+      }
     } finally {
       setLoading(false);
     }
@@ -627,6 +695,7 @@ function AppContent() {
             tomorrowAlerts={tomorrowAlerts}
             budgetAlert={budgetAlertData.show}
             userProfile={userProfile}
+            isOnline={isOnline}
           />
           
           <main className="flex-1 p-4 lg:p-8 pb-20 lg:pb-8">

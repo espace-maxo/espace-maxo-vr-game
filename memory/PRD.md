@@ -144,3 +144,24 @@ Application de gestion de mes revenus et de mes charges personnelles. Prioriser 
   - Section "Mon Profil" avec avatar et prénom
   - Section "Rappels d'échéances" avec toggles pour chaque option
   - Bouton "Enregistrer les paramètres"
+
+### 20 Mars 2026 - Upload de photo & PWA améliorée
+- **Upload de photo de profil**:
+  - Bouton appareil photo sur l'avatar
+  - Support pour caméra et galerie mobile
+  - Stockage via Emergent Object Storage
+- **PWA téléchargeable**:
+  - Nouvelle icône d'application (bleu nuit avec symbole doré)
+  - Manifest.json optimisé pour Android et iOS
+  - Instructions d'installation claires
+
+### 20 Mars 2026 - Mode hors ligne
+- **Service Worker v3** avec mise en cache intelligente:
+  - Cache des ressources statiques (HTML, CSS, JS, images)
+  - Cache des données API (transactions, catégories, comptes, etc.)
+  - Stratégie network-first avec fallback cache
+- **IndexedDB** pour stockage local des données
+- **Indicateur de connexion**:
+  - Bannière "Mode hors ligne" quand déconnecté
+  - Toast de confirmation à la reconnexion
+- **Synchronisation automatique** quand la connexion revient
