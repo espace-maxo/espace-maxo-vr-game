@@ -18,17 +18,22 @@ import {
   Save,
   Camera,
   Upload,
-  Image
+  Image,
+  Moon,
+  Sun,
+  Palette
 } from "lucide-react";
 import { toast } from "sonner";
 import { useState, useEffect, useRef } from "react";
 import axios from "axios";
+import { useTheme } from "@/hooks/useTheme";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
 
 export default function SettingsPage() {
   const { permission, swReady, sendNotification, requestPermission, isSupported } = useNotifications();
+  const { theme, toggleTheme } = useTheme();
   const [isTesting, setIsTesting] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
@@ -348,6 +353,42 @@ export default function SettingsPage() {
               ? settings.reminders.days_before.map(d => d === 0 ? "Jour J" : d === 1 ? "Veille" : `J-${d}`).join(", ")
               : "Aucun"
             }
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Theme Settings */}
+      <Card className="bento-card">
+        <CardHeader className="pb-2">
+          <CardTitle className="text-lg font-heading flex items-center gap-2">
+            <Palette className="w-5 h-5 text-primary" />
+            Apparence
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="flex items-center justify-between p-4 bg-muted/50 rounded-lg">
+            <div className="flex items-center gap-3">
+              <div className={`w-10 h-10 rounded-full flex items-center justify-center ${
+                theme === 'dark' ? 'bg-indigo-900' : 'bg-amber-100'
+              }`}>
+                {theme === 'dark' ? (
+                  <Moon className="w-5 h-5 text-amber-400" />
+                ) : (
+                  <Sun className="w-5 h-5 text-amber-600" />
+                )}
+              </div>
+              <div>
+                <p className="font-medium text-sm">Mode sombre</p>
+                <p className="text-xs text-muted-foreground">
+                  {theme === 'dark' ? "Activé" : "Désactivé"}
+                </p>
+              </div>
+            </div>
+            <Switch
+              checked={theme === 'dark'}
+              onCheckedChange={toggleTheme}
+              data-testid="dark-mode-toggle"
+            />
           </div>
         </CardContent>
       </Card>

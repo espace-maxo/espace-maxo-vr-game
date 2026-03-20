@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { useOfflineMode } from "@/hooks/useOfflineMode";
+import { useTheme } from "@/hooks/useTheme";
 
 // Pages
 import Dashboard from "@/pages/Dashboard";
@@ -102,7 +103,7 @@ const Sidebar = ({ isOpen, setIsOpen, alerts, userProfile }) => {
       
       {/* Sidebar - hidden on mobile, shown on desktop */}
       <aside className={`
-        fixed top-0 left-0 h-full w-64 bg-white border-r border-border z-50
+        fixed top-0 left-0 h-full w-64 bg-card border-r border-border z-50
         transform transition-transform duration-300 ease-in-out
         ${isOpen ? 'translate-x-0' : '-translate-x-full'}
         lg:translate-x-0 lg:static
@@ -211,7 +212,7 @@ const Sidebar = ({ isOpen, setIsOpen, alerts, userProfile }) => {
 // Header component (for mobile)
 const Header = ({ setIsSidebarOpen, tomorrowAlerts, budgetAlert, userProfile, isOnline }) => {
   return (
-    <header className="sticky top-0 z-30 bg-white/80 backdrop-blur-xl border-b border-border lg:hidden">
+    <header className="sticky top-0 z-30 bg-card/80 backdrop-blur-xl border-b border-border lg:hidden">
       {/* Offline banner */}
       {!isOnline && (
         <div className="bg-amber-500 text-white text-xs py-1 px-4 flex items-center justify-center gap-2">
@@ -373,6 +374,9 @@ function AppContent() {
   
   const location = useLocation();
   const { isOnline, saveCache, getCache, pendingCount } = useOfflineMode();
+  
+  // Initialize theme at app level
+  useTheme();
 
   // Calculate tomorrow's alerts
   const tomorrowAlerts = alerts.filter(a => a.days_until_due === 1).length;

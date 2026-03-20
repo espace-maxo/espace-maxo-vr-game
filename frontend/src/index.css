@@ -6,7 +6,7 @@
 
 @layer base {
     :root {
-        /* Palette Bleu Nuit & Or - Élégante et professionnelle */
+        /* Palette Bleu Nuit & Or - Mode Clair */
         --background: 220 20% 97%;
         --foreground: 220 30% 15%;
         --card: 0 0% 100%;
@@ -34,6 +34,36 @@
         --chart-4: 150 60% 40%;
         --chart-5: 280 50% 55%;
         --radius: 0.75rem;
+    }
+
+    /* Mode Sombre */
+    .dark {
+        --background: 220 25% 10%;
+        --foreground: 220 10% 95%;
+        --card: 220 25% 14%;
+        --card-foreground: 220 10% 95%;
+        --popover: 220 25% 14%;
+        --popover-foreground: 220 10% 95%;
+        --primary: 38 90% 55%;
+        --primary-foreground: 220 30% 10%;
+        --secondary: 220 20% 20%;
+        --secondary-foreground: 220 10% 90%;
+        --muted: 220 20% 18%;
+        --muted-foreground: 220 10% 60%;
+        --accent: 38 90% 55%;
+        --accent-foreground: 220 30% 10%;
+        --destructive: 0 65% 55%;
+        --destructive-foreground: 0 0% 100%;
+        --success: 150 60% 45%;
+        --success-foreground: 0 0% 100%;
+        --border: 220 20% 22%;
+        --input: 220 20% 22%;
+        --ring: 38 90% 55%;
+        --chart-1: 38 90% 55%;
+        --chart-2: 0 65% 55%;
+        --chart-3: 220 60% 50%;
+        --chart-4: 150 60% 45%;
+        --chart-5: 280 50% 60%;
     }
 }
 
