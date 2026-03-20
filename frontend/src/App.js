@@ -79,7 +79,7 @@ const bottomNavItems = [
 ];
 
 // Sidebar component (for desktop)
-const Sidebar = ({ isOpen, setIsOpen, alerts }) => {
+const Sidebar = ({ isOpen, setIsOpen, alerts, userProfile }) => {
   const location = useLocation();
   
   return (
@@ -100,12 +100,33 @@ const Sidebar = ({ isOpen, setIsOpen, alerts }) => {
         lg:translate-x-0 lg:static
       `}>
         <div className="flex flex-col h-full">
-          {/* Logo */}
+          {/* Profile Header */}
           <div className="p-6 border-b border-border">
-            <h1 className="font-heading text-2xl font-bold text-primary tracking-tight">
+            <div className="flex items-center gap-3 mb-3">
+              <div className="w-10 h-10 rounded-full bg-primary/10 border-2 border-primary/20 overflow-hidden flex items-center justify-center">
+                {userProfile?.photo_url ? (
+                  <img 
+                    src={userProfile.photo_url} 
+                    alt={userProfile.name}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <span className="text-primary font-bold text-lg">
+                    {userProfile?.name?.charAt(0)?.toUpperCase() || "O"}
+                  </span>
+                )}
+              </div>
+              <div>
+                <p className="font-medium text-sm">Bonjour,</p>
+                <p className="font-heading font-bold text-primary">
+                  {userProfile?.name || "Omolade"}
+                </p>
+              </div>
+            </div>
+            <h1 className="font-heading text-xl font-bold text-foreground tracking-tight">
               Fiscus
             </h1>
-            <p className="text-sm text-muted-foreground mt-1">
+            <p className="text-xs text-muted-foreground">
               Gestion de finances
             </p>
           </div>
@@ -180,7 +201,7 @@ const Sidebar = ({ isOpen, setIsOpen, alerts }) => {
 };
 
 // Header component (for mobile)
-const Header = ({ setIsSidebarOpen, tomorrowAlerts, budgetAlert }) => {
+const Header = ({ setIsSidebarOpen, tomorrowAlerts, budgetAlert, userProfile }) => {
   return (
     <header className="sticky top-0 z-30 bg-white/80 backdrop-blur-xl border-b border-border lg:hidden">
       <div className="flex items-center justify-between px-4 h-14">
@@ -191,7 +212,9 @@ const Header = ({ setIsSidebarOpen, tomorrowAlerts, budgetAlert }) => {
         >
           <Menu className="w-5 h-5" />
         </button>
-        <h1 className="font-heading text-lg font-bold text-primary">Fiscus</h1>
+        <div className="flex items-center gap-2">
+          <h1 className="font-heading text-lg font-bold text-primary">Fiscus</h1>
+        </div>
         <div className="flex items-center gap-2">
           {/* Tomorrow alerts badge */}
           {tomorrowAlerts > 0 && (
@@ -206,6 +229,20 @@ const Header = ({ setIsSidebarOpen, tomorrowAlerts, budgetAlert }) => {
           {budgetAlert && (
             <AlertTriangle className="w-5 h-5 text-amber-500" />
           )}
+          {/* Profile avatar */}
+          <div className="w-8 h-8 rounded-full bg-primary/10 border border-primary/20 overflow-hidden flex items-center justify-center">
+            {userProfile?.photo_url ? (
+              <img 
+                src={userProfile.photo_url} 
+                alt={userProfile.name}
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              <span className="text-primary font-bold text-sm">
+                {userProfile?.name?.charAt(0)?.toUpperCase() || "O"}
+              </span>
+            )}
+          </div>
         </div>
       </div>
     </header>
@@ -316,11 +353,25 @@ function AppContent() {
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [accounts, setAccounts] = useState([]);
   const [budgetAlertData, setBudgetAlertData] = useState({ show: false, totalBalance: 0, recurringTotal: 0 });
+  const [userProfile, setUserProfile] = useState({ name: "Omolade", photo_url: "" });
   
   const location = useLocation();
 
   // Calculate tomorrow's alerts
   const tomorrowAlerts = alerts.filter(a => a.days_until_due === 1).length;
+
+  // Fetch user settings
+  const fetchUserSettings = async () => {
+    try {
+      await axios.post(`${API}/settings/seed`);
+      const res = await axios.get(`${API}/settings`);
+      if (res.data?.profile) {
+        setUserProfile(res.data.profile);
+      }
+    } catch (error) {
+      console.error("Error fetching user settings:", error);
+    }
+  };
 
   // Fetch all data
   const fetchData = async () => {
@@ -330,7 +381,8 @@ function AppContent() {
       // Seed categories and accounts first if needed
       await Promise.all([
         axios.post(`${API}/seed-categories`),
-        axios.post(`${API}/seed-accounts`)
+        axios.post(`${API}/seed-accounts`),
+        fetchUserSettings()
       ]);
       
       const [catRes, transRes, recurRes, alertRes, statsRes, accountsRes] = await Promise.all([
@@ -395,41 +447,58 @@ function AppContent() {
     fetchData();
   }, []);
 
-  // Send notifications for alerts (tomorrow's expenses)
+  // Send notifications for alerts based on configured reminder days
   useEffect(() => {
-    // Only send if notifications are enabled and we have alerts
-    if (Notification.permission === 'granted' && alerts.length > 0) {
-      const tomorrowExpenses = alerts.filter(a => a.days_until_due === 1);
-      const todayExpenses = alerts.filter(a => a.days_until_due === 0);
+    const sendReminderNotifications = async () => {
+      // Only send if notifications are enabled and we have alerts
+      if (Notification.permission !== 'granted' || alerts.length === 0) return;
       
       // Check if we already sent notification today (use localStorage)
       const today = new Date().toDateString();
       const lastNotificationDate = localStorage.getItem('lastAlertNotificationDate');
       
-      if (lastNotificationDate !== today) {
-        // Send notification for tomorrow's expenses
-        if (tomorrowExpenses.length > 0) {
-          const total = tomorrowExpenses.reduce((sum, a) => sum + a.amount, 0);
-          sendAppNotification(
-            "📅 Rappel - Dépenses de demain",
-            `${tomorrowExpenses.length} dépense(s) prévue(s) demain pour un total de ${formatCompact(total)}`,
-            '/transactions'
-          );
-        }
+      if (lastNotificationDate === today) return;
+      
+      try {
+        // Get reminder settings
+        const settingsRes = await axios.get(`${API}/settings`);
+        const reminderDays = settingsRes.data?.reminders?.days_before || [10, 5, 3, 1];
         
-        // Send notification for today's expenses
-        if (todayExpenses.length > 0) {
-          const total = todayExpenses.reduce((sum, a) => sum + a.amount, 0);
-          sendAppNotification(
-            "⚠️ Dépenses du jour",
-            `${todayExpenses.length} dépense(s) à payer aujourd'hui: ${formatCompact(total)}`,
-            '/transactions'
-          );
+        // Filter alerts that match our reminder days
+        const alertsToNotify = alerts.filter(a => reminderDays.includes(a.days_until_due));
+        
+        // Group by days until due
+        const groupedAlerts = {};
+        alertsToNotify.forEach(a => {
+          if (!groupedAlerts[a.days_until_due]) {
+            groupedAlerts[a.days_until_due] = [];
+          }
+          groupedAlerts[a.days_until_due].push(a);
+        });
+        
+        // Send notifications for each group
+        for (const [days, alertGroup] of Object.entries(groupedAlerts)) {
+          const total = alertGroup.reduce((sum, a) => sum + a.amount, 0);
+          const daysNum = parseInt(days);
+          
+          let title, body;
+          if (daysNum === 0) {
+            title = "⚠️ Dépenses du jour";
+            body = `${alertGroup.length} dépense(s) à payer aujourd'hui: ${formatCompact(total)}`;
+          } else if (daysNum === 1) {
+            title = "📅 Rappel - Demain";
+            body = `${alertGroup.length} dépense(s) prévue(s) demain: ${formatCompact(total)}`;
+          } else {
+            title = `📅 Rappel - Dans ${daysNum} jours`;
+            body = `${alertGroup.length} dépense(s) dans ${daysNum} jours: ${formatCompact(total)}`;
+          }
+          
+          await sendAppNotification(title, body, '/transactions');
         }
         
         // Send budget alert notification if applicable
         if (budgetAlertData.show && budgetAlertData.totalBalance < budgetAlertData.recurringTotal) {
-          sendAppNotification(
+          await sendAppNotification(
             "🔴 Alerte budget fin de mois",
             `Votre solde (${formatCompact(budgetAlertData.totalBalance)}) est inférieur aux dépenses récurrentes (${formatCompact(budgetAlertData.recurringTotal)})`,
             '/portefeuille'
@@ -437,8 +506,12 @@ function AppContent() {
         }
         
         localStorage.setItem('lastAlertNotificationDate', today);
+      } catch (error) {
+        console.error('[Notifications] Error sending reminders:', error);
       }
-    }
+    };
+    
+    sendReminderNotifications();
   }, [alerts, budgetAlertData]);
 
   // Helper function to send notification via service worker
@@ -534,6 +607,7 @@ function AppContent() {
           isOpen={isSidebarOpen} 
           setIsOpen={setIsSidebarOpen}
           alerts={alerts}
+          userProfile={userProfile}
         />
         
         <div className="flex-1 flex flex-col min-w-0">
@@ -541,6 +615,7 @@ function AppContent() {
             setIsSidebarOpen={setIsSidebarOpen} 
             tomorrowAlerts={tomorrowAlerts}
             budgetAlert={budgetAlertData.show}
+            userProfile={userProfile}
           />
           
           <main className="flex-1 p-4 lg:p-8 pb-20 lg:pb-8">

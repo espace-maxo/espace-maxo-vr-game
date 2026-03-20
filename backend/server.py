@@ -250,6 +250,32 @@ class DashboardStats(BaseModel):
     recent_transactions: List[dict]
     daily_summary: List[dict]
 
+# Models - User Settings (Profil & Paramètres)
+class UserProfile(BaseModel):
+    name: str = "Omolade"
+    photo_url: Optional[str] = None
+    
+class ReminderSettings(BaseModel):
+    enabled: bool = True
+    days_before: List[int] = [10, 5, 3, 1]  # Rappels 10, 5, 3 jours avant et la veille
+
+class AppSettings(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = "user_settings"
+    profile: UserProfile = Field(default_factory=UserProfile)
+    reminders: ReminderSettings = Field(default_factory=ReminderSettings)
+    currency: str = "FCFA"
+    language: str = "fr"
+    theme: str = "light"
+    updated_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+
+class AppSettingsUpdate(BaseModel):
+    profile: Optional[UserProfile] = None
+    reminders: Optional[ReminderSettings] = None
+    currency: Optional[str] = None
+    language: Optional[str] = None
+    theme: Optional[str] = None
+
 # Root endpoint
 @api_router.get("/")
 async def root():
@@ -455,9 +481,15 @@ async def generate_recurring_transaction(recurring_id: str):
 
 # Alerts endpoint
 @api_router.get("/alerts", response_model=List[Alert])
-async def get_alerts(days_ahead: int = 7):
+async def get_alerts(days_ahead: int = 15):
     today = datetime.now(timezone.utc).date()
     end_date = today + timedelta(days=days_ahead)
+    
+    # Get user settings for reminder days
+    settings = await db.settings.find_one({"id": "user_settings"}, {"_id": 0})
+    reminder_days = [10, 5, 3, 1]  # Default
+    if settings and "reminders" in settings:
+        reminder_days = settings["reminders"].get("days_before", [10, 5, 3, 1])
     
     alerts = []
     
@@ -1108,6 +1140,80 @@ async def toggle_expense_paid(project_id: str, expense_id: str):
     await db.project_expenses.update_one({"id": expense_id}, {"$set": {"is_paid": new_status}})
     
     return {"message": "Statut mis à jour", "is_paid": new_status}
+
+# ============ USER SETTINGS ENDPOINTS ============
+
+@api_router.get("/settings")
+async def get_settings():
+    """Get user settings or return defaults"""
+    settings = await db.settings.find_one({"id": "user_settings"}, {"_id": 0})
+    if not settings:
+        # Return default settings
+        default_settings = AppSettings()
+        return default_settings.model_dump()
+    return settings
+
+@api_router.put("/settings")
+async def update_settings(settings_update: AppSettingsUpdate):
+    """Update user settings"""
+    existing = await db.settings.find_one({"id": "user_settings"}, {"_id": 0})
+    
+    if not existing:
+        # Create new settings
+        new_settings = AppSettings()
+        settings_dict = new_settings.model_dump()
+    else:
+        settings_dict = dict(existing)
+        # Remove _id if present
+        if "_id" in settings_dict:
+            del settings_dict["_id"]
+    
+    # Update only provided fields
+    update_data = settings_update.model_dump(exclude_none=True)
+    
+    if "profile" in update_data:
+        settings_dict["profile"] = {**settings_dict.get("profile", {}), **update_data["profile"]}
+    if "reminders" in update_data:
+        settings_dict["reminders"] = {**settings_dict.get("reminders", {}), **update_data["reminders"]}
+    if "currency" in update_data:
+        settings_dict["currency"] = update_data["currency"]
+    if "language" in update_data:
+        settings_dict["language"] = update_data["language"]
+    if "theme" in update_data:
+        settings_dict["theme"] = update_data["theme"]
+    
+    settings_dict["updated_at"] = datetime.now(timezone.utc).isoformat()
+    settings_dict["id"] = "user_settings"
+    
+    await db.settings.update_one(
+        {"id": "user_settings"}, 
+        {"$set": settings_dict}, 
+        upsert=True
+    )
+    
+    return settings_dict
+
+@api_router.post("/settings/seed")
+async def seed_settings():
+    """Create default settings if not exist"""
+    existing = await db.settings.find_one({"id": "user_settings"}, {"_id": 0})
+    if existing:
+        # Remove _id if present in response
+        if "_id" in existing:
+            del existing["_id"]
+        return {"message": "Settings already exist", "settings": existing}
+    
+    default_settings = AppSettings(
+        profile=UserProfile(
+            name="Omolade",
+            photo_url="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&h=200&fit=crop&crop=face"
+        )
+    )
+    doc = default_settings.model_dump()
+    await db.settings.insert_one(doc)
+    # Return without _id
+    doc_response = {k: v for k, v in doc.items() if k != "_id"}
+    return {"message": "Settings created", "settings": doc_response}
 
 # Include the router in the main app
 app.include_router(api_router)

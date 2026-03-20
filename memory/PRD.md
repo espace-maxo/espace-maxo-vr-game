@@ -129,3 +129,18 @@ Application de gestion de mes revenus et de mes charges personnelles. Prioriser 
   - Indicateurs d'état (Permission + Service Worker)
   - Bouton de test avec feedback visuel
 - **App.js**: Fonction `sendAppNotification()` rendue async avec meilleure gestion d'erreurs
+
+### 20 Mars 2026 - Profil utilisateur & rappels personnalisés
+- **Profil utilisateur**:
+  - Ajout du prénom "Omolade" et photo de profil
+  - Affichage "Bonjour, Omolade" dans la sidebar (desktop) et avatar dans le header (mobile)
+  - Photo éditable via URL dans les paramètres
+- **Rappels d'échéances configurables**:
+  - Options: 10 jours avant, 5 jours avant, 3 jours avant, la veille, le jour même
+  - Paramètres sauvegardés en base de données
+  - Notifications envoyées selon les jours configurés
+- **Backend**: Nouveaux endpoints `/api/settings` pour GET/PUT des paramètres utilisateur
+- **Page Paramètres enrichie**:
+  - Section "Mon Profil" avec avatar et prénom
+  - Section "Rappels d'échéances" avec toggles pour chaque option
+  - Bouton "Enregistrer les paramètres"
