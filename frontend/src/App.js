@@ -366,7 +366,12 @@ function AppContent() {
       await axios.post(`${API}/settings/seed`);
       const res = await axios.get(`${API}/settings`);
       if (res.data?.profile) {
-        setUserProfile(res.data.profile);
+        const profile = res.data.profile;
+        // Transform relative photo URL to absolute
+        if (profile.photo_url && profile.photo_url.startsWith('/api/')) {
+          profile.photo_url = `${BACKEND_URL}${profile.photo_url}`;
+        }
+        setUserProfile(profile);
       }
     } catch (error) {
       console.error("Error fetching user settings:", error);

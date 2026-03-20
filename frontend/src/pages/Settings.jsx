@@ -54,7 +54,14 @@ export default function SettingsPage() {
         // Seed settings first
         await axios.post(`${API}/settings/seed`);
         const response = await axios.get(`${API}/settings`);
-        setSettings(response.data);
+        const data = response.data;
+        
+        // Transform relative photo URL to absolute
+        if (data.profile?.photo_url && data.profile.photo_url.startsWith('/api/')) {
+          data.profile.photo_url = `${BACKEND_URL}${data.profile.photo_url}`;
+        }
+        
+        setSettings(data);
       } catch (error) {
         console.error("Error fetching settings:", error);
       }
