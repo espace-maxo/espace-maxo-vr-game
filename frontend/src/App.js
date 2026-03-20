@@ -450,6 +450,12 @@ function AppContent() {
   // Send notifications for alerts based on configured reminder days
   useEffect(() => {
     const sendReminderNotifications = async () => {
+      // Check if Notification API is available
+      if (!('Notification' in window)) {
+        console.log('[Notifications] API not available');
+        return;
+      }
+      
       // Only send if notifications are enabled and we have alerts
       if (Notification.permission !== 'granted' || alerts.length === 0) return;
       
