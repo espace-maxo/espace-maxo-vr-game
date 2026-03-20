@@ -253,7 +253,7 @@ const TransactionForm = ({ transaction, categories, accounts, onSave, onClose })
           
           {/* Suggestions dropdown */}
           {showSuggestions && formData.category_id && filteredSuggestions.length > 0 && (
-            <div className="absolute z-50 top-full left-0 right-0 mt-1 bg-white border border-border rounded-lg shadow-lg max-h-40 overflow-y-auto">
+            <div className="absolute z-50 top-full left-0 right-0 mt-1 bg-card border border-border rounded-lg shadow-lg max-h-40 overflow-y-auto">
               {filteredSuggestions.slice(0, 8).map((item, index) => (
                 <button
                   key={index}
@@ -439,7 +439,7 @@ const TransactionRow = ({ transaction, category, onToggle, onEdit, onDelete }) =
   
   return (
     <div 
-      className="flex items-center gap-4 p-4 bg-white rounded-xl border border-border hover:shadow-md transition-all group"
+      className="flex items-center gap-4 p-4 bg-card rounded-xl border border-border hover:shadow-md transition-all group"
       data-testid={`transaction-row-${transaction.id}`}
     >
       <div className="checkbox-wrapper">

@@ -171,7 +171,7 @@ const RecurringForm = ({ recurring, categories, onSave, onClose }) => {
         <div className="relative">
           <Input data-testid="recurring-description" value={formData.description} onChange={(e) => { setFormData({ ...formData, description: e.target.value }); setShowSuggestions(true); }} onFocus={() => setShowSuggestions(true)} onBlur={() => setTimeout(() => setShowSuggestions(false), 200)} placeholder={formData.category_id ? "Tapez le nom..." : "Choisir d'abord une catégorie"} disabled={!formData.category_id} autoComplete="off" />
           {showSuggestions && formData.category_id && filteredSuggestions.length > 0 && (
-            <div className="absolute z-50 top-full left-0 right-0 mt-1 bg-white border border-border rounded-lg shadow-lg max-h-40 overflow-y-auto">
+            <div className="absolute z-50 top-full left-0 right-0 mt-1 bg-card border border-border rounded-lg shadow-lg max-h-40 overflow-y-auto">
               {filteredSuggestions.slice(0, 6).map((item, index) => (
                 <button key={index} type="button" className="w-full px-3 py-2 text-left text-sm hover:bg-muted transition-colors" onMouseDown={(e) => { e.preventDefault(); setFormData({ ...formData, description: item }); setShowSuggestions(false); }}>{item}</button>
               ))}

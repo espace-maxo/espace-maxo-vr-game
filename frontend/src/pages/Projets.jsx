@@ -75,20 +75,20 @@ const projectCategories = {
   achat: { label: "Achat", icon: ShoppingCart, color: "bg-blue-100 text-blue-600" },
   construction: { label: "Construction", icon: Building2, color: "bg-amber-100 text-amber-600" },
   renovation: { label: "Rénovation", icon: Hammer, color: "bg-orange-100 text-orange-600" },
-  voyage: { label: "Voyage", icon: Plane, color: "bg-cyan-100 text-cyan-600" },
-  education: { label: "Éducation", icon: GraduationCap, color: "bg-purple-100 text-purple-600" },
-  mariage: { label: "Mariage", icon: Heart, color: "bg-pink-100 text-pink-600" },
-  sante: { label: "Santé", icon: Stethoscope, color: "bg-green-100 text-green-600" },
-  vehicule: { label: "Véhicule", icon: Car, color: "bg-red-100 text-red-600" },
-  autre: { label: "Autre", icon: MoreHorizontal, color: "bg-gray-100 text-gray-600" }
+  voyage: { label: "Voyage", icon: Plane, color: "bg-cyan-100 dark:bg-cyan-900/30 text-cyan-600 dark:text-cyan-400" },
+  education: { label: "Éducation", icon: GraduationCap, color: "bg-purple-100 dark:bg-purple-900/30 text-purple-600 dark:text-purple-400" },
+  mariage: { label: "Mariage", icon: Heart, color: "bg-pink-100 dark:bg-pink-900/30 text-pink-600 dark:text-pink-400" },
+  sante: { label: "Santé", icon: Stethoscope, color: "bg-green-100 dark:bg-green-900/30 text-green-600 dark:text-green-400" },
+  vehicule: { label: "Véhicule", icon: Car, color: "bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400" },
+  autre: { label: "Autre", icon: MoreHorizontal, color: "bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300" }
 };
 
 // Project statuses
 const projectStatuses = {
-  planifie: { label: "Planifié", icon: Clock, color: "bg-gray-100 text-gray-600" },
-  en_cours: { label: "En cours", icon: PlayCircle, color: "bg-blue-100 text-blue-600" },
-  termine: { label: "Terminé", icon: CheckCircle, color: "bg-green-100 text-green-600" },
-  annule: { label: "Annulé", icon: XCircle, color: "bg-red-100 text-red-600" }
+  planifie: { label: "Planifié", icon: Clock, color: "bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300" },
+  en_cours: { label: "En cours", icon: PlayCircle, color: "bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400" },
+  termine: { label: "Terminé", icon: CheckCircle, color: "bg-green-100 dark:bg-green-900/30 text-green-600 dark:text-green-400" },
+  annule: { label: "Annulé", icon: XCircle, color: "bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400" }
 };
 
 // Project Form
