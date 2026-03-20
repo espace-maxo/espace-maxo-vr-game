@@ -1,6 +1,7 @@
 import { useApp } from "@/App";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Button } from "@/components/ui/button";
 import { 
   ArrowDownLeft, 
   ArrowUpRight, 
@@ -8,7 +9,8 @@ import {
   TrendingUp,
   TrendingDown,
   Bell,
-  CheckCircle2
+  CheckCircle2,
+  Trash2
 } from "lucide-react";
 import { 
   PieChart,
@@ -76,7 +78,7 @@ const StatCard = ({ title, value, icon: Icon, trend, trendValue, variant = "defa
 };
 
 // Transaction item with checkbox
-const TransactionItem = ({ transaction, onToggle }) => {
+const TransactionItem = ({ transaction, onToggle, onDelete }) => {
   const isExpense = transaction.type === 'expense';
   
   return (
@@ -118,6 +120,16 @@ const TransactionItem = ({ transaction, onToggle }) => {
       {transaction.is_paid && (
         <CheckCircle2 className={`w-4 h-4 flex-shrink-0 ${isExpense ? 'text-destructive' : 'text-primary'}`} />
       )}
+      
+      <Button 
+        size="icon" 
+        variant="ghost" 
+        className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100 sm:opacity-100 transition-opacity"
+        onClick={() => onDelete(transaction.id)}
+        data-testid={`delete-transaction-${transaction.id}`}
+      >
+        <Trash2 className="w-4 h-4" />
+      </Button>
     </div>
   );
 };
@@ -171,6 +183,19 @@ export default function Dashboard() {
       fetchData();
     } catch (error) {
       toast.error("Erreur lors de la mise à jour");
+    }
+  };
+
+  const handleDeleteTransaction = async (transactionId) => {
+    if (!window.confirm("Êtes-vous sûr de vouloir supprimer cette transaction ?")) {
+      return;
+    }
+    try {
+      await axios.delete(`${API}/transactions/${transactionId}`);
+      toast.success("Transaction supprimée");
+      fetchData();
+    } catch (error) {
+      toast.error("Erreur lors de la suppression");
     }
   };
 
@@ -349,6 +374,7 @@ export default function Dashboard() {
                     <TransactionItem 
                       transaction={transaction}
                       onToggle={handleTogglePaid}
+                      onDelete={handleDeleteTransaction}
                     />
                   </div>
                 ))}
