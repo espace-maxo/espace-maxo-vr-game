@@ -274,7 +274,7 @@ const BottomNav = ({ tomorrowAlerts }) => {
   const location = useLocation();
   
   return (
-    <nav className="fixed bottom-0 left-0 right-0 bg-white border-t border-border z-40 lg:hidden safe-area-bottom">
+    <nav className="fixed bottom-0 left-0 right-0 bg-card border-t border-border z-40 lg:hidden safe-area-bottom">
       <div className="flex items-center justify-around h-16 px-2">
         {bottomNavItems.map((item) => {
           const Icon = item.icon;
@@ -291,7 +291,7 @@ const BottomNav = ({ tomorrowAlerts }) => {
                 transition-all duration-200 relative
                 ${isActive 
                   ? 'text-primary' 
-                  : 'text-muted-foreground'
+                  : 'text-foreground/70 hover:text-foreground'
                 }
               `}
             >
@@ -317,9 +317,9 @@ const BottomNav = ({ tomorrowAlerts }) => {
           className={`
             flex flex-col items-center justify-center gap-1 flex-1 py-2 rounded-lg
             transition-all duration-200
-            ${['/settings', '/categories', '/recurring', '/report'].includes(location.pathname)
+            ${['/settings', '/categories', '/recurring', '/report', '/projets'].includes(location.pathname)
               ? 'text-primary' 
-              : 'text-muted-foreground'
+              : 'text-foreground/70 hover:text-foreground'
             }
           `}
         >
