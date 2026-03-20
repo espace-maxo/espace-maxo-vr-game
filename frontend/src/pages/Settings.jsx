@@ -16,19 +16,23 @@ import {
   User,
   Calendar,
   Save,
-  Camera
+  Camera,
+  Upload,
+  Image
 } from "lucide-react";
 import { toast } from "sonner";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import axios from "axios";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
 
 export default function SettingsPage() {
-  const { permission, swReady, sendNotification } = useNotifications();
+  const { permission, swReady, sendNotification, requestPermission, isSupported } = useNotifications();
   const [isTesting, setIsTesting] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
+  const fileInputRef = useRef(null);
   const [settings, setSettings] = useState({
     profile: {
       name: "Omolade",
@@ -57,6 +61,68 @@ export default function SettingsPage() {
     };
     fetchSettings();
   }, []);
+
+  // Handle photo upload
+  const handlePhotoUpload = async (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    // Validate file type
+    if (!file.type.startsWith('image/')) {
+      toast.error("Veuillez sélectionner une image");
+      return;
+    }
+
+    // Validate file size (max 5MB)
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error("L'image est trop volumineuse (max 5MB)");
+      return;
+    }
+
+    setIsUploading(true);
+    
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+
+      const response = await axios.post(`${API}/upload/profile-photo`, formData, {
+        headers: {
+          'Content-Type': 'multipart/form-data'
+        }
+      });
+
+      // Update local state with new photo URL
+      const newPhotoUrl = `${BACKEND_URL}${response.data.photo_url}`;
+      setSettings(prev => ({
+        ...prev,
+        profile: { ...prev.profile, photo_url: newPhotoUrl }
+      }));
+
+      toast.success("Photo mise à jour !");
+    } catch (error) {
+      console.error("Upload error:", error);
+      toast.error(error.response?.data?.detail || "Erreur lors de l'upload de la photo");
+    } finally {
+      setIsUploading(false);
+      // Reset file input
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
+    }
+  };
+
+  // Handle notification activation
+  const handleEnableNotifications = async () => {
+    try {
+      const result = await requestPermission();
+      if (result) {
+        toast.success("Notifications activées !");
+      }
+    } catch (error) {
+      console.error("Notification error:", error);
+      toast.error("Impossible d'activer les notifications. Vérifiez les paramètres de votre navigateur.");
+    }
+  };
 
   const handleTestNotification = async () => {
     if (permission !== 'granted') {
@@ -148,15 +214,40 @@ export default function SettingsPage() {
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="flex items-center gap-4">
-            <Avatar className="w-20 h-20 border-2 border-primary/20">
-              <AvatarImage 
-                src={settings.profile.photo_url} 
-                alt={settings.profile.name}
+            <div className="relative">
+              <Avatar className="w-20 h-20 border-2 border-primary/20">
+                <AvatarImage 
+                  src={settings.profile.photo_url} 
+                  alt={settings.profile.name}
+                />
+                <AvatarFallback className="bg-primary/10 text-primary text-xl font-bold">
+                  {settings.profile.name?.charAt(0)?.toUpperCase() || "O"}
+                </AvatarFallback>
+              </Avatar>
+              {/* Camera button overlay */}
+              <button
+                onClick={() => fileInputRef.current?.click()}
+                disabled={isUploading}
+                className="absolute bottom-0 right-0 w-8 h-8 bg-primary text-white rounded-full flex items-center justify-center shadow-lg hover:bg-primary/90 transition-colors disabled:opacity-50"
+                data-testid="upload-photo-btn"
+              >
+                {isUploading ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Camera className="w-4 h-4" />
+                )}
+              </button>
+              {/* Hidden file input */}
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                capture="user"
+                onChange={handlePhotoUpload}
+                className="hidden"
+                data-testid="photo-file-input"
               />
-              <AvatarFallback className="bg-primary/10 text-primary text-xl font-bold">
-                {settings.profile.name?.charAt(0)?.toUpperCase() || "O"}
-              </AvatarFallback>
-            </Avatar>
+            </div>
             <div className="flex-1 space-y-2">
               <div>
                 <Label htmlFor="name" className="text-sm text-muted-foreground">Prénom</Label>
@@ -175,34 +266,42 @@ export default function SettingsPage() {
             </div>
           </div>
           
-          <div>
-            <Label htmlFor="photo" className="text-sm text-muted-foreground">URL de la photo (optionnel)</Label>
-            <div className="flex gap-2 mt-1">
-              <Input
-                id="photo"
-                value={settings.profile.photo_url || ""}
-                onChange={(e) => setSettings({
+          {/* Photo upload buttons */}
+          <div className="flex gap-2">
+            <Button 
+              variant="outline" 
+              size="sm"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={isUploading}
+              className="flex-1"
+            >
+              {isUploading ? (
+                <>
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  Upload...
+                </>
+              ) : (
+                <>
+                  <Upload className="w-4 h-4 mr-2" />
+                  Choisir une photo
+                </>
+              )}
+            </Button>
+            <Button 
+              variant="outline" 
+              size="sm"
+              onClick={() => {
+                const defaultPhoto = "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&h=200&fit=crop&crop=face";
+                setSettings({
                   ...settings,
-                  profile: { ...settings.profile, photo_url: e.target.value }
-                })}
-                placeholder="https://..."
-                className="flex-1"
-                data-testid="profile-photo-input"
-              />
-              <Button 
-                variant="outline" 
-                size="icon"
-                onClick={() => {
-                  const defaultPhoto = "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&h=200&fit=crop&crop=face";
-                  setSettings({
-                    ...settings,
-                    profile: { ...settings.profile, photo_url: defaultPhoto }
-                  });
-                }}
-              >
-                <Camera className="w-4 h-4" />
-              </Button>
-            </div>
+                  profile: { ...settings.profile, photo_url: defaultPhoto }
+                });
+              }}
+              className="flex-1"
+            >
+              <Image className="w-4 h-4 mr-2" />
+              Photo par défaut
+            </Button>
           </div>
         </CardContent>
       </Card>
@@ -266,62 +365,99 @@ export default function SettingsPage() {
         )}
       </Button>
 
-      {/* Notifications & PWA */}
-      <NotificationSettings />
+      {/* Notifications Section - Simplified */}
+      <Card className="bento-card">
+        <CardHeader className="pb-2">
+          <CardTitle className="text-lg font-heading flex items-center gap-2">
+            <Bell className="w-5 h-5 text-primary" />
+            Notifications
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {/* Notification status */}
+          <div className="flex items-center justify-between p-4 bg-muted/50 rounded-lg">
+            <div className="flex items-center gap-3">
+              <div className={`w-10 h-10 rounded-full flex items-center justify-center ${
+                permission === 'granted' ? 'bg-green-100' : 'bg-amber-100'
+              }`}>
+                <Bell className={`w-5 h-5 ${
+                  permission === 'granted' ? 'text-green-600' : 'text-amber-600'
+                }`} />
+              </div>
+              <div>
+                <p className="font-medium text-sm">
+                  {permission === 'granted' 
+                    ? "Notifications activées" 
+                    : permission === 'denied'
+                    ? "Notifications bloquées"
+                    : "Notifications désactivées"}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {permission === 'granted' 
+                    ? "Vous recevrez les alertes de rappel" 
+                    : permission === 'denied'
+                    ? "Allez dans les paramètres de votre navigateur pour les autoriser"
+                    : "Activez-les pour recevoir les rappels"}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Activation button - only show if not granted */}
+          {permission !== 'granted' && isSupported && (
+            <Button 
+              onClick={handleEnableNotifications}
+              className="w-full"
+              disabled={permission === 'denied'}
+              data-testid="enable-notifications-btn"
+            >
+              <Bell className="w-4 h-4 mr-2" />
+              {permission === 'denied' 
+                ? "Bloquées par le navigateur" 
+                : "Activer les notifications"}
+            </Button>
+          )}
+
+          {/* Test notification - only if granted */}
+          {permission === 'granted' && (
+            <Button 
+              variant="outline"
+              onClick={handleTestNotification} 
+              disabled={isTesting}
+              className="w-full"
+              data-testid="test-notification-btn"
+            >
+              {isTesting ? (
+                <>
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  Envoi en cours...
+                </>
+              ) : (
+                <>
+                  <TestTube2 className="w-4 h-4 mr-2" />
+                  Envoyer une notification test
+                </>
+              )}
+            </Button>
+          )}
+
+          {/* Info for denied state */}
+          {permission === 'denied' && (
+            <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-sm">
+              <p className="font-medium text-amber-800 mb-1">Comment réactiver ?</p>
+              <ol className="text-xs text-amber-700 space-y-1 list-decimal list-inside">
+                <li>Ouvrez les paramètres de votre navigateur</li>
+                <li>Allez dans "Site settings" ou "Permissions"</li>
+                <li>Recherchez cette application</li>
+                <li>Autorisez les notifications</li>
+              </ol>
+            </div>
+          )}
+        </CardContent>
+      </Card>
       
-      {/* Test Notification */}
-      {permission === 'granted' && (
-        <Card className="bento-card">
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <TestTube2 className="w-5 h-5 text-primary" />
-                <div>
-                  <p className="font-medium text-sm">Tester les notifications</p>
-                  <p className="text-xs text-muted-foreground">Envoyez une notification de test</p>
-                </div>
-              </div>
-              <Button 
-                size="sm" 
-                onClick={handleTestNotification} 
-                disabled={isTesting}
-                data-testid="test-notification-btn"
-              >
-                {isTesting ? (
-                  <>
-                    <Loader2 className="w-4 h-4 mr-1 animate-spin" />
-                    Envoi...
-                  </>
-                ) : (
-                  "Tester"
-                )}
-              </Button>
-            </div>
-            
-            {/* Status indicators */}
-            <div className="mt-3 pt-3 border-t border-border">
-              <div className="flex items-center gap-4 text-xs">
-                <div className="flex items-center gap-1">
-                  {permission === 'granted' ? (
-                    <CheckCircle2 className="w-3 h-3 text-green-500" />
-                  ) : (
-                    <XCircle className="w-3 h-3 text-red-500" />
-                  )}
-                  <span className="text-muted-foreground">Permission</span>
-                </div>
-                <div className="flex items-center gap-1">
-                  {swReady ? (
-                    <CheckCircle2 className="w-3 h-3 text-green-500" />
-                  ) : (
-                    <XCircle className="w-3 h-3 text-amber-500" />
-                  )}
-                  <span className="text-muted-foreground">Service Worker</span>
-                </div>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      )}
+      {/* PWA Installation */}
+      <NotificationSettings />
 
       {/* App Info */}
       <Card className="bento-card">
