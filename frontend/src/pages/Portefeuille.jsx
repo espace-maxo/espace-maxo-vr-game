@@ -1061,14 +1061,14 @@ export default function Portefeuille() {
       </div>
 
       {/* Disponibilité Card - Total Balance */}
-      <Card className="bento-card bg-gradient-to-br from-amber-50 to-orange-50 dark:from-amber-900/30 dark:to-orange-900/20 border-primary/20" data-testid="disponibilite-card">
+      <Card className="bento-card bg-gradient-to-br from-primary/10 to-primary/5 dark:from-primary/20 dark:to-primary/10 dark:bg-card border-primary/20" data-testid="disponibilite-card">
         <CardContent className="p-4 sm:p-6">
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-2">
-              <div className="p-2 rounded-xl bg-primary/10">
+              <div className="p-2 rounded-xl bg-primary/20 dark:bg-primary/30">
                 <Wallet className="w-5 h-5 text-primary" />
               </div>
-              <span className="text-sm font-medium text-foreground">Disponibilité totale</span>
+              <span className="text-sm font-semibold text-foreground">Disponibilité totale</span>
             </div>
             <Button 
               variant="outline" 
@@ -1086,32 +1086,32 @@ export default function Portefeuille() {
           </p>
           
           {/* Breakdown - clickable to adjust balance */}
-          <div className="grid grid-cols-3 gap-2 sm:gap-4 pt-3 border-t border-primary/20">
+          <div className="grid grid-cols-3 gap-2 sm:gap-4 pt-3 border-t border-border">
             <button 
               className="text-center hover:bg-primary/10 rounded-lg p-2 transition-colors"
               onClick={() => especesAccounts[0] && openQuickBalance(especesAccounts[0])}
               data-testid="adjust-especes"
             >
               <div className="flex items-center justify-center gap-1 mb-1">
-                <Banknote className="w-3 h-3 text-green-500" />
-                <span className="text-xs text-foreground">Espèces</span>
+                <Banknote className="w-3 h-3 text-green-500 dark:text-green-400" />
+                <span className="text-xs font-medium text-foreground">Espèces</span>
               </div>
-              <p className="text-sm font-semibold text-foreground">{formatCurrency(totalEspecesBalance, true)}</p>
-              <p className="text-[10px] text-foreground/70 mt-1">Cliquer pour ajuster</p>
+              <p className="text-sm font-bold text-foreground">{formatCurrency(totalEspecesBalance, true)}</p>
+              <p className="text-[10px] text-muted-foreground mt-1">Cliquer pour ajuster</p>
             </button>
-            <div className="text-center border-x border-primary/20 p-2">
+            <div className="text-center border-x border-border p-2">
               <div className="flex items-center justify-center gap-1 mb-1">
-                <Smartphone className="w-3 h-3 text-orange-500" />
-                <span className="text-xs text-foreground">MoMo</span>
+                <Smartphone className="w-3 h-3 text-orange-500 dark:text-orange-400" />
+                <span className="text-xs font-medium text-foreground">MoMo</span>
               </div>
-              <p className="text-sm font-semibold text-foreground">{formatCurrency(totalMomoBalance, true)}</p>
+              <p className="text-sm font-bold text-foreground">{formatCurrency(totalMomoBalance, true)}</p>
             </div>
             <div className="text-center p-2">
               <div className="flex items-center justify-center gap-1 mb-1">
-                <Landmark className="w-3 h-3 text-blue-500" />
-                <span className="text-xs text-foreground">Banque</span>
+                <Landmark className="w-3 h-3 text-blue-500 dark:text-blue-400" />
+                <span className="text-xs font-medium text-foreground">Banque</span>
               </div>
-              <p className="text-sm font-semibold text-foreground">{formatCurrency(totalBankBalance, true)}</p>
+              <p className="text-sm font-bold text-foreground">{formatCurrency(totalBankBalance, true)}</p>
             </div>
           </div>
         </CardContent>

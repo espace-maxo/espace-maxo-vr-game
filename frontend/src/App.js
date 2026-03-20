@@ -23,7 +23,8 @@ import {
   AlertTriangle,
   WifiOff,
   Wifi,
-  CloudOff
+  CloudOff,
+  ListTodo
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { useOfflineMode } from "@/hooks/useOfflineMode";
@@ -38,6 +39,7 @@ import SettingsPage from "@/pages/Settings";
 import Report from "@/pages/Report";
 import Portefeuille from "@/pages/Portefeuille";
 import Projets from "@/pages/Projets";
+import AFaire from "@/pages/AFaire";
 
 // PWA Components
 import PWAPrompt, { useNotifications } from "@/components/PWANotifications";
@@ -74,6 +76,7 @@ const navItems = [
   { path: "/transactions", label: "Transactions", icon: Receipt },
   { path: "/portefeuille", label: "Mon Portefeuille", icon: Wallet },
   { path: "/projets", label: "Projets", icon: FolderKanban },
+  { path: "/afaire", label: "À Faire", icon: ListTodo },
   { path: "/categories", label: "Catégories", icon: Tags },
   { path: "/recurring", label: "Récurrence", icon: Repeat },
   { path: "/settings", label: "Paramètres", icon: Settings },
@@ -84,7 +87,7 @@ const bottomNavItems = [
   { path: "/", label: "Accueil", icon: Home },
   { path: "/transactions", label: "Transactions", icon: Receipt },
   { path: "/portefeuille", label: "Portefeuille", icon: Wallet },
-  { path: "/projets", label: "Projets", icon: FolderKanban },
+  { path: "/afaire", label: "À Faire", icon: ListTodo },
 ];
 
 // Sidebar component (for desktop)
@@ -719,6 +722,7 @@ function AppContent() {
                 <Route path="/transactions" element={<Transactions />} />
                 <Route path="/portefeuille" element={<Portefeuille />} />
                 <Route path="/projets" element={<Projets />} />
+                <Route path="/afaire" element={<AFaire />} />
                 <Route path="/categories" element={<Categories />} />
                 <Route path="/recurring" element={<Recurring />} />
                 <Route path="/settings" element={<SettingsPage />} />

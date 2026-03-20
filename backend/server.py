@@ -327,6 +327,45 @@ class AppSettingsUpdate(BaseModel):
     language: Optional[str] = None
     theme: Optional[str] = None
 
+# Models - Todos / Notes (À FAIRE)
+class TodoPriority(str, Enum):
+    low = "low"
+    medium = "medium"
+    high = "high"
+
+class TodoType(str, Enum):
+    note = "note"
+    task = "task"
+    memo = "memo"
+    number = "number"
+
+class TodoBase(BaseModel):
+    title: str
+    content: Optional[str] = None
+    todo_type: TodoType = TodoType.task
+    priority: TodoPriority = TodoPriority.medium
+    is_completed: bool = False
+    due_date: Optional[str] = None
+    number_value: Optional[float] = None  # Pour les chiffres à mémoriser
+
+class Todo(TodoBase):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+    updated_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+
+class TodoCreate(TodoBase):
+    pass
+
+class TodoUpdate(BaseModel):
+    title: Optional[str] = None
+    content: Optional[str] = None
+    todo_type: Optional[TodoType] = None
+    priority: Optional[TodoPriority] = None
+    is_completed: Optional[bool] = None
+    due_date: Optional[str] = None
+    number_value: Optional[float] = None
+
 # Root endpoint
 @api_router.get("/")
 async def root():
@@ -1265,6 +1304,74 @@ async def seed_settings():
     # Return without _id
     doc_response = {k: v for k, v in doc.items() if k != "_id"}
     return {"message": "Settings created", "settings": doc_response}
+
+# ============ TODOS / À FAIRE ENDPOINTS ============
+
+@api_router.get("/todos", response_model=List[Todo])
+async def get_todos(completed: Optional[bool] = None, todo_type: Optional[str] = None):
+    """Get all todos with optional filters"""
+    query = {}
+    if completed is not None:
+        query["is_completed"] = completed
+    if todo_type:
+        query["todo_type"] = todo_type
+    
+    todos = await db.todos.find(query, {"_id": 0}).sort("created_at", -1).to_list(100)
+    return todos
+
+@api_router.post("/todos", response_model=Todo)
+async def create_todo(todo: TodoCreate):
+    """Create a new todo/note/memo"""
+    new_todo = Todo(**todo.model_dump())
+    doc = new_todo.model_dump()
+    await db.todos.insert_one(doc)
+    return new_todo
+
+@api_router.get("/todos/{todo_id}", response_model=Todo)
+async def get_todo(todo_id: str):
+    """Get a single todo"""
+    todo = await db.todos.find_one({"id": todo_id}, {"_id": 0})
+    if not todo:
+        raise HTTPException(status_code=404, detail="Élément non trouvé")
+    return todo
+
+@api_router.put("/todos/{todo_id}", response_model=Todo)
+async def update_todo(todo_id: str, todo_update: TodoUpdate):
+    """Update a todo"""
+    existing = await db.todos.find_one({"id": todo_id}, {"_id": 0})
+    if not existing:
+        raise HTTPException(status_code=404, detail="Élément non trouvé")
+    
+    update_data = todo_update.model_dump(exclude_none=True)
+    update_data["updated_at"] = datetime.now(timezone.utc).isoformat()
+    
+    await db.todos.update_one({"id": todo_id}, {"$set": update_data})
+    
+    updated = await db.todos.find_one({"id": todo_id}, {"_id": 0})
+    return updated
+
+@api_router.patch("/todos/{todo_id}/toggle")
+async def toggle_todo(todo_id: str):
+    """Toggle todo completion status"""
+    todo = await db.todos.find_one({"id": todo_id}, {"_id": 0})
+    if not todo:
+        raise HTTPException(status_code=404, detail="Élément non trouvé")
+    
+    new_status = not todo.get("is_completed", False)
+    await db.todos.update_one(
+        {"id": todo_id}, 
+        {"$set": {"is_completed": new_status, "updated_at": datetime.now(timezone.utc).isoformat()}}
+    )
+    
+    return {"message": "Statut mis à jour", "is_completed": new_status}
+
+@api_router.delete("/todos/{todo_id}")
+async def delete_todo(todo_id: str):
+    """Delete a todo"""
+    result = await db.todos.delete_one({"id": todo_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Élément non trouvé")
+    return {"message": "Élément supprimé"}
 
 # ============ FILE UPLOAD ENDPOINTS ============
 
