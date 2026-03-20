@@ -108,12 +108,24 @@ Application de gestion de mes revenus et de mes charges personnelles. Prioriser 
 
 ### P2 (Nice-to-have)
 - [ ] Mode sombre
-- [ ] Notifications push pour alertes
 - [ ] Import de données bancaires
 - [ ] Objectifs d'épargne
-- [ ] Transferts entre comptes (MoMo vers Banque)
 
 ## Prochaines Actions
 1. Améliorer les statistiques avec période personnalisable
 2. Ajouter export CSV
 3. Graphique d'évolution du solde sur le temps
+
+## Historique des modifications
+
+### 20 Mars 2026 - Amélioration système de notifications
+- **Service Worker v2**: Refactorisé avec meilleure gestion du cache (network-first)
+- **Notifications fiabilisées**: 
+  - Nouvelle fonction `waitForServiceWorker()` pour attendre que le SW soit prêt
+  - Fallback automatique vers notifications directes si SW non disponible
+  - Tags de notifications pour éviter les doublons
+  - Meilleur logging pour debug
+- **Page Paramètres améliorée**:
+  - Indicateurs d'état (Permission + Service Worker)
+  - Bouton de test avec feedback visuel
+- **App.js**: Fonction `sendAppNotification()` rendue async avec meilleure gestion d'erreurs

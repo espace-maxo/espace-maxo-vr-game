@@ -1,21 +1,98 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { Bell, BellRing, Download, X, Smartphone } from 'lucide-react';
+import { Bell, BellRing, Download, X, Smartphone, CheckCircle2, AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
+
+// Helper to wait for service worker to be ready
+const waitForServiceWorker = async (timeout = 5000) => {
+  if (!('serviceWorker' in navigator)) return null;
+  
+  const start = Date.now();
+  
+  while (Date.now() - start < timeout) {
+    const registration = await navigator.serviceWorker.getRegistration();
+    if (registration?.active) {
+      return registration;
+    }
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
+  
+  return null;
+};
+
+// Helper to send notification via SW with fallback
+const sendNotificationViaSW = async (title, body, options = {}) => {
+  try {
+    const registration = await waitForServiceWorker();
+    
+    if (registration?.active) {
+      // Send via service worker
+      registration.active.postMessage({
+        type: 'SHOW_NOTIFICATION',
+        title,
+        body,
+        tag: options.tag || `fiscus-${Date.now()}`,
+        url: options.url || '/',
+        ...options
+      });
+      console.log('[Notifications] Sent via SW:', title);
+      return true;
+    }
+    
+    // Fallback to direct notification
+    if ('Notification' in window && Notification.permission === 'granted') {
+      new Notification(title, {
+        body,
+        icon: '/icon-192.png',
+        badge: '/icon-192.png',
+        tag: options.tag,
+        ...options
+      });
+      console.log('[Notifications] Sent directly:', title);
+      return true;
+    }
+    
+    return false;
+  } catch (error) {
+    console.error('[Notifications] Error:', error);
+    return false;
+  }
+};
 
 export const useNotifications = () => {
   const [permission, setPermission] = useState('default');
   const [isSupported, setIsSupported] = useState(false);
+  const [swReady, setSwReady] = useState(false);
 
   useEffect(() => {
-    setIsSupported('Notification' in window && 'serviceWorker' in navigator);
-    if ('Notification' in window) {
-      setPermission(Notification.permission);
+    const checkSupport = async () => {
+      const supported = 'Notification' in window && 'serviceWorker' in navigator;
+      setIsSupported(supported);
+      
+      if ('Notification' in window) {
+        setPermission(Notification.permission);
+      }
+      
+      // Check SW status
+      if (supported) {
+        const registration = await waitForServiceWorker(2000);
+        setSwReady(!!registration?.active);
+      }
+    };
+    
+    checkSupport();
+    
+    // Listen for SW state changes
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.ready.then((registration) => {
+        setSwReady(true);
+        console.log('[Notifications] SW ready');
+      });
     }
   }, []);
 
-  const requestPermission = async () => {
+  const requestPermission = useCallback(async () => {
     if (!isSupported) {
       toast.error("Les notifications ne sont pas supportées sur ce navigateur");
       return false;
@@ -27,8 +104,17 @@ export const useNotifications = () => {
       
       if (result === 'granted') {
         toast.success("Notifications activées !");
-        // Send test notification
-        sendNotification("Fiscus", "Les notifications sont maintenant activées !");
+        // Wait a bit for SW to be ready, then send test
+        setTimeout(async () => {
+          const sent = await sendNotificationViaSW(
+            "✅ Fiscus", 
+            "Les notifications sont maintenant activées !",
+            { tag: 'fiscus-welcome' }
+          );
+          if (!sent) {
+            console.warn('[Notifications] Could not send welcome notification');
+          }
+        }, 500);
         return true;
       } else {
         toast.error("Permission refusée pour les notifications");
@@ -36,31 +122,20 @@ export const useNotifications = () => {
       }
     } catch (error) {
       console.error('Error requesting notification permission:', error);
+      toast.error("Erreur lors de l'activation des notifications");
       return false;
     }
-  };
+  }, [isSupported]);
 
-  const sendNotification = (title, body, options = {}) => {
-    if (permission !== 'granted') return;
-
-    if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
-      navigator.serviceWorker.controller.postMessage({
-        type: 'SHOW_NOTIFICATION',
-        title,
-        body,
-        ...options
-      });
-    } else {
-      new Notification(title, {
-        body,
-        icon: '/icon-192.png',
-        badge: '/icon-192.png',
-        ...options
-      });
+  const sendNotification = useCallback(async (title, body, options = {}) => {
+    if (permission !== 'granted') {
+      console.warn('[Notifications] Permission not granted');
+      return false;
     }
-  };
+    return sendNotificationViaSW(title, body, options);
+  }, [permission]);
 
-  return { permission, isSupported, requestPermission, sendNotification };
+  return { permission, isSupported, swReady, requestPermission, sendNotification };
 };
 
 export const usePWAInstall = () => {
@@ -197,7 +272,7 @@ export const PWAPrompt = () => {
 
 // Notification settings component for the app
 export const NotificationSettings = () => {
-  const { permission, isSupported, requestPermission } = useNotifications();
+  const { permission, isSupported, swReady, requestPermission } = useNotifications();
   const { canInstall, isInstalled, install, isIOS } = usePWAInstall();
 
   return (

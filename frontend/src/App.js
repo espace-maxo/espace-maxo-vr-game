@@ -442,21 +442,36 @@ function AppContent() {
   }, [alerts, budgetAlertData]);
 
   // Helper function to send notification via service worker
-  const sendAppNotification = (title, body, url = '/') => {
-    if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
-      navigator.serviceWorker.controller.postMessage({
-        type: 'SHOW_NOTIFICATION',
-        title,
-        body,
-        url
-      });
-    } else if (Notification.permission === 'granted') {
-      // Fallback to regular notification
-      new Notification(title, {
-        body,
-        icon: '/icon-192.png',
-        badge: '/icon-192.png'
-      });
+  const sendAppNotification = async (title, body, url = '/') => {
+    try {
+      // Wait for service worker to be ready
+      if ('serviceWorker' in navigator) {
+        const registration = await navigator.serviceWorker.getRegistration();
+        
+        if (registration?.active) {
+          registration.active.postMessage({
+            type: 'SHOW_NOTIFICATION',
+            title,
+            body,
+            url,
+            tag: `fiscus-alert-${Date.now()}`
+          });
+          console.log('[App] Notification sent via SW:', title);
+          return;
+        }
+      }
+      
+      // Fallback to direct notification
+      if ('Notification' in window && Notification.permission === 'granted') {
+        new Notification(title, {
+          body,
+          icon: '/icon-192.png',
+          badge: '/icon-192.png'
+        });
+        console.log('[App] Notification sent directly:', title);
+      }
+    } catch (error) {
+      console.error('[App] Notification error:', error);
     }
   };
 
