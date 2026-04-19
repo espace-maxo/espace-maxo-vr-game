@@ -193,12 +193,12 @@ const FolderCard = ({ folder, onClick, onEdit, onDelete }) => {
             </div>
           </div>
 
-          <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity"
+          <div className="flex items-center gap-1 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity"
             onClick={(e) => e.stopPropagation()}>
-            <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => onEdit(folder)}>
+            <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => onEdit(folder)} data-testid={`edit-folder-${folder.id}`}>
               <Edit className="w-4 h-4" />
             </Button>
-            <Button size="icon" variant="ghost" className="h-8 w-8 text-destructive" onClick={() => onDelete(folder.id)}>
+            <Button size="icon" variant="ghost" className="h-8 w-8 text-destructive" onClick={() => onDelete(folder.id)} data-testid={`delete-folder-${folder.id}`}>
               <Trash2 className="w-4 h-4" />
             </Button>
           </div>

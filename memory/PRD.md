@@ -11,19 +11,21 @@ Application de gestion de mes revenus et de mes charges personnelles. Prioriser 
 - Gère plusieurs sources de fonds (MoMo, Banque, Emprunts)
 
 ## Exigences Principales (Core Requirements)
-1. ✅ Cases à cocher pour marquer revenus/charges comme payés/reçus
-2. ✅ Catégories personnalisables
-3. ✅ Tableau de bord avec graphiques et statistiques
-4. ✅ Transactions récurrentes (quotidien, hebdomadaire, mensuel, annuel)
-5. ✅ Alertes/rappels pour les échéances à venir
-6. ✅ Visualisation par jour
-7. ✅ Application mono-utilisateur (sans authentification)
-8. ✅ Devise FCFA
-9. ✅ Champ texte libre pour nom de dépense avec suggestions
-10. ✅ Rapport journalier instantané avec export PDF
-11. ✅ Interface responsive mobile
-12. ✅ Mon Portefeuille (Espèces, MoMo, Banque, Emprunts/Dettes)
-13. ✅ Gestion des Projets personnels (achats, construction, rénovation, etc.)
+1. Cases à cocher pour marquer revenus/charges comme payés/reçus
+2. Catégories personnalisables
+3. Tableau de bord avec graphiques et statistiques
+4. Transactions récurrentes (quotidien, hebdomadaire, mensuel, annuel)
+5. Alertes/rappels pour les échéances à venir
+6. Visualisation par jour
+7. Application mono-utilisateur (sans authentification)
+8. Devise FCFA
+9. Champ texte libre pour nom de dépense avec suggestions
+10. Rapport journalier instantané avec export PDF
+11. Interface responsive mobile
+12. Mon Portefeuille (Espèces, MoMo, Banque, Emprunts/Dettes)
+13. Gestion des Projets personnels (achats, construction, rénovation, etc.)
+14. Menu "À Faire" (Notes, tâches, mémos)
+15. Menu "Mes Courses" (dossiers de courses, scan de reçus via IA, total par catégorie)
 
 ## Architecture
 - **Frontend**: React 19 + Tailwind CSS + Shadcn/UI
@@ -31,8 +33,10 @@ Application de gestion de mes revenus et de mes charges personnelles. Prioriser 
 - **Database**: MongoDB
 - **Design**: "Bleu nuit & Or" - Fonts: Space Grotesk + Manrope
 - **PWA**: Service Worker + Manifest pour installabilité
+- **AI**: Gemini 2.0 Flash via emergentintegrations (analyse de reçus)
+- **Storage**: Emergent Object Storage (photos de profil, images de reçus)
 
-## Implémenté (12 Mars 2026)
+## Fonctionnalités Implémentées
 
 ### Backend API Endpoints
 - `GET/POST /api/categories` - CRUD catégories
@@ -42,64 +46,42 @@ Application de gestion de mes revenus et de mes charges personnelles. Prioriser 
 - `POST /api/recurring/{id}/generate` - Générer transaction depuis récurrence
 - `GET /api/alerts` - Alertes échéances
 - `GET /api/dashboard/stats` - Statistiques tableau de bord
-- `GET /api/report/daily` - Rapport journalier (solde temps réel)
+- `GET /api/report/daily` - Rapport journalier
 - `GET /api/report/custom` - Rapport personnalisé avec plage de dates
-- `POST /api/seed-categories` - Catégories par défaut
-- **NEW** `GET/POST/PUT/DELETE /api/accounts` - Comptes MoMo et Banque
-- **NEW** `GET/POST/PUT/DELETE /api/debts` - Emprunts et Dettes
-- **NEW** `GET/POST /api/debts/{id}/repayments` - Remboursements
+- `GET/POST/PUT/DELETE /api/accounts` - Comptes MoMo et Banque
+- `GET/POST/PUT/DELETE /api/debts` - Emprunts et Dettes
+- `GET/POST /api/debts/{id}/repayments` - Remboursements
+- `GET/POST/PUT/DELETE /api/projects` - Projets
+- `GET/POST /api/todos` - À Faire (notes, tâches, mémos)
+- `GET/POST/PUT/DELETE /api/shopping/folders` - Dossiers de courses
+- `POST /api/shopping/folders/{id}/receipts` - Upload de reçu (analyse IA en arrière-plan)
+- `GET/PUT/DELETE /api/shopping/receipts/{id}` - CRUD reçus
+- `GET/PUT /api/settings` - Paramètres utilisateur
+- `POST /api/upload/profile-photo` - Upload photo de profil
+- `GET /api/files/{path}` - Servir les fichiers stockés
 
 ### Pages Frontend
-1. **Dashboard** - Vue d'ensemble avec graphiques, solde, transactions récentes, alertes
-2. **Rapport PDF** - Solde temps réel, sélection de dates, export PDF
-3. **Transactions** - Liste par jour avec checkboxes, filtres, liaison optionnelle à compte
-4. **Mon Portefeuille** - Onglets Espèces, MoMo, Banque, Emprunts avec soldes automatiques
-5. **Projets** - Gestion de projets personnels avec budget, dépenses, progression
-6. **Catégories** - Gestion des catégories avec icônes et couleurs
-7. **Récurrence** - Configuration des transactions récurrentes
-8. **Paramètres** - Configuration PWA et notifications
+1. **Dashboard** (`/`) - Vue d'ensemble avec graphiques, solde, transactions récentes
+2. **Rapport PDF** (`/report`) - Solde temps réel, sélection de dates, export PDF
+3. **Transactions** (`/transactions`) - Liste par jour avec checkboxes, filtres
+4. **Mon Portefeuille** (`/portefeuille`) - Espèces, MoMo, Banque, Emprunts
+5. **Projets** (`/projets`) - Budget, dépenses, progression
+6. **À Faire** (`/afaire`) - Notes, tâches, mémos, chiffres
+7. **Mes Courses** (`/mes-courses`) - Dossiers, scan de reçus IA, total par catégorie
+8. **Catégories** (`/categories`) - Gestion des catégories avec icônes
+9. **Récurrence** (`/recurring`) - Transactions récurrentes
+10. **Paramètres** (`/settings`) - Profil, rappels, PWA, mode sombre
 
-### Fonctionnalités "Mon Portefeuille"
-- ✅ **Carte Disponibilité** : Solde total combiné (Espèces + MoMo + Banque) avec breakdown
-- ✅ **Ajustement rapide** : Cliquer sur "Espèces" pour modifier le solde initial
-- ✅ **Transferts entre comptes** : Bouton "Transfert" pour déplacer l'argent entre Espèces/MoMo/Banque
-- ✅ Compte Espèces (créé automatiquement) avec solde initial + solde automatique
-- ✅ Comptes MoMo avec solde initial + solde automatique
-- ✅ Comptes Bancaires avec solde initial + solde automatique
-- ✅ Emprunts/Dettes avec suivi (J'ai prêté / J'ai emprunté)
-- ✅ Remboursements partiels avec historique
-- ✅ Barre de progression des remboursements
-- ✅ Marquage automatique "Soldé" quand remboursé à 100%
-- ✅ Liaison optionnelle des transactions aux comptes (Espèces, MoMo, Banque)
+### Fonctionnalités Transversales
+- Mode sombre global
+- PWA installable avec mode hors-ligne (IndexedDB + Service Worker)
+- Alertes d'échéances (J-10, J-5, J-3, veille)
+- Navigation responsive (sidebar desktop + bottom nav mobile)
+- Export PDF (jspdf + jspdf-autotable)
+- Profil utilisateur avec upload de photo via Object Storage
+- Upload et analyse IA de reçus de courses (Gemini 2.0 Flash, asynchrone)
 
-### Fonctionnalités "Projets"
-- ✅ Création de projets multiples avec catégories (Achat, Construction, Rénovation, Voyage, etc.)
-- ✅ Budget prévisionnel et suivi des dépenses
-- ✅ Statuts de projet (Planifié, En cours, Terminé, Annulé)
-- ✅ Dépenses liées au projet avec checkbox payé/non payé
-- ✅ Barre de progression budget vs dépenses
-- ✅ Vue détaillée avec historique des dépenses
-
-### Autres Fonctionnalités
-- ✅ Hero Checkboxes avec animation
-- ✅ Calendrier pour sélection de date
-- ✅ Graphiques (BarChart, PieChart) avec Recharts
-- ✅ Filtres par type et statut payé
-- ✅ Format monétaire FCFA et dates en français
-- ✅ Navigation responsive avec sidebar (desktop) et bottom nav (mobile)
-- ✅ Toasts de notification (Sonner)
-- ✅ Export PDF avec jspdf et jspdf-autotable
-- ✅ PWA avec possibilité d'installation
-- ✅ Badge "Emergent" masqué sur mobile, réduit sur desktop
-- ✅ Badge rappels des dépenses du lendemain sur l'icône Accueil
-- ✅ Alerte budget automatique à partir du 20 du mois
-
-## Backlog P0/P1/P2
-
-### P0 (Critique) - Complété
-- [x] Toutes les fonctionnalités de base implémentées
-- [x] Export PDF pour rapport
-- [x] Mon Portefeuille (MoMo, Banque, Emprunts)
+## Backlog
 
 ### P1 (Important)
 - [ ] Export CSV des données
@@ -107,61 +89,26 @@ Application de gestion de mes revenus et de mes charges personnelles. Prioriser 
 - [ ] Graphique d'évolution du solde
 
 ### P2 (Nice-to-have)
-- [ ] Mode sombre
+- [ ] Historique des transferts visible
 - [ ] Import de données bancaires
 - [ ] Objectifs d'épargne
-
-## Prochaines Actions
-1. Améliorer les statistiques avec période personnalisable
-2. Ajouter export CSV
-3. Graphique d'évolution du solde sur le temps
+- [ ] Refactoring de server.py en modules séparés
 
 ## Historique des modifications
 
-### 20 Mars 2026 - Amélioration système de notifications
-- **Service Worker v2**: Refactorisé avec meilleure gestion du cache (network-first)
-- **Notifications fiabilisées**: 
-  - Nouvelle fonction `waitForServiceWorker()` pour attendre que le SW soit prêt
-  - Fallback automatique vers notifications directes si SW non disponible
-  - Tags de notifications pour éviter les doublons
-  - Meilleur logging pour debug
-- **Page Paramètres améliorée**:
-  - Indicateurs d'état (Permission + Service Worker)
-  - Bouton de test avec feedback visuel
-- **App.js**: Fonction `sendAppNotification()` rendue async avec meilleure gestion d'erreurs
+### 19 Avril 2026 - Module "Mes Courses" corrigé et stabilisé
+- **Bug fix critique**: MesCourses.jsx n'était pas importée ni routée dans App.js
+- **Bug fix**: Paramètre `image_contents` corrigé en `file_contents` pour emergentintegrations
+- **Bug fix**: ObjectId MongoDB non sérialisable dans les réponses d'upload
+- **Optimisation**: Upload de reçu non-bloquant (BackgroundTasks FastAPI)
+- **Fix LLM**: Changement de OpenAI gpt-4o (non répondant) vers Gemini 2.0 Flash
+- **UX mobile**: Boutons edit/delete des dossiers rendus visibles sur mobile (sm:opacity-0)
+- **Tests**: 21/21 backend + tous les flux frontend passés (100%)
 
-### 20 Mars 2026 - Profil utilisateur & rappels personnalisés
-- **Profil utilisateur**:
-  - Ajout du prénom "Omolade" et photo de profil
-  - Affichage "Bonjour, Omolade" dans la sidebar (desktop) et avatar dans le header (mobile)
-  - Photo éditable via URL dans les paramètres
-- **Rappels d'échéances configurables**:
-  - Options: 10 jours avant, 5 jours avant, 3 jours avant, la veille, le jour même
-  - Paramètres sauvegardés en base de données
-  - Notifications envoyées selon les jours configurés
-- **Backend**: Nouveaux endpoints `/api/settings` pour GET/PUT des paramètres utilisateur
-- **Page Paramètres enrichie**:
-  - Section "Mon Profil" avec avatar et prénom
-  - Section "Rappels d'échéances" avec toggles pour chaque option
-  - Bouton "Enregistrer les paramètres"
-
-### 20 Mars 2026 - Upload de photo & PWA améliorée
-- **Upload de photo de profil**:
-  - Bouton appareil photo sur l'avatar
-  - Support pour caméra et galerie mobile
-  - Stockage via Emergent Object Storage
-- **PWA téléchargeable**:
-  - Nouvelle icône d'application (bleu nuit avec symbole doré)
-  - Manifest.json optimisé pour Android et iOS
-  - Instructions d'installation claires
-
-### 20 Mars 2026 - Mode hors ligne
-- **Service Worker v3** avec mise en cache intelligente:
-  - Cache des ressources statiques (HTML, CSS, JS, images)
-  - Cache des données API (transactions, catégories, comptes, etc.)
-  - Stratégie network-first avec fallback cache
-- **IndexedDB** pour stockage local des données
-- **Indicateur de connexion**:
-  - Bannière "Mode hors ligne" quand déconnecté
-  - Toast de confirmation à la reconnexion
-- **Synchronisation automatique** quand la connexion revient
+### 20 Mars 2026 - Mode hors ligne + Mode sombre + À Faire + Profil
+- Service Worker v3 avec cache intelligent
+- IndexedDB pour stockage local
+- Mode sombre global avec variables CSS
+- Menu "À Faire" (notes, tâches, mémos, chiffres)
+- Upload de photo de profil via Object Storage
+- Rappels d'échéances configurables (J-10, J-5, J-3, veille)
