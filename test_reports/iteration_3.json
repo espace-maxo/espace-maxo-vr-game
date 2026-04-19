@@ -1,0 +1,66 @@
+{
+  "summary": "Comprehensive testing of Shopping Folders (Mes Courses) feature + core APIs + frontend navigation. All 21 backend tests passed (100%). All frontend flows working: Dashboard, sidebar navigation (10 items), Mes Courses page, folder creation via modal, navigation to all pages.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {
+        "screen": "Mes Courses - folder card",
+        "issues": [
+          "Edit/Delete icon buttons on folder cards are hidden behind opacity-0 group-hover:opacity-100 (not visible without hover) AND lack data-testid attributes. Consider adding data-testid={`edit-folder-${id}`} and data-testid={`delete-folder-${id}`} and making them tap-accessible on mobile (no hover on touch devices)."
+        ]
+      }
+    ]
+  },
+  "passed_tests": [
+    "Backend: POST /api/shopping/folders creates folder (no _id leak)",
+    "Backend: GET /api/shopping/folders returns list with stats",
+    "Backend: GET /api/shopping/folders/{id} returns folder with receipts array",
+    "Backend: PUT /api/shopping/folders/{id} updates folder",
+    "Backend: GET /api/shopping/folders/nonexistent returns 404",
+    "Backend: POST /api/shopping/folders/{id}/receipts uploads file + returns immediately with is_processed=false (async BackgroundTasks)",
+    "Backend: Receipt appears in folder receipts array after upload",
+    "Backend: Receipt upload rejects non-image content type (400)",
+    "Backend: Receipt upload on nonexistent folder returns 404",
+    "Backend: DELETE /api/shopping/folders/{id} removes folder + receipts",
+    "Backend: GET /api/dashboard/stats returns proper data",
+    "Backend: GET /api/categories returns seeded categories",
+    "Backend: GET/POST /api/todos working",
+    "Backend: GET /api/transactions, /api/accounts, /api/recurring, /api/alerts, /api/projects, /api/settings all 200",
+    "Frontend: Dashboard loads at / with stats cards (Revenus/Dépenses/Solde)",
+    "Frontend: All 10 sidebar nav data-testids present (dashboard, report, transactions, portefeuille, projets, afaire, mes-courses, categories, recurring, settings)",
+    "Frontend: Navigation to /mes-courses works + active state highlight",
+    "Frontend: 'Nouveau dossier' modal opens, folder-name-input and Créer button work",
+    "Frontend: Folder created, toast 'Dossier créé' displayed, folder appears in list",
+    "Frontend: Navigation to /transactions, /portefeuille, /projets, /afaire, /categories, /recurring, /settings, /report all load without errors"
+  ],
+  "test_report_links": [
+    "/app/backend/tests/test_shopping_and_core.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "(Minor) Add data-testid attributes to Edit/Delete buttons on folder cards in MesCourses.jsx (~line 198-203).",
+    "(Minor) Consider making folder edit/delete buttons visible by default (not only on hover) to support mobile/touch devices."
+  ],
+  "critical_code_review_comments": [
+    "server.py is very large (~1744 lines). Consider splitting into routers per domain (shopping, transactions, accounts, etc.) for maintainability.",
+    "Folder action buttons use opacity-0 group-hover which is not mobile friendly — users on touch devices cannot access edit/delete from the folder list.",
+    "Receipt upload background task correctly decouples AI analysis from HTTP response — good pattern."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_shopping_and_core.py (new)"
+  ],
+  "success_rate": {
+    "backend": "100% (21/21 tests passed)",
+    "frontend": "100% (all tested flows working)"
+  },
+  "test_credentials": "N/A - No authentication required",
+  "seed_data_creation": "Test folder 'UI_Test_Folder' was created via UI and deleted via API after testing. All TEST_ prefixed backend data cleaned up.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Shopping folders (Mes Courses) feature fully tested. Key endpoints: /api/shopping/folders (CRUD) and /api/shopping/folders/{id}/receipts (POST file upload, returns is_processed=false, AI analysis runs async via BackgroundTasks with Gemini gemini-2.0-flash). Test file: /app/backend/tests/test_shopping_and_core.py. Remember to export REACT_APP_BACKEND_URL from /app/frontend/.env before running pytest, e.g.: export REACT_APP_BACKEND_URL=$(grep REACT_APP_BACKEND_URL /app/frontend/.env | cut -d= -f2)."
+}

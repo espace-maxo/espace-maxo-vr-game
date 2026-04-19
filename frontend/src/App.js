@@ -24,7 +24,8 @@ import {
   WifiOff,
   Wifi,
   CloudOff,
-  ListTodo
+  ListTodo,
+  ShoppingCart
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { useOfflineMode } from "@/hooks/useOfflineMode";
@@ -40,6 +41,7 @@ import Report from "@/pages/Report";
 import Portefeuille from "@/pages/Portefeuille";
 import Projets from "@/pages/Projets";
 import AFaire from "@/pages/AFaire";
+import MesCourses from "@/pages/MesCourses";
 
 // PWA Components
 import PWAPrompt, { useNotifications } from "@/components/PWANotifications";
@@ -77,6 +79,7 @@ const navItems = [
   { path: "/portefeuille", label: "Mon Portefeuille", icon: Wallet },
   { path: "/projets", label: "Projets", icon: FolderKanban },
   { path: "/afaire", label: "À Faire", icon: ListTodo },
+  { path: "/mes-courses", label: "Mes Courses", icon: ShoppingCart },
   { path: "/categories", label: "Catégories", icon: Tags },
   { path: "/recurring", label: "Récurrence", icon: Repeat },
   { path: "/settings", label: "Paramètres", icon: Settings },
@@ -317,7 +320,7 @@ const BottomNav = ({ tomorrowAlerts }) => {
           className={`
             flex flex-col items-center justify-center gap-1 flex-1 py-2 rounded-lg
             transition-all duration-200
-            ${['/settings', '/categories', '/recurring', '/report', '/projets'].includes(location.pathname)
+            ${['/settings', '/categories', '/recurring', '/report', '/projets', '/mes-courses'].includes(location.pathname)
               ? 'text-primary' 
               : 'text-foreground/70 hover:text-foreground'
             }
@@ -723,6 +726,7 @@ function AppContent() {
                 <Route path="/portefeuille" element={<Portefeuille />} />
                 <Route path="/projets" element={<Projets />} />
                 <Route path="/afaire" element={<AFaire />} />
+                <Route path="/mes-courses" element={<MesCourses />} />
                 <Route path="/categories" element={<Categories />} />
                 <Route path="/recurring" element={<Recurring />} />
                 <Route path="/settings" element={<SettingsPage />} />

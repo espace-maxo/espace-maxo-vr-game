@@ -1,4 +1,4 @@
-from fastapi import FastAPI, APIRouter, HTTPException, UploadFile, File
+from fastapi import FastAPI, APIRouter, HTTPException, UploadFile, File, BackgroundTasks
 from fastapi.responses import Response
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
@@ -365,6 +365,49 @@ class TodoUpdate(BaseModel):
     is_completed: Optional[bool] = None
     due_date: Optional[str] = None
     number_value: Optional[float] = None
+
+# Models - Mes Courses (Shopping folders with receipt scanning)
+class ShoppingItem(BaseModel):
+    name: str
+    quantity: Optional[int] = 1
+    unit_price: Optional[float] = None
+    total_price: float
+    category: str = "Autre"
+
+class ShoppingReceipt(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    folder_id: str
+    image_url: str
+    store_name: Optional[str] = None
+    date: str = Field(default_factory=lambda: datetime.now(timezone.utc).date().isoformat())
+    items: List[ShoppingItem] = []
+    total: float = 0
+    is_processed: bool = False
+    raw_text: Optional[str] = None
+    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+
+class ShoppingFolder(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    name: str
+    description: Optional[str] = None
+    color: str = "#3B82F6"
+    icon: str = "shopping-cart"
+    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+    updated_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+
+class ShoppingFolderCreate(BaseModel):
+    name: str
+    description: Optional[str] = None
+    color: str = "#3B82F6"
+    icon: str = "shopping-cart"
+
+class ShoppingFolderUpdate(BaseModel):
+    name: Optional[str] = None
+    description: Optional[str] = None
+    color: Optional[str] = None
+    icon: Optional[str] = None
 
 # Root endpoint
 @api_router.get("/")
@@ -1372,6 +1415,245 @@ async def delete_todo(todo_id: str):
     if result.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Élément non trouvé")
     return {"message": "Élément supprimé"}
+
+# ============ MES COURSES (SHOPPING) ENDPOINTS ============
+
+@api_router.get("/shopping/folders")
+async def get_shopping_folders():
+    """Get all shopping folders with stats"""
+    folders = await db.shopping_folders.find({}, {"_id": 0}).sort("created_at", -1).to_list(100)
+    
+    # Add stats for each folder
+    for folder in folders:
+        receipts = await db.shopping_receipts.find({"folder_id": folder["id"]}, {"_id": 0}).to_list(1000)
+        folder["total_receipts"] = len(receipts)
+        folder["total_amount"] = sum(r.get("total", 0) for r in receipts)
+        
+        # Get category breakdown
+        categories = {}
+        for receipt in receipts:
+            for item in receipt.get("items", []):
+                cat = item.get("category", "Autre")
+                if cat not in categories:
+                    categories[cat] = 0
+                categories[cat] += item.get("total_price", 0)
+        folder["categories"] = categories
+    
+    return folders
+
+@api_router.post("/shopping/folders")
+async def create_shopping_folder(folder: ShoppingFolderCreate):
+    """Create a new shopping folder"""
+    new_folder = ShoppingFolder(**folder.model_dump())
+    doc = new_folder.model_dump()
+    await db.shopping_folders.insert_one(doc)
+    doc.pop("_id", None)
+    return doc
+
+@api_router.get("/shopping/folders/{folder_id}")
+async def get_shopping_folder(folder_id: str):
+    """Get a single folder with its receipts"""
+    folder = await db.shopping_folders.find_one({"id": folder_id}, {"_id": 0})
+    if not folder:
+        raise HTTPException(status_code=404, detail="Dossier non trouvé")
+    
+    receipts = await db.shopping_receipts.find({"folder_id": folder_id}, {"_id": 0}).sort("date", -1).to_list(100)
+    folder["receipts"] = receipts
+    folder["total_amount"] = sum(r.get("total", 0) for r in receipts)
+    
+    # Category breakdown
+    categories = {}
+    for receipt in receipts:
+        for item in receipt.get("items", []):
+            cat = item.get("category", "Autre")
+            if cat not in categories:
+                categories[cat] = 0
+            categories[cat] += item.get("total_price", 0)
+    folder["categories"] = categories
+    
+    return folder
+
+@api_router.put("/shopping/folders/{folder_id}")
+async def update_shopping_folder(folder_id: str, folder_update: ShoppingFolderUpdate):
+    """Update a shopping folder"""
+    existing = await db.shopping_folders.find_one({"id": folder_id}, {"_id": 0})
+    if not existing:
+        raise HTTPException(status_code=404, detail="Dossier non trouvé")
+    
+    update_data = folder_update.model_dump(exclude_none=True)
+    update_data["updated_at"] = datetime.now(timezone.utc).isoformat()
+    
+    await db.shopping_folders.update_one({"id": folder_id}, {"$set": update_data})
+    return {"message": "Dossier mis à jour"}
+
+@api_router.delete("/shopping/folders/{folder_id}")
+async def delete_shopping_folder(folder_id: str):
+    """Delete a folder and all its receipts"""
+    result = await db.shopping_folders.delete_one({"id": folder_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Dossier non trouvé")
+    
+    # Delete all receipts in the folder
+    await db.shopping_receipts.delete_many({"folder_id": folder_id})
+    return {"message": "Dossier et reçus supprimés"}
+
+@api_router.post("/shopping/folders/{folder_id}/receipts")
+async def upload_receipt(folder_id: str, file: UploadFile = File(...), background_tasks: BackgroundTasks = None):
+    """Upload and analyze a receipt image"""
+    import base64
+    
+    # Verify folder exists
+    folder = await db.shopping_folders.find_one({"id": folder_id}, {"_id": 0})
+    if not folder:
+        raise HTTPException(status_code=404, detail="Dossier non trouvé")
+    
+    # Validate file type
+    allowed_types = ["image/jpeg", "image/png", "image/webp"]
+    if file.content_type not in allowed_types:
+        raise HTTPException(status_code=400, detail="Utilisez JPG, PNG ou WebP")
+    
+    # Read and validate size
+    contents = await file.read()
+    if len(contents) > 10 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="Image trop volumineuse (max 10MB)")
+    
+    # Upload to storage
+    ext = file.filename.split(".")[-1] if "." in file.filename else "jpg"
+    file_path = f"{APP_NAME}/receipts/{folder_id}/{uuid.uuid4()}.{ext}"
+    try:
+        result = put_object(file_path, contents, file.content_type)
+        image_url = f"/api/files/{result['path']}"
+    except Exception as e:
+        logging.error(f"Storage upload failed: {e}")
+        raise HTTPException(status_code=500, detail="Erreur lors de l'upload du fichier")
+    
+    # Create receipt record (not yet processed)
+    receipt = ShoppingReceipt(
+        folder_id=folder_id,
+        image_url=image_url,
+        is_processed=False
+    )
+    receipt_doc = receipt.model_dump()
+    await db.shopping_receipts.insert_one(receipt_doc)
+    receipt_doc.pop("_id", None)
+    
+    # Analyze with AI in background
+    background_tasks.add_task(analyze_receipt_background, receipt.id, contents)
+    
+    return receipt_doc
+
+
+async def analyze_receipt_background(receipt_id: str, image_bytes: bytes):
+    """Background task to analyze receipt with AI"""
+    import base64
+    import json
+    import asyncio
+    from emergentintegrations.llm.chat import LlmChat, UserMessage, ImageContent
+    
+    try:
+        image_base64 = base64.b64encode(image_bytes).decode('utf-8')
+        
+        chat = LlmChat(
+            api_key=EMERGENT_KEY,
+            session_id=f"receipt-{receipt_id}",
+            system_message="""Tu es un assistant qui analyse les tickets de caisse/reçus.
+Extrais les informations suivantes au format JSON:
+{
+  "store_name": "Nom du magasin",
+  "date": "YYYY-MM-DD",
+  "items": [
+    {"name": "Nom produit", "quantity": 1, "unit_price": 100, "total_price": 100, "category": "Alimentation"}
+  ],
+  "total": 1000
+}
+Les catégories possibles sont: Alimentation, Boissons, Hygiène, Ménage, Vêtements, Électronique, Santé, Transport, Autre.
+Si tu ne peux pas lire certaines informations, mets null.
+Réponds UNIQUEMENT avec le JSON, sans texte autour."""
+        ).with_model("gemini", "gemini-2.0-flash")
+        
+        image_content = ImageContent(image_base64=image_base64)
+        user_message = UserMessage(
+            text="Analyse ce ticket de caisse et extrais les informations.",
+            file_contents=[image_content]
+        )
+        
+        # Add timeout of 90 seconds
+        response = await asyncio.wait_for(chat.send_message(user_message), timeout=90)
+        
+        # Parse the response
+        response_text = response.strip()
+        if response_text.startswith("```json"):
+            response_text = response_text[7:]
+        if response_text.startswith("```"):
+            response_text = response_text[3:]
+        if response_text.endswith("```"):
+            response_text = response_text[:-3]
+        
+        data = json.loads(response_text.strip())
+        
+        # Update receipt with extracted data
+        update_data = {
+            "store_name": data.get("store_name"),
+            "date": data.get("date", datetime.now(timezone.utc).date().isoformat()),
+            "items": data.get("items", []),
+            "total": data.get("total", 0),
+            "is_processed": True,
+            "raw_text": response
+        }
+        
+        await db.shopping_receipts.update_one(
+            {"id": receipt_id},
+            {"$set": update_data}
+        )
+        logging.info(f"Receipt {receipt_id} analyzed successfully")
+        
+    except asyncio.TimeoutError:
+        logging.error(f"AI analysis timed out for receipt {receipt_id}")
+        await db.shopping_receipts.update_one(
+            {"id": receipt_id},
+            {"$set": {"is_processed": True, "raw_text": "Erreur: Délai d'analyse dépassé. Veuillez réessayer."}}
+        )
+    except json.JSONDecodeError as e:
+        logging.error(f"Failed to parse AI response for receipt {receipt_id}: {e}")
+        await db.shopping_receipts.update_one(
+            {"id": receipt_id},
+            {"$set": {"is_processed": True, "raw_text": f"Erreur de parsing: {str(e)}"}}
+        )
+    except Exception as e:
+        logging.error(f"AI analysis failed for receipt {receipt_id}: {e}")
+        await db.shopping_receipts.update_one(
+            {"id": receipt_id},
+            {"$set": {"is_processed": True, "raw_text": f"Erreur d'analyse: {str(e)}"}}
+        )
+
+@api_router.get("/shopping/receipts/{receipt_id}")
+async def get_receipt(receipt_id: str):
+    """Get a single receipt"""
+    receipt = await db.shopping_receipts.find_one({"id": receipt_id}, {"_id": 0})
+    if not receipt:
+        raise HTTPException(status_code=404, detail="Reçu non trouvé")
+    return receipt
+
+@api_router.put("/shopping/receipts/{receipt_id}")
+async def update_receipt(receipt_id: str, items: List[ShoppingItem], total: float):
+    """Manually update receipt items"""
+    existing = await db.shopping_receipts.find_one({"id": receipt_id}, {"_id": 0})
+    if not existing:
+        raise HTTPException(status_code=404, detail="Reçu non trouvé")
+    
+    await db.shopping_receipts.update_one(
+        {"id": receipt_id},
+        {"$set": {"items": [item.model_dump() for item in items], "total": total, "is_processed": True}}
+    )
+    return {"message": "Reçu mis à jour"}
+
+@api_router.delete("/shopping/receipts/{receipt_id}")
+async def delete_receipt(receipt_id: str):
+    """Delete a receipt"""
+    result = await db.shopping_receipts.delete_one({"id": receipt_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Reçu non trouvé")
+    return {"message": "Reçu supprimé"}
 
 # ============ FILE UPLOAD ENDPOINTS ============
 
