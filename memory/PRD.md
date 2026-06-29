@@ -11,6 +11,14 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 2026)
+- **🆕 Refonte profil Coach Jeux (Feb 2026)** :
+  - Header pro/industriel violet avec logo Gamepad2 + dashboard KPI chunky (En attente / Validés / Refusés / CA Jeux).
+  - Bouton **CLÔTURER** + modal de confirmation simple.
+  - Backend `POST /api/jeux/close-day` agrège tous les bons du jour (snapshot avec total_bons, total_parties, total_revenue, status_breakdown, top_jeux, bons) dans collection `jeux_day_closures`. Marque les bons avec `coach_day_closed_at` → onglet "Mes bons" du Coach se vide.
+  - Endpoints admin : `GET /api/jeux/day-closures[/{id}]`, `DELETE` avec audit log.
+  - Nouveau composant `CoachDayClosuresList.jsx` intégré dans `RecoupementPanel` (onglet renommé "Clôtures Chef & Coach") — affiche sous la liste Chef.
+  - CSS chunky `.coach-jeux-menu` similaire au menu Caisse Pro.
+  - **Tests** : 20/20 pytest backend ✅ (iter123).
 - **🆕 Catalogue de menus dynamique + Admin CRUD (Feb 2026)** :
   - Nouveau backend `routers/delivery_menu.py` : collection MongoDB `delivery_menu_items` (auto-seed 92 items au 1er appel).
   - Endpoints : `GET /api/delivery-menu` (public), `GET/POST/PATCH/DELETE /api/admin/delivery-menu/items[/{id}]` (JWT Bearer admin write-access).
