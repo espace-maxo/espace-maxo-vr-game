@@ -5734,11 +5734,11 @@ _Responsable Op. & Log - Espace Maxo_
               border-radius: 0.625rem !important;
               border: 1.5px solid rgb(30 41 59) !important;
               background: rgba(15, 23, 42, 0.7) !important;
-              color: rgb(148 163 184) !important;
+              color: rgb(226 232 240) !important;  /* slate-200 — lisible au repos */
               font-weight: 600 !important;
               padding: 0.5rem 0.75rem !important;
               min-height: 38px !important;
-              font-size: 0.78rem !important;
+              font-size: 0.82rem !important;
               transition: all 0.18s ease !important;
               position: relative !important;
               overflow: hidden !important;
@@ -5754,17 +5754,19 @@ _Responsable Op. & Log - Espace Maxo_
             }
             .caisse-pro-menu [role="tab"][data-state="active"] {
               border-color: transparent !important;
-              color: rgb(2 6 23) !important;
               font-weight: 800 !important;
-              box-shadow: 0 8px 20px -8px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.05) inset !important;
+              box-shadow: 0 8px 20px -8px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.1) inset !important;
               padding-bottom: 0.6rem !important;
+              /* La couleur du texte est gérée par Tailwind (data-[state=active]:text-white)
+                 selon l'onglet. Ne PAS forcer en noir ici sinon les onglets à fond sombre
+                 (teal-500, indigo-600, etc.) deviennent illisibles. */
             }
             .caisse-pro-menu [role="tab"][data-state="active"]::after {
               content: "";
               position: absolute;
               left: 0; right: 0; bottom: 0;
               height: 3px;
-              background: rgba(2,6,23,0.35);
+              background: rgba(255,255,255,0.45);
             }
             .caisse-pro-menu [role="tab"] svg {
               width: 1rem !important; height: 1rem !important;

@@ -793,14 +793,39 @@ const RecoupementPanel = ({ currentUser }) => {
           <Card className="bg-slate-800/50 border-slate-700">
             <CardContent className="p-3 text-xs text-slate-300">
               <p>
-                <strong className="text-amber-300">Clôtures de journée</strong> — Vue d&apos;ensemble +
+                <strong className="text-amber-300">Rapports de clôture</strong> — Vue d&apos;ensemble +
                 détail de chaque clôture transmise par le <strong>Chef Cuisinier</strong> et le
                 <strong className="text-purple-300"> Coach Jeux</strong> en fin de service.
               </p>
             </CardContent>
           </Card>
-          <CuisineDayClosuresList currentUser={currentUser} />
-          <CoachDayClosuresList currentUser={currentUser} />
+          {/* Sous-onglets : Rapport Cuisine | Rapport Jeux */}
+          <Tabs defaultValue="rapport-cuisine">
+            <TabsList className="bg-slate-900/60 border border-slate-700 grid grid-cols-2 w-full sm:w-auto sm:inline-grid">
+              <TabsTrigger
+                value="rapport-cuisine"
+                className="data-[state=active]:bg-amber-600 data-[state=active]:text-white font-semibold"
+                data-testid="closures-subtab-cuisine"
+              >
+                <ChefHat className="w-4 h-4 mr-1.5" />
+                Rapport Cuisine
+              </TabsTrigger>
+              <TabsTrigger
+                value="rapport-jeux"
+                className="data-[state=active]:bg-purple-600 data-[state=active]:text-white font-semibold"
+                data-testid="closures-subtab-jeux"
+              >
+                <Gamepad2 className="w-4 h-4 mr-1.5" />
+                Rapport Jeux
+              </TabsTrigger>
+            </TabsList>
+            <TabsContent value="rapport-cuisine" className="mt-3">
+              <CuisineDayClosuresList currentUser={currentUser} />
+            </TabsContent>
+            <TabsContent value="rapport-jeux" className="mt-3">
+              <CoachDayClosuresList currentUser={currentUser} />
+            </TabsContent>
+          </Tabs>
         </TabsContent>
 
         <TabsContent value="ocr" className="mt-3 space-y-4">
