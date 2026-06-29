@@ -326,18 +326,20 @@ const CoachJeuxPage = ({ currentUser, onLogout }) => {
               état actif coloré par signature de l'onglet. */}
           {(() => {
             const MENU = [
-              { id: "players",     label: "Joueurs",      short: "Joue",  icon: Users,        color: "fuchsia",  testid: "coach-tab-players" },
-              { id: "journal",     label: "Journal",      short: "Jrnl",  icon: Activity,     color: "purple",   testid: "coach-tab-journal" },
-              { id: "history",     label: "Mes bons",     short: "Bons",  icon: History,      color: "blue",     testid: "coach-tab-history",     badge: history.filter((b) => b.status === "pending").length, badgePulse: false },
-              { id: "report",      label: "Rapport",      short: "Rpt",   icon: FileText,     color: "emerald",  testid: "coach-tab-report" },
-              { id: "recoupement", label: "Recoupement",  short: "Rcpt",  icon: Trophy,       color: "amber",    testid: "coach-tab-recoupement" },
+              { id: "players",     label: "Joueurs",      short: "Joue",  icon: Users,        color: "slate",   testid: "coach-tab-players" },
+              { id: "journal",     label: "Journal",      short: "Jrnl",  icon: Activity,     color: "zinc",    testid: "coach-tab-journal" },
+              { id: "history",     label: "Mes bons",     short: "Bons",  icon: History,      color: "stone",   testid: "coach-tab-history",     badge: history.filter((b) => b.status === "pending").length, badgePulse: false },
+              { id: "report",      label: "Rapport",      short: "Rpt",   icon: FileText,     color: "slateB",  testid: "coach-tab-report" },
+              { id: "recoupement", label: "Recoupement",  short: "Rcpt",  icon: Trophy,       color: "teal",    testid: "coach-tab-recoupement" },
             ];
             const COLOR_MAP = {
-              fuchsia: { active: "bg-fuchsia-500 text-slate-50 shadow-fuchsia-500/30", bar: "bg-fuchsia-500" },
-              purple:  { active: "bg-purple-500 text-slate-50 shadow-purple-500/30",   bar: "bg-purple-500"  },
-              blue:    { active: "bg-blue-500 text-slate-50 shadow-blue-500/30",       bar: "bg-blue-500"    },
-              emerald: { active: "bg-emerald-500 text-slate-950 shadow-emerald-500/30",bar: "bg-emerald-500" },
-              amber:   { active: "bg-amber-500 text-slate-950 shadow-amber-500/30",    bar: "bg-amber-500"   },
+              // Palette SOBRE & PRO — tons neutres élégants. Le préfixe `!` force la priorité
+              // sur les classes data-[state=active]:bg-background de shadcn TabsTrigger.
+              slate:   { active: "!bg-slate-300 !text-slate-950 shadow-slate-300/40",  bar: "bg-slate-300",  inactive: "text-slate-400/80 group-hover:text-slate-200"  },
+              zinc:    { active: "!bg-zinc-300 !text-zinc-950 shadow-zinc-300/40",     bar: "bg-zinc-300",   inactive: "text-zinc-400/80 group-hover:text-zinc-200"    },
+              stone:   { active: "!bg-stone-300 !text-stone-950 shadow-stone-300/40",  bar: "bg-stone-300",  inactive: "text-stone-400/80 group-hover:text-stone-200"  },
+              slateB:  { active: "!bg-slate-500 !text-slate-50 shadow-slate-500/40",   bar: "bg-slate-500",  inactive: "text-slate-500/90 group-hover:text-slate-300"  },  // gris bleu
+              teal:    { active: "!bg-teal-600 !text-slate-50 shadow-teal-600/40",     bar: "bg-teal-600",   inactive: "text-teal-600/90 group-hover:text-teal-300"    },  // gris vert
             };
             return (
               <div className="mb-5 -mx-1 px-1 overflow-x-auto scrollbar-thin">
@@ -359,7 +361,7 @@ const CoachJeuxPage = ({ currentUser, onLogout }) => {
                       >
                         <div className="w-full px-2 py-3 flex flex-col items-center gap-1.5">
                           <div className="relative">
-                            <Icon className={`w-6 h-6 sm:w-7 sm:h-7 ${isActive ? '' : `text-${m.color}-400/80 group-hover:text-${m.color}-300`}`} strokeWidth={isActive ? 2.5 : 2} />
+                            <Icon className={`w-6 h-6 sm:w-7 sm:h-7 ${isActive ? '' : c.inactive}`} strokeWidth={isActive ? 2.5 : 2} />
                             {!!m.badge && m.badge > 0 && (
                               <span
                                 data-testid={`${m.testid}-badge`}
