@@ -321,83 +321,141 @@ const CoachJeuxPage = ({ currentUser, onLogout }) => {
         </div>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="coach-jeux-menu">
-          {/* Style pro/chunky pour les onglets, scoped à .coach-jeux-menu */}
+          {/* Style PRO/INDUSTRIEL — tuiles colorées par catégorie, icône au-dessus du texte,
+              ring + shadow signature à l'état actif. Scoped à .coach-jeux-menu. */}
           <style>{`
             .coach-jeux-menu [role="tablist"] {
               background: transparent !important;
               border: 0 !important;
-              gap: 0.375rem !important;
+              gap: 0.5rem !important;
               padding: 0 !important;
               margin-bottom: 1rem !important;
-              flex-wrap: wrap !important;
+              display: grid !important;
+              grid-template-columns: repeat(5, minmax(0, 1fr));
               height: auto !important;
             }
+            @media (max-width: 640px) {
+              .coach-jeux-menu [role="tablist"] {
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+              }
+            }
             .coach-jeux-menu [role="tab"] {
-              border-radius: 0.625rem !important;
+              border-radius: 0.75rem !important;
               border: 1.5px solid rgb(30 41 59) !important;
-              background: rgba(15, 23, 42, 0.7) !important;
+              background: linear-gradient(160deg, rgba(15,23,42,0.95) 0%, rgba(15,23,42,0.7) 100%) !important;
               color: rgb(148 163 184) !important;
               font-weight: 600 !important;
-              padding: 0.5rem 0.75rem !important;
-              min-height: 38px !important;
-              font-size: 0.78rem !important;
-              transition: all 0.18s ease !important;
+              padding: 0.65rem 0.5rem !important;
+              min-height: 68px !important;
+              font-size: 0.72rem !important;
+              transition: all 0.22s cubic-bezier(.4,0,.2,1) !important;
               position: relative !important;
               overflow: hidden !important;
+              display: flex !important;
+              flex-direction: column !important;
+              align-items: center !important;
+              justify-content: center !important;
+              gap: 0.3rem !important;
+              text-transform: uppercase;
+              letter-spacing: 0.05em;
             }
             .coach-jeux-menu [role="tab"]:hover {
-              background: rgba(30, 41, 59, 0.9) !important;
+              background: linear-gradient(160deg, rgba(30,41,59,0.95), rgba(30,41,59,0.7)) !important;
               color: #fff !important;
-              border-color: rgba(71, 85, 105, 0.8) !important;
-              transform: translateY(-1px);
+              border-color: rgba(71, 85, 105, 0.9) !important;
+              transform: translateY(-2px);
+              box-shadow: 0 6px 14px -8px rgba(0,0,0,0.5);
+            }
+            .coach-jeux-menu [role="tab"]:active {
+              transform: scale(0.98);
             }
             .coach-jeux-menu [role="tab"][data-state="active"] {
               border-color: transparent !important;
               color: #fff !important;
-              font-weight: 800 !important;
-              box-shadow: 0 8px 20px -8px rgba(168,85,247,0.4), 0 0 0 1px rgba(255,255,255,0.05) inset !important;
+              font-weight: 900 !important;
+              transform: translateY(-1px);
+            }
+            /* Signature colors par onglet (active state) */
+            .coach-jeux-menu [role="tab"][data-state="active"][data-testid="coach-tab-players"] {
+              background: linear-gradient(135deg, #c026d3 0%, #a21caf 100%) !important;
+              box-shadow: 0 10px 24px -8px rgba(192,38,211,0.55), 0 0 0 2px rgba(217,70,239,0.3) inset !important;
+            }
+            .coach-jeux-menu [role="tab"][data-state="active"][data-testid="coach-tab-journal"] {
+              background: linear-gradient(135deg, #9333ea 0%, #7e22ce 100%) !important;
+              box-shadow: 0 10px 24px -8px rgba(147,51,234,0.55), 0 0 0 2px rgba(168,85,247,0.3) inset !important;
+            }
+            .coach-jeux-menu [role="tab"][data-state="active"][data-testid="coach-tab-history"] {
+              background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%) !important;
+              box-shadow: 0 10px 24px -8px rgba(37,99,235,0.55), 0 0 0 2px rgba(59,130,246,0.3) inset !important;
+            }
+            .coach-jeux-menu [role="tab"][data-state="active"][data-testid="coach-tab-report"] {
+              background: linear-gradient(135deg, #059669 0%, #047857 100%) !important;
+              box-shadow: 0 10px 24px -8px rgba(5,150,105,0.55), 0 0 0 2px rgba(16,185,129,0.3) inset !important;
+            }
+            .coach-jeux-menu [role="tab"][data-state="active"][data-testid="coach-tab-recoupement"] {
+              background: linear-gradient(135deg, #d97706 0%, #b45309 100%) !important;
+              box-shadow: 0 10px 24px -8px rgba(217,119,6,0.55), 0 0 0 2px rgba(245,158,11,0.3) inset !important;
             }
             .coach-jeux-menu [role="tab"][data-state="active"]::after {
               content: "";
               position: absolute;
               left: 0; right: 0; bottom: 0;
               height: 3px;
-              background: rgba(255,255,255,0.35);
+              background: rgba(255,255,255,0.55);
+            }
+            .coach-jeux-menu [role="tab"][data-state="active"]::before {
+              content: "";
+              position: absolute;
+              left: 0; right: 0; top: 0;
+              height: 1px;
+              background: rgba(255,255,255,0.25);
             }
             .coach-jeux-menu [role="tab"] svg {
-              width: 1rem !important; height: 1rem !important;
+              width: 1.4rem !important; height: 1.4rem !important;
+              margin: 0 !important;
+              transition: transform 0.22s ease, filter 0.22s ease;
+              filter: drop-shadow(0 1px 2px rgba(0,0,0,0.3));
+            }
+            .coach-jeux-menu [role="tab"][data-state="active"] svg {
+              transform: scale(1.15);
+              filter: drop-shadow(0 2px 4px rgba(0,0,0,0.5));
+            }
+            .coach-jeux-menu [role="tab"] .tab-label {
+              font-size: 0.66rem;
+              line-height: 1.1;
+              text-align: center;
+              white-space: nowrap;
+            }
+            @media (min-width: 640px) {
+              .coach-jeux-menu [role="tab"] .tab-label { font-size: 0.72rem; }
             }
           `}</style>
-          <TabsList className="bg-slate-800/60 border border-slate-700">
-            <TabsTrigger value="players" className="data-[state=active]:bg-fuchsia-600 data-[state=active]:text-white"
-                         data-testid="coach-tab-players">
-              <Users className="w-4 h-4 mr-1" />
-              Joueurs
+          <TabsList>
+            <TabsTrigger value="players" data-testid="coach-tab-players">
+              <Users />
+              <span className="tab-label">Joueurs</span>
             </TabsTrigger>
-            <TabsTrigger value="journal" className="data-[state=active]:bg-purple-600 data-[state=active]:text-white"
-                         data-testid="coach-tab-journal">
-              <Activity className="w-4 h-4 mr-1" />
-              Journal
+            <TabsTrigger value="journal" data-testid="coach-tab-journal">
+              <Activity />
+              <span className="tab-label">Journal</span>
             </TabsTrigger>
-            <TabsTrigger value="history" className="data-[state=active]:bg-blue-600 data-[state=active]:text-white"
-                         data-testid="coach-tab-history">
-              <History className="w-4 h-4 mr-1" />
-              Mes bons
+            <TabsTrigger value="history" data-testid="coach-tab-history" className="relative">
+              <History />
+              <span className="tab-label">Mes bons</span>
               {history.filter((b) => b.status === "pending").length > 0 && (
-                <Badge className="ml-2 bg-amber-500 text-white text-[10px]">
+                <Badge className="absolute -top-1 -right-1 w-5 h-5 bg-amber-500 text-white text-[10px] p-0 flex items-center justify-center rounded-full shadow-lg ring-2 ring-slate-900"
+                       data-testid="coach-pending-badge">
                   {history.filter((b) => b.status === "pending").length}
                 </Badge>
               )}
             </TabsTrigger>
-            <TabsTrigger value="report" className="data-[state=active]:bg-emerald-600 data-[state=active]:text-white"
-                         data-testid="coach-tab-report">
-              <FileText className="w-4 h-4 mr-1" />
-              Rapport du jour
+            <TabsTrigger value="report" data-testid="coach-tab-report">
+              <FileText />
+              <span className="tab-label">Rapport</span>
             </TabsTrigger>
-            <TabsTrigger value="recoupement" className="data-[state=active]:bg-amber-600 data-[state=active]:text-white"
-                         data-testid="coach-tab-recoupement">
-              <FileText className="w-4 h-4 mr-1" />
-              Recoupement
+            <TabsTrigger value="recoupement" data-testid="coach-tab-recoupement">
+              <Trophy />
+              <span className="tab-label">Recoupement</span>
             </TabsTrigger>
           </TabsList>
 
