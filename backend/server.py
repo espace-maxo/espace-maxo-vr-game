@@ -4403,6 +4403,14 @@ async def update_caisse_table(
         
         if table_data.items is not None:
             update_data["items"] = table_data.items
+            # ── Réactivation post-clôture Cuisinier ──
+            # Si la Resp Op modifie/ajoute des items à une table qui avait été
+            # marquée clôturée par le Chef Cuisinier (cuisine_day_closed_at),
+            # on RETIRE ce flag : la table entame un nouveau cycle de service
+            # et doit redevenir visible sur l'écran du Chef. Sans ce reset, les
+            # bons émis par la Resp Op ne parviennent jamais au Cuisinier.
+            update_data["cuisine_day_closed_at"] = None
+            update_data["cuisine_closure_id"] = None
         if table_data.client_id is not None:
             update_data["client_id"] = table_data.client_id
         if table_data.client_name is not None:

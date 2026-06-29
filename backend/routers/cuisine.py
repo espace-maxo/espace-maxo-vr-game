@@ -79,10 +79,13 @@ async def list_cuisine_orders(actor_role: str = "", status_filter: str = "active
         cui_items = [(idx, it) for idx, it in enumerate(items) if _is_cuisine_item(it)]
         if not cui_items:
             continue
-        # Filter on date range (cutoff..today)
-        t_date = (t.get("created_at") or "")[:10] or (t.get("updated_at") or "")[:10]
-        if t_date and t_date < cutoff:
-            continue
+        # Filter on date range — UNIQUEMENT pour history/done (les commandes
+        # ACTIVE doivent être visibles peu importe leur date de création, sinon
+        # un bon créé tard la veille en heure Bénin disparaît du Chef Cuisinier).
+        if status_filter != "active":
+            t_date = (t.get("created_at") or "")[:10] or (t.get("updated_at") or "")[:10]
+            if t_date and t_date < cutoff:
+                continue
         # Filter on all_ready status
         is_all_ready = bool(t.get("all_ready_at"))
         if status_filter == "active" and is_all_ready:
