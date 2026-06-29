@@ -551,67 +551,158 @@ const CuisinePage = ({ currentUser, onLogout }) => {
           </div>
         </div>
 
-        <Tabs value={activeTab} onValueChange={setActiveTab}>
-          {/* Navigation Pro — Kitchen Command Center : segmented control chunky avec
-              icônes proéminentes, badges absolus de notification, états actifs colorés
-              par couleur signature de l'onglet. */}
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="cuisine-pro-menu">
+          {/* Navigation PRO — Kitchen Command Center
+              Mêmes principes visuels que le menu Coach Jeux :
+              tuiles uniformes, icône agrandie centrée au-dessus du label,
+              gradient signature à l'état actif, ring inset + shadow colorée,
+              barres d'accent haut/bas, transitions fluides. */}
+          <style>{`
+            .cuisine-pro-menu [role="tablist"] {
+              background: transparent !important;
+              border: 0 !important;
+              gap: 0.5rem !important;
+              padding: 0 !important;
+              margin-bottom: 1rem !important;
+              display: grid !important;
+              grid-template-columns: repeat(5, minmax(0, 1fr));
+              height: auto !important;
+            }
+            @media (max-width: 640px) {
+              .cuisine-pro-menu [role="tablist"] {
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+              }
+            }
+            .cuisine-pro-menu [role="tab"] {
+              border-radius: 0.75rem !important;
+              border: 1.5px solid rgb(30 41 59) !important;
+              background: linear-gradient(160deg, rgba(15,23,42,0.95) 0%, rgba(15,23,42,0.7) 100%) !important;
+              color: rgb(148 163 184) !important;
+              font-weight: 600 !important;
+              padding: 0.65rem 0.5rem !important;
+              min-height: 68px !important;
+              font-size: 0.72rem !important;
+              transition: all 0.22s cubic-bezier(.4,0,.2,1) !important;
+              position: relative !important;
+              overflow: hidden !important;
+              display: flex !important;
+              flex-direction: column !important;
+              align-items: center !important;
+              justify-content: center !important;
+              gap: 0.3rem !important;
+              text-transform: uppercase;
+              letter-spacing: 0.05em;
+            }
+            .cuisine-pro-menu [role="tab"]:hover {
+              background: linear-gradient(160deg, rgba(30,41,59,0.95), rgba(30,41,59,0.7)) !important;
+              color: #fff !important;
+              border-color: rgba(71, 85, 105, 0.9) !important;
+              transform: translateY(-2px);
+              box-shadow: 0 6px 14px -8px rgba(0,0,0,0.5);
+            }
+            .cuisine-pro-menu [role="tab"]:active {
+              transform: scale(0.98);
+            }
+            .cuisine-pro-menu [role="tab"][data-state="active"] {
+              border-color: transparent !important;
+              color: #fff !important;
+              font-weight: 900 !important;
+              transform: translateY(-1px);
+            }
+            /* Couleurs signature par onglet — gradient + shadow + ring inset */
+            .cuisine-pro-menu [role="tab"][data-state="active"][data-testid="cuisine-tab-orders"] {
+              background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%) !important;
+              box-shadow: 0 10px 24px -8px rgba(245,158,11,0.55), 0 0 0 2px rgba(251,191,36,0.3) inset !important;
+              color: #0f172a !important;
+            }
+            .cuisine-pro-menu [role="tab"][data-state="active"][data-testid="cuisine-tab-scan"] {
+              background: linear-gradient(135deg, #06b6d4 0%, #0891b2 100%) !important;
+              box-shadow: 0 10px 24px -8px rgba(6,182,212,0.55), 0 0 0 2px rgba(34,211,238,0.3) inset !important;
+              color: #0f172a !important;
+            }
+            .cuisine-pro-menu [role="tab"][data-state="active"][data-testid="cuisine-tab-messages"] {
+              background: linear-gradient(135deg, #f43f5e 0%, #e11d48 100%) !important;
+              box-shadow: 0 10px 24px -8px rgba(244,63,94,0.55), 0 0 0 2px rgba(251,113,133,0.3) inset !important;
+            }
+            .cuisine-pro-menu [role="tab"][data-state="active"][data-testid="cuisine-tab-history"] {
+              background: linear-gradient(135deg, #a855f7 0%, #9333ea 100%) !important;
+              box-shadow: 0 10px 24px -8px rgba(168,85,247,0.55), 0 0 0 2px rgba(192,132,252,0.3) inset !important;
+            }
+            .cuisine-pro-menu [role="tab"][data-state="active"][data-testid="cuisine-tab-field-stock"] {
+              background: linear-gradient(135deg, #10b981 0%, #059669 100%) !important;
+              box-shadow: 0 10px 24px -8px rgba(16,185,129,0.55), 0 0 0 2px rgba(52,211,153,0.3) inset !important;
+              color: #0f172a !important;
+            }
+            .cuisine-pro-menu [role="tab"][data-state="active"]::after {
+              content: "";
+              position: absolute;
+              left: 0; right: 0; bottom: 0;
+              height: 3px;
+              background: rgba(255,255,255,0.55);
+            }
+            .cuisine-pro-menu [role="tab"][data-state="active"]::before {
+              content: "";
+              position: absolute;
+              left: 0; right: 0; top: 0;
+              height: 1px;
+              background: rgba(255,255,255,0.25);
+            }
+            .cuisine-pro-menu [role="tab"] svg.tab-icon {
+              width: 1.4rem !important; height: 1.4rem !important;
+              margin: 0 !important;
+              transition: transform 0.22s ease, filter 0.22s ease;
+              filter: drop-shadow(0 1px 2px rgba(0,0,0,0.3));
+            }
+            .cuisine-pro-menu [role="tab"][data-state="active"] svg.tab-icon {
+              transform: scale(1.15);
+              filter: drop-shadow(0 2px 4px rgba(0,0,0,0.5));
+            }
+            .cuisine-pro-menu [role="tab"] .tab-label {
+              font-size: 0.66rem;
+              line-height: 1.1;
+              text-align: center;
+              white-space: nowrap;
+            }
+            @media (min-width: 640px) {
+              .cuisine-pro-menu [role="tab"] .tab-label { font-size: 0.72rem; }
+            }
+          `}</style>
           {(() => {
             const MENU = [
-              { id: "orders",      label: "Commandes",     short: "Cmd",  icon: Clock,           color: "amber",   testid: "cuisine-tab-orders",       badge: pendingCount,   badgePulse: pendingCount > 0 },
-              { id: "scan",        label: "Scanner",       short: "Scan", icon: Camera,          color: "cyan",    testid: "cuisine-tab-scan" },
-              { id: "messages",    label: "Messages",      short: "Msg",  icon: MessageSquare,   color: "rose",    testid: "cuisine-tab-messages",     badge: unreadMessages, badgePulse: unreadMessages > 0 },
-              { id: "history",     label: "Historique",    short: "Hist", icon: History,         color: "purple",  testid: "cuisine-tab-history" },
-              { id: "field_stock", label: "Point de stock",short: "Stock",icon: ClipboardCheck,  color: "amber",   testid: "cuisine-tab-field-stock" },
+              { id: "orders",      label: "Commandes",     short: "Cmd",  icon: Clock,           testid: "cuisine-tab-orders",       badge: pendingCount,   badgePulse: pendingCount > 0 },
+              { id: "scan",        label: "Scanner",       short: "Scan", icon: Camera,          testid: "cuisine-tab-scan" },
+              { id: "messages",    label: "Messages",      short: "Msg",  icon: MessageSquare,   testid: "cuisine-tab-messages",     badge: unreadMessages, badgePulse: unreadMessages > 0 },
+              { id: "history",     label: "Historique",    short: "Hist", icon: History,         testid: "cuisine-tab-history" },
+              { id: "field_stock", label: "Point de stock",short: "Stock",icon: ClipboardCheck,  testid: "cuisine-tab-field-stock" },
             ];
-            const COLOR_MAP = {
-              amber:   { active: "bg-amber-500 text-slate-950 shadow-amber-500/30",     bar: "bg-amber-500"   },
-              cyan:    { active: "bg-cyan-500 text-slate-950 shadow-cyan-500/30",       bar: "bg-cyan-500"    },
-              rose:    { active: "bg-rose-500 text-slate-950 shadow-rose-500/30",       bar: "bg-rose-500"    },
-              purple:  { active: "bg-purple-500 text-slate-50 shadow-purple-500/30",    bar: "bg-purple-500"  },
-              emerald: { active: "bg-emerald-500 text-slate-950 shadow-emerald-500/30", bar: "bg-emerald-500" },
-            };
             return (
-              <div className="mb-5 -mx-1 px-1 overflow-x-auto scrollbar-thin">
-                <TabsList className="bg-transparent border-0 grid grid-cols-3 md:grid-cols-5 gap-2 h-auto p-0 w-full">
-                  {MENU.map((m) => {
-                    const Icon = m.icon;
-                    const isActive = activeTab === m.id;
-                    const c = COLOR_MAP[m.color];
-                    return (
-                      <TabsTrigger
-                        key={m.id}
-                        value={m.id}
-                        data-testid={m.testid}
-                        className={`
-                          group relative rounded-xl overflow-hidden p-0 h-auto transition-all duration-200
-                          border-2 ${isActive ? `${c.active} font-black shadow-lg border-transparent` : 'bg-slate-900/80 border-slate-800 text-slate-400 hover:bg-slate-800/60 hover:text-white hover:border-slate-700'}
-                          active:scale-95
-                        `}
-                      >
-                        <div className="w-full px-2 py-3 flex flex-col items-center gap-1.5">
-                          <div className="relative">
-                            <Icon className={`w-6 h-6 sm:w-7 sm:h-7 ${isActive ? '' : `text-${m.color}-400/80 group-hover:text-${m.color}-300`}`} strokeWidth={isActive ? 2.5 : 2} />
-                            {!!m.badge && m.badge > 0 && (
-                              <span
-                                data-testid={`${m.testid}-badge`}
-                                className={`absolute -top-2 -right-2 min-w-[22px] h-[22px] px-1.5 rounded-full bg-rose-500 text-white text-[11px] font-black flex items-center justify-center ring-2 ring-slate-950 shadow-lg ${m.badgePulse ? 'animate-pulse' : ''}`}
-                              >
-                                {m.badge > 99 ? '99+' : m.badge}
-                              </span>
-                            )}
-                          </div>
-                          <span className="text-[10px] sm:text-xs uppercase tracking-wider font-bold leading-none">
-                            <span className="sm:hidden">{m.short}</span>
-                            <span className="hidden sm:inline">{m.label}</span>
-                          </span>
-                        </div>
-                        {/* Barre active en bas — accent visuel */}
-                        {isActive && <div className={`absolute bottom-0 left-0 right-0 h-1 ${c.bar}`} />}
-                      </TabsTrigger>
-                    );
-                  })}
-                </TabsList>
-              </div>
+              <TabsList>
+                {MENU.map((m) => {
+                  const Icon = m.icon;
+                  return (
+                    <TabsTrigger
+                      key={m.id}
+                      value={m.id}
+                      data-testid={m.testid}
+                      className="relative"
+                    >
+                      <Icon className="tab-icon" />
+                      <span className="tab-label">
+                        <span className="sm:hidden">{m.short}</span>
+                        <span className="hidden sm:inline">{m.label}</span>
+                      </span>
+                      {!!m.badge && m.badge > 0 && (
+                        <span
+                          data-testid={`${m.testid}-badge`}
+                          className={`absolute -top-1 -right-1 min-w-[20px] h-5 px-1 rounded-full bg-rose-500 text-white text-[10px] font-black flex items-center justify-center ring-2 ring-slate-950 shadow-lg ${m.badgePulse ? 'animate-pulse' : ''}`}
+                        >
+                          {m.badge > 99 ? '99+' : m.badge}
+                        </span>
+                      )}
+                    </TabsTrigger>
+                  );
+                })}
+              </TabsList>
             );
           })()}
 
