@@ -26,6 +26,7 @@ import CuisineMessagesAdminList from "./CuisineMessagesAdminList";
 import CuisineNeedsAdminList from "./CuisineNeedsAdminList";
 import CuisineScansAdminList from "./CuisineScansAdminList";
 import CuisineDayClosuresList from "./CuisineDayClosuresList";
+import CoachDayClosuresList from "./CoachDayClosuresList";
 // eslint-disable-next-line no-unused-vars
 const _CSAL = CuisineScansAdminList;
 import RecoupementSyntheseTable from "./RecoupementSyntheseTable";
@@ -771,7 +772,7 @@ const RecoupementPanel = ({ currentUser }) => {
         <TabsList className="bg-slate-800/60 border border-slate-700">
           <TabsTrigger value="closures" className="data-[state=active]:bg-amber-600 data-[state=active]:text-white"
                        data-testid="recoupement-tab-closures">
-            <ChefHat className="w-4 h-4 mr-1" /> Clôtures Chef
+            <ChefHat className="w-4 h-4 mr-1" /> Clôtures Chef &amp; Coach
           </TabsTrigger>
           <TabsTrigger value="ocr" className="data-[state=active]:bg-cyan-600 data-[state=active]:text-white"
                        data-testid="recoupement-tab-ocr">
@@ -787,18 +788,19 @@ const RecoupementPanel = ({ currentUser }) => {
           </TabsTrigger>
         </TabsList>
 
-        {/* ============= CLÔTURES CUISINE ============= */}
+        {/* ============= CLÔTURES CUISINE & COACH ============= */}
         <TabsContent value="closures" className="mt-3 space-y-3">
           <Card className="bg-slate-800/50 border-slate-700">
             <CardContent className="p-3 text-xs text-slate-300">
               <p>
-                <strong className="text-amber-300">Clôtures de journée du Chef</strong> — Vue d&apos;ensemble +
-                détail de chaque clôture transmise par le Chef Cuisinier en fin de service. Inclut le
-                résumé agrégé (bons, plats, CA), le top des plats préparés, et le détail bon par bon.
+                <strong className="text-amber-300">Clôtures de journée</strong> — Vue d&apos;ensemble +
+                détail de chaque clôture transmise par le <strong>Chef Cuisinier</strong> et le
+                <strong className="text-purple-300"> Coach Jeux</strong> en fin de service.
               </p>
             </CardContent>
           </Card>
           <CuisineDayClosuresList currentUser={currentUser} />
+          <CoachDayClosuresList currentUser={currentUser} />
         </TabsContent>
 
         <TabsContent value="ocr" className="mt-3 space-y-4">

@@ -166,6 +166,8 @@ async def list_bons(
     q = {}
     if actor_role == "coach_jeux":
         q["coach_name"] = actor_name or ""
+        # Exclure les bons clôturés (le Coach repart à zéro après clôture)
+        q["coach_day_closed_at"] = {"$exists": False}
     if status:
         q["status"] = status
     bons = await db.jeux_bons.find(q, {"_id": 0}).sort("created_at", -1).to_list(limit)
@@ -357,3 +359,153 @@ def _format_item_notes(item: dict, bon: dict) -> str:
         parts.append(bon["notes"])
     parts.append(f"Coach: {bon.get('coach_name','?')}")
     return " · ".join(parts)
+
+
+
+# ─────────────────────────────────────────────────────────
+# CLÔTURE DE JOURNÉE — Coach Jeux
+# ─────────────────────────────────────────────────────────
+# Mêmes principes que la clôture Cuisinier :
+#   1. Le Coach clique "Clôturer la journée".
+#   2. Snapshot agrégé des bons (pending+attached+invoiced+rejected) du jour.
+#   3. Marque les bons avec coach_day_closed_at → ils disparaissent de
+#      l'onglet "Mes bons" du Coach (qui repart à zéro).
+#   4. L'Admin retrouve la clôture dans "Rapports Cuisine & Jeux".
+
+
+@router.post("/jeux/close-day")
+async def close_coach_day(payload: dict):
+    """Le Coach Jeux clôture la journée et bascule les bons vers les Rapports Admin."""
+    actor_role = (payload or {}).get("actor_role") or ""
+    actor_name = (payload or {}).get("actor_name") or "Coach"
+    if actor_role not in ("coach_jeux", "admin"):
+        raise HTTPException(403, "Action réservée au Coach Jeux")
+    date_str = (payload or {}).get("date") or datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    now_iso = datetime.now(timezone.utc).isoformat()
+
+    bons = await db.jeux_bons.find(
+        {"coach_day_closed_at": {"$exists": False}},
+        {"_id": 0},
+    ).sort("created_at", 1).to_list(5000)
+
+    closure_bons = []
+    bon_ids = []
+    total_revenue = 0.0
+    total_parties = 0
+    by_jeu: dict = {}
+    by_status: dict = {"pending": 0, "attached": 0, "invoiced": 0, "rejected": 0}
+
+    for b in bons:
+        b_date = (b.get("created_at") or "")[:10]
+        if b_date and b_date != date_str:
+            continue
+        items = b.get("items") or []
+        bon_total = float(b.get("total") or 0)
+        total_revenue += bon_total
+        st = b.get("status") or "pending"
+        by_status[st] = by_status.get(st, 0) + 1
+        for it in items:
+            jeu = it.get("jeu_name") or "—"
+            qty = int(it.get("parties") or 0)
+            total_parties += qty
+            entry = by_jeu.setdefault(jeu, {"name": jeu, "parties": 0, "revenue": 0.0, "count": 0})
+            entry["parties"] += qty
+            entry["revenue"] += float(it.get("total") or it.get("unit_price", 0) * qty)
+            entry["count"] += 1
+        closure_bons.append({
+            "id": b.get("id"),
+            "created_at": b.get("created_at"),
+            "status": st,
+            "players": b.get("players"),
+            "notes": b.get("notes"),
+            "items": items,
+            "total": bon_total,
+            "table_number": b.get("table_number"),
+            "invoice_number": b.get("invoice_number"),
+            "rejection_reason": b.get("rejection_reason"),
+        })
+        bon_ids.append(b.get("id"))
+
+    if not closure_bons:
+        raise HTTPException(400, "Aucun bon de jeux à clôturer pour cette journée.")
+
+    top_jeux = sorted(by_jeu.values(), key=lambda x: x["parties"], reverse=True)[:10]
+
+    closure_doc = {
+        "id": str(uuid.uuid4()),
+        "date": date_str,
+        "closed_at": now_iso,
+        "closed_by": actor_name,
+        "closed_by_role": actor_role,
+        "total_bons": len(closure_bons),
+        "total_parties": total_parties,
+        "total_revenue": total_revenue,
+        "status_breakdown": by_status,
+        "top_jeux": top_jeux,
+        "bons": closure_bons,
+    }
+    await db.jeux_day_closures.insert_one(dict(closure_doc))
+
+    if bon_ids:
+        await db.jeux_bons.update_many(
+            {"id": {"$in": bon_ids}},
+            {"$set": {"coach_day_closed_at": now_iso, "coach_closure_id": closure_doc["id"]}},
+        )
+
+    closure_doc.pop("_id", None)
+    return {"success": True, "closure": closure_doc}
+
+
+@router.get("/jeux/day-closures")
+async def list_jeux_closures(actor_role: str = "", date_from: Optional[str] = None,
+                              date_to: Optional[str] = None, limit: int = 60):
+    """Admin : liste des clôtures Coach Jeux (résumé)."""
+    if actor_role not in ("admin", "manager"):
+        raise HTTPException(403, "Action réservée à l'administrateur")
+    q: dict = {}
+    if date_from or date_to:
+        q["date"] = {}
+        if date_from:
+            q["date"]["$gte"] = date_from
+        if date_to:
+            q["date"]["$lte"] = date_to
+    closures = await db.jeux_day_closures.find(
+        q, {"_id": 0, "bons": 0},
+    ).sort("closed_at", -1).to_list(min(int(limit), 300))
+    return {"total": len(closures), "closures": closures}
+
+
+@router.get("/jeux/day-closures/{closure_id}")
+async def get_jeux_closure(closure_id: str, actor_role: str = ""):
+    """Admin : détail complet d'une clôture."""
+    if actor_role not in ("admin", "manager"):
+        raise HTTPException(403, "Action réservée à l'administrateur")
+    doc = await db.jeux_day_closures.find_one({"id": closure_id}, {"_id": 0})
+    if not doc:
+        raise HTTPException(404, "Clôture introuvable")
+    return doc
+
+
+@router.delete("/jeux/day-closures/{closure_id}")
+async def delete_jeux_closure(closure_id: str, actor_role: str = "", actor_name: str = ""):
+    """Admin uniquement : supprime une clôture (audité)."""
+    if actor_role != "admin":
+        raise HTTPException(403, "Action réservée à l'administrateur")
+    doc = await db.jeux_day_closures.find_one({"id": closure_id}, {"_id": 0})
+    if not doc:
+        raise HTTPException(404, "Clôture introuvable")
+    await db.jeux_day_closures.delete_one({"id": closure_id})
+    try:
+        await db.audit_logs.insert_one({
+            "id": str(uuid.uuid4()),
+            "entity_type": "jeux_day_closure",
+            "entity_id": closure_id,
+            "action": "delete",
+            "actor_name": actor_name or "Admin",
+            "actor_role": "admin",
+            "snapshot": {k: v for k, v in doc.items() if k != "bons"},
+            "created_at": datetime.now(timezone.utc).isoformat(),
+        })
+    except Exception as e:
+        logger.error(f"audit jeux closure delete fail: {e}")
+    return {"success": True}
