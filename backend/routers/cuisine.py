@@ -33,8 +33,16 @@ db_name = os.environ.get("DB_NAME")
 db_client = AsyncIOMotorClient(mongo_url)
 db = db_client[db_name]
 
-# Départements considérés "cuisine"
-CUISINE_DEPTS = {"cuisine", "salle_jardin", "plats", "Plats", "Grillades", "Entrées", "Desserts", "Sauces", "Riz", "Féculents"}
+# Départements considérés "cuisine".
+# IMPORTANT : doit rester cohérent avec le frontend (printKitchenOrder dans
+# CaissePage.jsx qui filtre sur salle_jardin + accompagnements). Sans
+# "accompagnements", les bons composés uniquement de riz/frites/atiéké ne
+# parvenaient pas à l'écran du Chef (alors que le bon papier sortait).
+CUISINE_DEPTS = {
+    "cuisine", "salle_jardin", "accompagnements",
+    "plats", "Plats", "Grillades", "Entrées",
+    "Desserts", "Sauces", "Riz", "Féculents",
+}
 
 
 def _is_cuisine_item(it: dict) -> bool:
