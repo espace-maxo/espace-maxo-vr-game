@@ -371,9 +371,8 @@ const CoachJeuxPage = ({ currentUser, onLogout }) => {
                               </span>
                             )}
                           </div>
-                          <span className="text-[10px] sm:text-xs uppercase tracking-wider font-bold leading-none">
-                            <span className="sm:hidden">{m.short}</span>
-                            <span className="hidden sm:inline">{m.label}</span>
+                          <span className={`text-xs sm:text-sm uppercase tracking-wider font-bold leading-tight text-center ${isActive ? '' : 'text-slate-200'}`}>
+                            {m.label}
                           </span>
                         </div>
                         {/* Barre active en bas — accent visuel */}
