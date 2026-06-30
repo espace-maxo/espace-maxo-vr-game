@@ -5446,54 +5446,57 @@ _Responsable Op. & Log - Espace Maxo_
               <div className="w-8 h-8 sm:w-10 sm:h-10 bg-gradient-to-br from-amber-500 to-amber-600 rounded-lg flex items-center justify-center flex-shrink-0">
                 <Receipt className="w-5 h-5 sm:w-6 sm:h-6 text-white" />
               </div>
-              <div className="min-w-0">
+              <div className="min-w-0 hidden sm:block">
                 <h1 className="text-base sm:text-xl font-bold text-amber-500 truncate">CAISSE PRO</h1>
                 <p className="text-slate-400 text-[10px] sm:text-xs truncate hidden xs:block">{format(new Date(), "EEEE d MMMM yyyy", { locale: fr })}</p>
               </div>
-              {/* Real-time sync + offline indicator (Phase 1) */}
-              <OfflineIndicator />
-              {/* Phase 3 — pool local de numéros de factures pré-alloués */}
-              {(currentUser?.role === "admin" || currentUser?.role === "manager") && (
-                <OfflinePreallocBadge
-                  user={{
-                    name: currentUser?.full_name || currentUser?.username,
-                    role: currentUser?.role,
-                  }}
-                  className="hidden sm:inline-flex"
-                />
-              )}
-              {/* Cloche unifiée — notifications du site public (Admin only) */}
+              {/* Real-time sync + offline indicator (Phase 1) — masqué sur mobile (≤ sm) pour libérer le header */}
+              <div className="hidden sm:flex items-center gap-2 sm:gap-4 min-w-0">
+                <OfflineIndicator />
+                {/* Phase 3 — pool local de numéros de factures pré-alloués */}
+                {(currentUser?.role === "admin" || currentUser?.role === "manager") && (
+                  <OfflinePreallocBadge
+                    user={{
+                      name: currentUser?.full_name || currentUser?.username,
+                      role: currentUser?.role,
+                    }}
+                  />
+                )}
+              </div>
+              {/* Cloche unifiée — notifications du site public (Admin only) — masquée mobile (la cloche bell de droite suffit) */}
               {currentUser?.role === "admin" && (
-                <SiteNotificationsBell
-                  actorName={currentUser?.full_name || currentUser?.username || "Admin"}
-                />
+                <div className="hidden sm:block">
+                  <SiteNotificationsBell
+                    actorName={currentUser?.full_name || currentUser?.username || "Admin"}
+                  />
+                </div>
               )}
-              {/* Badge si l'utilisateur s'est connecté en mode hors-ligne */}
+              {/* Badge si l'utilisateur s'est connecté en mode hors-ligne — caché sur mobile (≤ sm) */}
               {currentUser?._offline && (
                 <span
-                  className="ml-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 border border-amber-500/40 text-amber-200"
+                  className="hidden sm:inline-flex ml-1 items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 border border-amber-500/40 text-amber-200"
                   title="Tu t'es connecté(e) sans Internet. Les nouvelles données se synchroniseront dès le retour du réseau."
                   data-testid="offline-session-badge"
                 >
                   ⚠️ Connecté hors-ligne
                 </span>
               )}
-              {/* Badge session invité (visible pour tous, surtout l'admin) */}
+              {/* Badge session invité (visible pour tous, surtout l'admin) — caché sur mobile (≤ sm) */}
               {currentUser?.is_guest && (
                 <span
-                  className="ml-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 border border-rose-500/50 text-rose-200"
+                  className="hidden sm:inline-flex ml-1 items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 border border-rose-500/50 text-rose-200"
                   title="Session Invité — valide jusqu'à révocation ou fin de journée"
                   data-testid="guest-session-badge"
                 >
                   <KeyRound className="w-3 h-3" /> INVITÉ
                 </span>
               )}
-              {/* Plats prêts depuis la cuisine */}
+              {/* Plats prêts depuis la cuisine — version compact mobile */}
               {readyNotif.unreadCount > 0 && (
                 <button
                   type="button"
                   onClick={readyNotif.clear}
-                  className="flex items-center gap-1 px-2 py-1 rounded-md bg-emerald-500/20 border border-emerald-500/40 text-emerald-200 text-[11px] font-bold animate-pulse"
+                  className="flex items-center gap-1 px-1.5 sm:px-2 py-1 rounded-md bg-emerald-500/20 border border-emerald-500/40 text-emerald-200 text-[11px] font-bold animate-pulse flex-shrink-0"
                   title="Plats prêts par la cuisine — cliquer pour effacer"
                   data-testid="ready-notif-badge"
                 >
@@ -5504,7 +5507,7 @@ _Responsable Op. & Log - Espace Maxo_
               )}
             </div>
             
-            <div className="flex items-center gap-4">
+            <div className="flex items-center gap-1 sm:gap-4">
               {/* Notification Bell for Admin (Menu modifications) */}
               {currentUser?.role === 'admin' && (
                 <div className="relative">
@@ -5695,16 +5698,18 @@ _Responsable Op. & Log - Espace Maxo_
                 </Button>
               )}
 
-              {/* Share QR Code Button */}
-              <ShareButton onClick={() => setShowShareModal(true)} />
+              {/* Share QR Code Button — caché mobile (accessible via menu/écran de partage dédié) */}
+              <div className="hidden sm:block">
+                <ShareButton onClick={() => setShowShareModal(true)} />
+              </div>
 
-              {/* Toggle ding + browser notifications (admin + manager) */}
+              {/* Toggle ding + browser notifications (admin + manager) — caché mobile */}
               {(currentUser?.role === 'admin' || currentUser?.role === 'manager') && (
                 <Button
                   variant="ghost"
                   onClick={toggleNotifEnabled}
                   title={notifEnabled ? (notifPermission === 'granted' ? "Notifications activées" : "Cliquer pour autoriser les notifications") : "Notifications muettes — cliquer pour réactiver"}
-                  className={notifEnabled ? "text-amber-300 hover:bg-amber-500/10" : "text-slate-500 hover:bg-slate-700/40"}
+                  className={`hidden sm:inline-flex ${notifEnabled ? "text-amber-300 hover:bg-amber-500/10" : "text-slate-500 hover:bg-slate-700/40"}`}
                   data-testid="notif-toggle-btn"
                 >
                   {notifEnabled ? <Bell className="w-5 h-5" /> : <BellOff className="w-5 h-5" />}
