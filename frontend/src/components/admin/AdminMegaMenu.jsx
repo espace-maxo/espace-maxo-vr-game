@@ -11,13 +11,14 @@
  *   - Items du dropdown en grille avec barre accent gauche + chevron qui translate au hover
  */
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import {
   Sunrise, LayoutGrid, Printer, Calculator, FileText, Building2,
   ShoppingCart, ClipboardList, ClipboardCheck, Truck, BookOpen,
   Activity, BarChart3, Receipt, Wallet, Coins, Package, Users,
   RefreshCw, MessageSquare, Settings, KeyRound, Sparkles, Globe,
   ChevronDown, ChevronRight, Search, Briefcase, Boxes, TrendingUp,
-  BookMarked, ShieldCheck, ChefHat, X, Command,
+  BookMarked, ShieldCheck, ChefHat, X, Command, Menu,
 } from "lucide-react";
 
 // ─────────────────────────── Configuration des familles ───────────────────────────
@@ -232,6 +233,30 @@ export default function AdminMegaMenu({
 
   const familyBadgeTotal = (family) => family.items.reduce((acc, it) => acc + (it.badge ? resolveBadge(it.badge) : 0), 0);
 
+  // Détection mobile (< 768px = md breakpoint). Window-based, géré côté client.
+  const [isMobile, setIsMobile] = useState(false);
+  const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
+  const [mobileExpanded, setMobileExpanded] = useState(null); // Famille dépliée en mode mobile
+  useEffect(() => {
+    if (typeof window === "undefined") return undefined;
+    const mql = window.matchMedia("(max-width: 767px)");
+    const update = () => setIsMobile(mql.matches);
+    update();
+    mql.addEventListener("change", update);
+    return () => mql.removeEventListener("change", update);
+  }, []);
+
+  // Pré-déplier la famille active à l'ouverture du sheet mobile
+  useEffect(() => {
+    if (mobileSheetOpen && activeFamily) setMobileExpanded(activeFamily.key);
+  }, [mobileSheetOpen, activeFamily]);
+
+  const handleSelectMobile = (value) => {
+    setActiveTab(value);
+    setMobileSheetOpen(false);
+    setMobileExpanded(null);
+  };
+
   return (
     <div className="mb-4 mm-root" data-testid="admin-mega-menu" ref={containerRef}>
       <style>{`
@@ -249,11 +274,6 @@ export default function AdminMegaMenu({
           to { transform: scaleX(1); }
         }
         .mm-underline { animation: mm-underline-grow 280ms cubic-bezier(0.16, 1, 0.3, 1); transform-origin: left center; }
-
-        @keyframes mm-shimmer {
-          0% { background-position: -200% 0; }
-          100% { background-position: 200% 0; }
-        }
 
         .mm-grain {
           background-image:
@@ -297,9 +317,211 @@ export default function AdminMegaMenu({
           background: linear-gradient(180deg, rgba(51,65,85,0.8) 0%, rgba(30,41,59,0.9) 100%);
           box-shadow: 0 1px 0 rgba(255,255,255,0.07) inset, 0 1px 2px rgba(0,0,0,0.4);
         }
+
+        @keyframes mm-mobile-fold {
+          from { opacity: 0; max-height: 0; }
+          to { opacity: 1; max-height: 1200px; }
+        }
+        .mm-mobile-section { animation: mm-mobile-fold 280ms cubic-bezier(0.16, 1, 0.3, 1); overflow: hidden; }
       `}</style>
 
-      {/* Bar principale */}
+      {/* ═══════════════════════ MOBILE (< md) ═══════════════════════ */}
+      {isMobile ? (
+        <>
+          <div className="relative bg-gradient-to-b from-slate-900/95 via-slate-900/90 to-slate-950/95 border border-slate-800/80 rounded-xl mm-bar-glow backdrop-blur-md overflow-hidden">
+            <div className="absolute inset-0 mm-grain opacity-60 pointer-events-none" />
+            {activeFamily && (
+              <div
+                className="absolute inset-0 pointer-events-none opacity-30"
+                style={{ background: `radial-gradient(ellipse at center, ${COLOR_CLASSES[activeFamily.accent]?.hex || "#f59e0b"}33 0%, transparent 70%)` }}
+              />
+            )}
+            <div className="relative flex items-center gap-2 p-2.5">
+              {/* Bouton menu hamburger qui ouvre la Sheet */}
+              <Sheet open={mobileSheetOpen} onOpenChange={setMobileSheetOpen}>
+                <SheetTrigger asChild>
+                  <button
+                    type="button"
+                    className="flex items-center gap-2.5 flex-1 min-w-0 px-3 py-2.5 rounded-lg bg-slate-800/60 hover:bg-slate-800/90 border border-slate-700/70 transition text-left"
+                    data-testid="menu-mobile-trigger"
+                  >
+                    {activeItem && activeFamily ? (
+                      <>
+                        <div className={`flex-shrink-0 w-8 h-8 rounded-md flex items-center justify-center ${COLOR_CLASSES[activeItem.color]?.bg} border ${COLOR_CLASSES[activeItem.color]?.border}`}>
+                          <activeItem.icon className={`w-4 h-4 ${COLOR_CLASSES[activeItem.color]?.text}`} strokeWidth={2.4} />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-slate-500 text-[9px] uppercase tracking-[0.15em] font-bold leading-none mb-0.5">{activeFamily.label}</p>
+                          <p className="text-white text-[13px] font-bold tracking-tight truncate leading-tight">{activeItem.label}</p>
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <div className="flex-shrink-0 w-8 h-8 rounded-md flex items-center justify-center bg-amber-500/20 border border-amber-500/40">
+                          <Menu className="w-4 h-4 text-amber-300" strokeWidth={2.4} />
+                        </div>
+                        <p className="text-white text-[13px] font-bold tracking-tight">Menu</p>
+                      </>
+                    )}
+                    <ChevronDown className="w-4 h-4 text-slate-400 flex-shrink-0" strokeWidth={2.4} />
+                  </button>
+                </SheetTrigger>
+
+                <SheetContent
+                  side="left"
+                  className="w-[88vw] max-w-md bg-gradient-to-b from-slate-950 via-slate-950 to-slate-900 border-r border-slate-800 p-0 overflow-hidden flex flex-col mm-root"
+                >
+                  <div className="absolute inset-0 mm-grain opacity-50 pointer-events-none" />
+
+                  {/* Header de la Sheet */}
+                  <div className="relative px-4 pt-5 pb-3 border-b border-slate-800/80 flex-shrink-0">
+                    <div className="flex items-center gap-2 mb-3">
+                      <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-amber-500 to-amber-600 flex items-center justify-center shadow-lg shadow-amber-500/30">
+                        <span className="text-slate-900 font-black text-sm">M</span>
+                      </div>
+                      <div>
+                        <p className="text-white font-black text-[15px] tracking-tight leading-tight">Caisse Pro</p>
+                        <p className="text-slate-500 text-[10px] uppercase tracking-[0.15em] font-bold leading-tight">Navigation</p>
+                      </div>
+                    </div>
+                    {/* Bouton recherche dans la Sheet */}
+                    <button
+                      type="button"
+                      onClick={() => { setMobileSheetOpen(false); setPaletteOpen(true); }}
+                      className="w-full flex items-center gap-2 px-3 py-2.5 rounded-lg bg-slate-800/70 hover:bg-slate-800 border border-slate-700/70 transition text-slate-400 hover:text-white text-[13px]"
+                      data-testid="menu-mobile-search"
+                    >
+                      <Search className="w-4 h-4" strokeWidth={2.4} />
+                      <span>Rechercher un module…</span>
+                    </button>
+                  </div>
+
+                  {/* Liste des familles en accordéon */}
+                  <div className="relative flex-1 overflow-y-auto px-2 py-2">
+                    {visibleMenu.map((family) => {
+                      const Icon = family.icon;
+                      const c = COLOR_CLASSES[family.accent] || COLOR_CLASSES.amber;
+                      const isExpanded = mobileExpanded === family.key;
+                      const isFamilyActive = activeFamily?.key === family.key;
+                      const bCount = familyBadgeTotal(family);
+                      return (
+                        <div key={family.key} className="mb-1">
+                          <button
+                            type="button"
+                            onClick={() => setMobileExpanded(isExpanded ? null : family.key)}
+                            className={`w-full flex items-center gap-2.5 px-2.5 py-2.5 rounded-lg transition ${
+                              isFamilyActive ? `${c.bg} ring-1 ring-inset ${c.border}` : "hover:bg-slate-800/70"
+                            }`}
+                            data-testid={`menu-mobile-family-${family.key}`}
+                          >
+                            <div className={`w-9 h-9 rounded-lg flex items-center justify-center ${c.bg} border ${c.border}`}>
+                              <Icon className={`w-4 h-4 ${c.text}`} strokeWidth={2.4} />
+                            </div>
+                            <div className="min-w-0 flex-1 text-left">
+                              <p className={`text-[13.5px] font-bold tracking-tight ${isFamilyActive ? c.text : "text-white"}`}>
+                                {family.label}
+                              </p>
+                              <p className="text-slate-500 text-[10.5px] font-medium leading-tight truncate">{family.description}</p>
+                            </div>
+                            {bCount > 0 && (
+                              <span className="mm-badge min-w-[18px] h-[18px] px-1.5 rounded-full text-white text-[10px] font-bold flex items-center justify-center">
+                                {bCount > 99 ? "99+" : bCount}
+                              </span>
+                            )}
+                            <ChevronDown className={`w-4 h-4 text-slate-500 transition-transform ${isExpanded ? "rotate-180" : ""}`} strokeWidth={2.4} />
+                          </button>
+
+                          {isExpanded && (
+                            <div className="mm-mobile-section pl-2 pt-1 pb-1 space-y-1">
+                              {family.items.map((item) => {
+                                const ItemIcon = item.icon;
+                                const isActive = activeTab === item.value;
+                                const itemColor = COLOR_CLASSES[item.color] || COLOR_CLASSES.amber;
+                                const bVal = item.badge ? resolveBadge(item.badge) : 0;
+                                return (
+                                  <button
+                                    key={item.value}
+                                    type="button"
+                                    onClick={() => handleSelectMobile(item.value)}
+                                    className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg transition text-left ${
+                                      isActive
+                                        ? `bg-gradient-to-r ${itemColor.from} to-transparent ring-1 ring-inset ${itemColor.border}`
+                                        : "hover:bg-slate-800/60 border border-transparent"
+                                    }`}
+                                    data-testid={item.testid || `menu-mobile-item-${item.value}`}
+                                  >
+                                    {isActive && <span className={`w-[3px] h-7 rounded-r flex-shrink-0 ${itemColor.solid}`} />}
+                                    <div className={`flex-shrink-0 w-7 h-7 rounded-md flex items-center justify-center ${itemColor.bg} border ${itemColor.border}`}>
+                                      <ItemIcon className={`w-3.5 h-3.5 ${itemColor.text}`} strokeWidth={2.2} />
+                                    </div>
+                                    <div className="min-w-0 flex-1">
+                                      <p className={`text-[12.5px] font-bold tracking-tight leading-tight ${isActive ? itemColor.text : "text-slate-100"}`}>
+                                        {item.label}
+                                      </p>
+                                      {item.sub && (
+                                        <p className="text-slate-500 text-[10px] font-medium leading-tight truncate mt-0.5">{item.sub}</p>
+                                      )}
+                                    </div>
+                                    {bVal > 0 && (
+                                      <span className="mm-badge min-w-[18px] h-[18px] px-1.5 rounded-full text-white text-[10px] font-bold flex items-center justify-center">
+                                        {bVal > 99 ? "99+" : bVal}
+                                      </span>
+                                    )}
+                                    <ChevronRight className="w-3.5 h-3.5 text-slate-500" strokeWidth={2.4} />
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+
+                    {/* Items solo (server/manager) */}
+                    {visibleSolo.length > 0 && (
+                      <div className="mt-2 pt-2 border-t border-slate-800/60 space-y-1">
+                        {visibleSolo.map((item) => {
+                          const Icon = item.icon;
+                          const isActive = activeTab === item.value;
+                          const c = COLOR_CLASSES[item.color] || COLOR_CLASSES.amber;
+                          return (
+                            <button
+                              key={item.value}
+                              type="button"
+                              onClick={() => handleSelectMobile(item.value)}
+                              className={`w-full flex items-center gap-2.5 px-2.5 py-2.5 rounded-lg transition text-left ${
+                                isActive ? `${c.bg} ring-1 ring-inset ${c.border}` : "hover:bg-slate-800/70"
+                              }`}
+                              data-testid={`menu-mobile-solo-${item.value}`}
+                            >
+                              <div className={`w-9 h-9 rounded-lg flex items-center justify-center ${c.bg} border ${c.border}`}>
+                                <Icon className={`w-4 h-4 ${c.text}`} strokeWidth={2.4} />
+                              </div>
+                              <div className="min-w-0 flex-1">
+                                <p className={`text-[13.5px] font-bold tracking-tight ${isActive ? c.text : "text-white"}`}>{item.label}</p>
+                                {item.sub && <p className="text-slate-500 text-[10.5px] leading-tight">{item.sub}</p>}
+                              </div>
+                              <ChevronRight className="w-4 h-4 text-slate-500" strokeWidth={2.4} />
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Footer Sheet */}
+                  <div className="relative px-4 py-3 border-t border-slate-800/80 flex-shrink-0">
+                    <p className="text-slate-600 text-[10px] uppercase tracking-[0.15em] font-bold text-center">
+                      {currentUser?.full_name || currentUser?.username || "—"} · {role}
+                    </p>
+                  </div>
+                </SheetContent>
+              </Sheet>
+            </div>
+          </div>
+        </>
+      ) : (
+      /* ═══════════════════════ DESKTOP (≥ md) ═══════════════════════ */
       <div className="relative bg-gradient-to-b from-slate-900/95 via-slate-900/90 to-slate-950/95 border border-slate-800/80 rounded-xl mm-bar-glow backdrop-blur-md overflow-hidden">
         <div className="absolute inset-0 mm-grain opacity-60 pointer-events-none" />
 
@@ -480,6 +702,7 @@ export default function AdminMegaMenu({
           );
         })()}
       </div>
+      )}
 
       {/* Breadcrumb du module actuel */}
       {activeFamily && activeItem && (
