@@ -10,7 +10,7 @@
  *   - Badges en gradient avec contour
  *   - Items du dropdown en grille avec barre accent gauche + chevron qui translate au hover
  */
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import {
   Sunrise, LayoutGrid, Printer, Calculator, FileText, Building2,
@@ -147,7 +147,7 @@ const filteredFamily = (family, role) => ({
   items: family.items.filter((i) => itemVisibleForRole(i, role)),
 });
 
-export default function AdminMegaMenu({
+export default forwardRef(function AdminMegaMenu({
   activeTab,
   setActiveTab,
   currentUser,
@@ -155,7 +155,7 @@ export default function AdminMegaMenu({
   unreadNotesCount = 0,
   fieldStockPendingCount = 0,
   cuisineNeedsPending = { pending: 0, urgent: 0 },
-}) {
+}, ref) {
   const role = currentUser?.role || "server";
   const [openFamily, setOpenFamily] = useState(null);
   const [search, setSearch] = useState("");
@@ -256,6 +256,12 @@ export default function AdminMegaMenu({
     setMobileSheetOpen(false);
     setMobileExpanded(null);
   };
+
+  // Expose openSheet() au parent (utilisé par AdminBottomNav)
+  useImperativeHandle(ref, () => ({
+    openSheet: () => setMobileSheetOpen(true),
+    openPalette: () => setPaletteOpen(true),
+  }), []);
 
   return (
     <div className="mb-4 mm-root" data-testid="admin-mega-menu" ref={containerRef}>
@@ -779,4 +785,4 @@ export default function AdminMegaMenu({
       )}
     </div>
   );
-}
+});

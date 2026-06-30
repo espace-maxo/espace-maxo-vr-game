@@ -72,6 +72,7 @@ import GuestLoginModal from "../components/GuestLoginModal";
 import GuestRequestsBanner from "../components/admin/GuestRequestsBanner";
 import GuestCodesManagerPanel from "../components/admin/GuestCodesManagerPanel";
 import AdminMegaMenu from "../components/admin/AdminMegaMenu";
+import AdminBottomNav from "../components/admin/AdminBottomNav";
 import { trySync } from "../lib/offlineSync";
 import RegularizationModal from "../components/RegularizationModal";
 import RecoupementPanel from "./caisse/components/RecoupementPanel";
@@ -261,6 +262,7 @@ const CaissePage = () => {
   const [loginMode, setLoginMode] = useState("pin"); // pin or admin
   const [showForgotCodeModal, setShowForgotCodeModal] = useState(false);
   const [showGuestModal, setShowGuestModal] = useState(false);
+  const megaMenuRef = useRef(null);
 
   // ============== VERROUILLAGE CAISSE (auto 5min + bouton manuel + override admin) ==============
   // ⚠️ Désactivé pour les sessions invité (currentUser.is_guest = true)
@@ -5353,13 +5355,28 @@ _Responsable Op. & Log - Espace Maxo_
     return <CoachJeuxPage currentUser={currentUser} onLogout={handleLogout} />;
   }
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900">
+    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 pb-16 md:pb-0">
       {/* Bannière rouge clignotante — Demandes Invité en attente (admin uniquement) */}
       <GuestRequestsBanner currentUser={currentUser} />
       {/* Overlay de verrouillage (z-index 9999, masque tout) — bypass pour invités */}
       {caisseLocked && isAuthenticated && !currentUser?.is_guest && (
         <LockScreen currentUser={currentUser} onUnlock={handleUnlock} />
       )}
+      {/* Bottom Navigation mobile (admin / manager / server) — fixée en bas */}
+      <AdminBottomNav
+        activeTab={activeTab}
+        setActiveTab={setActiveTab}
+        currentUser={currentUser}
+        badges={{
+          bons: effectiveCounts.invoices,
+          stats: effectiveCounts.financial_points,
+        }}
+        onOpenMenu={() => megaMenuRef.current?.openSheet?.()}
+        onReversement={() => {
+          setActiveTab("hebdo");
+          setHebdoSubTab("reversement");
+        }}
+      />
       {/* Bandeau orange "Wi-Fi faible" — visible uniquement si latence > 1500ms x3 */}
       <WeakConnectionBanner />
       {/* Header */}
@@ -5799,6 +5816,7 @@ _Responsable Op. & Log - Espace Maxo_
           )}
           {/* ===== ADMIN MEGA MENU (refonte 2026 — 6 familles + command palette) ===== */}
           <AdminMegaMenu
+            ref={megaMenuRef}
             activeTab={activeTab}
             setActiveTab={setActiveTab}
             currentUser={currentUser}
