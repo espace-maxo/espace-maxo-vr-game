@@ -24,7 +24,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import {
   Gamepad2, Send, History, RefreshCw, Loader2, LogOut, Users,
   Clock, CheckCircle2, XCircle, Receipt, Hash, Coins, Plus, Trash2, FileText, Activity,
-  Lock, Bell, Trophy,
+  Lock, Bell, Trophy, KeyRound,
 } from "lucide-react";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription,
@@ -269,6 +269,15 @@ const CoachJeuxPage = ({ currentUser, onLogout }) => {
               <div className="min-w-0">
                 <h1 className="text-base sm:text-xl font-black uppercase tracking-wider truncate">
                   Coach Jeux <span className="text-purple-300">·</span> {actorName}
+                  {currentUser?.is_guest && (
+                    <span
+                      className="ml-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 border border-rose-500/50 text-rose-200 align-middle normal-case tracking-normal"
+                      title="Session Invité — valide jusqu'à révocation ou fin de journée"
+                      data-testid="guest-session-badge"
+                    >
+                      <KeyRound className="w-3 h-3" /> INVITÉ
+                    </span>
+                  )}
                 </h1>
                 <p className="text-[10px] sm:text-xs text-purple-300/80 font-semibold uppercase tracking-widest">
                   {format(new Date(), "EEEE d MMMM yyyy", { locale: fr })}

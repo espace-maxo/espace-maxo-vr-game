@@ -11,6 +11,16 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 2026)
+- **🆕 Système d'Accès Invité — Caisse Pro (Feb 2026)** :
+  - Workflow complet : Admin génère un code à 6 chiffres (à usage unique) avec rôle attribué (`manager`, `coach_jeux`, ou `both`=au choix). Invité saisit le code via bouton « Accès Invité » sur l'écran de login. Une demande `pending` est créée, l'Admin voit une **bannière rouge clignotante** en haut de la CaissePage avec boutons Approuver Resp Op / Approuver Coach / Refuser. À l'approbation, le code est **automatiquement désactivé** (USAGE UNIQUE) et l'invité reçoit une session valide jusqu'à 23:59 ou révocation.
+  - **LockScreen DÉSACTIVÉ** pour les sessions invité (`is_guest=true`) → l'Admin n'a plus à déverrouiller la caisse pour le staff opérationnel.
+  - Surveillance temps réel : si l'Admin révoque ou si la session expire, le frontend détecte et déconnecte automatiquement l'invité (toast d'info).
+  - Backend `routers/guest_access.py` : 12 endpoints (CRUD codes, login-request, status polling, approve/reject/revoke, logout, pending-count).
+  - Frontend : `GuestLoginModal.jsx`, `GuestRequestsBanner.jsx` (rouge clignotante, polling 4s), `GuestCodesManagerPanel.jsx` (onglet Admin « Codes Invité »).
+  - Badge `INVITÉ` (rouge) visible dans le header de CaissePage et CoachJeuxPage.
+  - Collections MongoDB : `guest_codes`, `guest_access_requests`.
+  - **Tests** : 27/27 pytest backend ✅, e2e frontend validé (iter124).
+
 - **🆕 Refonte profil Coach Jeux (Feb 2026)** :
   - Header pro/industriel violet avec logo Gamepad2 + dashboard KPI chunky (En attente / Validés / Refusés / CA Jeux).
   - Bouton **CLÔTURER** + modal de confirmation simple.
