@@ -74,6 +74,7 @@ import GuestCodesManagerPanel from "../components/admin/GuestCodesManagerPanel";
 import AdminMegaMenu from "../components/admin/AdminMegaMenu";
 import AdminBottomNav from "../components/admin/AdminBottomNav";
 import AdminSidebar from "../components/admin/AdminSidebar";
+import MobileMenuHub from "../components/admin/MobileMenuHub";
 import { trySync } from "../lib/offlineSync";
 import RegularizationModal from "../components/RegularizationModal";
 import RecoupementPanel from "./caisse/components/RecoupementPanel";
@@ -265,6 +266,7 @@ const CaissePage = () => {
   const [showGuestModal, setShowGuestModal] = useState(false);
   const megaMenuRef = useRef(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   // ============== VERROUILLAGE CAISSE (auto 5min + bouton manuel + override admin) ==============
   // ⚠️ Désactivé pour les sessions invité (currentUser.is_guest = true)
@@ -5357,7 +5359,7 @@ _Responsable Op. & Log - Espace Maxo_
     return <CoachJeuxPage currentUser={currentUser} onLogout={handleLogout} />;
   }
   return (
-    <div className={`min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 pb-16 md:pb-0 transition-[padding] duration-300 ${sidebarCollapsed ? "md:pl-16" : "md:pl-64"}`}>
+    <div className={`min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 pb-16 md:pb-0 transition-[padding] duration-300 ${sidebarCollapsed ? "md:pl-16" : "md:pl-72"}`}>
       {/* Sidebar verticale fixe (desktop ≥ md) */}
       {currentUser?.role === "admin" || currentUser?.role === "manager" || currentUser?.role === "server" ? (
         <AdminSidebar
@@ -5396,11 +5398,33 @@ _Responsable Op. & Log - Espace Maxo_
           bons: effectiveCounts.invoices,
           stats: effectiveCounts.financial_points,
         }}
-        onOpenMenu={() => megaMenuRef.current?.openSheet?.()}
+        onOpenMenu={() => setMobileMenuOpen(true)}
         onReversement={() => {
           setActiveTab("hebdo");
           setHebdoSubTab("reversement");
         }}
+      />
+
+      {/* Page Hub Navigation mobile — plein écran avec grosses cartes */}
+      <MobileMenuHub
+        open={mobileMenuOpen}
+        onClose={() => setMobileMenuOpen(false)}
+        activeTab={activeTab}
+        setActiveTab={setActiveTab}
+        currentUser={currentUser}
+        badges={{
+          bons: effectiveCounts.invoices,
+          achats: effectiveCounts.expenses,
+          needs: effectiveCounts.needs,
+          po: effectiveCounts.purchase_orders,
+          stats: effectiveCounts.financial_points,
+          tips: effectiveCounts.tips_today,
+          reviews: effectiveCounts.reviews_unread,
+          notes: effectiveCounts.notes,
+        }}
+        unreadNotesCount={unreadNotesCount}
+        fieldStockPendingCount={fieldStockPendingCount}
+        cuisineNeedsPending={cuisineNeedsPending}
       />
       {/* Bandeau orange "Wi-Fi faible" — visible uniquement si latence > 1500ms x3 */}
       <WeakConnectionBanner />

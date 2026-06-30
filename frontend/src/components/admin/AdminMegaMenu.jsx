@@ -332,8 +332,8 @@ export default forwardRef(function AdminMegaMenu({
         .mm-mobile-section { animation: mm-mobile-fold 280ms cubic-bezier(0.16, 1, 0.3, 1); overflow: hidden; }
       `}</style>
 
-      {/* ═══════════════════════ MOBILE (< md) ═══════════════════════ */}
-      {isMobile ? (
+      {/* ═══════════════════════ MOBILE (< md) — désactivé (remplacé par MobileMenuHub) ═══════════════════════ */}
+      {false && isMobile ? (
         <>
           <div className="relative bg-gradient-to-b from-slate-900/95 via-slate-900/90 to-slate-950/95 border border-slate-800/80 rounded-xl mm-bar-glow backdrop-blur-md overflow-hidden">
             <div className="absolute inset-0 mm-grain opacity-60 pointer-events-none" />

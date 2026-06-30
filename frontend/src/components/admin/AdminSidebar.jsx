@@ -172,7 +172,7 @@ export default function AdminSidebar({
   return (
     <aside
       className={`asb-root hidden md:flex fixed top-0 left-0 h-screen z-40 flex-col bg-gradient-to-b from-slate-950 via-slate-950 to-slate-900 border-r border-slate-800/80 transition-[width] duration-300 ease-out ${
-        collapsed ? "w-16" : "w-64"
+        collapsed ? "w-16" : "w-72"
       }`}
       data-testid="admin-sidebar"
       data-collapsed={collapsed}
@@ -230,34 +230,34 @@ export default function AdminSidebar({
       <div className="absolute inset-0 asb-grain opacity-30 pointer-events-none" />
 
       {/* Header — Logo + toggle collapse */}
-      <div className={`relative flex items-center ${collapsed ? "justify-center" : "justify-between"} px-3 py-3.5 border-b border-slate-800/80 flex-shrink-0`}>
+      <div className={`relative flex items-center ${collapsed ? "justify-center" : "justify-between"} px-3.5 py-4 border-b border-slate-800/80 flex-shrink-0`}>
         {!collapsed && (
-          <div className="flex items-center gap-2 min-w-0">
-            <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-amber-500 to-amber-600 flex items-center justify-center shadow-lg shadow-amber-500/30 flex-shrink-0">
-              <span className="text-slate-900 font-black text-base">M</span>
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500 to-amber-600 flex items-center justify-center shadow-lg shadow-amber-500/30 flex-shrink-0">
+              <span className="text-slate-900 font-black text-lg">M</span>
             </div>
             <div className="min-w-0">
-              <p className="text-white font-black text-[14px] tracking-tight leading-tight truncate">Caisse Pro</p>
-              <p className="text-slate-500 text-[10px] uppercase tracking-[0.15em] font-bold leading-tight truncate">
+              <p className="text-white font-black text-[16px] tracking-tight leading-tight truncate">Caisse Pro</p>
+              <p className="text-slate-500 text-[11px] uppercase tracking-[0.15em] font-bold leading-tight truncate">
                 {currentUser?.role === "admin" ? "Administrateur" : currentUser?.full_name || "—"}
               </p>
             </div>
           </div>
         )}
         {collapsed && (
-          <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-amber-500 to-amber-600 flex items-center justify-center shadow-lg shadow-amber-500/30">
-            <span className="text-slate-900 font-black text-base">M</span>
+          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500 to-amber-600 flex items-center justify-center shadow-lg shadow-amber-500/30">
+            <span className="text-slate-900 font-black text-lg">M</span>
           </div>
         )}
         {!collapsed && (
           <button
             type="button"
             onClick={() => setCollapsed(true)}
-            className="p-1.5 rounded hover:bg-slate-800/70 text-slate-400 hover:text-white transition flex-shrink-0"
+            className="p-2 rounded-lg hover:bg-slate-800/70 text-slate-400 hover:text-white transition flex-shrink-0"
             title="Réduire la sidebar"
             data-testid="sidebar-collapse-btn"
           >
-            <PanelLeftClose className="w-4 h-4" strokeWidth={2.2} />
+            <PanelLeftClose className="w-5 h-5" strokeWidth={2.2} />
           </button>
         )}
       </div>
@@ -268,12 +268,12 @@ export default function AdminSidebar({
           <button
             type="button"
             onClick={onOpenPalette}
-            className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-[12px] font-medium text-slate-400 hover:text-white bg-slate-900/60 hover:bg-slate-800/80 transition border border-slate-700/50 hover:border-slate-600"
+            className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-[13.5px] font-medium text-slate-400 hover:text-white bg-slate-900/60 hover:bg-slate-800/80 transition border border-slate-700/50 hover:border-slate-600"
             data-testid="sidebar-search-btn"
           >
-            <Search className="w-3.5 h-3.5" strokeWidth={2.4} />
+            <Search className="w-4 h-4" strokeWidth={2.4} />
             <span className="flex-1 text-left">Rechercher…</span>
-            <kbd className="asb-kbd inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[10px] rounded text-slate-300">
+            <kbd className="asb-kbd inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[10.5px] rounded text-slate-300">
               <Command className="w-2.5 h-2.5" /> K
             </kbd>
           </button>
@@ -283,10 +283,10 @@ export default function AdminSidebar({
           <button
             type="button"
             onClick={onOpenPalette}
-            className="relative w-full h-10 flex items-center justify-center rounded-lg text-slate-400 hover:text-white bg-slate-900/60 hover:bg-slate-800/80 transition border border-slate-700/50"
+            className="relative w-full h-11 flex items-center justify-center rounded-lg text-slate-400 hover:text-white bg-slate-900/60 hover:bg-slate-800/80 transition border border-slate-700/50"
             title="Rechercher (⌘K)"
           >
-            <Search className="w-4 h-4" strokeWidth={2.4} />
+            <Search className="w-5 h-5" strokeWidth={2.4} />
             <span className="asb-tooltip">Rechercher (⌘K)</span>
           </button>
         </div>
@@ -338,7 +338,7 @@ export default function AdminSidebar({
               <button
                 type="button"
                 onClick={() => setExpandedFamily(isExpanded ? null : family.key)}
-                className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg asb-item ${
+                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg asb-item ${
                   isActiveFamily && !isExpanded
                     ? `${c.bg} ring-1 ring-inset ${c.border}`
                     : "hover:bg-slate-800/60"
@@ -346,21 +346,21 @@ export default function AdminSidebar({
                 data-testid={`sidebar-family-${family.key}`}
                 aria-expanded={isExpanded}
               >
-                <Icon className={`w-4 h-4 flex-shrink-0 ${isActiveFamily ? c.text : "text-slate-400"}`} strokeWidth={isActiveFamily ? 2.4 : 2} />
-                <span className={`text-[12.5px] font-bold tracking-tight flex-1 text-left truncate ${
-                  isActiveFamily ? c.text : "text-slate-200"
+                <Icon className={`w-5 h-5 flex-shrink-0 ${isActiveFamily ? c.text : "text-slate-400"}`} strokeWidth={isActiveFamily ? 2.4 : 2} />
+                <span className={`text-[14.5px] font-bold tracking-tight flex-1 text-left truncate ${
+                  isActiveFamily ? c.text : "text-slate-100"
                 }`}>{family.label}</span>
                 {bCount > 0 && (
-                  <span className="asb-badge min-w-[18px] h-[18px] px-1.5 rounded-full text-white text-[10px] font-bold flex items-center justify-center">
+                  <span className="asb-badge min-w-[20px] h-[20px] px-1.5 rounded-full text-white text-[11px] font-bold flex items-center justify-center">
                     {bCount > 99 ? "99+" : bCount}
                   </span>
                 )}
-                <ChevronRight className={`w-3 h-3 text-slate-500 transition-transform duration-200 ${isExpanded ? "rotate-90" : ""}`} strokeWidth={2.4} />
+                <ChevronRight className={`w-4 h-4 text-slate-500 transition-transform duration-200 ${isExpanded ? "rotate-90" : ""}`} strokeWidth={2.4} />
               </button>
 
               {/* Items de la famille (accordion) */}
               {isExpanded && (
-                <div className="asb-fold pl-2 mt-0.5 mb-1">
+                <div className="asb-fold pl-2.5 mt-1 mb-1.5 space-y-0.5">
                   {family.items.map((item) => {
                     const ItemIcon = item.icon;
                     const isActive = activeTab === item.value;
@@ -371,7 +371,7 @@ export default function AdminSidebar({
                         key={item.value}
                         type="button"
                         onClick={() => setActiveTab(item.value)}
-                        className={`relative w-full flex items-center gap-2.5 pl-3 pr-2 py-1.5 rounded-md asb-item text-left ${
+                        className={`relative w-full flex items-center gap-2.5 pl-3.5 pr-2.5 py-2 rounded-md asb-item text-left ${
                           isActive
                             ? `bg-gradient-to-r ${ic.from} to-transparent`
                             : "hover:bg-slate-800/50"
@@ -379,12 +379,12 @@ export default function AdminSidebar({
                         data-testid={item.testid || `sidebar-item-${item.value}`}
                       >
                         {isActive && <span className={`asb-item-active-bar ${ic.solid}`} />}
-                        <ItemIcon className={`w-3.5 h-3.5 flex-shrink-0 ${isActive ? ic.text : "text-slate-500"}`} strokeWidth={isActive ? 2.4 : 2} />
-                        <span className={`text-[12px] font-medium tracking-tight flex-1 truncate ${
-                          isActive ? `${ic.text} font-bold` : "text-slate-300"
+                        <ItemIcon className={`w-4 h-4 flex-shrink-0 ${isActive ? ic.text : "text-slate-500"}`} strokeWidth={isActive ? 2.4 : 2} />
+                        <span className={`text-[13.5px] font-medium tracking-tight flex-1 truncate ${
+                          isActive ? `${ic.text} font-bold` : "text-slate-200"
                         }`}>{item.label}</span>
                         {bVal > 0 && (
-                          <span className={`asb-badge min-w-[17px] h-[17px] px-1.5 rounded-full text-white text-[9.5px] font-bold flex items-center justify-center ${item.badge === "cuisine_needs" && cuisineNeedsPending.urgent > 0 ? "animate-pulse" : ""}`}>
+                          <span className={`asb-badge min-w-[19px] h-[19px] px-1.5 rounded-full text-white text-[10.5px] font-bold flex items-center justify-center ${item.badge === "cuisine_needs" && cuisineNeedsPending.urgent > 0 ? "animate-pulse" : ""}`}>
                             {bVal > 99 ? "99+" : bVal}
                           </span>
                         )}
