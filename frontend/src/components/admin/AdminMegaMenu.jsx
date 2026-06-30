@@ -264,7 +264,8 @@ export default forwardRef(function AdminMegaMenu({
   }), []);
 
   return (
-    <div className="mb-4 mm-root" data-testid="admin-mega-menu" ref={containerRef}>
+    <>
+    <div className="md:hidden mb-4 mm-root" data-testid="admin-mega-menu" ref={containerRef}>
       <style>{`
         .mm-root, .mm-root * { font-family: 'Space Grotesk', 'Outfit', system-ui, -apple-system, sans-serif; }
         .mm-mono { font-family: 'JetBrains Mono', 'SF Mono', Menlo, monospace !important; font-variant-numeric: tabular-nums; }
@@ -527,187 +528,7 @@ export default forwardRef(function AdminMegaMenu({
           </div>
         </>
       ) : (
-      /* ═══════════════════════ DESKTOP (≥ md) ═══════════════════════ */
-      <div className="relative bg-gradient-to-b from-slate-900/95 via-slate-900/90 to-slate-950/95 border border-slate-800/80 rounded-xl mm-bar-glow backdrop-blur-md overflow-hidden">
-        <div className="absolute inset-0 mm-grain opacity-60 pointer-events-none" />
-
-        {/* Halo coloré subtil derrière la famille active */}
-        {activeFamily && (
-          <div
-            className="absolute inset-0 pointer-events-none opacity-25 transition-opacity"
-            style={{
-              background: `radial-gradient(ellipse at center top, ${COLOR_CLASSES[activeFamily.accent]?.hex || "#f59e0b"}33 0%, transparent 60%)`,
-            }}
-          />
-        )}
-
-        <div className="relative flex items-center gap-0.5 px-2.5 py-2.5 overflow-x-auto">
-          {/* Boutons familles */}
-          {visibleMenu.map((family) => {
-            const Icon = family.icon;
-            const isActive = activeFamily?.key === family.key;
-            const isOpen = openFamily === family.key;
-            const c = COLOR_CLASSES[family.accent] || COLOR_CLASSES.amber;
-            const bCount = familyBadgeTotal(family);
-            return (
-              <button
-                key={family.key}
-                type="button"
-                onClick={() => setOpenFamily(isOpen ? null : family.key)}
-                data-active={isActive}
-                className={`mm-family-btn relative flex items-center gap-2 px-3.5 py-2.5 rounded-lg text-[12.5px] uppercase whitespace-nowrap flex-shrink-0 transition-all duration-200 ${
-                  isActive
-                    ? `${c.text} font-bold`
-                    : isOpen
-                    ? "bg-slate-800/80 text-white font-semibold"
-                    : "text-slate-300 hover:bg-slate-800/60 hover:text-white font-semibold"
-                }`}
-                data-testid={`menu-family-${family.key}`}
-                aria-expanded={isOpen}
-              >
-                <Icon className={`w-[15px] h-[15px] ${isActive ? c.text : ""}`} strokeWidth={isActive ? 2.4 : 2} />
-                <span className="hidden sm:inline">{family.label}</span>
-                <span className="inline sm:hidden">{family.short}</span>
-                <ChevronDown className={`w-3 h-3 transition-transform duration-200 ${isOpen ? "rotate-180" : ""} opacity-60`} strokeWidth={2.5} />
-                {bCount > 0 && (
-                  <span className="mm-badge ml-0.5 min-w-[18px] h-[18px] px-1.5 rounded-full text-white text-[10px] font-bold flex items-center justify-center">
-                    {bCount > 99 ? "99+" : bCount}
-                  </span>
-                )}
-                {isActive && <span className="mm-underline mm-active-bar" style={{ color: c.hex }} />}
-              </button>
-            );
-          })}
-
-          {/* Items solo */}
-          {visibleSolo.map((item) => {
-            const Icon = item.icon;
-            const isActive = activeTab === item.value;
-            const c = COLOR_CLASSES[item.color] || COLOR_CLASSES.amber;
-            return (
-              <button
-                key={item.value}
-                type="button"
-                onClick={() => handleSelect(item.value)}
-                className={`mm-family-btn relative flex items-center gap-2 px-3.5 py-2.5 rounded-lg text-[12.5px] uppercase font-semibold whitespace-nowrap flex-shrink-0 transition-all ${
-                  isActive ? `${c.text} font-bold` : "text-slate-300 hover:bg-slate-800/60 hover:text-white"
-                }`}
-                data-testid={`menu-solo-${item.value}`}
-              >
-                <Icon className="w-[15px] h-[15px]" strokeWidth={isActive ? 2.4 : 2} />
-                <span>{item.label}</span>
-                {isActive && <span className="mm-underline mm-active-bar" style={{ color: c.hex }} />}
-              </button>
-            );
-          })}
-
-          <div className="flex-1" />
-
-          {/* Bouton recherche / palette */}
-          <button
-            type="button"
-            onClick={() => setPaletteOpen(true)}
-            className="flex items-center gap-2 px-3 py-2 rounded-lg text-[12px] font-medium text-slate-400 hover:text-white bg-slate-900/60 hover:bg-slate-800/80 transition border border-slate-700/50 hover:border-slate-600 flex-shrink-0"
-            title="Recherche rapide (Ctrl+K)"
-            data-testid="menu-search-btn"
-          >
-            <Search className="w-3.5 h-3.5" strokeWidth={2.4} />
-            <span className="hidden md:inline">Rechercher</span>
-            <kbd className="mm-kbd hidden lg:inline-flex items-center gap-0.5 ml-1 px-1.5 py-0.5 text-[10px] rounded text-slate-300">
-              <Command className="w-2.5 h-2.5" /> K
-            </kbd>
-          </button>
-        </div>
-
-        {/* Mega-dropdown */}
-        {openFamily && (() => {
-          const family = visibleMenu.find((f) => f.key === openFamily);
-          if (!family) return null;
-          const c = COLOR_CLASSES[family.accent] || COLOR_CLASSES.amber;
-          return (
-            <div
-              className="mm-dropdown relative border-t border-slate-700/40 bg-gradient-to-b from-slate-950/95 to-slate-950/90 backdrop-blur-xl px-4 py-5"
-              data-testid={`menu-dropdown-${family.key}`}
-            >
-              {/* Halo de couleur en fond */}
-              <div
-                className="absolute inset-0 pointer-events-none opacity-30"
-                style={{
-                  background: `radial-gradient(circle at 15% 0%, ${c.hex}22 0%, transparent 50%), radial-gradient(circle at 85% 100%, ${c.hex}15 0%, transparent 40%)`,
-                }}
-              />
-
-              <div className="relative flex items-center gap-2.5 mb-4 px-1">
-                <div className={`w-9 h-9 rounded-lg flex items-center justify-center ${c.bg} border ${c.border}`}>
-                  <family.icon className={`w-4 h-4 ${c.text}`} strokeWidth={2.4} />
-                </div>
-                <div className="min-w-0">
-                  <h3 className="text-white font-bold text-[15px] tracking-tight">{family.label}</h3>
-                  <p className="text-slate-500 text-[11px] uppercase tracking-[0.12em] font-medium">{family.description}</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setOpenFamily(null)}
-                  className="ml-auto text-slate-400 hover:text-white p-1.5 rounded-lg hover:bg-slate-800/70 transition"
-                  aria-label="Fermer"
-                >
-                  <X className="w-3.5 h-3.5" strokeWidth={2.4} />
-                </button>
-              </div>
-
-              <div className="relative grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
-                {family.items.map((item) => {
-                  const Icon = item.icon;
-                  const isActive = activeTab === item.value;
-                  const itemColor = COLOR_CLASSES[item.color] || COLOR_CLASSES.amber;
-                  const bVal = item.badge ? resolveBadge(item.badge) : 0;
-                  return (
-                    <button
-                      key={item.value}
-                      type="button"
-                      onClick={() => handleSelect(item.value)}
-                      className={`mm-item-card relative flex items-start gap-3 p-3 rounded-xl text-left group overflow-hidden ${
-                        isActive
-                          ? `bg-gradient-to-br ${itemColor.from} to-transparent ring-1 ring-inset ${itemColor.border}`
-                          : "bg-slate-900/50 border border-slate-800/80 hover:border-slate-600/80 hover:bg-slate-800/60"
-                      }`}
-                      data-testid={item.testid || `menu-item-${item.value}`}
-                    >
-                      {isActive && (
-                        <span className={`absolute left-0 top-2.5 bottom-2.5 w-[3px] rounded-r ${itemColor.solid}`} />
-                      )}
-
-                      <div className={`flex-shrink-0 w-9 h-9 rounded-lg flex items-center justify-center ${itemColor.bg} border ${itemColor.border}`}>
-                        <Icon className={`w-4 h-4 ${itemColor.text}`} strokeWidth={2.2} />
-                      </div>
-
-                      <div className="min-w-0 flex-1 py-0.5">
-                        <p className={`text-[12.5px] font-bold tracking-tight leading-tight ${isActive ? itemColor.text : "text-white"}`}>
-                          {item.label}
-                        </p>
-                        {item.sub && (
-                          <p className="text-slate-500 text-[10.5px] mt-0.5 leading-tight font-medium">
-                            {item.sub}
-                          </p>
-                        )}
-                      </div>
-
-                      <div className="flex flex-col items-end gap-1 flex-shrink-0">
-                        {bVal > 0 && (
-                          <span className={`mm-badge min-w-[18px] h-[18px] px-1.5 rounded-full text-white text-[10px] font-bold flex items-center justify-center ${item.badge === "cuisine_needs" && cuisineNeedsPending.urgent > 0 ? "animate-pulse" : ""}`}>
-                            {bVal > 99 ? "99+" : bVal}
-                          </span>
-                        )}
-                        <ChevronRight className="mm-chevron w-3.5 h-3.5 text-slate-500" strokeWidth={2.4} />
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          );
-        })()}
-      </div>
+        <></>
       )}
 
       {/* Breadcrumb du module actuel */}
@@ -724,6 +545,8 @@ export default forwardRef(function AdminMegaMenu({
           )}
         </div>
       )}
+
+    </div>
 
       {/* ──────── Command Palette (Ctrl+K) ──────── */}
       {paletteOpen && (
@@ -783,6 +606,6 @@ export default forwardRef(function AdminMegaMenu({
           </div>
         </div>
       )}
-    </div>
+    </>
   );
 });

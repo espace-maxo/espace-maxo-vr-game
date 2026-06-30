@@ -73,6 +73,7 @@ import GuestRequestsBanner from "../components/admin/GuestRequestsBanner";
 import GuestCodesManagerPanel from "../components/admin/GuestCodesManagerPanel";
 import AdminMegaMenu from "../components/admin/AdminMegaMenu";
 import AdminBottomNav from "../components/admin/AdminBottomNav";
+import AdminSidebar from "../components/admin/AdminSidebar";
 import { trySync } from "../lib/offlineSync";
 import RegularizationModal from "../components/RegularizationModal";
 import RecoupementPanel from "./caisse/components/RecoupementPanel";
@@ -263,6 +264,7 @@ const CaissePage = () => {
   const [showForgotCodeModal, setShowForgotCodeModal] = useState(false);
   const [showGuestModal, setShowGuestModal] = useState(false);
   const megaMenuRef = useRef(null);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
   // ============== VERROUILLAGE CAISSE (auto 5min + bouton manuel + override admin) ==============
   // ⚠️ Désactivé pour les sessions invité (currentUser.is_guest = true)
@@ -5355,7 +5357,30 @@ _Responsable Op. & Log - Espace Maxo_
     return <CoachJeuxPage currentUser={currentUser} onLogout={handleLogout} />;
   }
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 pb-16 md:pb-0">
+    <div className={`min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 pb-16 md:pb-0 transition-[padding] duration-300 ${sidebarCollapsed ? "md:pl-16" : "md:pl-64"}`}>
+      {/* Sidebar verticale fixe (desktop ≥ md) */}
+      {currentUser?.role === "admin" || currentUser?.role === "manager" || currentUser?.role === "server" ? (
+        <AdminSidebar
+          activeTab={activeTab}
+          setActiveTab={setActiveTab}
+          currentUser={currentUser}
+          badges={{
+            bons: effectiveCounts.invoices,
+            achats: effectiveCounts.expenses,
+            needs: effectiveCounts.needs,
+            po: effectiveCounts.purchase_orders,
+            stats: effectiveCounts.financial_points,
+            tips: effectiveCounts.tips_today,
+            reviews: effectiveCounts.reviews_unread,
+            notes: effectiveCounts.notes,
+          }}
+          unreadNotesCount={unreadNotesCount}
+          fieldStockPendingCount={fieldStockPendingCount}
+          cuisineNeedsPending={cuisineNeedsPending}
+          onOpenPalette={() => megaMenuRef.current?.openPalette?.()}
+          onCollapseChange={setSidebarCollapsed}
+        />
+      ) : null}
       {/* Bannière rouge clignotante — Demandes Invité en attente (admin uniquement) */}
       <GuestRequestsBanner currentUser={currentUser} />
       {/* Overlay de verrouillage (z-index 9999, masque tout) — bypass pour invités */}

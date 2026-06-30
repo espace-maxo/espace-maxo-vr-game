@@ -11,6 +11,15 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 2026)
+- **🆕 Sidebar verticale Notion-style — Caisse Pro Desktop (Feb 2026)** :
+  - L'ancien mega-menu horizontal est désactivé sur desktop (`md:hidden`) au profit d'une **sidebar verticale fixed left** (`/app/frontend/src/components/admin/AdminSidebar.jsx`)
+  - 6 familles toujours visibles en colonne + accordion vertical inline (pas de dropdown qui couvre l'écran)
+  - Famille active pré-dépliée automatiquement, item actif highlighted (barre accent gauche + gradient)
+  - Badges live agrégés par famille + badges individuels par item
+  - **Mode rétracté** (64px, icônes only + tooltips au hover) persistant via localStorage
+  - Bouton de recherche Ctrl+K en haut de la sidebar
+  - Le contenu principal a `md:pl-64` (déplié) ou `md:pl-16` (rétracté), transition fluide 300ms
+  - Mobile inchangé : Sheet drawer (AdminMegaMenu) + bottom nav (AdminBottomNav) restent en place
 - **🆕 Refonte navigation Admin (Feb 2026)** :
   - L'ancien `TabsList` à 30+ onglets aplatis (260 lignes de markup) est remplacé par un **AdminMegaMenu** pro :
     - **6 grandes familles** : Opérations · Stock & Appro · Finances & Rapports · Catalogue & Clients · Cuisine & Jeux · Administration
