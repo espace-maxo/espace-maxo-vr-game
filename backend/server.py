@@ -59,6 +59,7 @@ from routers.regularization import router as regularization_router
 from routers.recoupement import router as recoupement_router
 from routers.cuisine import router as cuisine_router
 from routers.delivery_menu import router as delivery_menu_router, set_admin_dependency as set_delivery_menu_admin_dep
+from routers.guest_access import router as guest_access_router
 from routers.jeux import router as jeux_router
 from routers.daily_reports import router as daily_reports_router
 from routers.coach_sessions import router as coach_sessions_router
@@ -230,6 +231,7 @@ api_router.include_router(regularization_router)
 api_router.include_router(recoupement_router)
 api_router.include_router(cuisine_router)
 api_router.include_router(delivery_menu_router)
+api_router.include_router(guest_access_router)
 # L'injection de la dépendance admin JWT est faite plus bas, après la définition
 # de get_admin_write_access (lignes ~880).
 api_router.include_router(jeux_router)

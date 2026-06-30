@@ -1,0 +1,47 @@
+{
+  "summary": "Full backend + frontend testing of the Guest Access system for Caisse Pro. Backend: 27/27 pytest tests pass (100%) covering CRUD on guest-codes, login-request flow, status polling, approve (with USAGE-UNIQUE code consumption), reject (code stays active), revoke, logout, security (403 for non-admin/empty actor_role), pending-count, and list filters. Frontend: validated guest-access-btn → guest-login-modal with role buttons + code input + submit, end-to-end approval workflow (banner appears with approve-manager/approve-coach/reject buttons, clicking approve-coach deactivates the code and removes the banner row), and guest session flow (Coach Jeux page renders without LockScreen, '(INVITÉ)' label visible). One minor UI gap detected: guest-session-badge testid only exists on CaissePage header (manager guests), not on CoachJeuxPage where coach_jeux guests land.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {
+        "component": "CoachJeuxPage header (when accessed by a guest with role=coach_jeux)",
+        "issue": "data-testid='guest-session-badge' is not rendered on this page. The 'INVITÉ' label only appears inline in the page title ('COACH JEUX · <label> (INVITÉ)'). The badge with data-testid='guest-session-badge' is defined only in CaissePage.jsx line 5409, so coach_jeux guests do not see the consistent badge specified in the requirement.",
+        "selector": "[data-testid='guest-session-badge']",
+        "priority": "LOW"
+      }
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_guest_access_iter124.py",
+    "/app/test_reports/pytest/guest_access_iter124.xml"
+  ],
+  "action_items": [
+    "Optional: also expose data-testid='guest-session-badge' (with 'INVITÉ' chip) in CoachJeuxPage header so both manager-guest and coach-guest sessions show the same badge selector.",
+    "Note for main agent: console shows a 403 from a polling endpoint after the guest is logged in (likely an admin-only poll that should be gated by role on the frontend). It does not impact functionality but pollutes the console."
+  ],
+  "critical_code_review_comments": [
+    "/app/backend/routers/guest_access.py — _end_of_day_iso() recomputes end-of-day in Benin tz manually (UTC+1). Logic returns 22:59:59 UTC which is correct for fixed offset, but Benin observes no DST so this is fine. Acceptable.",
+    "Auto-expire logic in GET /guest/request-status/{id} only flips approved→expired, but does not consider revoked/rejected (intentional — they have their own statuses). OK.",
+    "POST /admin/guest-codes/generate uses a 6-digit numeric code and tries up to 8 random candidates for uniqueness; OK for small DB. Worth a unique index on guest_codes.code at scale.",
+    "approve_request correctly enforces status='pending' precondition (returns 400 if already approved/rejected/revoked). Idempotency check is solid.",
+    "USAGE-UNIQUE behavior confirmed: approving deactivates the code (active=False, sets consumed_at + consumed_by). Reject does NOT consume the code (verified). Revoke does NOT touch the code (correct).",
+    "No _id leakage — all reads use projection {_id:0}. Good.",
+    "Security: _require_admin_role allows 'admin' or 'manager'. As long as the frontend role flag for the front desk is consistent, this is fine. Empty string and 'server' correctly rejected (verified in tests).",
+    "CoachJeuxPage missing guest-session-badge data-testid (UI consistency issue, see frontend_issues)."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_guest_access_iter124.py (new)"
+  ],
+  "success_rate": {"backend": "100% (27/27)", "frontend": "~95% (all critical flows pass, 1 minor missing testid)"},
+  "test_credentials": "Admin Caisse Pro: password 'Nikeland2026' (Admin tab on /caisse). No PIN/login required for backend tests — endpoints use ?actor_role=admin.",
+  "seed_data_creation": "Backend tests create guest_codes with code prefix 'T' + uuid hex and guest_access_requests; teardown deletes the codes via DELETE /admin/guest-codes/{id} and logs out the requests. UI E2E test created codes labeled 'TEST_UI_E2E' and 'TEST_GUEST_BADGE' and cleaned them up at end of script.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "All guest-access endpoints verified via /app/backend/tests/test_guest_access_iter124.py (27 tests). Frontend selectors confirmed working: guest-access-btn, guest-login-modal, guest-role-manager, guest-role-coach_jeux, guest-code-input, guest-submit-btn, guest-requests-banner, guest-approve-manager-{id}, guest-approve-coach-{id}, guest-reject-{id}, tab-guest-codes, guest-codes-manager, guest-generate-btn, guest-code-row-{id}. Missing testid only: guest-session-badge on CoachJeuxPage (present on CaissePage only). When testing in browser via fetch, prefer page.evaluate to call /api/... — direct urllib from the test runtime can return 403 due to ingress routing.",
+  "rca of the issue": "Minor UI gap: the requirements mention 'guest-session-badge' should appear in the header for any guest, but the badge is defined only inside CaissePage's header JSX (line 5405-5413). Coach Jeux guests are routed to CoachJeuxPage which has its own header showing '(INVITÉ)' as part of the page title text, but lacks the data-testid attribute. Fix: replicate the same span with data-testid='guest-session-badge' inside CoachJeuxPage header when currentUser.is_guest is true. No backend changes required."
+}

@@ -9,7 +9,7 @@ import {
   DollarSign, Banknote, Smartphone, ChevronsUpDown, UserPlus, RefreshCw,
   MessageCircle, Send, PieChart as PieChartIcon, UtensilsCrossed,
   ShoppingCart, AlertCircle, AlertTriangle, Image, ArrowUpDown, Activity, LayoutGrid, Timer,
-  Building2, MessageSquare, Bell, BellOff, ClipboardList, ClipboardCheck, QrCode, Share2, Truck, Coins, History, BookOpen, Sunrise, CalendarClock, Sparkles, ChefHat, Globe, Pencil, Lock
+  Building2, MessageSquare, Bell, BellOff, ClipboardList, ClipboardCheck, QrCode, Share2, Truck, Coins, History, BookOpen, Sunrise, CalendarClock, Sparkles, ChefHat, Globe, Pencil, Lock, KeyRound
 } from "lucide-react";
 import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend } from "recharts";
 import { Button } from "@/components/ui/button";
@@ -68,6 +68,9 @@ import OfflineIndicator from "../components/OfflineIndicator";
 import WeakConnectionBanner from "../components/WeakConnectionBanner";
 import LockScreen from "../components/LockScreen";
 import useInactivityLock from "../hooks/useInactivityLock";
+import GuestLoginModal from "../components/GuestLoginModal";
+import GuestRequestsBanner from "../components/admin/GuestRequestsBanner";
+import GuestCodesManagerPanel from "../components/admin/GuestCodesManagerPanel";
 import { trySync } from "../lib/offlineSync";
 import RegularizationModal from "../components/RegularizationModal";
 import RecoupementPanel from "./caisse/components/RecoupementPanel";
@@ -256,9 +259,11 @@ const CaissePage = () => {
   const [loginForm, setLoginForm] = useState({ pin: "", password: "" });
   const [loginMode, setLoginMode] = useState("pin"); // pin or admin
   const [showForgotCodeModal, setShowForgotCodeModal] = useState(false);
+  const [showGuestModal, setShowGuestModal] = useState(false);
 
   // ============== VERROUILLAGE CAISSE (auto 5min + bouton manuel + override admin) ==============
-  const inactivityLock = useInactivityLock({ disabled: !isAuthenticated });
+  // ⚠️ Désactivé pour les sessions invité (currentUser.is_guest = true)
+  const inactivityLock = useInactivityLock({ disabled: !isAuthenticated || !!currentUser?.is_guest });
   const { locked: caisseLocked, lock: lockCaisse, unlock: unlockCaisse } = inactivityLock;
   // Handler de déverrouillage : si admin override → met à jour la session
   const handleUnlock = (newUser) => {
@@ -537,6 +542,39 @@ const CaissePage = () => {
     return () => { cancelled = true; };
   }, [isAuthenticated]);
 
+  // ============== Surveillance session Invité ==============
+  // Si l'admin révoque la session ou si l'expiration est atteinte, on déconnecte.
+  useEffect(() => {
+    if (!isAuthenticated || !currentUser?.is_guest || !currentUser?.guest_request_id) return undefined;
+    const reqId = currentUser.guest_request_id;
+    let cancelled = false;
+    const check = async () => {
+      try {
+        const r = await axios.get(`${API}/guest/request-status/${reqId}`, { timeout: 6000 });
+        if (cancelled) return;
+        const s = r.data?.status;
+        if (s && s !== "approved") {
+          const reasons = {
+            revoked: "Ta session a été révoquée par l'Administrateur.",
+            expired: "Ta session invité a expiré (fin de journée).",
+            logged_out: "Tu as été déconnecté.",
+            rejected: "Accès refusé par l'Administrateur.",
+          };
+          toast.error(reasons[s] || "Session invité terminée");
+          setTimeout(() => {
+            setIsAuthenticated(false);
+            setCurrentUser(null);
+          }, 600);
+        }
+      } catch {
+        /* silent */
+      }
+    };
+    check();
+    const id = setInterval(check, 8000);
+    return () => { cancelled = true; clearInterval(id); };
+  }, [isAuthenticated, currentUser]);
+
   // Ouverture du modal d'édition des libellés (admin uniquement)
   const openLabelsEditor = () => {
     setLabelsForm({
@@ -711,6 +749,10 @@ const CaissePage = () => {
   };
 
   const handleLogout = () => {
+    // Si session invité → notifie le backend pour clôturer
+    if (currentUser?.is_guest && currentUser?.guest_request_id) {
+      axios.post(`${API}/guest/logout/${currentUser.guest_request_id}`).catch(() => {});
+    }
     setIsAuthenticated(false);
     setCurrentUser(null);
     setCurrentBill([]);
@@ -5229,16 +5271,40 @@ _Responsable Op. & Log - Espace Maxo_
             )}
             
             {/* Code oublié */}
-            <div className="text-center pt-2">
+            <div className="text-center pt-2 space-y-2">
               <button 
                 onClick={() => setShowForgotCodeModal(true)}
                 className="text-amber-400 hover:text-amber-300 text-sm underline"
               >
                 Code et identifiant oublié ?
               </button>
+              <div className="pt-3 border-t border-slate-700">
+                <button
+                  type="button"
+                  onClick={() => setShowGuestModal(true)}
+                  className="w-full bg-slate-700/60 hover:bg-slate-600/80 text-amber-300 text-sm font-semibold py-2.5 rounded-lg border border-amber-500/30 transition flex items-center justify-center gap-2"
+                  data-testid="guest-access-btn"
+                >
+                  <KeyRound className="w-4 h-4" /> Accès Invité (code à usage unique)
+                </button>
+                <p className="text-slate-500 text-[10px] text-center mt-1.5">
+                  Demande le code à l'Administrateur — validation en direct.
+                </p>
+              </div>
             </div>
           </CardContent>
         </Card>
+
+        {/* Modal Connexion Invité */}
+        <GuestLoginModal
+          open={showGuestModal}
+          onOpenChange={setShowGuestModal}
+          onApproved={(guestUser) => {
+            setShowGuestModal(false);
+            setIsAuthenticated(true);
+            setCurrentUser(guestUser);
+          }}
+        />
         
         {/* Modal Code Oublié */}
         <Dialog open={showForgotCodeModal} onOpenChange={setShowForgotCodeModal}>
@@ -5279,16 +5345,18 @@ _Responsable Op. & Log - Espace Maxo_
   // ============== MAIN RENDER ==============
   // Profile cuisinier → page dédiée
   if (currentUser?.role === "cuisinier") {
-    return <CuisinePage currentUser={currentUser} onLogout={() => { setIsAuthenticated(false); setCurrentUser(null); }} />;
+    return <CuisinePage currentUser={currentUser} onLogout={handleLogout} />;
   }
   // Profile coach_jeux → page dédiée
   if (currentUser?.role === "coach_jeux") {
-    return <CoachJeuxPage currentUser={currentUser} onLogout={() => { setIsAuthenticated(false); setCurrentUser(null); }} />;
+    return <CoachJeuxPage currentUser={currentUser} onLogout={handleLogout} />;
   }
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900">
-      {/* Overlay de verrouillage (z-index 9999, masque tout) */}
-      {caisseLocked && isAuthenticated && (
+      {/* Bannière rouge clignotante — Demandes Invité en attente (admin uniquement) */}
+      <GuestRequestsBanner currentUser={currentUser} />
+      {/* Overlay de verrouillage (z-index 9999, masque tout) — bypass pour invités */}
+      {caisseLocked && isAuthenticated && !currentUser?.is_guest && (
         <LockScreen currentUser={currentUser} onUnlock={handleUnlock} />
       )}
       {/* Bandeau orange "Wi-Fi faible" — visible uniquement si latence > 1500ms x3 */}
@@ -5331,6 +5399,16 @@ _Responsable Op. & Log - Espace Maxo_
                   data-testid="offline-session-badge"
                 >
                   ⚠️ Connecté hors-ligne
+                </span>
+              )}
+              {/* Badge session invité (visible pour tous, surtout l'admin) */}
+              {currentUser?.is_guest && (
+                <span
+                  className="ml-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 border border-rose-500/50 text-rose-200"
+                  title="Session Invité — valide jusqu'à révocation ou fin de journée"
+                  data-testid="guest-session-badge"
+                >
+                  <KeyRound className="w-3 h-3" /> INVITÉ
                 </span>
               )}
               {/* Plats prêts depuis la cuisine */}
@@ -5915,6 +5993,11 @@ _Responsable Op. & Log - Espace Maxo_
             )}
             {/* 14.5 AUDIT — Historique des modifications (Admin only) */}
             {currentUser?.role === 'admin' && (
+              <TabsTrigger value="guest-codes" className="data-[state=active]:bg-amber-600 data-[state=active]:text-white px-2 sm:px-3" data-testid="tab-guest-codes">
+                <KeyRound className="w-4 h-4 mr-1 sm:mr-2" /><span className="inline text-[11px] sm:text-sm">Codes Invité</span>
+              </TabsTrigger>
+            )}
+            {currentUser?.role === 'admin' && (
               <TabsTrigger value="audit" className="data-[state=active]:bg-rose-600 data-[state=active]:text-white px-2 sm:px-3" data-testid="tab-audit">
                 <ClipboardList className="w-4 h-4 mr-1 sm:mr-2" /><span className="inline text-[11px] sm:text-sm">Audit</span>
               </TabsTrigger>
@@ -6355,6 +6438,13 @@ _Responsable Op. & Log - Espace Maxo_
                 }}
                 onDeleteUser={deleteUser}
               />
+            </TabsContent>
+          )}
+
+          {/* ==================== CODES INVITÉ TAB (Admin only) ==================== */}
+          {currentUser?.role === 'admin' && (
+            <TabsContent value="guest-codes">
+              <GuestCodesManagerPanel />
             </TabsContent>
           )}
 
