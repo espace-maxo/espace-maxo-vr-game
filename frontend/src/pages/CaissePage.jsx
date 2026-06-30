@@ -71,6 +71,7 @@ import useInactivityLock from "../hooks/useInactivityLock";
 import GuestLoginModal from "../components/GuestLoginModal";
 import GuestRequestsBanner from "../components/admin/GuestRequestsBanner";
 import GuestCodesManagerPanel from "../components/admin/GuestCodesManagerPanel";
+import AdminMegaMenu from "../components/admin/AdminMegaMenu";
 import { trySync } from "../lib/offlineSync";
 import RegularizationModal from "../components/RegularizationModal";
 import RecoupementPanel from "./caisse/components/RecoupementPanel";
@@ -5796,266 +5797,25 @@ _Responsable Op. & Log - Espace Maxo_
               onOpenPointCaisse={() => setActiveTab('point_caisse')}
             />
           )}
-          {/* Caisse Pro Navigation — Système de menu refondu avec couleurs signature par
-              onglet, état actif avec barre d'accent, padding généreux et badges absolus.
-              CSS scoped à .caisse-pro-menu pour appliquer à TOUS les TabsTrigger sans
-              modifier chaque trigger individuellement. */}
-          <style>{`
-            .caisse-pro-menu {
-              background: transparent !important;
-              border: 0 !important;
-              gap: 0.375rem !important;
-              padding: 0 !important;
-              margin-bottom: 1.25rem !important;
-            }
-            .caisse-pro-menu [role="tab"] {
-              border-radius: 0.625rem !important;
-              border: 1.5px solid rgb(30 41 59) !important;
-              background: rgba(15, 23, 42, 0.7) !important;
-              color: rgb(226 232 240) !important;  /* slate-200 — lisible au repos */
-              font-weight: 600 !important;
-              padding: 0.5rem 0.75rem !important;
-              min-height: 38px !important;
-              font-size: 0.82rem !important;
-              transition: all 0.18s ease !important;
-              position: relative !important;
-              overflow: hidden !important;
-            }
-            .caisse-pro-menu [role="tab"]:hover {
-              background: rgba(30, 41, 59, 0.9) !important;
-              color: #fff !important;
-              border-color: rgba(71, 85, 105, 0.8) !important;
-              transform: translateY(-1px);
-            }
-            .caisse-pro-menu [role="tab"]:active {
-              transform: scale(0.97);
-            }
-            .caisse-pro-menu [role="tab"][data-state="active"] {
-              border-color: transparent !important;
-              font-weight: 800 !important;
-              box-shadow: 0 8px 20px -8px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.1) inset !important;
-              padding-bottom: 0.6rem !important;
-              /* La couleur du texte est gérée par Tailwind (data-[state=active]:text-white)
-                 selon l'onglet. Ne PAS forcer en noir ici sinon les onglets à fond sombre
-                 (teal-500, indigo-600, etc.) deviennent illisibles. */
-            }
-            .caisse-pro-menu [role="tab"][data-state="active"]::after {
-              content: "";
-              position: absolute;
-              left: 0; right: 0; bottom: 0;
-              height: 3px;
-              background: rgba(255,255,255,0.45);
-            }
-            .caisse-pro-menu [role="tab"] svg {
-              width: 1rem !important; height: 1rem !important;
-            }
-          `}</style>
-          <TabsList className="caisse-pro-menu mb-4 flex-wrap h-auto justify-start text-xs sm:text-sm">
-            {/* 0. JOURNÉE (Ouverture / Fermeture / Historique) — Admin + Responsable Op. & Log, en PREMIER */}
-            {(currentUser?.role === 'admin' || currentUser?.role === 'manager') && (
-              <TabsTrigger value="journee" className="data-[state=active]:bg-amber-600 data-[state=active]:text-white px-2 sm:px-3" data-testid="tab-journee">
-                <Sunrise className="w-4 h-4 mr-1 sm:mr-2" /><span className="inline text-[11px] sm:text-sm">Journée</span>
-              </TabsTrigger>
-            )}
-            {/* 1. TABLES */}
-            {(currentUser?.role === 'manager' || currentUser?.role === 'admin') && (
-              <TabsTrigger value="tables" className="data-[state=active]:bg-teal-500 data-[state=active]:text-white px-2 sm:px-3">
-                <LayoutGrid className="w-4 h-4 mr-1 sm:mr-2" /><span className="inline text-[11px] sm:text-sm">Tables</span>
-              </TabsTrigger>
-            )}
-            {/* 2. BONS */}
-            <TabsTrigger value="bons" className="data-[state=active]:bg-orange-500 data-[state=active]:text-white px-2 sm:px-3">
-              <Printer className="w-4 h-4 mr-1 sm:mr-2" /><span className="inline text-[11px] sm:text-sm">BONS</span>
-              <NotifBadge count={effectiveCounts.invoices} color="orange" testid="badge-bons" />
-              {currentUser?.role === 'admin' && (
-                <NotifBadge count={(effectiveCounts.cancellation_requests || 0) + (effectiveCounts.modification_requests || 0)} color="red" testid="badge-bons-requests" />
-              )}
-            </TabsTrigger>
-            {/* 3. PRISE DE COMMANDES */}
-            {(currentUser?.role === 'server' || currentUser?.role === 'manager' || currentUser?.role === 'admin') && (
-              <TabsTrigger value="commande" className="data-[state=active]:bg-amber-500 data-[state=active]:text-white px-2 sm:px-3">
-                <Calculator className="w-4 h-4 mr-1 sm:mr-2" /><span className="inline text-[11px] sm:text-sm">Prise de commandes</span>
-              </TabsTrigger>
-            )}
-            {/* 4. FACTURES */}
-            <TabsTrigger value="invoices" className="data-[state=active]:bg-blue-500 data-[state=active]:text-white px-2 sm:px-3">
-              <FileText className="w-4 h-4 mr-1 sm:mr-2" /><span className="inline text-[11px] sm:text-sm">Factures</span>
-            </TabsTrigger>
-            {/* 4. LOCATIONS */}
-            {(currentUser?.role === 'manager' || currentUser?.role === 'admin') && (
-              <TabsTrigger value="locations" className="data-[state=active]:bg-purple-600 data-[state=active]:text-white px-2 sm:px-3">
-                <Building2 className="w-4 h-4 mr-1 sm:mr-2" /><span className="inline text-[11px] sm:text-sm">Locations</span>
-              </TabsTrigger>
-            )}
-            {/* 5. ACHATS — Admin only (24/05/2026) */}
-            {currentUser?.role === 'admin' && (
-              <TabsTrigger value="achats" className="data-[state=active]:bg-purple-600 data-[state=active]:text-white px-2 sm:px-3">
-                <ShoppingCart className="w-4 h-4 mr-1 sm:mr-2" /><span className="inline text-[11px] sm:text-sm">Achats</span>
-                <NotifBadge count={effectiveCounts.expenses} color="purple" testid="badge-achats" />
-              </TabsTrigger>
-            )}
-            {/* 5.1 APPRO MANAGER (Suivi courses + Scan reçus + Transfert vers Achats) — Admin only */}
-            {currentUser?.role === 'admin' && (
-              <TabsTrigger value="courses" className="data-[state=active]:bg-amber-600 data-[state=active]:text-white px-2 sm:px-3" data-testid="tab-appro-manager">
-                <ShoppingCart className="w-4 h-4 mr-1 sm:mr-2" /><span className="inline text-[11px] sm:text-sm">Appro Manager</span>
-              </TabsTrigger>
-            )}
-            {/* 5.5 LISTE DE BESOINS */}
-            {(currentUser?.role === 'manager' || currentUser?.role === 'admin') && (
-              <TabsTrigger value="needs" className="data-[state=active]:bg-indigo-600 data-[state=active]:text-white px-2 sm:px-3" data-testid="tab-needs">
-                <ClipboardList className="w-4 h-4 mr-2" />Besoins
-                {currentUser?.role === 'admin' && (
-                  <NotifBadge count={effectiveCounts.needs} color="red" testid="badge-needs" />
-                )}
-              </TabsTrigger>
-            )}
-            {/* 5.5b POINT DE STOCK TERRAIN — Resp. Op. + Admin (saisie libre, indépendant du stock système) */}
-            {(currentUser?.role === 'manager' || currentUser?.role === 'admin') && (
-              <TabsTrigger value="field_stock" className="data-[state=active]:bg-emerald-600 data-[state=active]:text-white px-2 sm:px-3" data-testid="tab-field-stock">
-                <ClipboardCheck className="w-4 h-4 mr-1 sm:mr-2" /><span className="inline text-[11px] sm:text-sm">Point de stock</span>
-                {currentUser?.role === 'admin' && fieldStockPendingCount > 0 && (
-                  <NotifBadge count={fieldStockPendingCount} color="emerald" testid="badge-field-stock" />
-                )}
-              </TabsTrigger>
-            )}
-            {/* 5.6 FOURNISSEURS & BC — Admin only (24/05/2026) */}
-            {currentUser?.role === 'admin' && (
-              <TabsTrigger value="po" className="data-[state=active]:bg-sky-600 data-[state=active]:text-white px-2 sm:px-3" data-testid="tab-po">
-                <Truck className="w-4 h-4 mr-1 sm:mr-2" /><span className="inline text-[11px] sm:text-sm">Fournisseurs</span>
-                <NotifBadge count={effectiveCounts.purchase_orders} color="sky" testid="badge-po" />
-              </TabsTrigger>
-            )}
-            {/* 6. PROFORMA */}
-            {(currentUser?.role === 'manager' || currentUser?.role === 'admin') && (
-              <TabsTrigger value="proforma" className="data-[state=active]:bg-blue-600 data-[state=active]:text-white px-2 sm:px-3">
-                <FileText className="w-4 h-4 mr-1 sm:mr-2" /><span className="inline text-[11px] sm:text-sm">Proforma</span>
-              </TabsTrigger>
-            )}
-            {/* 7. ACTIVITE & HISTORIQUE */}
-            {currentUser?.role !== 'manager' && (
-              <TabsTrigger value="activite" className="data-[state=active]:bg-emerald-600 data-[state=active]:text-white px-2 sm:px-3">
-                <Activity className="w-4 h-4 mr-1 sm:mr-2" /><span className="inline text-[11px] sm:text-sm">Activite & Historique</span>
-              </TabsTrigger>
-            )}
-            {/* 8. STATISTIQUES & RAPPORT (admin only) */}
-            {currentUser?.role === 'admin' && (
-              <TabsTrigger value="stats" className="data-[state=active]:bg-green-500 data-[state=active]:text-white px-2 sm:px-3">
-                <BarChart3 className="w-4 h-4 mr-1 sm:mr-2" /><span className="inline text-[11px] sm:text-sm">Statistiques & Rapport</span>
-                <NotifBadge count={effectiveCounts.financial_points} color="red" testid="badge-stats" />
-              </TabsTrigger>
-            )}
-            {/* 8.5 POINT DE LA CAISSE (Admin + Responsable Op. & Log) — remplace Analytics */}
-            {(currentUser?.role === 'admin' || currentUser?.role === 'manager') && (
-              <TabsTrigger value="point_caisse" className="data-[state=active]:bg-emerald-600 data-[state=active]:text-white px-2 sm:px-3" data-testid="tab-point-caisse">
-                <Receipt className="w-4 h-4 mr-1 sm:mr-2" /><span className="inline text-[11px] sm:text-sm">Point de la Caisse</span>
-              </TabsTrigger>
-            )}
-            {/* 8.6 JOURNÉE déplacée tout en haut */}
-            {/* 8.7 JOURNAL (ex-Prévisions) (Admin only) */}
-            {currentUser?.role === 'admin' && (
-              <TabsTrigger value="forecasts" className="data-[state=active]:bg-purple-500 data-[state=active]:text-white px-2 sm:px-3" data-testid="tab-forecasts">
-                <BookOpen className="w-4 h-4 mr-1 sm:mr-2" /><span className="inline text-[11px] sm:text-sm">Journal</span>
-              </TabsTrigger>
-            )}
-            {/* 9. HEBDO */}
-            {(currentUser?.role === 'manager' || currentUser?.role === 'admin') && (
-              <TabsTrigger value="hebdo" className="data-[state=active]:bg-cyan-600 data-[state=active]:text-white px-2 sm:px-3" data-testid="caisse-tab-hebdo">
-                <BarChart3 className="w-4 h-4 mr-1 sm:mr-2" /><span className="inline text-[11px] sm:text-sm">Faire le point</span>
-              </TabsTrigger>
-            )}
-            {/* 10. PRODUITS */}
-            <TabsTrigger value="products" className="data-[state=active]:bg-purple-500 data-[state=active]:text-white px-2 sm:px-3">
-              <Package className="w-4 h-4 mr-1 sm:mr-2" /><span className="inline text-[11px] sm:text-sm">Produits</span>
-            </TabsTrigger>
-            {/* 11. CLIENTS */}
-            <TabsTrigger value="clients" className="data-[state=active]:bg-pink-500 data-[state=active]:text-white px-2 sm:px-3">
-              <Users className="w-4 h-4 mr-1 sm:mr-2" /><span className="inline text-[11px] sm:text-sm">Clients</span>
-            </TabsTrigger>
-            {/* 12. ABONNEMENTS */}
-            {(currentUser?.role === 'manager' || currentUser?.role === 'admin') && (
-              <TabsTrigger value="subscriptions" className="data-[state=active]:bg-cyan-600 data-[state=active]:text-white px-2 sm:px-3">
-                <RefreshCw className="w-4 h-4 mr-1 sm:mr-2" /><span className="inline text-[11px] sm:text-sm">Abonnements</span>
-              </TabsTrigger>
-            )}
-            {/* 13. NOTES */}
-            {(currentUser?.role === 'manager' || currentUser?.role === 'admin') && (
-              <TabsTrigger value="instructions" className="data-[state=active]:bg-teal-600 data-[state=active]:text-white px-2 sm:px-3"
-                onClick={() => { if (unreadNotesCount > 0) markAllNotesRead(); }}>
-                <MessageSquare className="w-4 h-4 mr-1 sm:mr-2" /><span className="inline text-[11px] sm:text-sm">Notes</span>
-                <NotifBadge count={unreadNotesCount || effectiveCounts.notes} color="red" testid="badge-notes" />
-              </TabsTrigger>
-            )}
-            {/* 14. UTILISATEURS */}
-            {currentUser?.role === 'admin' && (
-              <TabsTrigger value="users" className="data-[state=active]:bg-red-500 data-[state=active]:text-white px-2 sm:px-3">
-                <Settings className="w-4 h-4 mr-1 sm:mr-2" /><span className="inline text-[11px] sm:text-sm">Utilisateurs</span>
-              </TabsTrigger>
-            )}
-            {/* 14.5 AUDIT — Historique des modifications (Admin only) */}
-            {currentUser?.role === 'admin' && (
-              <TabsTrigger value="guest-codes" className="data-[state=active]:bg-amber-600 data-[state=active]:text-white px-2 sm:px-3" data-testid="tab-guest-codes">
-                <KeyRound className="w-4 h-4 mr-1 sm:mr-2" /><span className="inline text-[11px] sm:text-sm">Codes Invité</span>
-              </TabsTrigger>
-            )}
-            {currentUser?.role === 'admin' && (
-              <TabsTrigger value="audit" className="data-[state=active]:bg-rose-600 data-[state=active]:text-white px-2 sm:px-3" data-testid="tab-audit">
-                <ClipboardList className="w-4 h-4 mr-1 sm:mr-2" /><span className="inline text-[11px] sm:text-sm">Audit</span>
-              </TabsTrigger>
-            )}
-            {/* 14.6 RECOUPEMENT IA — Cuisine & Jeux (Admin only) */}
-            {currentUser?.role === 'admin' && (
-              <TabsTrigger value="recoupement" className="data-[state=active]:bg-cyan-600 data-[state=active]:text-white px-2 sm:px-3 relative" data-testid="tab-recoupement">
-                <Sparkles className="w-4 h-4 mr-1 sm:mr-2" /><span className="inline text-[11px] sm:text-sm">Rapports Cuisine &amp; Jeux</span>
-                {cuisineNeedsPending.pending > 0 && (
-                  <Badge
-                    className={`absolute -top-1.5 -right-1.5 h-4 min-w-4 px-1 text-[9px] font-bold ${cuisineNeedsPending.urgent > 0 ? "bg-rose-500 animate-pulse" : "bg-amber-500"} text-white border-2 border-slate-900`}
-                    data-testid="admin-cuisine-needs-badge"
-                    title={`${cuisineNeedsPending.pending} besoin(s) cuisine en attente${cuisineNeedsPending.urgent > 0 ? ` dont ${cuisineNeedsPending.urgent} urgent(s)` : ""}`}
-                  >
-                    {cuisineNeedsPending.pending}
-                  </Badge>
-                )}
-              </TabsTrigger>
-            )}
-            {/* 15. COMPTE COURANT (Admin only) */}
-            {currentUser?.role === 'admin' && (
-              <TabsTrigger value="current-accounts" className="data-[state=active]:bg-emerald-600 data-[state=active]:text-white px-2 sm:px-3" data-testid="tab-current-accounts">
-                <Wallet className="w-4 h-4 mr-1 sm:mr-2" /><span className="inline text-[11px] sm:text-sm">Compte courant</span>
-              </TabsTrigger>
-            )}
-            {/* 15.5 POURBOIRES (tous les rôles) */}
-            <TabsTrigger value="tips" className="data-[state=active]:bg-amber-600 data-[state=active]:text-white px-2 sm:px-3" data-testid="tab-tips">
-              <Coins className="w-4 h-4 mr-2" />Pourboires
-              {currentUser?.role === 'admin' && (
-                <NotifBadge count={effectiveCounts.tips_today} color="amber" testid="badge-tips" />
-              )}
-            </TabsTrigger>
-            {/* 15.6 AVIS CLIENTS (Admin only) */}
-            {currentUser?.role === 'admin' && (
-              <TabsTrigger value="customer-reviews" className="data-[state=active]:bg-pink-600 data-[state=active]:text-white px-2 sm:px-3" data-testid="tab-customer-reviews">
-                <MessageSquare className="w-4 h-4 mr-1 sm:mr-2" />
-                <span className="inline text-[11px] sm:text-sm">Avis clients</span>
-                <NotifBadge count={effectiveCounts.reviews_unread} color="pink" testid="badge-reviews" />
-              </TabsTrigger>
-            )}
-            {currentUser?.role === 'admin' && (
-              <TabsTrigger value="site-notifications" className="data-[state=active]:bg-emerald-600 data-[state=active]:text-white px-2 sm:px-3" data-testid="tab-site-notifications">
-                <Globe className="w-4 h-4 mr-1 sm:mr-2" />
-                <span className="inline text-[11px] sm:text-sm">Notifs Site</span>
-              </TabsTrigger>
-            )}
-            {/* Server-specific tabs */}
-            {currentUser?.role === 'server' && (
-              <TabsTrigger value="mon_point" className="data-[state=active]:bg-indigo-600 data-[state=active]:text-white px-2 sm:px-3">
-                <ClipboardList className="w-4 h-4 mr-1 sm:mr-2" /><span className="inline text-[11px] sm:text-sm">Mon Point</span>
-              </TabsTrigger>
-            )}
-            {currentUser?.role === 'manager' && (
-              <TabsTrigger value="points_agents" className="data-[state=active]:bg-indigo-600 data-[state=active]:text-white px-2 sm:px-3">
-                <ClipboardList className="w-4 h-4 mr-1 sm:mr-2" /><span className="inline text-[11px] sm:text-sm">Points Agents</span>
-              </TabsTrigger>
-            )}
-          </TabsList>
+          {/* ===== ADMIN MEGA MENU (refonte 2026 — 6 familles + command palette) ===== */}
+          <AdminMegaMenu
+            activeTab={activeTab}
+            setActiveTab={setActiveTab}
+            currentUser={currentUser}
+            badges={{
+              bons: effectiveCounts.invoices,
+              achats: effectiveCounts.expenses,
+              needs: effectiveCounts.needs,
+              po: effectiveCounts.purchase_orders,
+              stats: effectiveCounts.financial_points,
+              tips: effectiveCounts.tips_today,
+              reviews: effectiveCounts.reviews_unread,
+              notes: effectiveCounts.notes,
+            }}
+            unreadNotesCount={unreadNotesCount}
+            fieldStockPendingCount={fieldStockPendingCount}
+            cuisineNeedsPending={cuisineNeedsPending}
+          />
 
           {/* ==================== COMMANDE TAB (Creation only) ==================== */}
 

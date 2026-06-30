@@ -11,6 +11,17 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 2026)
+- **🆕 Refonte navigation Admin (Feb 2026)** :
+  - L'ancien `TabsList` à 30+ onglets aplatis (260 lignes de markup) est remplacé par un **AdminMegaMenu** pro :
+    - **6 grandes familles** : Opérations · Stock & Appro · Finances & Rapports · Catalogue & Clients · Cuisine & Jeux · Administration
+    - Mega-dropdown élégant au clic avec icônes colorées, halo, sous-modules en grille 4 colonnes
+    - **Breadcrumb** "Famille › Module" sous le menu
+    - **Badges live** agrégés au niveau de la famille (somme des sous-badges) + badges individuels par module
+    - **Command palette** Ctrl+K / Cmd+K avec recherche fuzzy sur tous les modules
+    - Filtrage dynamique selon le rôle (admin / manager / server) : items inappropriés cachés
+    - Style dark obsidian + accents dorés + grain subtil + micro-animation fade-in
+  - Composant : `/app/frontend/src/components/admin/AdminMegaMenu.jsx` (config-driven, ~360 lignes)
+  - Gain : -241 lignes dans `CaissePage.jsx`, lisibilité immense, scalable pour ajouter de nouveaux modules.
 - **🆕 Système d'Accès Invité — Caisse Pro (Feb 2026)** :
   - Workflow complet : Admin génère un code à 6 chiffres (à usage unique) avec rôle attribué (`manager`, `coach_jeux`, ou `both`=au choix). Invité saisit le code via bouton « Accès Invité » sur l'écran de login. Une demande `pending` est créée, l'Admin voit une **bannière rouge clignotante** en haut de la CaissePage avec boutons Approuver Resp Op / Approuver Coach / Refuser. À l'approbation, le code est **automatiquement désactivé** (USAGE UNIQUE) et l'invité reçoit une session valide jusqu'à 23:59 ou révocation.
   - **LockScreen DÉSACTIVÉ** pour les sessions invité (`is_guest=true`) → l'Admin n'a plus à déverrouiller la caisse pour le staff opérationnel.
