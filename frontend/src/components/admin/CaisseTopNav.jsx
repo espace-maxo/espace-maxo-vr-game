@@ -63,7 +63,7 @@ export default function CaisseTopNav({
 
   return (
     <div
-      className="ctn-root sticky top-[52px] xs:top-[56px] sm:top-[60px] z-40 bg-slate-900/95 border-b border-slate-800/80 backdrop-blur-md"
+      className="ctn-root md:hidden sticky top-[52px] xs:top-[56px] z-40 bg-slate-900/95 border-b border-slate-800/80 backdrop-blur-md"
       data-testid="caisse-top-nav"
     >
       <style>{`

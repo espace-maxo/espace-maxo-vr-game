@@ -74,6 +74,7 @@ import GuestCodesManagerPanel from "../components/admin/GuestCodesManagerPanel";
 import AdminMegaMenu from "../components/admin/AdminMegaMenu";
 import AdminBottomNav from "../components/admin/AdminBottomNav";
 import AdminSidebar from "../components/admin/AdminSidebar";
+import CaisseVerticalHub from "../components/admin/CaisseVerticalHub";
 import MobileMenuHub from "../components/admin/MobileMenuHub";
 import CaisseTopNav from "../components/admin/CaisseTopNav";
 import { trySync } from "../lib/offlineSync";
@@ -5363,7 +5364,7 @@ _Responsable Op. & Log - Espace Maxo_
     <div className={`min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 md:pb-0 transition-[padding] duration-300 ${sidebarCollapsed ? "md:pl-16" : "md:pl-72"}`}>
       {/* Sidebar verticale fixe (desktop ≥ md) */}
       {currentUser?.role === "admin" || currentUser?.role === "manager" || currentUser?.role === "server" ? (
-        <AdminSidebar
+        <CaisseVerticalHub
           activeTab={activeTab}
           setActiveTab={setActiveTab}
           currentUser={currentUser}
