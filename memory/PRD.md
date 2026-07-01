@@ -11,6 +11,14 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 2026)
+- **🆕 Refonte Appro Manager (`CoursesTab.jsx`) — épuré Mobile & Pro (Feb 2026)** :
+  - Header compact 1 ligne : titre + chip "N/Total" + icônes Scan/Refresh (au lieu de 2 gros boutons).
+  - Stats condensées en 1 seule ligne (À faire · Faits · Estimé · Réel) + barre de progression 6px.
+  - Onglets en pills légères (À acheter / Acheté / Cumul paiement) — plus de troncature.
+  - Filtres tous unifiés en pills sur 1 rangée (Tous/Restaurant/Réservations + Tri + Ajouter).
+  - Sections "Restaurant" / "Réservation" en titres sobres (fini les Card wrappers imbriqués).
+  - **Barre de sélection multi devient STICKY en bas cyan**, visible UNIQUEMENT quand `selectedIds.length > 0` (style Gmail bulk action). Libère massivement le haut de l'écran.
+  - Empty state moderne (dashed border, sans Card).
 - **🆕 Navigation Desktop refonte "Top bar Linear-style" — Layout B (Feb 2026)** :
   - `CaisseVerticalHub.jsx` remplace la sidebar par une **top bar horizontale en 2 rangs** collée en haut (`sticky top-0`).
   - Ligne 1 : logo M + 6 familles en pills colorées + recherche ⌘K à droite.

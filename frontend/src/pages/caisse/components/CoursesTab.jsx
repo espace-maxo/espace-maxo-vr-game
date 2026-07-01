@@ -458,151 +458,199 @@ const CoursesTab = ({ currentUser }) => {
   const progress = stats.total > 0 ? (stats.done / stats.total) * 100 : 0;
 
   return (
-    <div className="space-y-4" data-testid="courses-tab">
-      {/* Header / Stats */}
-      <Card className="bg-gradient-to-br from-amber-900/30 to-orange-900/20 border-amber-500/40">
-        <CardHeader className="pb-2">
-          <CardTitle className="text-white flex items-center gap-2 flex-wrap justify-between">
-            <span className="flex items-center gap-2">
-              <ShoppingCart className="w-6 h-6 text-amber-400" />
-              Appro Manager
-              <Badge className="bg-amber-500/30 text-amber-100">{stats.done} / {stats.total}</Badge>
-            </span>
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <Button size="sm" onClick={() => setShowScan(true)} className="bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white h-8" data-testid="appro-scan-btn">
-                <ScanLine className="w-3.5 h-3.5 mr-1" /> Scanner un reçu
-              </Button>
-              <Button size="sm" onClick={refresh} variant="outline" className="border-amber-500/40 text-amber-200 hover:bg-amber-500/10 h-8">
-                <RefreshCw className={`w-3.5 h-3.5 mr-1 ${loading ? 'animate-spin' : ''}`} /> Actualiser
-              </Button>
-            </div>
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-            <div className="bg-slate-800/50 rounded p-2 text-center">
-              <div className="text-slate-400 text-[10px] uppercase">À acheter</div>
-              <div className="text-amber-200 font-bold text-lg">{stats.pending}</div>
-            </div>
-            <div className="bg-slate-800/50 rounded p-2 text-center">
-              <div className="text-slate-400 text-[10px] uppercase">Achetés</div>
-              <div className="text-emerald-300 font-bold text-lg">{stats.done}</div>
-            </div>
-            <div className="bg-slate-800/50 rounded p-2 text-center">
-              <div className="text-slate-400 text-[10px] uppercase">Coût estimé</div>
-              <div className="text-white font-bold text-lg">{fmt(stats.estimated_total)} F</div>
-            </div>
-            <div className="bg-slate-800/50 rounded p-2 text-center">
-              <div className="text-slate-400 text-[10px] uppercase">Dépensé réel</div>
-              <div className="text-emerald-300 font-bold text-lg">{fmt(stats.real_total_spent)} F</div>
-            </div>
-          </div>
-          <div className="mt-3 h-2 bg-slate-800/60 rounded-full overflow-hidden">
-            <div className="bg-gradient-to-r from-amber-500 to-emerald-500 h-full transition-all" style={{ width: `${progress}%` }} />
-          </div>
-        </CardContent>
-      </Card>
+    <div className="cm-root space-y-3" data-testid="courses-tab">
+      <style>{`
+        .cm-root, .cm-root * { font-family: 'Space Grotesk', 'Outfit', system-ui, sans-serif; }
+        .cm-title { font-size: 17px; font-weight: 800; letter-spacing: -0.01em; color: white; }
+        @media (min-width: 640px) { .cm-title { font-size: 20px; } }
+        .cm-chip {
+          display: inline-flex; align-items: center; gap: 6px;
+          padding: 4px 10px; border-radius: 999px;
+          font-size: 11px; font-weight: 700; letter-spacing: 0.02em;
+          background: rgba(51, 65, 85, 0.5);
+          border: 1px solid rgba(71, 85, 105, 0.4);
+          color: rgb(203, 213, 225);
+        }
+        .cm-stat-strip {
+          display: flex; align-items: center; gap: 10px;
+          font-size: 12px; color: rgb(148, 163, 184);
+          overflow-x: auto; scrollbar-width: none; white-space: nowrap;
+        }
+        .cm-stat-strip::-webkit-scrollbar { display: none; }
+        .cm-stat-strip .v { color: white; font-weight: 700; font-family: 'JetBrains Mono', monospace; }
+        .cm-stat-strip .sep { color: rgb(71, 85, 105); }
+        .cm-icon-btn {
+          width: 36px; height: 36px; border-radius: 10px;
+          display: flex; align-items: center; justify-content: center;
+          background: rgba(30, 41, 59, 0.6);
+          border: 1px solid rgba(71, 85, 105, 0.5);
+          color: rgb(203, 213, 225);
+          transition: background-color 140ms, color 140ms;
+          flex-shrink: 0;
+        }
+        .cm-icon-btn:hover { background: rgba(51, 65, 85, 0.8); color: white; }
+        .cm-scan {
+          background: rgb(245, 158, 11);
+          color: rgb(15, 23, 42);
+          border-color: rgb(245, 158, 11);
+        }
+        .cm-scan:hover { background: rgb(234, 88, 12); color: white; }
+        .cm-tab {
+          padding: 8px 14px; border-radius: 999px;
+          font-size: 12.5px; font-weight: 700; letter-spacing: 0.02em;
+          background: transparent; color: rgb(148, 163, 184);
+          border: 1px solid rgba(71, 85, 105, 0.4);
+          transition: all 160ms; white-space: nowrap; flex-shrink: 0;
+        }
+        .cm-tab:hover { color: white; background: rgba(51,65,85,0.4); }
+        .cm-tab[data-active="true"] {
+          background: color-mix(in srgb, var(--tabc) 18%, transparent);
+          color: var(--tabc);
+          border-color: color-mix(in srgb, var(--tabc) 40%, transparent);
+        }
+        .cm-pill {
+          padding: 4px 10px; border-radius: 999px;
+          font-size: 11px; font-weight: 600;
+          background: rgba(30, 41, 59, 0.5); color: rgb(148, 163, 184);
+          border: 1px solid rgba(71, 85, 105, 0.4);
+          transition: all 140ms; flex-shrink: 0;
+        }
+        .cm-pill:hover { color: white; background: rgba(51,65,85,0.6); }
+        .cm-pill[data-active="true"] {
+          background: rgb(245, 158, 11); color: rgb(15, 23, 42);
+          border-color: rgb(245, 158, 11); font-weight: 700;
+        }
+        .cm-section-title {
+          font-size: 11px; font-weight: 700; letter-spacing: 0.14em;
+          text-transform: uppercase; color: rgb(148, 163, 184);
+          display: inline-flex; align-items: center; gap: 8px;
+        }
+        .cm-sticky-bulk {
+          position: sticky; bottom: 12px;
+          background: rgba(6, 182, 212, 0.95);
+          backdrop-filter: blur(8px);
+          box-shadow: 0 8px 24px -8px rgba(6, 182, 212, 0.55), 0 2px 6px rgba(0,0,0,0.4);
+          border-radius: 14px;
+          padding: 10px 14px;
+          z-index: 20;
+          display: flex; align-items: center; gap: 10px;
+        }
+      `}</style>
 
-      {/* === 3 SOUS-MENUS principaux : À acheter / Acheté / Cumul mode de paiement === */}
-      <div className="flex items-center gap-2 border-b border-slate-700 pb-2 overflow-x-auto" data-testid="appro-main-subtabs">
-        {[
-          { key: 'pending', label: 'À ACHETER', color: 'amber' },
-          { key: 'done', label: 'ACHETÉ', color: 'emerald' },
-          ...(isAdmin ? [{ key: 'cumul', label: 'CUMUL MODE DE PAIEMENT', color: 'cyan' }] : []),
-        ].map((t) => {
-          const isActive = filterStatus === t.key;
-          const colorMap = {
-            amber: isActive ? 'bg-amber-500 text-slate-900' : 'bg-slate-800/50 text-slate-400 hover:bg-slate-700/50',
-            emerald: isActive ? 'bg-emerald-500 text-slate-900' : 'bg-slate-800/50 text-slate-400 hover:bg-slate-700/50',
-            cyan: isActive ? 'bg-cyan-500 text-slate-900' : 'bg-slate-800/50 text-slate-400 hover:bg-slate-700/50',
-          };
-          return (
-            <button
-              key={t.key}
-              type="button"
-              onClick={() => setFilterStatus(t.key)}
-              data-testid={`appro-subtab-${t.key}`}
-              className={`px-3 py-2 rounded-t text-sm font-bold transition-colors whitespace-nowrap ${colorMap[t.color]}`}
-            >
-              {t.label}
-            </button>
-          );
-        })}
+      {/* ─── HEADER COMPACT : titre + chip + actions icônes ─── */}
+      <div className="flex items-center gap-2">
+        <ShoppingCart className="w-5 h-5 text-amber-400 flex-shrink-0" strokeWidth={2.2} />
+        <span className="cm-title flex-1 min-w-0 truncate">Appro Manager</span>
+        <span className="cm-chip" title="Achetés / Total">
+          <span className="text-emerald-300 font-mono">{stats.done}</span>
+          <span className="text-slate-500">/</span>
+          <span className="font-mono">{stats.total}</span>
+        </span>
+        <button type="button" onClick={() => setShowScan(true)} className="cm-icon-btn cm-scan" title="Scanner un reçu" data-testid="appro-scan-btn">
+          <ScanLine className="w-4 h-4" strokeWidth={2.4} />
+        </button>
+        <button type="button" onClick={refresh} className="cm-icon-btn" title="Actualiser">
+          <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} strokeWidth={2.4} />
+        </button>
       </div>
 
-      {/* Filtres scope (visibles uniquement en mode liste) */}
+      {/* ─── STAT STRIP en 1 ligne + barre de progression fine ─── */}
+      <div className="p-3 rounded-xl bg-slate-900/50 border border-slate-800/70 space-y-2">
+        <div className="cm-stat-strip">
+          <span>À faire <span className="v text-amber-300">{stats.pending}</span></span>
+          <span className="sep">·</span>
+          <span>Faits <span className="v text-emerald-300">{stats.done}</span></span>
+          <span className="sep">·</span>
+          <span>Estimé <span className="v">{fmt(stats.estimated_total)} F</span></span>
+          <span className="sep">·</span>
+          <span>Réel <span className="v text-emerald-300">{fmt(stats.real_total_spent)} F</span></span>
+        </div>
+        <div className="h-1.5 bg-slate-800/60 rounded-full overflow-hidden">
+          <div className="bg-gradient-to-r from-amber-500 to-emerald-500 h-full transition-all" style={{ width: `${progress}%` }} />
+        </div>
+      </div>
+
+      {/* ─── SOUS-TABS : À acheter / Acheté / Cumul ─── */}
+      <div className="flex items-center gap-1.5 overflow-x-auto pb-1" data-testid="appro-main-subtabs" style={{ scrollbarWidth: 'none' }}>
+        {[
+          { key: 'pending', label: 'À acheter', color: '#f59e0b' },
+          { key: 'done', label: 'Acheté', color: '#10b981' },
+          ...(isAdmin ? [{ key: 'cumul', label: 'Cumul paiement', color: '#06b6d4' }] : []),
+        ].map((t) => (
+          <button
+            key={t.key}
+            type="button"
+            onClick={() => setFilterStatus(t.key)}
+            data-active={filterStatus === t.key}
+            className="cm-tab"
+            style={{ "--tabc": t.color }}
+            data-testid={`appro-subtab-${t.key}`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {/* ─── FILTRES compacts (scope + tri + add) — visible hors cumul ─── */}
       {filterStatus !== 'cumul' && (
-      <Card className="bg-slate-900/60 border-slate-700">
-        <CardContent className="py-3 flex items-center gap-2 flex-wrap">
-          <span className="text-slate-400 text-xs flex items-center gap-1"><Filter className="w-3.5 h-3.5" />Périmètre :</span>
-          <div className="flex gap-1">
-            {['all', 'restaurant', 'reservation'].map((v) => (
-              <button key={v} type="button" onClick={() => setFilterScope(v)} className={`text-[11px] px-2 py-1 rounded-full ${filterScope === v ? 'bg-amber-500 text-slate-900 font-semibold' : 'bg-slate-700 text-slate-300 hover:bg-slate-600'}`} data-testid={`filter-scope-${v}`}>
-                {v === 'all' ? 'Tous' : v === 'restaurant' ? '🍳 Restaurant' : '🎉 Réservations'}
-              </button>
-            ))}
-          </div>
-          <span className="text-slate-400 text-xs ml-2">Tri :</span>
+        <div className="flex items-center gap-1.5 flex-wrap">
+          {[
+            { v: 'all', label: 'Tous' },
+            { v: 'restaurant', label: 'Restaurant' },
+            { v: 'reservation', label: 'Réservations' },
+          ].map((f) => (
+            <button
+              key={f.v}
+              type="button"
+              onClick={() => setFilterScope(f.v)}
+              data-active={filterScope === f.v}
+              className="cm-pill"
+              data-testid={`filter-scope-${f.v}`}
+            >
+              {f.label}
+            </button>
+          ))}
           <select
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value)}
-            className="bg-slate-700 border border-slate-600 text-slate-200 text-[11px] rounded px-2 py-1"
+            className="cm-pill ml-1 !bg-slate-900/70 !text-slate-300"
             data-testid="appro-sort-select"
+            style={{ appearance: 'auto' }}
           >
             <option value="date_desc">Plus récent</option>
             <option value="date_asc">Plus ancien</option>
             <option value="name_asc">A → Z</option>
             <option value="name_desc">Z → A</option>
-            <option value="price_desc">Prix décroissant</option>
-            <option value="price_asc">Prix croissant</option>
+            <option value="price_desc">Prix ↓</option>
+            <option value="price_asc">Prix ↑</option>
           </select>
-          {isAdmin && filterStatus === 'done' && (
-            <>
-              <Button size="sm" onClick={reimburseAll} className="bg-purple-600 hover:bg-purple-700 text-white h-8 ml-2" data-testid="appro-reimburse-all-btn">
-                <Undo2 className="w-3.5 h-3.5 mr-1" /> Rembourser tous les Fonds Propres
-              </Button>
-              <Button size="sm" onClick={transferAllCaisseToAchat} className="bg-emerald-600 hover:bg-emerald-700 text-white h-8" data-testid="appro-transfer-all-caisse-btn">
-                <ArrowRight className="w-3.5 h-3.5 mr-1" /> Transférer tout Caisse Restau → Achats
-              </Button>
-            </>
-          )}
-          <span className="ml-auto flex gap-1.5 flex-wrap">
-            <Button size="sm" onClick={() => setShowAdd((s) => !s)} className="bg-amber-600 hover:bg-amber-700 text-white h-8" data-testid="course-add-toggle">
-              <Plus className="w-3.5 h-3.5 mr-1" /> {showAdd ? 'Fermer' : 'Ajouter un article'}
-            </Button>
-          </span>
-        </CardContent>
-      </Card>
+          <button
+            type="button"
+            onClick={() => setShowAdd((s) => !s)}
+            className="cm-pill ml-auto !bg-amber-500 !text-slate-900 !border-amber-500 flex items-center gap-1 font-bold"
+            data-testid="course-add-toggle"
+          >
+            <Plus className="w-3 h-3" strokeWidth={2.6} />
+            {showAdd ? 'Fermer' : 'Ajouter'}
+          </button>
+        </div>
+      )}
+
+      {/* ─── ACTIONS BULK admin (visibles en 'done' uniquement) ─── */}
+      {filterStatus === 'done' && isAdmin && (
+        <div className="flex items-center gap-1.5 flex-wrap">
+          <Button size="sm" onClick={reimburseAll} className="bg-purple-600 hover:bg-purple-700 text-white h-8 text-[11.5px]" data-testid="appro-reimburse-all-btn">
+            <Undo2 className="w-3.5 h-3.5 mr-1" /> Rembourser Fonds Propres
+          </Button>
+          <Button size="sm" onClick={transferAllCaisseToAchat} className="bg-emerald-600 hover:bg-emerald-700 text-white h-8 text-[11.5px]" data-testid="appro-transfer-all-caisse-btn">
+            <ArrowRight className="w-3.5 h-3.5 mr-1" /> Transférer Caisse Restau
+          </Button>
+        </div>
       )}
 
       {/* === LISTE (pending / done) === */}
       {filterStatus !== 'cumul' && (
       <>
-      {/* Sélection multi + bouton Transférer en Achat */}
-      <Card className="bg-slate-900/60 border-slate-700">
-        <CardContent className="py-2 flex items-center gap-2 flex-wrap text-sm">
-          <button type="button" onClick={selectAllVisible} className="text-cyan-300 hover:text-cyan-200 text-xs underline" data-testid="appro-select-all">
-            Tout sélectionner (à acheter)
-          </button>
-          <span className="text-slate-600 mx-1">·</span>
-          <button type="button" onClick={clearSelection} className="text-slate-400 hover:text-white text-xs underline">
-            Vider la sélection
-          </button>
-          <span className="text-slate-300 ml-2">
-            <strong className="text-amber-300">{selectedIds.length}</strong> sélectionné(s)
-          </span>
-          <Button
-            size="sm"
-            onClick={() => setShowTransferModal(true)}
-            disabled={selectedIds.length === 0}
-            className="bg-cyan-600 hover:bg-cyan-700 text-white h-8 ml-auto"
-            data-testid="appro-transfer-btn"
-          >
-            <ArrowRight className="w-3.5 h-3.5 mr-1" /> Transférer en Achat ({selectedIds.length})
-          </Button>
-        </CardContent>
-      </Card>
-
       {/* Ajout manuel */}
       {showAdd && (
         <Card className="bg-amber-900/15 border-amber-500/30">
@@ -623,8 +671,8 @@ const CoursesTab = ({ currentUser }) => {
               <div className="col-span-4 sm:col-span-2">
                 <Label className="text-xs text-slate-400">Scope</Label>
                 <select value={addScope} onChange={(e) => setAddScope(e.target.value)} className="w-full bg-slate-800 border border-slate-700 text-white rounded h-9 px-2 text-sm">
-                  <option value="restaurant">🍳 Restaurant</option>
-                  <option value="reservation">🎉 Réservation</option>
+                  <option value="restaurant">Restaurant</option>
+                  <option value="reservation">Réservation</option>
                 </select>
               </div>
               <div className="col-span-12 sm:col-span-2">
@@ -647,43 +695,64 @@ const CoursesTab = ({ currentUser }) => {
 
       {/* Liste — Restaurant */}
       {(filterScope === 'all' || filterScope === 'restaurant') && grouped.restaurant.length > 0 && (
-        <Card className="bg-slate-900/60 border-slate-700">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-white text-base flex items-center gap-2">
-              <Building2 className="w-5 h-5 text-amber-300" /> Restaurant
-              <Badge className="bg-amber-500/30 text-amber-200 text-[10px]">{grouped.restaurant.length}</Badge>
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-1.5">
+        <div className="space-y-1.5">
+          <div className="cm-section-title px-1 pt-1">
+            <Building2 className="w-3.5 h-3.5 text-amber-300" strokeWidth={2.4} />
+            Restaurant
+            <span className="text-slate-500 font-mono normal-case tracking-normal">· {grouped.restaurant.length}</span>
+          </div>
+          <div className="space-y-1.5">
             {grouped.restaurant.map(renderItem)}
-          </CardContent>
-        </Card>
+          </div>
+        </div>
       )}
 
       {/* Liste — Réservations */}
       {(filterScope === 'all' || filterScope === 'reservation') && Object.entries(grouped.reservations).map(([resId, payload]) => (
-        <Card key={resId} className="bg-slate-900/60 border-slate-700">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-white text-base flex items-center gap-2">
-              <Calendar className="w-5 h-5 text-purple-300" /> {payload.label}
-              <Badge className="bg-purple-500/30 text-purple-200 text-[10px]">{payload.items.length}</Badge>
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-1.5">
+        <div key={resId} className="space-y-1.5">
+          <div className="cm-section-title px-1 pt-1">
+            <Calendar className="w-3.5 h-3.5 text-purple-300" strokeWidth={2.4} />
+            {payload.label}
+            <span className="text-slate-500 font-mono normal-case tracking-normal">· {payload.items.length}</span>
+          </div>
+          <div className="space-y-1.5">
             {payload.items.map(renderItem)}
-          </CardContent>
-        </Card>
+          </div>
+        </div>
       ))}
 
       {/* Empty */}
       {items.length === 0 && (
-        <Card className="bg-slate-900/60 border-slate-700">
-          <CardContent className="py-10 text-center text-slate-500">
-            <ShoppingCart className="w-10 h-10 mx-auto mb-2 opacity-40" />
-            <p>Aucun article dans la liste pour ce filtre.</p>
-            <p className="text-xs mt-1">Ajoutez un article ou importez depuis une demande d'achat.</p>
-          </CardContent>
-        </Card>
+        <div className="py-12 text-center text-slate-500 rounded-xl bg-slate-900/40 border border-dashed border-slate-700/60">
+          <ShoppingCart className="w-10 h-10 mx-auto mb-2 opacity-40" />
+          <p className="text-[13.5px]">Aucun article dans la liste pour ce filtre.</p>
+          <p className="text-[11.5px] mt-1 text-slate-600">Ajoutez un article ou importez depuis une demande d&apos;achat.</p>
+        </div>
+      )}
+
+      {/* Barre bulk sticky — visible UNIQUEMENT si sélection > 0 */}
+      {selectedIds.length > 0 && (
+        <div className="cm-sticky-bulk">
+          <button type="button" onClick={clearSelection} className="text-white/90 hover:text-white p-1" title="Vider la sélection">
+            <XIcon className="w-4 h-4" strokeWidth={2.6} />
+          </button>
+          <div className="flex-1 min-w-0">
+            <p className="text-white font-black text-[14px] leading-tight">
+              {selectedIds.length} sélectionné{selectedIds.length > 1 ? 's' : ''}
+            </p>
+            <button type="button" onClick={selectAllVisible} className="text-white/80 text-[11px] font-medium underline" data-testid="appro-select-all">
+              Tout sélectionner (à acheter)
+            </button>
+          </div>
+          <Button
+            size="sm"
+            onClick={() => setShowTransferModal(true)}
+            className="bg-white text-cyan-700 hover:bg-white/90 font-bold h-9 text-[12.5px]"
+            data-testid="appro-transfer-btn"
+          >
+            <ArrowRight className="w-3.5 h-3.5 mr-1" /> Transférer en Achat
+          </Button>
+        </div>
       )}
       </>
       )}
