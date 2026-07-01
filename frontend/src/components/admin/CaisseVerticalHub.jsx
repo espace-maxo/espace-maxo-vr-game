@@ -189,10 +189,10 @@ export default function CaisseVerticalHub({
           position: relative;
           display: inline-flex;
           align-items: center;
-          gap: 6px;
-          padding: 6px 12px;
-          border-radius: 8px;
-          font-size: 13px;
+          gap: 8px;
+          padding: 8px 14px;
+          border-radius: 10px;
+          font-size: 13.5px;
           font-weight: 600;
           color: rgb(148, 163, 184);
           border: 1px solid transparent;
@@ -239,9 +239,9 @@ export default function CaisseVerticalHub({
           position: relative;
           display: inline-flex;
           align-items: center;
-          gap: 8px;
-          padding: 8px 12px 10px;
-          font-size: 12.5px;
+          gap: 10px;
+          padding: 10px 14px 12px;
+          font-size: 13.5px;
           font-weight: 600;
           color: rgb(148, 163, 184);
           border-bottom: 2px solid transparent;
@@ -295,7 +295,7 @@ export default function CaisseVerticalHub({
       `}</style>
 
       {/* ────────── Ligne 1 : logo + familles + recherche ────────── */}
-      <div className="flex items-center gap-2 px-4 lg:px-6 h-12 border-b border-slate-800/60">
+      <div className="flex items-center gap-2 px-4 lg:px-6 h-14 border-b border-slate-800/60">
         {/* Logo + nom */}
         <div className="flex items-center gap-2.5 flex-shrink-0 pr-3 border-r border-slate-800/60 mr-1">
           <div className="w-8 h-8 rounded-lg bg-amber-500 flex items-center justify-center">
@@ -381,8 +381,8 @@ export default function CaisseVerticalHub({
                 data-testid={item.testid || `sidebar-item-${item.value}`}
               >
                 <Icon
-                  className="w-[14px] h-[14px]"
-                  strokeWidth={2.4}
+                  className="w-[17px] h-[17px]"
+                  strokeWidth={2.3}
                   style={{ color: item.hex }}
                 />
                 <span>{item.label}</span>
