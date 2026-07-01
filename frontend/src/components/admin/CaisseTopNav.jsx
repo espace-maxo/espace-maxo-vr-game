@@ -63,7 +63,7 @@ export default function CaisseTopNav({
 
   return (
     <div
-      className="ctn-root md:hidden sticky top-[52px] xs:top-[56px] z-40 bg-slate-900/95 border-b border-slate-800/80 backdrop-blur-md"
+      className="ctn-root sticky top-[52px] xs:top-[56px] sm:top-[60px] z-40 bg-slate-900/95 border-b border-slate-800/80 backdrop-blur-md"
       data-testid="caisse-top-nav"
     >
       <style>{`
@@ -91,6 +91,27 @@ export default function CaisseTopNav({
                       box-shadow 200ms;
           border: 1px solid rgba(255,255,255,0.06);
           overflow: hidden;
+        }
+        /* Desktop : cartes plus grandes et plus espacées */
+        @media (min-width: 768px) {
+          .ctn-card {
+            width: 96px;
+            height: 108px;
+            border-radius: 18px;
+            padding: 12px 6px 8px;
+            gap: 6px;
+          }
+          .ctn-card .ctn-icon-box { width: 44px; height: 44px; border-radius: 14px; }
+          .ctn-card .ctn-icon-box svg { width: 24px; height: 24px; }
+          .ctn-label { font-size: 12px; }
+          .ctn-badge { min-width: 22px; height: 22px; font-size: 11px; line-height: 22px; top: 6px; right: 6px; }
+        }
+        @media (min-width: 1024px) {
+          .ctn-card {
+            width: 108px;
+            height: 118px;
+          }
+          .ctn-label { font-size: 13px; letter-spacing: 0.03em; }
         }
         .ctn-card::before {
           content: '';
@@ -165,7 +186,7 @@ export default function CaisseTopNav({
         .ctn-menu .ctn-icon-box { background: rgba(251, 191, 36, 0.25); }
       `}</style>
 
-      <div className="ctn-scroll flex items-center gap-2 px-2.5 py-2.5">
+      <div className="ctn-scroll flex items-center gap-2 md:gap-3 px-2.5 md:px-6 py-2.5 md:py-3.5">
         {visibleModules.map((m) => {
           const Icon = m.icon;
           const active = isActive(m);
