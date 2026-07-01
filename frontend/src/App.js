@@ -18,6 +18,7 @@ import DeliveryPage from "@/pages/DeliveryPage";
 import JoinUsPage from "@/pages/JoinUsPage";
 import TableReservationPage from "@/pages/TableReservationPage";
 import CaissePage from "@/pages/CaissePage";
+import CaisseLayoutDemo from "@/pages/CaisseLayoutDemo";
 import StockPage from "@/pages/StockPage";
 import ProformaPublicView from "@/pages/ProformaPublicView";
 import PublicTicketPage from "@/pages/PublicTicketPage";
@@ -29,6 +30,7 @@ function App() {
         <Routes>
           {/* Standalone Caisse - No navbar/footer */}
           <Route path="/caisse" element={<CaissePage />} />
+          <Route path="/caisse-layouts" element={<CaisseLayoutDemo />} />
           <Route path="/stock" element={<StockPage />} />
           {/* Public proforma view (QR code target) — no navbar/footer */}
           <Route path="/proforma/:id" element={<ProformaPublicView />} />
