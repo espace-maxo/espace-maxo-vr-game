@@ -189,10 +189,10 @@ export default function CaisseVerticalHub({
           position: relative;
           display: inline-flex;
           align-items: center;
-          gap: 9px;
-          padding: 9px 16px;
-          border-radius: 10px;
-          font-size: 14.5px;
+          gap: 11px;
+          padding: 11px 18px;
+          border-radius: 12px;
+          font-size: 15px;
           font-weight: 600;
           color: rgb(148, 163, 184);
           border: 1px solid transparent;
@@ -240,12 +240,12 @@ export default function CaisseVerticalHub({
           position: relative;
           display: inline-flex;
           align-items: center;
-          gap: 11px;
-          padding: 11px 16px 13px;
-          font-size: 14.5px;
+          gap: 13px;
+          padding: 13px 18px 15px;
+          font-size: 15px;
           font-weight: 600;
           color: rgb(148, 163, 184);
-          border-bottom: 2px solid transparent;
+          border-bottom: 3px solid transparent;
           transition: color 140ms ease, background-color 140ms ease;
           white-space: nowrap;
           flex-shrink: 0;
@@ -296,7 +296,7 @@ export default function CaisseVerticalHub({
       `}</style>
 
       {/* ────────── Ligne 1 : logo + familles + recherche ────────── */}
-      <div className="flex items-center gap-2 px-4 lg:px-6 h-14 border-b border-slate-800/60">
+      <div className="flex items-center gap-2 px-4 lg:px-6 h-16 border-b border-slate-800/60">
         {/* Logo + nom */}
         <div className="flex items-center gap-2.5 flex-shrink-0 pr-3 border-r border-slate-800/60 mr-1">
           <div className="w-8 h-8 rounded-lg bg-amber-500 flex items-center justify-center">
@@ -326,7 +326,7 @@ export default function CaisseVerticalHub({
                 style={{ "--famhex": f.hex }}
                 data-testid={`topbar-family-${f.key}`}
               >
-                <Icon className="w-[14px] h-[14px]" strokeWidth={2.4} />
+                <Icon className="w-[24px] h-[24px]" strokeWidth={2.2} />
                 <span>{f.label}</span>
                 {total > 0 && (
                   <span className="ctb-family-badge">{total > 99 ? "99+" : total}</span>
@@ -382,8 +382,8 @@ export default function CaisseVerticalHub({
                 data-testid={item.testid || `sidebar-item-${item.value}`}
               >
                 <Icon
-                  className="w-[19px] h-[19px]"
-                  strokeWidth={2.3}
+                  className="w-[24px] h-[24px]"
+                  strokeWidth={2.2}
                   style={{ color: item.hex }}
                 />
                 <span>{item.label}</span>
