@@ -5361,7 +5361,7 @@ _Responsable Op. & Log - Espace Maxo_
     return <CoachJeuxPage currentUser={currentUser} onLogout={handleLogout} />;
   }
   return (
-    <div className={`min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 md:pb-0 transition-[padding] duration-300 ${sidebarCollapsed ? "md:pl-16" : "md:pl-80"}`}>
+    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 md:pb-0">
       {/* Sidebar verticale fixe (desktop ≥ md) */}
       {currentUser?.role === "admin" || currentUser?.role === "manager" || currentUser?.role === "server" ? (
         <CaisseVerticalHub

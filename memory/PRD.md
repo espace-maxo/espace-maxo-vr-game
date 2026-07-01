@@ -11,14 +11,15 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 2026)
-- **🆕 Sidebar Desktop refonte "Rail + Panneau" — Layout A (Feb 2026)** :
-  - `CaisseVerticalHub.jsx` entièrement réécrit sur le modèle "rail 64px + panneau 256px" (Piste A validée par l'utilisateur qui trouvait la version précédente trop touffue).
-  - Rail à gauche : 6 icônes de familles seulement, indicateur latéral coloré sur la famille active, badge rouge agrégé si items en attente.
-  - Panneau 256px : header catégorie (icône + label coloré + description), champ de recherche ⌘K, liste verticale ultra-aérée des items de la famille sélectionnée.
-  - Auto-switch : quand `activeTab` change (via palette, breadcrumb, etc.), la famille contenant l'onglet est ouverte automatiquement.
-  - Persistance localStorage : famille sélectionnée + état collapsed.
-  - Mode collapsed : rail seul 64px, panneau caché. Padding du contenu : `md:pl-16` (collapsed) ou `md:pl-80` (déplié, 320px total).
-  - Route de démo `/caisse-layouts` conservée pour comparer visuellement les 3 pistes proposées.
+- **🆕 Navigation Desktop refonte "Top bar Linear-style" — Layout B (Feb 2026)** :
+  - `CaisseVerticalHub.jsx` remplace la sidebar par une **top bar horizontale en 2 rangs** collée en haut (`sticky top-0`).
+  - Ligne 1 : logo M + 6 familles en pills colorées + recherche ⌘K à droite.
+  - Ligne 2 : items de la famille active en onglets sous-lignés (couleur du module), scrollables horizontalement.
+  - Zéro surface latérale → contenu principal utilise 100% de la largeur (`md:pl-0`).
+  - Padding CaissePage : suppression du ternaire `md:pl-16/md:pl-80` (plus nécessaire).
+  - Persistance famille sélectionnée + auto-switch selon `activeTab`.
+  - Mobile inchangé (`CaisseTopNav` + `MobileMenuHub`).
+- Historique : Layout A (rail + panneau) implémenté puis remplacé par le B suite au retour utilisateur.
 - **🆕 Design Flat Pro appliqué aussi sur Mobile (Feb 2026)** :
   - `MobileMenuHub.jsx` et `CaisseTopNav.jsx` alignés sur le style validé par l'utilisateur pour le Desktop (`CaisseVerticalHub.jsx`).
   - Suppression totale des dégradés `bg-gradient-to-br/-r`, grains et halos décoratifs.
