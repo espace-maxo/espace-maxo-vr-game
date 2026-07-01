@@ -11,6 +11,11 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 2026)
+- **🆕 Design Flat Pro appliqué aussi sur Mobile (Feb 2026)** :
+  - `MobileMenuHub.jsx` et `CaisseTopNav.jsx` alignés sur le style validé par l'utilisateur pour le Desktop (`CaisseVerticalHub.jsx`).
+  - Suppression totale des dégradés `bg-gradient-to-br/-r`, grains et halos décoratifs.
+  - Cartes flat pro : fond `slate-800/60` uni + `border-left 3px` (hub) ou `border-top 3px` (top nav) colorée selon le module. Icônes en petites pastilles à faible opacité (`${hex}22`). Texte blanc/slate uniforme.
+  - Cohérence visuelle 100% Desktop ↔ Mobile.
 - **🆕 Sidebar verticale Notion-style — Caisse Pro Desktop (Feb 2026)** :
   - L'ancien mega-menu horizontal est désactivé sur desktop (`md:hidden`) au profit d'une **sidebar verticale fixed left** (`/app/frontend/src/components/admin/AdminSidebar.jsx`)
   - 6 familles toujours visibles en colonne + accordion vertical inline (pas de dropdown qui couvre l'écran)
