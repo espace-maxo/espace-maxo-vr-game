@@ -75,6 +75,7 @@ import AdminMegaMenu from "../components/admin/AdminMegaMenu";
 import AdminBottomNav from "../components/admin/AdminBottomNav";
 import AdminSidebar from "../components/admin/AdminSidebar";
 import MobileMenuHub from "../components/admin/MobileMenuHub";
+import CaisseTopNav from "../components/admin/CaisseTopNav";
 import { trySync } from "../lib/offlineSync";
 import RegularizationModal from "../components/RegularizationModal";
 import RecoupementPanel from "./caisse/components/RecoupementPanel";
@@ -5359,7 +5360,7 @@ _Responsable Op. & Log - Espace Maxo_
     return <CoachJeuxPage currentUser={currentUser} onLogout={handleLogout} />;
   }
   return (
-    <div className={`min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 pb-16 md:pb-0 transition-[padding] duration-300 ${sidebarCollapsed ? "md:pl-16" : "md:pl-72"}`}>
+    <div className={`min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 md:pb-0 transition-[padding] duration-300 ${sidebarCollapsed ? "md:pl-16" : "md:pl-72"}`}>
       {/* Sidebar verticale fixe (desktop ≥ md) */}
       {currentUser?.role === "admin" || currentUser?.role === "manager" || currentUser?.role === "server" ? (
         <AdminSidebar
@@ -5389,8 +5390,8 @@ _Responsable Op. & Log - Espace Maxo_
       {caisseLocked && isAuthenticated && !currentUser?.is_guest && (
         <LockScreen currentUser={currentUser} onUnlock={handleUnlock} />
       )}
-      {/* Bottom Navigation mobile (admin / manager / server) — fixée en bas */}
-      <AdminBottomNav
+      {/* Bottom Navigation mobile — désactivée : remplacée par CaisseTopNav en haut avec belles icônes illustrées */}
+      {false && <AdminBottomNav
         activeTab={activeTab}
         setActiveTab={setActiveTab}
         currentUser={currentUser}
@@ -5403,7 +5404,7 @@ _Responsable Op. & Log - Espace Maxo_
           setActiveTab("hebdo");
           setHebdoSubTab("reversement");
         }}
-      />
+      />}
 
       {/* Page Hub Navigation mobile — plein écran avec grosses cartes */}
       <MobileMenuHub
@@ -5733,6 +5734,25 @@ _Responsable Op. & Log - Espace Maxo_
           </div>
         </div>
       </header>
+
+      {/* ===== TOP NAV MOBILE — Modules Caisse illustrés (remplace la bottom nav) ===== */}
+      <CaisseTopNav
+        activeTab={activeTab}
+        setActiveTab={setActiveTab}
+        currentUser={currentUser}
+        badges={{
+          bons: effectiveCounts.invoices,
+          stats: effectiveCounts.financial_points,
+          po: effectiveCounts.purchase_orders,
+        }}
+        fieldStockPendingCount={fieldStockPendingCount}
+        cuisineNeedsPending={cuisineNeedsPending}
+        onOpenMenu={() => setMobileMenuOpen(true)}
+        onReversement={() => {
+          setActiveTab("hebdo");
+          setHebdoSubTab("reversement");
+        }}
+      />
 
       {/* ===== Cross-role floating banner (Admin ↔ Responsable Op. & Log) — extracted component ===== */}
       <CrossRoleBanner
