@@ -148,93 +148,78 @@ export default function CaisseVerticalHub({
     >
       <style>{`
         .cvh-root, .cvh-root * { font-family: 'Space Grotesk', 'Outfit', system-ui, sans-serif; }
-        .cvh-scroll { overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(148,163,184,0.2) transparent; }
+        .cvh-scroll { overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(148,163,184,0.15) transparent; }
         .cvh-scroll::-webkit-scrollbar { width: 6px; }
         .cvh-scroll::-webkit-scrollbar-track { background: transparent; }
-        .cvh-scroll::-webkit-scrollbar-thumb { background: rgba(148,163,184,0.2); border-radius: 3px; }
+        .cvh-scroll::-webkit-scrollbar-thumb { background: rgba(148,163,184,0.15); border-radius: 3px; }
 
+        /* ── Carte flat pro — style Stripe/Linear ────────────────────── */
         .cvh-card {
           position: relative;
           width: 100%;
-          border-radius: 12px;
-          padding: 8px 10px;
+          border-radius: 10px;
+          padding: 10px 12px 10px 14px;
           display: flex;
           align-items: center;
-          gap: 10px;
-          transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 180ms;
-          border: 1px solid rgba(255,255,255,0.06);
-          overflow: hidden;
+          gap: 12px;
+          transition: background-color 160ms ease, border-color 160ms ease, transform 160ms ease;
+          background: rgba(30, 41, 59, 0.6); /* slate-800/60 uni pour toutes les cartes */
+          border: 1px solid rgba(51, 65, 85, 0.4);
+          border-left-width: 3px;
+          border-left-color: transparent;
         }
-        .cvh-card::before {
-          content: '';
-          position: absolute; inset: 0;
-          background-image: radial-gradient(rgba(255,255,255,0.15) 1px, transparent 1px);
-          background-size: 4px 4px;
-          opacity: 0.35;
-          pointer-events: none;
+        .cvh-card:hover {
+          background: rgba(51, 65, 85, 0.7);
+          border-color: rgba(71, 85, 105, 0.6);
         }
-        .cvh-card::after {
-          content: '';
-          position: absolute; top: -18px; left: -18px;
-          width: 50px; height: 50px;
-          background: rgba(255,255,255,0.14);
-          border-radius: 50%;
-          filter: blur(6px);
-          pointer-events: none;
-        }
-        .cvh-card:hover { transform: translateX(2px); }
-        .cvh-card:active { transform: scale(0.98); }
+        .cvh-card:active { transform: scale(0.985); }
         .cvh-card[data-active="true"] {
-          box-shadow: 0 0 0 2px rgba(255,255,255,0.4) inset, 0 4px 12px -4px rgba(0,0,0,0.5);
-          transform: translateX(3px);
+          background: rgba(51, 65, 85, 0.85);
+          border-color: rgba(100, 116, 139, 0.5);
         }
-        .cvh-card[data-active="true"]::before { opacity: 0.6; }
 
         .cvh-icon-box {
-          width: 34px; height: 34px;
-          border-radius: 10px;
-          background: rgba(255,255,255,0.22);
+          width: 32px; height: 32px;
+          border-radius: 8px;
           display: flex; align-items: center; justify-content: center;
-          box-shadow: 0 2px 4px rgba(0,0,0,0.2);
           flex-shrink: 0;
         }
-        .cvh-card[data-active="true"] .cvh-icon-box { background: rgba(255,255,255,0.38); }
 
         .cvh-label {
-          font-size: 13px;
-          font-weight: 700;
-          color: white;
-          letter-spacing: 0.01em;
-          text-shadow: 0 1px 2px rgba(0,0,0,0.4);
-          line-height: 1.1;
+          font-size: 13.5px;
+          font-weight: 600;
+          color: rgb(226, 232, 240);
+          letter-spacing: -0.01em;
+          line-height: 1.2;
           flex: 1;
           min-width: 0;
+          text-align: left;
         }
+        .cvh-card[data-active="true"] .cvh-label { color: white; font-weight: 700; }
 
         .cvh-badge {
           min-width: 20px; height: 20px;
-          padding: 0 5px;
-          border-radius: 9999px;
-          background: linear-gradient(180deg, #f43f5e 0%, #be123c 100%);
-          box-shadow: 0 1px 0 rgba(255,255,255,0.3) inset, 0 2px 4px rgba(0,0,0,0.35);
+          padding: 0 6px;
+          border-radius: 6px;
+          background: rgb(239, 68, 68);
           color: white;
           font-family: 'JetBrains Mono', monospace;
           font-size: 11px;
           font-weight: 700;
           line-height: 20px;
           text-align: center;
-          border: 1.5px solid rgba(15, 23, 42, 0.85);
           flex-shrink: 0;
         }
 
         .cvh-group-title {
-          font-size: 10px;
-          font-weight: 800;
-          letter-spacing: 0.15em;
+          font-size: 10.5px;
+          font-weight: 700;
+          letter-spacing: 0.12em;
           text-transform: uppercase;
           color: rgb(100, 116, 139);
-          padding: 12px 6px 4px;
+          padding: 14px 8px 6px;
         }
+        .cvh-group-title:first-child { padding-top: 6px; }
 
         .cvh-tooltip-host { position: relative; }
         .cvh-tooltip {
@@ -249,8 +234,8 @@ export default function CaisseVerticalHub({
 
         .cvh-kbd {
           font-family: 'JetBrains Mono', monospace;
-          background: linear-gradient(180deg, rgba(51,65,85,0.8) 0%, rgba(30,41,59,0.9) 100%);
-          box-shadow: 0 1px 0 rgba(255,255,255,0.07) inset, 0 1px 2px rgba(0,0,0,0.4);
+          background: rgba(51,65,85,0.6);
+          box-shadow: 0 1px 0 rgba(255,255,255,0.05) inset, 0 1px 2px rgba(0,0,0,0.3);
         }
       `}</style>
 
@@ -334,11 +319,11 @@ export default function CaisseVerticalHub({
                         onClick={() => setActiveTab(item.value)}
                         data-active={isActive}
                         className="cvh-card"
-                        style={{ background: `linear-gradient(135deg, ${item.from} 0%, ${item.to} 100%)`, padding: "8px", justifyContent: "center" }}
+                        style={{ borderLeftColor: item.from, padding: "8px", justifyContent: "center" }}
                         data-testid={item.testid || `sidebar-item-${item.value}`}
                       >
-                        <div className="cvh-icon-box">
-                          <Icon className="w-4 h-4 text-white" strokeWidth={2.4} />
+                        <div className="cvh-icon-box" style={{ background: `${item.from}22`, color: item.from }}>
+                          <Icon className="w-4 h-4" strokeWidth={2.4} style={{ color: item.from }} />
                         </div>
                       </button>
                       <span className="cvh-tooltip">{item.label}{bVal > 0 ? ` (${bVal})` : ""}</span>
@@ -353,11 +338,11 @@ export default function CaisseVerticalHub({
                     onClick={() => setActiveTab(item.value)}
                     data-active={isActive}
                     className="cvh-card"
-                    style={{ background: `linear-gradient(135deg, ${item.from} 0%, ${item.to} 100%)` }}
+                    style={{ borderLeftColor: item.from }}
                     data-testid={item.testid || `sidebar-item-${item.value}`}
                   >
-                    <div className="cvh-icon-box">
-                      <Icon className="w-4 h-4 text-white" strokeWidth={2.4} />
+                    <div className="cvh-icon-box" style={{ background: `${item.from}22`, color: item.from }}>
+                      <Icon className="w-4 h-4" strokeWidth={2.2} style={{ color: item.from }} />
                     </div>
                     <span className="cvh-label">{item.label}</span>
                     {bVal > 0 && (
