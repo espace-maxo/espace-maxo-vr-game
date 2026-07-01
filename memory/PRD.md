@@ -11,6 +11,14 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 2026)
+- **🆕 Sidebar Desktop refonte "Rail + Panneau" — Layout A (Feb 2026)** :
+  - `CaisseVerticalHub.jsx` entièrement réécrit sur le modèle "rail 64px + panneau 256px" (Piste A validée par l'utilisateur qui trouvait la version précédente trop touffue).
+  - Rail à gauche : 6 icônes de familles seulement, indicateur latéral coloré sur la famille active, badge rouge agrégé si items en attente.
+  - Panneau 256px : header catégorie (icône + label coloré + description), champ de recherche ⌘K, liste verticale ultra-aérée des items de la famille sélectionnée.
+  - Auto-switch : quand `activeTab` change (via palette, breadcrumb, etc.), la famille contenant l'onglet est ouverte automatiquement.
+  - Persistance localStorage : famille sélectionnée + état collapsed.
+  - Mode collapsed : rail seul 64px, panneau caché. Padding du contenu : `md:pl-16` (collapsed) ou `md:pl-80` (déplié, 320px total).
+  - Route de démo `/caisse-layouts` conservée pour comparer visuellement les 3 pistes proposées.
 - **🆕 Design Flat Pro appliqué aussi sur Mobile (Feb 2026)** :
   - `MobileMenuHub.jsx` et `CaisseTopNav.jsx` alignés sur le style validé par l'utilisateur pour le Desktop (`CaisseVerticalHub.jsx`).
   - Suppression totale des dégradés `bg-gradient-to-br/-r`, grains et halos décoratifs.
