@@ -189,10 +189,10 @@ export default function CaisseVerticalHub({
           position: relative;
           display: inline-flex;
           align-items: center;
-          gap: 8px;
-          padding: 8px 14px;
+          gap: 9px;
+          padding: 9px 16px;
           border-radius: 10px;
-          font-size: 13.5px;
+          font-size: 14.5px;
           font-weight: 600;
           color: rgb(148, 163, 184);
           border: 1px solid transparent;
@@ -229,6 +229,7 @@ export default function CaisseVerticalHub({
         .ctb-items {
           display: flex;
           align-items: center;
+          justify-content: center;
           gap: 2px;
           overflow-x: auto;
           scrollbar-width: none;
@@ -239,9 +240,9 @@ export default function CaisseVerticalHub({
           position: relative;
           display: inline-flex;
           align-items: center;
-          gap: 10px;
-          padding: 10px 14px 12px;
-          font-size: 13.5px;
+          gap: 11px;
+          padding: 11px 16px 13px;
+          font-size: 14.5px;
           font-weight: 600;
           color: rgb(148, 163, 184);
           border-bottom: 2px solid transparent;
@@ -309,8 +310,8 @@ export default function CaisseVerticalHub({
           </div>
         </div>
 
-        {/* Familles en pills */}
-        <nav className="flex items-center gap-1 flex-1 overflow-x-auto scrollbar-none">
+        {/* Familles en pills — centrées */}
+        <nav className="flex items-center justify-center gap-1.5 flex-1 overflow-x-auto scrollbar-none">
           {visibleFamilies.map((f) => {
             const Icon = f.icon;
             const isSel = selectedFamily === f.key;
@@ -381,7 +382,7 @@ export default function CaisseVerticalHub({
                 data-testid={item.testid || `sidebar-item-${item.value}`}
               >
                 <Icon
-                  className="w-[17px] h-[17px]"
+                  className="w-[19px] h-[19px]"
                   strokeWidth={2.3}
                   style={{ color: item.hex }}
                 />
