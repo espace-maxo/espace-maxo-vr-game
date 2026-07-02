@@ -191,25 +191,116 @@ const MonthCard = ({ m, open, onToggle }) => {
 
       {open && (
         <div className="px-3.5 pb-3.5 pt-1 space-y-3 text-xs border-t border-slate-800/60">
-          {/* KPIs principaux — compact 2 colonnes */}
-          <div className="grid grid-cols-2 gap-2 pt-2">
-            <div className="rounded-lg p-2.5 bg-slate-900/60 border-l-2 border-amber-500">
-              <p className="text-[9.5px] uppercase tracking-wider text-slate-500 font-bold">CA Caisse</p>
-              <p className="text-[15px] font-black text-amber-300 font-mono">{fmt(m.total_revenue)}<span className="text-[10px] text-amber-400/70 ml-0.5">F</span></p>
+          {/* ═══════════════════════════════════════════════════════════ */}
+          {/* BILAN MENSUEL — tableau lisible type compte de résultat     */}
+          {/* ═══════════════════════════════════════════════════════════ */}
+          <div className="mhc-bilan mt-2 rounded-xl overflow-hidden border border-slate-700/60 bg-slate-950/50">
+            <style>{`
+              .mhc-bilan-row { display: flex; align-items: center; padding: 7px 12px; gap: 8px; }
+              .mhc-bilan-row.indent { padding-left: 24px; }
+              .mhc-bilan-row.indent-2 { padding-left: 34px; font-size: 11.5px; }
+              .mhc-bilan-lbl { flex: 1; min-width: 0; color: rgb(203, 213, 225); font-size: 12.5px; }
+              .mhc-bilan-val { font-family: 'JetBrains Mono', monospace; font-weight: 700; font-size: 12.5px; text-align: right; white-space: nowrap; }
+              .mhc-bilan-section {
+                background: rgba(51, 65, 85, 0.5);
+                border-bottom: 1px solid rgba(71, 85, 105, 0.4);
+                border-top: 1px solid rgba(71, 85, 105, 0.4);
+              }
+              .mhc-bilan-section .mhc-bilan-lbl {
+                font-size: 10.5px; letter-spacing: 0.12em; text-transform: uppercase; font-weight: 700;
+              }
+              .mhc-bilan-total {
+                background: rgba(30, 41, 59, 0.7);
+                border-top: 1px solid rgba(71, 85, 105, 0.5);
+              }
+              .mhc-bilan-total .mhc-bilan-lbl { font-weight: 700; color: white; }
+              .mhc-bilan-total .mhc-bilan-val { font-size: 13.5px; }
+              .mhc-bilan-marge {
+                background: linear-gradient(90deg, rgba(15, 118, 110, 0.15) 0%, rgba(6, 182, 212, 0.12) 100%);
+                border-top: 2px solid rgba(20, 184, 166, 0.4);
+                padding: 12px 12px;
+              }
+              .mhc-bilan-marge.neg {
+                background: linear-gradient(90deg, rgba(190, 18, 60, 0.15) 0%, rgba(244, 63, 94, 0.12) 100%);
+                border-top-color: rgba(244, 63, 94, 0.5);
+              }
+              .mhc-bilan-marge .mhc-bilan-lbl { font-size: 12px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: white; }
+              .mhc-bilan-marge .mhc-bilan-val { font-size: 18px; }
+              .mhc-bilan-empty { color: rgb(100, 116, 139); font-style: italic; font-size: 11.5px; }
+            `}</style>
+
+            {/* Titre du tableau */}
+            <div className="mhc-bilan-row" style={{ background: 'rgba(15, 23, 42, 0.6)', borderBottom: '1px solid rgba(71, 85, 105, 0.4)' }}>
+              <FileText className="w-3.5 h-3.5 text-amber-400 flex-shrink-0" strokeWidth={2.4} />
+              <span className="mhc-bilan-lbl" style={{ color: 'white', fontWeight: 700, fontSize: '12px', letterSpacing: '0.05em' }}>
+                Bilan mensuel — {monthLabel}
+              </span>
             </div>
-            <div className="rounded-lg p-2.5 bg-slate-900/60 border-l-2 border-emerald-500">
-              <p className="text-[9.5px] uppercase tracking-wider text-slate-500 font-bold">Recettes tot.</p>
-              <p className="text-[15px] font-black text-emerald-300 font-mono">{fmt(totalIncome)}<span className="text-[10px] text-emerald-400/70 ml-0.5">F</span></p>
+
+            {/* ── RECETTES ── */}
+            <div className="mhc-bilan-row mhc-bilan-section">
+              <span className="mhc-bilan-lbl text-emerald-300">Recettes</span>
+              <span className="mhc-bilan-val text-emerald-300">+</span>
             </div>
-            <div className="rounded-lg p-2.5 bg-slate-900/60 border-l-2 border-purple-500">
-              <p className="text-[9.5px] uppercase tracking-wider text-slate-500 font-bold">Locations</p>
-              <p className="text-[15px] font-black text-purple-300 font-mono">{fmt(m.locations_total)}<span className="text-[10px] text-purple-400/70 ml-0.5">F</span></p>
-              <p className="text-[9.5px] text-slate-500 mt-0.5">{m.locations_count} réserv.</p>
+            <div className="mhc-bilan-row indent">
+              <span className="mhc-bilan-lbl">CA Caisse</span>
+              <span className="mhc-bilan-val text-amber-300">{fmt(m.total_revenue)} F</span>
             </div>
-            <div className="rounded-lg p-2.5 bg-slate-900/60 border-l-2 border-rose-500">
-              <p className="text-[9.5px] uppercase tracking-wider text-slate-500 font-bold">Dépenses</p>
-              <p className="text-[15px] font-black text-rose-300 font-mono">{fmt(m.expenses_total)}<span className="text-[10px] text-rose-400/70 ml-0.5">F</span></p>
-              <p className="text-[9.5px] text-slate-500 mt-0.5">{m.expenses_count} opé.</p>
+            {(m.locations_advances || 0) > 0 && (
+              <div className="mhc-bilan-row indent">
+                <span className="mhc-bilan-lbl">Avances Locations reçues</span>
+                <span className="mhc-bilan-val text-emerald-300">{fmt(m.locations_advances)} F</span>
+              </div>
+            )}
+            <div className="mhc-bilan-row mhc-bilan-total">
+              <span className="mhc-bilan-lbl">Total Recettes</span>
+              <span className="mhc-bilan-val text-emerald-300">{fmt(totalIncome)} F</span>
+            </div>
+
+            {/* ── DÉPENSES (toujours affichées) ── */}
+            <div className="mhc-bilan-row mhc-bilan-section">
+              <span className="mhc-bilan-lbl text-rose-300">Dépenses</span>
+              <span className="mhc-bilan-val text-rose-300">−</span>
+            </div>
+            {(m.expenses_total || 0) === 0 && (
+              <div className="mhc-bilan-row indent">
+                <span className="mhc-bilan-empty">Aucune dépense sur ce mois.</span>
+              </div>
+            )}
+            {(m.expenses_total || 0) > 0 && Object.entries(m.by_expense_category || {}).sort((a, b) => b[1] - a[1]).map(([cat, val]) => (
+              <div key={cat} className="mhc-bilan-row indent">
+                <span className="mhc-bilan-lbl truncate">{cat}</span>
+                <span className="mhc-bilan-val text-rose-300">{fmt(val)} F</span>
+              </div>
+            ))}
+            {(m.expenses_total || 0) > 0 && Object.entries(m.by_expense_payment_mode || {}).filter(([, v]) => v > 0).length > 0 && (
+              <>
+                <div className="mhc-bilan-row indent" style={{ paddingTop: 2, paddingBottom: 2 }}>
+                  <span className="mhc-bilan-lbl text-[10.5px] uppercase tracking-wider text-slate-500 font-bold">Par mode de paiement</span>
+                </div>
+                {Object.entries(m.by_expense_payment_mode || {}).filter(([, v]) => v > 0).map(([k, v]) => {
+                  const lbl = k === "fonds_propres" ? "Fonds propres" : k === "caisse_restau" ? "Caisse Restau" : "Autre";
+                  return (
+                    <div key={k} className="mhc-bilan-row indent-2">
+                      <span className="mhc-bilan-lbl text-slate-400">{lbl}</span>
+                      <span className="mhc-bilan-val text-rose-300/80">{fmt(v)} F</span>
+                    </div>
+                  );
+                })}
+              </>
+            )}
+            <div className="mhc-bilan-row mhc-bilan-total">
+              <span className="mhc-bilan-lbl">Total Dépenses</span>
+              <span className="mhc-bilan-val text-rose-300">{fmt(m.expenses_total || 0)} F</span>
+            </div>
+
+            {/* ── MARGE NETTE ── */}
+            <div className={`mhc-bilan-row mhc-bilan-marge ${marge < 0 ? 'neg' : ''}`}>
+              <TrendingUp className={`w-4 h-4 flex-shrink-0 ${marge >= 0 ? 'text-emerald-300' : 'text-rose-300'}`} strokeWidth={2.4} />
+              <span className="mhc-bilan-lbl">Marge nette</span>
+              <span className={`mhc-bilan-val ${marge >= 0 ? 'text-emerald-300' : 'text-rose-300'}`}>
+                {marge >= 0 ? '+' : ''}{fmt(marge)} F
+              </span>
             </div>
           </div>
 
@@ -308,36 +399,7 @@ const MonthCard = ({ m, open, onToggle }) => {
             </div>
           )}
 
-          {/* Dépenses — visible si > 0 */}
-          {(m.expenses_total || 0) > 0 && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <div>
-                <p className="text-[10px] uppercase tracking-wider text-slate-500 font-bold mb-1.5">Dép. par catégorie</p>
-                <div className="bg-slate-900/40 rounded-lg border border-slate-800/60 max-h-32 overflow-y-auto">
-                  {Object.entries(m.by_expense_category || {}).sort((a, b) => b[1] - a[1]).map(([k, v]) => (
-                    <div key={k} className="flex justify-between py-1 px-2 border-b border-slate-800/40 last:border-b-0 text-[11px]">
-                      <span className="text-slate-400 truncate mr-2">{k}</span>
-                      <span className="text-rose-300 font-mono font-semibold shrink-0">{fmt(v)}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-              <div>
-                <p className="text-[10px] uppercase tracking-wider text-slate-500 font-bold mb-1.5">Dép. par mode</p>
-                <div className="bg-slate-900/40 rounded-lg border border-slate-800/60">
-                  {Object.entries(m.by_expense_payment_mode || {}).filter(([, v]) => v > 0).map(([k, v]) => {
-                    const lbl = k === "fonds_propres" ? "Fonds propres" : k === "caisse_restau" ? "Caisse Restau" : "Autre";
-                    return (
-                      <div key={k} className="flex justify-between py-1 px-2 border-b border-slate-800/40 last:border-b-0 text-[11px]">
-                        <span className="text-slate-400">{lbl}</span>
-                        <span className="text-rose-300 font-mono font-semibold">{fmt(v)}</span>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-          )}
+          {/* Dépenses — intégrées dans le Bilan mensuel plus haut */}
         </div>
       )}
     </div>
