@@ -760,7 +760,7 @@ async def get_monthly_history(start_year: int = 2026, start_month: int = 1):
             }, {"_id": 0}).to_list(5000)
             expenses_total = 0
             expenses_count = 0
-            by_expense_payment_mode = {"fonds_propres": 0, "caisse_restau": 0, "other": 0}
+            by_expense_payment_mode = {"fonds_propres": 0, "caisse_restau": 0, "mobile": 0, "cash": 0, "cheque": 0, "wallet": 0, "other": 0}
             by_expense_category = {}
             for e in expenses:
                 amt = e.get("amount", 0) or 0
@@ -775,6 +775,39 @@ async def get_monthly_history(start_year: int = 2026, start_month: int = 1):
                     by_expense_payment_mode["other"] += amt
                 cat = e.get("category") or "Autre"
                 by_expense_category[cat] = by_expense_category.get(cat, 0) + amt
+
+            # === NOUVEAU : intégration des ajustements-baisse sur reversements ===
+            # Quand un manager réduit `mobile_amount`, `cash_amount`, `cheque_amount`
+            # ou `wallet_amount` d'un reversement (financial_point), la différence est
+            # considérée comme une dépense effective de ce mode de paiement.
+            # Exemple : mobile_amount 10 000 → 3 000 avec motif "Payé fournisseur X"
+            # signifie que 7 000 F Mobile Money ont été dépensés.
+            fps = await db.financial_points.find({
+                "date": {"$gte": month_start, "$lte": month_end},
+            }, {"_id": 0}).to_list(500)
+            _field_to_pm = {
+                "cash_amount":   "cash",
+                "mobile_amount": "mobile",
+                "cheque_amount": "cheque",
+                "wallet_amount": "wallet",
+            }
+            for fp in fps:
+                for adj in (fp.get("adjustments") or []):
+                    field = adj.get("field")
+                    pm_key = _field_to_pm.get(field)
+                    if not pm_key:
+                        continue
+                    old_v = float(adj.get("old_value", 0) or 0)
+                    new_v = float(adj.get("new_value", 0) or 0)
+                    delta = old_v - new_v
+                    if delta <= 0.5:
+                        continue  # augmentation ou pas de changement significatif
+                    expenses_total += delta
+                    expenses_count += 1
+                    by_expense_payment_mode[pm_key] += delta
+                    reason = (adj.get("reason") or "Dépense reversement").strip() or "Dépense reversement"
+                    cat_label = f"Reversement · {reason[:40]}"
+                    by_expense_category[cat_label] = by_expense_category.get(cat_label, 0) + delta
 
             out.append({
                 "year": y,

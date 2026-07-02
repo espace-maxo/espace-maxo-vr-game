@@ -70,7 +70,13 @@ function openMonthlyPdf(m) {
   const expPayRows = Object.entries(m.by_expense_payment_mode || {})
     .filter(([, v]) => v > 0)
     .map(([k, v]) => {
-      const lbl = k === "fonds_propres" ? "Fonds propres" : k === "caisse_restau" ? "Caisse Restau" : "Autre";
+      const lbl = k === "fonds_propres" ? "Fonds propres"
+        : k === "caisse_restau" ? "Caisse Restau"
+        : k === "mobile" ? "Mobile Money"
+        : k === "cash" ? "Espèces"
+        : k === "cheque" ? "Chèque"
+        : k === "wallet" ? "Bon client"
+        : "Autre";
       return `<tr><td>${lbl}</td><td style="text-align:right;font-family:monospace">${fmt(v)} F</td></tr>`;
     }).join("");
 
@@ -279,7 +285,13 @@ const MonthCard = ({ m, open, onToggle }) => {
                   <span className="mhc-bilan-lbl text-[10.5px] uppercase tracking-wider text-slate-500 font-bold">Par mode de paiement</span>
                 </div>
                 {Object.entries(m.by_expense_payment_mode || {}).filter(([, v]) => v > 0).map(([k, v]) => {
-                  const lbl = k === "fonds_propres" ? "Fonds propres" : k === "caisse_restau" ? "Caisse Restau" : "Autre";
+                  const lbl = k === "fonds_propres" ? "Fonds propres"
+                    : k === "caisse_restau" ? "Caisse Restau"
+                    : k === "mobile" ? "Mobile Money"
+                    : k === "cash" ? "Espèces"
+                    : k === "cheque" ? "Chèque"
+                    : k === "wallet" ? "Bon client"
+                    : "Autre";
                   return (
                     <div key={k} className="mhc-bilan-row indent-2">
                       <span className="mhc-bilan-lbl text-slate-400">{lbl}</span>

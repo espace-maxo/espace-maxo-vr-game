@@ -11,6 +11,12 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 2026)
+- **🆕 FIX : Dépenses Mobile Money issues des ajustements de reversement (Feb 2026)** :
+  - Bug identifié : quand un manager réduit `mobile_amount` (ou `cash_amount`, `cheque_amount`, `wallet_amount`) d'un reversement avec un motif (ex: "Payé fournisseur"), la baisse était traçée dans `financial_points.adjustments[]` mais **JAMAIS reflétée en dépense** dans les statistiques.
+  - Fix backend `/reports/monthly-history` : parcours des `financial_points` du mois + agrégation des ajustements où `new_value < old_value` → intégrés dans `expenses_total`, `by_expense_payment_mode` (mobile/cash/cheque/wallet), et catégorie `"Reversement · <motif>"`.
+  - Fix frontend `MonthlyHistoryView.jsx` : nouveaux libellés Mobile Money / Espèces / Chèque / Bon client dans le bilan et le PDF export.
+  - `by_expense_payment_mode` enrichi de 4 nouveaux buckets : `mobile`, `cash`, `cheque`, `wallet`.
+  - Testé backend : ajustement 10 000 → 3 000 sur mobile_amount = +7 000 F Mobile Money dans dépenses du mois.
 - **🆕 Refonte Achats & Dépenses (`AchatsTab.jsx`) — épuré Mobile & Pro (Feb 2026)** :
   - Header condensé 1 ligne : titre + chip compteur + CTA primaire `+ Nouveau` + kebab `⋮` (Achat Boissons, Achats Fournisseurs, Archiver 4).
   - Onglets principaux en pills légères (À valider · Validés · Historique · Achats Manager) avec compteurs mini badge.
