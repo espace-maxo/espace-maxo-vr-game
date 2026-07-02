@@ -72,6 +72,7 @@ import GuestLoginModal from "../components/GuestLoginModal";
 import GuestRequestsBanner from "../components/admin/GuestRequestsBanner";
 import GuestCodesManagerPanel from "../components/admin/GuestCodesManagerPanel";
 import SalariesTab from "./caisse/components/SalariesTab";
+import ValidDemandsTab from "./caisse/components/ValidDemandsTab";
 import AdminMegaMenu from "../components/admin/AdminMegaMenu";
 import AdminBottomNav from "../components/admin/AdminBottomNav";
 import AdminSidebar from "../components/admin/AdminSidebar";
@@ -6316,6 +6317,13 @@ _Responsable Op. & Log - Espace Maxo_
           {currentUser?.role === 'admin' && (
             <TabsContent value="salaries">
               <SalariesTab currentUser={currentUser} />
+            </TabsContent>
+          )}
+
+          {/* ==================== VALID DEMANDS TAB (Manager + Admin) ==================== */}
+          {(currentUser?.role === 'admin' || currentUser?.role === 'manager') && (
+            <TabsContent value="valid_demands">
+              <ValidDemandsTab currentUser={currentUser} />
             </TabsContent>
           )}
 

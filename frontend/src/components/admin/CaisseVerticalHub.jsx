@@ -50,6 +50,7 @@ const FAMILIES = [
       { value: "achats", label: "Achats", icon: ShoppingCart, hex: "#a855f7", badge: "achats", roles: ["admin"] },
       { value: "courses", label: "Appro Manager", icon: ShoppingCart, hex: "#f59e0b", roles: ["admin"], testid: "tab-appro-manager" },
       { value: "needs", label: "Besoins", icon: ClipboardList, hex: "#6366f1", badge: "needs", roles: ["manager", "admin"], testid: "tab-needs" },
+      { value: "valid_demands", label: "Demandes valides", icon: ClipboardCheck, hex: "#10b981", roles: ["manager", "admin"], testid: "tab-valid-demands" },
       { value: "field_stock", label: "Point de stock", icon: ClipboardCheck, hex: "#10b981", badge: "field_stock", roles: ["manager", "admin"], testid: "tab-field-stock" },
       { value: "po", label: "Fournisseurs & BC", icon: Truck, hex: "#0ea5e9", badge: "po", roles: ["admin"], testid: "tab-po" },
     ],

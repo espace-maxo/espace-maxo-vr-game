@@ -42,6 +42,7 @@ const MENU = [
       { value: "achats", label: "Achats", sub: "Dépenses & sorties", icon: ShoppingCart, hex: "#a855f7", badge: "achats", roles: ["admin"] },
       { value: "courses", label: "Appro Manager", sub: "Demandes terrain", icon: ShoppingCart, hex: "#f59e0b", roles: ["admin"], testid: "tab-appro-manager" },
       { value: "needs", label: "Besoins", sub: "Listing du terrain", icon: ClipboardList, hex: "#6366f1", badge: "needs", roles: ["manager", "admin"] },
+      { value: "valid_demands", label: "Demandes valides", sub: "Besoins · Achats · Bons crédit", icon: ClipboardCheck, hex: "#10b981", roles: ["manager", "admin"] },
       { value: "field_stock", label: "Point de stock", sub: "Inventaire temps réel", icon: ClipboardCheck, hex: "#10b981", badge: "field_stock", roles: ["manager", "admin"] },
       { value: "po", label: "Fournisseurs & BC", sub: "Bons de commande", icon: Truck, hex: "#0ea5e9", badge: "po", roles: ["admin"] },
     ],
