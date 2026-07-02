@@ -210,10 +210,23 @@ export default function PayslipModal({ open, onClose, salaryId, initialYear, ini
               {MONTHS[month - 1]} {year} · {workDays}j ouvrés{(periodStart || periodEnd) ? ` · prorata ${daysInPeriod}j` : ""}
             </p>
           </div>
-          <button onClick={() => shiftMonth(-1)} className="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-slate-300" title="Mois précédent">
+          <button onClick={() => shiftMonth(-1)} className="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-slate-300" title="Mois précédent" data-testid="payslip-prev-month">
             <ChevronLeft className="w-4 h-4" strokeWidth={2.4} />
           </button>
-          <button onClick={() => shiftMonth(1)} className="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-slate-300" title="Mois suivant">
+          <input
+            type="month"
+            value={`${year}-${String(month).padStart(2, '0')}`}
+            onChange={(e) => {
+              const v = e.target.value;
+              if (!v) return;
+              const [y, m] = v.split("-").map((x) => parseInt(x, 10));
+              if (y && m) { setYear(y); setMonth(m); }
+            }}
+            className="h-8 px-2 rounded-lg bg-slate-800 border border-slate-700 text-slate-200 text-[12px] font-semibold hover:bg-slate-700"
+            title="Sélectionner le mois de paie"
+            data-testid="payslip-month-picker"
+          />
+          <button onClick={() => shiftMonth(1)} className="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-slate-300" title="Mois suivant" data-testid="payslip-next-month">
             <ChevronRight className="w-4 h-4" strokeWidth={2.4} />
           </button>
           <button onClick={onClose} className="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-slate-300" data-testid="payslip-close">
