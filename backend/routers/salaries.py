@@ -39,8 +39,11 @@ class SalaryCreate(BaseModel):
     monthly_amount: float
     notes: Optional[str] = ""
     active: Optional[bool] = True
-    start_date: Optional[str] = None   # YYYY-MM-DD
-    end_date: Optional[str] = None     # YYYY-MM-DD (exclu du calcul dès ce mois)
+    start_date: Optional[str] = None
+    end_date: Optional[str] = None
+    work_days_per_month: Optional[int] = 26      # base ÷ 26 (5j × 5.2 sem.)
+    leave_balance_days: Optional[float] = 0      # solde de congés cumulés
+    matricule: Optional[str] = ""                # matricule employé (facultatif)
 
 
 class SalaryUpdate(BaseModel):
@@ -51,6 +54,19 @@ class SalaryUpdate(BaseModel):
     active: Optional[bool] = None
     start_date: Optional[str] = None
     end_date: Optional[str] = None
+    work_days_per_month: Optional[int] = None
+    leave_balance_days: Optional[float] = None
+    matricule: Optional[str] = None
+
+
+class PayslipUpsert(BaseModel):
+    """Fiche de paie mensuelle — overrides éditables au-dessus du calcul auto."""
+    days_absent: Optional[int] = 0
+    leave_days_taken: Optional[int] = 0
+    bonuses: Optional[list] = []      # [{label, amount}, ...]
+    deductions: Optional[list] = []   # [{label, amount}, ...] hors bons crédit
+    advance_paid: Optional[float] = 0 # avance déjà versée à déduire
+    notes: Optional[str] = ""
 
 
 def _serialize(doc):
@@ -87,7 +103,10 @@ async def create_salary(payload: SalaryCreate):
         "id": str(uuid.uuid4()),
         "name": payload.name.strip(),
         "role_title": (payload.role_title or "").strip(),
+        "matricule": (payload.matricule or "").strip(),
         "monthly_amount": float(payload.monthly_amount),
+        "work_days_per_month": int(payload.work_days_per_month or 26),
+        "leave_balance_days": float(payload.leave_balance_days or 0),
         "notes": (payload.notes or "").strip(),
         "active": bool(payload.active) if payload.active is not None else True,
         "start_date": payload.start_date,
@@ -143,3 +162,130 @@ async def compute_salaries_expense_for_month(db_ref, year: int, month: int) -> f
             continue  # employé parti avant ce mois
         total += float(d.get("monthly_amount") or 0)
     return total
+
+
+# ═════════════════════════════════════════════════════════════════════
+#  Fiches de paie (payslips)
+# ═════════════════════════════════════════════════════════════════════
+
+async def _fetch_employee_credit_total(name: str, month_key: str) -> tuple[float, list]:
+    """Récupère les bons à crédit d'un employé pour un mois (status=authorized).
+
+    Retourne (total, liste_bons) où chaque bon = {id, date, total, description}.
+    """
+    if not name:
+        return 0.0, []
+    q = {
+        "employee_name": name,
+        "month_period": month_key,
+        "status": {"$in": ["authorized", "settled"]},
+    }
+    total = 0.0
+    lst = []
+    async for o in db.employee_orders.find(q, {"_id": 0}).sort("created_at", 1):
+        amt = float(o.get("total") or 0)
+        total += amt
+        lst.append({
+            "id": o.get("id"),
+            "date": (o.get("created_at") or "")[:10],
+            "total": amt,
+            "description": o.get("description") or o.get("notes") or "Bon à crédit",
+            "status": o.get("status"),
+        })
+    return total, lst
+
+
+@router.get("/salaries/{salary_id}/payslip/{year}/{month}")
+async def get_payslip(salary_id: str, year: int, month: int):
+    emp = await db.salaries.find_one({"id": salary_id}, {"_id": 0})
+    if not emp:
+        raise HTTPException(status_code=404, detail="Employé introuvable")
+
+    month_key = f"{year:04d}-{month:02d}"
+    # Chargement de la fiche override si déjà éditée
+    slip = await db.payslips.find_one({"salary_id": salary_id, "period": month_key}, {"_id": 0}) or {}
+
+    base = float(emp.get("monthly_amount") or 0)
+    work_days = int(emp.get("work_days_per_month") or 26)
+    daily_rate = round(base / work_days, 2) if work_days > 0 else 0.0
+
+    days_absent = int(slip.get("days_absent") or 0)
+    leave_days_taken = int(slip.get("leave_days_taken") or 0)
+    days_worked = max(0, work_days - days_absent)  # les congés PAYÉS ne réduisent pas
+    gross = round(daily_rate * (work_days - days_absent), 2)  # absent non payé
+    # Note : les congés pris sont documentés mais NE réduisent PAS le salaire (congés payés)
+
+    bonuses = slip.get("bonuses") or []
+    deductions = slip.get("deductions") or []
+    bonus_total = sum(float(b.get("amount") or 0) for b in bonuses)
+    deduction_total = sum(float(d.get("amount") or 0) for d in deductions)
+    advance_paid = float(slip.get("advance_paid") or 0)
+
+    # Bons à crédit — récupérés depuis employee_orders (source de vérité)
+    credit_total, credit_bons = await _fetch_employee_credit_total(emp.get("name"), month_key)
+
+    net_to_pay = round(gross + bonus_total - deduction_total - credit_total - advance_paid, 2)
+
+    return {
+        "salary_id": salary_id,
+        "period": month_key,
+        "year": year,
+        "month": month,
+        "employee": {
+            "id": emp.get("id"),
+            "name": emp.get("name"),
+            "role_title": emp.get("role_title"),
+            "matricule": emp.get("matricule"),
+            "start_date": emp.get("start_date"),
+        },
+        # Base
+        "base_monthly": base,
+        "work_days_per_month": work_days,
+        "daily_rate": daily_rate,
+        # Présence
+        "days_absent": days_absent,
+        "leave_days_taken": leave_days_taken,
+        "leave_balance_days": float(emp.get("leave_balance_days") or 0),
+        "days_worked": days_worked,
+        "days_paid": work_days - days_absent,  # jours payés = tous sauf absences non payées
+        # Montants
+        "gross": gross,
+        "bonuses": bonuses,
+        "bonus_total": bonus_total,
+        "deductions": deductions,
+        "deduction_total": deduction_total,
+        "advance_paid": advance_paid,
+        "credit_orders_total": credit_total,
+        "credit_orders": credit_bons,
+        "net_to_pay": net_to_pay,
+        # Meta
+        "notes": slip.get("notes") or "",
+        "signed": bool(slip.get("signed")),
+        "signed_at": slip.get("signed_at"),
+        "updated_at": slip.get("updated_at"),
+    }
+
+
+@router.post("/salaries/{salary_id}/payslip/{year}/{month}")
+async def upsert_payslip(salary_id: str, year: int, month: int, payload: PayslipUpsert):
+    emp = await db.salaries.find_one({"id": salary_id})
+    if not emp:
+        raise HTTPException(status_code=404, detail="Employé introuvable")
+    period = f"{year:04d}-{month:02d}"
+    doc = {
+        "salary_id": salary_id,
+        "period": period,
+        "days_absent": int(payload.days_absent or 0),
+        "leave_days_taken": int(payload.leave_days_taken or 0),
+        "bonuses": payload.bonuses or [],
+        "deductions": payload.deductions or [],
+        "advance_paid": float(payload.advance_paid or 0),
+        "notes": (payload.notes or "").strip(),
+        "updated_at": datetime.now(timezone.utc).isoformat(),
+    }
+    await db.payslips.update_one(
+        {"salary_id": salary_id, "period": period},
+        {"$set": doc},
+        upsert=True,
+    )
+    return await get_payslip(salary_id, year, month)

@@ -9,7 +9,8 @@
 import React, { useEffect, useState } from "react";
 import axios from "axios";
 import { toast } from "sonner";
-import { Wallet, Plus, Edit2, Trash2, X, Check, Users, TrendingUp, Loader2, RefreshCw } from "lucide-react";
+import { Wallet, Plus, Edit2, Trash2, X, Check, Users, TrendingUp, Loader2, RefreshCw, FileText } from "lucide-react";
+import PayslipModal from "./PayslipModal";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
@@ -18,7 +19,10 @@ const fmt = (v) => (v || 0).toLocaleString('fr-FR');
 const emptyForm = () => ({
   name: "",
   role_title: "",
+  matricule: "",
   monthly_amount: "",
+  work_days_per_month: 26,
+  leave_balance_days: 0,
   notes: "",
   start_date: "",
   end_date: "",
@@ -32,6 +36,7 @@ export default function SalariesTab({ currentUser }) {
   const [showAdd, setShowAdd] = useState(false);
   const [form, setForm] = useState(emptyForm());
   const [editingId, setEditingId] = useState(null);
+  const [payslipFor, setPayslipFor] = useState(null); // salary id ouvert dans la modale fiche paie
 
   const load = async () => {
     setLoading(true);
@@ -59,7 +64,10 @@ export default function SalariesTab({ currentUser }) {
       const payload = {
         name: form.name.trim(),
         role_title: form.role_title.trim(),
+        matricule: form.matricule.trim(),
         monthly_amount: amt,
+        work_days_per_month: parseInt(form.work_days_per_month) || 26,
+        leave_balance_days: parseFloat(form.leave_balance_days) || 0,
         notes: form.notes.trim(),
         start_date: form.start_date || null,
         end_date: form.end_date || null,
@@ -82,7 +90,10 @@ export default function SalariesTab({ currentUser }) {
     setForm({
       name: row.name || "",
       role_title: row.role_title || "",
+      matricule: row.matricule || "",
       monthly_amount: String(row.monthly_amount || ""),
+      work_days_per_month: row.work_days_per_month || 26,
+      leave_balance_days: row.leave_balance_days || 0,
       notes: row.notes || "",
       start_date: row.start_date || "",
       end_date: row.end_date || "",
@@ -235,8 +246,20 @@ export default function SalariesTab({ currentUser }) {
               <input value={form.role_title} onChange={(e) => setForm({ ...form, role_title: e.target.value })} className="sal-input" placeholder="Ex: Serveur" data-testid="salaries-input-role" />
             </div>
             <div>
+              <label className="sal-label">Matricule</label>
+              <input value={form.matricule} onChange={(e) => setForm({ ...form, matricule: e.target.value })} className="sal-input" placeholder="Ex: EMP-001" />
+            </div>
+            <div>
               <label className="sal-label">Salaire mensuel (F) *</label>
               <input type="number" value={form.monthly_amount} onChange={(e) => setForm({ ...form, monthly_amount: e.target.value })} className="sal-input" placeholder="0" data-testid="salaries-input-amount" />
+            </div>
+            <div>
+              <label className="sal-label">Jours ouvrés / mois</label>
+              <input type="number" min="1" max="31" value={form.work_days_per_month} onChange={(e) => setForm({ ...form, work_days_per_month: e.target.value })} className="sal-input" />
+            </div>
+            <div>
+              <label className="sal-label">Solde congés (jours)</label>
+              <input type="number" step="0.5" value={form.leave_balance_days} onChange={(e) => setForm({ ...form, leave_balance_days: e.target.value })} className="sal-input" placeholder="0" />
             </div>
             <div>
               <label className="sal-label">Date d&apos;entrée</label>
@@ -291,6 +314,9 @@ export default function SalariesTab({ currentUser }) {
               <p className="text-amber-300 font-mono font-bold text-[14px] whitespace-nowrap">
                 {fmt(row.monthly_amount)}<span className="text-[10px] text-amber-400/70 ml-0.5">F</span>
               </p>
+              <button type="button" onClick={() => setPayslipFor(row.id)} className="sal-icon-btn hover:!bg-emerald-500/20 hover:!text-emerald-300" title="Fiche de paie" data-testid={`salary-payslip-${row.id}`}>
+                <FileText className="w-3.5 h-3.5" strokeWidth={2.4} />
+              </button>
               <button type="button" onClick={() => startEdit(row)} className="sal-icon-btn" title="Modifier" data-testid={`salary-edit-${row.id}`}>
                 <Edit2 className="w-3.5 h-3.5" strokeWidth={2.4} />
               </button>
@@ -305,7 +331,6 @@ export default function SalariesTab({ currentUser }) {
         </div>
       </div>
 
-      {/* LISTE Archivés */}
       {archivedItems.length > 0 && (
         <div>
           <p className="text-[10.5px] uppercase tracking-[0.13em] font-bold text-slate-500 mb-1.5 px-1">
@@ -339,6 +364,13 @@ export default function SalariesTab({ currentUser }) {
           </div>
         </div>
       )}
+
+      {/* Modale fiche de paie */}
+      <PayslipModal
+        open={!!payslipFor}
+        onClose={() => setPayslipFor(null)}
+        salaryId={payslipFor}
+      />
     </div>
   );
 }

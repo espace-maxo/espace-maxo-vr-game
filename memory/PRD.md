@@ -14,10 +14,17 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - **🆕 Module Salaires (Feb 2026)** :
   - Nouveau menu **Administration → Salaires** (`SalariesTab.jsx`)
   - Backend `/api/salaries` (CRUD complet : GET/POST/PATCH/DELETE) + `/api/salaries/total`
-  - Modèle : `{name, role_title, monthly_amount, notes, active, start_date, end_date}`
-  - UI : 2 KPI (nombre d'employés actifs + charge mensuelle totale), formulaire add/edit inline, liste actifs + archives, actions Modifier/Archiver/Supprimer
-  - **Intégration automatique dans l'Historique mensuel** : le total mensuel des employés actifs est ajouté aux dépenses de CHAQUE mois sous la catégorie "Salaires" (payment_mode `caisse_restau`)
-  - Support intervalle `start_date` / `end_date` — un employé n'est compté que pendant sa période de présence
+  - Modèle enrichi : `{name, role_title, matricule, monthly_amount, work_days_per_month (26), leave_balance_days, active, start_date, end_date, notes}`
+  - UI : 2 KPI (nombre d'employés actifs + charge mensuelle totale), formulaire add/edit inline, liste actifs + archives
+  - **Intégration automatique dans l'Historique mensuel** : catégorie "Salaires"
+- **🆕 Fiche de paie éditable (Feb 2026)** :
+  - Nouveau composant `PayslipModal.jsx` + endpoints backend `GET/POST /api/salaries/{id}/payslip/{year}/{month}`
+  - **Calcul auto** : salaire ÷ jours ouvrés (défaut 26) = taux journalier, gross = taux × jours payés
+  - Bloc édition : jours absents, congés pris, primes multi-lignes, retenues manuelles, avance versée, notes
+  - **Bons à crédit auto-récupérés** depuis `db.employee_orders` (status: authorized/settled) — lecture seule dans la fiche
+  - Récap total temps réel : Brut · +Primes · −Retenues · −Bons crédit · −Avance = **NET à payer**
+  - Navigation mois précédent/suivant dans la modale
+  - **Impression PDF A4** professionnel : en-tête Maxo Vr Gaming, matricule, poste, tableau présence/rémunération, détail bons crédit, net encadré emerald, zones de signature
 - **🆕 FIX : Dépenses Mobile Money issues des ajustements de reversement (Feb 2026)** :
   - Bug identifié : quand un manager réduit `mobile_amount` (ou `cash_amount`, `cheque_amount`, `wallet_amount`) d'un reversement avec un motif (ex: "Payé fournisseur"), la baisse était traçée dans `financial_points.adjustments[]` mais **JAMAIS reflétée en dépense** dans les statistiques.
   - Fix backend `/reports/monthly-history` : parcours des `financial_points` du mois + agrégation des ajustements où `new_value < old_value` → intégrés dans `expenses_total`, `by_expense_payment_mode` (mobile/cash/cheque/wallet), et catégorie `"Reversement · <motif>"`.
