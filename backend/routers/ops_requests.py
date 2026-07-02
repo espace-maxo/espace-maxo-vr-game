@@ -53,19 +53,27 @@ async def _load_processed_map() -> dict:
 
 
 @router.get("/ops-requests/valid")
-async def list_valid_requests(include_processed: bool = True):
+async def list_valid_requests(
+    include_processed: bool = True,
+    requested_by: Optional[str] = None,
+):
     """Liste agrégée des demandes valides pour le Responsable Op.
 
     Retourne 3 groupes : needs, purchases, credit_orders — chaque item enrichi
     d'un flag `processed` (traité par l'ops) + `processed_at` / `processed_by`.
+
+    Filtre optionnel `requested_by` : ne renvoie que les items créés par cette
+    personne (needs/purchases via champ `requested_by`, credit_orders via
+    `employee_name`). Utilisé pour restreindre la vue du Manager à ses propres
+    demandes uniquement (l'Admin ne l'envoie pas → voit tout).
     """
     processed_map = await _load_processed_map()
 
     # ── 1) BESOINS actifs (non annulés) ─────────────────────────────────
-    needs_docs = await db.needs.find(
-        {"status": {"$ne": "annule"}},
-        {"_id": 0},
-    ).sort("created_at", -1).to_list(500)
+    needs_q = {"status": {"$ne": "annule"}}
+    if requested_by:
+        needs_q["requested_by"] = requested_by
+    needs_docs = await db.needs.find(needs_q, {"_id": 0}).sort("created_at", -1).to_list(500)
     needs_out = []
     for n in needs_docs:
         key = ("need", n.get("id"))
@@ -80,13 +88,13 @@ async def list_valid_requests(include_processed: bool = True):
         })
 
     # ── 2) ACHATS validés (approved/completed) ──────────────────────────
-    purchases_docs = await db.expenses.find(
-        {
-            "status": {"$in": ["approved", "completed"]},
-            "archived": {"$ne": True},
-        },
-        {"_id": 0},
-    ).sort("created_at", -1).to_list(500)
+    purchases_q = {
+        "status": {"$in": ["approved", "completed"]},
+        "archived": {"$ne": True},
+    }
+    if requested_by:
+        purchases_q["requested_by"] = requested_by
+    purchases_docs = await db.expenses.find(purchases_q, {"_id": 0}).sort("created_at", -1).to_list(500)
     purchases_out = []
     for p_doc in purchases_docs:
         key = ("purchase", p_doc.get("id"))
@@ -101,10 +109,10 @@ async def list_valid_requests(include_processed: bool = True):
         })
 
     # ── 3) BONS À CRÉDIT autorisés ──────────────────────────────────────
-    credit_docs = await db.employee_orders.find(
-        {"status": "authorized"},
-        {"_id": 0},
-    ).sort("created_at", -1).to_list(500)
+    credit_q = {"status": "authorized"}
+    if requested_by:
+        credit_q["employee_name"] = requested_by
+    credit_docs = await db.employee_orders.find(credit_q, {"_id": 0}).sort("created_at", -1).to_list(500)
     credits_out = []
     for c in credit_docs:
         key = ("credit_order", c.get("id"))

@@ -34,7 +34,12 @@ export default function ValidDemandsTab({ currentUser }) {
   const load = async () => {
     setLoading(true);
     try {
-      const r = await axios.get(`${API}/ops-requests/valid?include_processed=${!hideProcessed}`);
+      // Le Manager ne voit QUE ses propres demandes ; l'Admin voit tout.
+      const isManager = currentUser?.role === "manager";
+      const myName = currentUser?.name || currentUser?.username || "";
+      const params = new URLSearchParams({ include_processed: String(!hideProcessed) });
+      if (isManager && myName) params.set("requested_by", myName);
+      const r = await axios.get(`${API}/ops-requests/valid?${params.toString()}`);
       setData(r.data);
     } catch (e) {
       toast.error("Erreur : " + (e?.response?.data?.detail || e.message));
@@ -84,7 +89,9 @@ export default function ValidDemandsTab({ currentUser }) {
           <div className="min-w-0">
             <p className="text-white font-black text-[15px] tracking-tight">Demandes valides</p>
             <p className="text-slate-500 text-[11.5px]">
-              À suivre par le Responsable Op. — {counts.pending || 0} en attente sur {counts.total || 0}
+              {currentUser?.role === "manager"
+                ? `Mes demandes uniquement — ${counts.pending || 0} en attente sur ${counts.total || 0}`
+                : `À suivre par le Responsable Op. — ${counts.pending || 0} en attente sur ${counts.total || 0}`}
             </p>
           </div>
         </div>
