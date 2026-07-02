@@ -18,8 +18,9 @@ dans les dépenses du mois (catégorie "Salaires", payment_mode "other").
 """
 from fastapi import APIRouter, HTTPException, Body
 from pydantic import BaseModel
-from datetime import datetime, timezone
+from datetime import datetime, timezone, date
 from typing import Optional
+import calendar
 import uuid
 import logging
 
@@ -67,6 +68,9 @@ class PayslipUpsert(BaseModel):
     deductions: Optional[list] = []   # [{label, amount}, ...] hors bons crédit
     advance_paid: Optional[float] = 0 # avance déjà versée à déduire
     notes: Optional[str] = ""
+    # Prorata sur période partielle du mois (embauche/départ mi-mois, congé sans solde…)
+    period_start_date: Optional[str] = None  # ISO YYYY-MM-DD
+    period_end_date: Optional[str] = None    # ISO YYYY-MM-DD
 
 
 def _serialize(doc):
@@ -234,9 +238,37 @@ async def get_payslip(salary_id: str, year: int, month: int):
 
     days_absent = int(slip.get("days_absent") or 0)
     leave_days_taken = int(slip.get("leave_days_taken") or 0)
-    days_worked = max(0, work_days - days_absent)  # les congés PAYÉS ne réduisent pas
-    gross = round(daily_rate * (work_days - days_absent), 2)  # absent non payé
-    # Note : les congés pris sont documentés mais NE réduisent PAS le salaire (congés payés)
+
+    # ── Période effective de travail dans le mois (prorata) ─────────────
+    # Par défaut : mois complet → days_in_period = work_days_per_month.
+    # Si period_start_date / period_end_date fournies : calcul au prorata
+    # sur le nombre de jours calendaires effectifs / total du mois × work_days.
+    period_start_date = slip.get("period_start_date") or ""
+    period_end_date = slip.get("period_end_date") or ""
+    _days_in_month = calendar.monthrange(year, month)[1]
+    _month_start = date(year, month, 1)
+    _month_end = date(year, month, _days_in_month)
+    days_in_period = work_days  # défaut : mois complet
+    calendar_days_worked = _days_in_month
+    if period_start_date or period_end_date:
+        try:
+            ps = date.fromisoformat(period_start_date) if period_start_date else _month_start
+            pe = date.fromisoformat(period_end_date) if period_end_date else _month_end
+            # Clamp dans le mois
+            ps = max(ps, _month_start)
+            pe = min(pe, _month_end)
+            if pe >= ps:
+                calendar_days_worked = (pe - ps).days + 1
+                # Prorata linéaire : work_days × (jours calendaires effectifs / jours du mois)
+                days_in_period = round(work_days * calendar_days_worked / _days_in_month, 2)
+            else:
+                calendar_days_worked = 0
+                days_in_period = 0
+        except ValueError:
+            pass  # dates invalides → on ignore, on garde le mois complet
+
+    days_paid = max(0, round(days_in_period - days_absent, 2))
+    gross = round(daily_rate * days_paid, 2)
 
     bonuses = slip.get("bonuses") or []
     deductions = slip.get("deductions") or []
@@ -265,12 +297,18 @@ async def get_payslip(salary_id: str, year: int, month: int):
         "base_monthly": base,
         "work_days_per_month": work_days,
         "daily_rate": daily_rate,
+        # Période effective (prorata)
+        "period_start_date": period_start_date,
+        "period_end_date": period_end_date,
+        "days_in_month": _days_in_month,
+        "calendar_days_worked": calendar_days_worked,
+        "days_in_period": days_in_period,
         # Présence
         "days_absent": days_absent,
         "leave_days_taken": leave_days_taken,
         "leave_balance_days": float(emp.get("leave_balance_days") or 0),
-        "days_worked": days_worked,
-        "days_paid": work_days - days_absent,  # jours payés = tous sauf absences non payées
+        "days_worked": days_paid,
+        "days_paid": days_paid,
         # Montants
         "gross": gross,
         "bonuses": bonuses,
@@ -304,6 +342,8 @@ async def upsert_payslip(salary_id: str, year: int, month: int, payload: Payslip
         "deductions": payload.deductions or [],
         "advance_paid": float(payload.advance_paid or 0),
         "notes": (payload.notes or "").strip(),
+        "period_start_date": (payload.period_start_date or "").strip() or None,
+        "period_end_date": (payload.period_end_date or "").strip() or None,
         "updated_at": datetime.now(timezone.utc).isoformat(),
     }
     await db.payslips.update_one(

@@ -32,6 +32,8 @@ export default function PayslipModal({ open, onClose, salaryId, initialYear, ini
   const [bonuses, setBonuses] = useState([]);
   const [deductions, setDeductions] = useState([]);
   const [notes, setNotes] = useState("");
+  const [periodStart, setPeriodStart] = useState("");   // ISO YYYY-MM-DD
+  const [periodEnd, setPeriodEnd] = useState("");       // ISO YYYY-MM-DD
 
   const load = async () => {
     if (!salaryId) return;
@@ -46,6 +48,8 @@ export default function PayslipModal({ open, onClose, salaryId, initialYear, ini
       setBonuses(d.bonuses || []);
       setDeductions(d.deductions || []);
       setNotes(d.notes || "");
+      setPeriodStart(d.period_start_date || "");
+      setPeriodEnd(d.period_end_date || "");
     } catch (e) {
       toast.error("Erreur : " + (e?.response?.data?.detail || e.message));
     } finally { setLoading(false); }
@@ -56,7 +60,30 @@ export default function PayslipModal({ open, onClose, salaryId, initialYear, ini
   // Calcul temps réel (basé sur data + overrides du form)
   const workDays = data?.work_days_per_month || 26;
   const dailyRate = data?.daily_rate || 0;
-  const daysPaid = Math.max(0, workDays - daysAbsent);
+  // Prorata : si date début/fin fournies → recalcul days_in_period ; sinon mois complet
+  const daysInMonth = new Date(year, month, 0).getDate(); // dernier jour du mois
+  const monthStart = `${year}-${String(month).padStart(2, '0')}-01`;
+  const monthEnd = `${year}-${String(month).padStart(2, '0')}-${String(daysInMonth).padStart(2, '0')}`;
+  let daysInPeriod = workDays;
+  let calendarDaysWorked = daysInMonth;
+  if (periodStart || periodEnd) {
+    const psStr = periodStart || monthStart;
+    const peStr = periodEnd || monthEnd;
+    const ps = new Date(psStr);
+    const pe = new Date(peStr);
+    const ms = new Date(monthStart);
+    const me = new Date(monthEnd);
+    const psC = ps < ms ? ms : ps;
+    const peC = pe > me ? me : pe;
+    if (!isNaN(psC) && !isNaN(peC) && peC >= psC) {
+      calendarDaysWorked = Math.round((peC - psC) / 86400000) + 1;
+      daysInPeriod = Math.round((workDays * calendarDaysWorked / daysInMonth) * 100) / 100;
+    } else {
+      calendarDaysWorked = 0;
+      daysInPeriod = 0;
+    }
+  }
+  const daysPaid = Math.max(0, Math.round((daysInPeriod - daysAbsent) * 100) / 100);
   const gross = Math.round(dailyRate * daysPaid);
   const bonusTot = bonuses.reduce((s, b) => s + (parseFloat(b.amount) || 0), 0);
   const deductTot = deductions.reduce((s, d) => s + (parseFloat(d.amount) || 0), 0);
@@ -73,6 +100,8 @@ export default function PayslipModal({ open, onClose, salaryId, initialYear, ini
         deductions,
         advance_paid: parseFloat(advance) || 0,
         notes,
+        period_start_date: periodStart || null,
+        period_end_date: periodEnd || null,
       });
       setData(r.data);
       toast.success("Fiche de paie enregistrée");
@@ -87,6 +116,7 @@ export default function PayslipModal({ open, onClose, salaryId, initialYear, ini
     win.document.write(buildPrintHTML(data, {
       gross, daysPaid, bonusTot, deductTot, net, notes, advance,
       bonuses, deductions, leaveTaken, daysAbsent,
+      periodStart, periodEnd, daysInPeriod, calendarDaysWorked, daysInMonth,
     }));
     win.document.close();
     win.focus();
@@ -143,7 +173,7 @@ export default function PayslipModal({ open, onClose, salaryId, initialYear, ini
               Fiche de paie {data?.employee?.name ? `— ${data.employee.name}` : ""}
             </p>
             <p className="text-slate-500 text-[11px]">
-              {MONTHS[month - 1]} {year} · {workDays}j ouvrés
+              {MONTHS[month - 1]} {year} · {workDays}j ouvrés{(periodStart || periodEnd) ? ` · prorata ${daysInPeriod}j` : ""}
             </p>
           </div>
           <button onClick={() => shiftMonth(-1)} className="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-slate-300" title="Mois précédent">
@@ -167,6 +197,54 @@ export default function PayslipModal({ open, onClose, salaryId, initialYear, ini
             <p className="text-slate-500 text-center py-16">Aucune donnée.</p>
           ) : (
             <>
+              {/* Bloc 0 : Période de travail effective (prorata mi-mois) */}
+              <div className="p-3 rounded-xl bg-cyan-950/30 border border-cyan-500/30 space-y-2">
+                <div className="flex items-center justify-between">
+                  <p className="ps-lbl text-cyan-300">Période de travail dans le mois</p>
+                  {(periodStart || periodEnd) && (
+                    <button
+                      type="button"
+                      onClick={() => { setPeriodStart(""); setPeriodEnd(""); }}
+                      className="text-slate-500 hover:text-slate-300 text-[10.5px] underline"
+                      data-testid="payslip-period-reset"
+                    >
+                      Mois complet
+                    </button>
+                  )}
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="ps-lbl block mb-1">Date début</label>
+                    <input
+                      type="date"
+                      value={periodStart}
+                      min={monthStart}
+                      max={monthEnd}
+                      onChange={(e) => setPeriodStart(e.target.value)}
+                      className="ps-inp"
+                      data-testid="payslip-period-start"
+                    />
+                  </div>
+                  <div>
+                    <label className="ps-lbl block mb-1">Date fin</label>
+                    <input
+                      type="date"
+                      value={periodEnd}
+                      min={monthStart}
+                      max={monthEnd}
+                      onChange={(e) => setPeriodEnd(e.target.value)}
+                      className="ps-inp"
+                      data-testid="payslip-period-end"
+                    />
+                  </div>
+                </div>
+                <p className="text-cyan-200/70 text-[10.5px] leading-snug">
+                  {(periodStart || periodEnd)
+                    ? `Prorata : ${calendarDaysWorked} j calendaires / ${daysInMonth} → ${daysInPeriod} j ouvrés à payer`
+                    : `Aucune date saisie = mois complet (${workDays} j ouvrés).`}
+                </p>
+              </div>
+
               {/* Bloc 1 : Base & présence */}
               <div className="p-3 rounded-xl bg-slate-800/40 border border-slate-700/50 space-y-2.5">
                 <p className="ps-lbl text-emerald-400">Présence &amp; base</p>
@@ -361,9 +439,10 @@ function buildPrintHTML(d, extra) {
   <table>
     ${line('Salaire mensuel de base', `${fmt(d.base_monthly)} F`)}
     ${line('Taux journalier', `${fmt(d.daily_rate)} F/j (${d.work_days_per_month}j ouvrés)`)}
+    ${(extra.periodStart || extra.periodEnd) ? line('Période travaillée', `du ${extra.periodStart || `01/${String(d.month).padStart(2,'0')}`} au ${extra.periodEnd || `${extra.daysInMonth}/${String(d.month).padStart(2,'0')}`} — ${extra.calendarDaysWorked} j cal. → ${extra.daysInPeriod} j ouvrés`) : ''}
     ${line('Jours d\'absence', `${extra.daysAbsent} j`)}
     ${line('Congés pris (payés)', `${extra.leaveTaken} j`)}
-    ${line('Jours payés', `${extra.daysPaid} / ${d.work_days_per_month}`)}
+    ${line('Jours payés', `${extra.daysPaid} / ${(extra.periodStart || extra.periodEnd) ? extra.daysInPeriod : d.work_days_per_month}`)}
   </table>
 
   <h2>Éléments de rémunération</h2>
