@@ -1144,6 +1144,9 @@ const AchatsTab = ({ ctx }) => {
                   allocateExpenseToAccount={allocateExpenseToAccount}
                   availableAccounts={availableAccounts}
                   receiveExpenseStock={receiveExpenseStock}
+                  selectionMode={selectionMode}
+                  selectedIds={selectedIds}
+                  toggleSelection={toggleSelection}
                 />
               )}
 

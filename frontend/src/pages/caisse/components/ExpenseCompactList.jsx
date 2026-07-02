@@ -101,6 +101,10 @@ const ExpenseCompactList = ({
   allocateExpenseToAccount,
   availableAccounts,
   receiveExpenseStock,
+  // Sélection multi (rattachement à une période)
+  selectionMode = false,
+  selectedIds,
+  toggleSelection,
 }) => {
   const [selected, setSelected] = useState(null);
   const isAdmin = currentUser?.role === "admin";
@@ -184,15 +188,36 @@ const ExpenseCompactList = ({
                 </CardTitle>
               </CardHeader>
               <CardContent className="pt-0 pb-3 space-y-0.5">
-                {g.items.map((e) => (
+                {g.items.map((e) => {
+                  const isSelected = selectionMode && selectedIds?.has?.(e.id);
+                  return (
                   <button
                     key={e.id}
                     type="button"
-                    onClick={() => setSelected(e.id)}
-                    className="w-full text-left flex items-center gap-2 px-2 py-1.5 rounded hover:bg-white/5 transition-colors text-sm border border-transparent hover:border-white/10 group"
+                    onClick={() => {
+                      if (selectionMode && toggleSelection) {
+                        toggleSelection(e.id);
+                      } else {
+                        setSelected(e.id);
+                      }
+                    }}
+                    className={`w-full text-left flex items-center gap-2 px-2 py-1.5 rounded hover:bg-white/5 transition-colors text-sm border group ${
+                      isSelected ? 'border-purple-500/70 bg-purple-500/10 ring-1 ring-purple-500/40' : 'border-transparent hover:border-white/10'
+                    }`}
                     data-testid={`expense-row-${e.id}`}
                   >
-                    <span className="text-slate-500 group-hover:text-amber-400 select-none">—</span>
+                    {selectionMode ? (
+                      <input
+                        type="checkbox"
+                        checked={!!isSelected}
+                        onChange={() => toggleSelection?.(e.id)}
+                        onClick={(ev) => ev.stopPropagation()}
+                        className="w-4 h-4 accent-purple-500 cursor-pointer flex-shrink-0"
+                        data-testid={`select-expense-${e.id}`}
+                      />
+                    ) : (
+                      <span className="text-slate-500 group-hover:text-amber-400 select-none">—</span>
+                    )}
                     <span className="text-slate-200 flex-1 truncate">
                       {e.description || "(sans description)"}
                     </span>
@@ -213,7 +238,8 @@ const ExpenseCompactList = ({
                       {formatDateLine(e)}
                     </span>
                   </button>
-                ))}
+                  );
+                })}
               </CardContent>
             </Card>
           );
