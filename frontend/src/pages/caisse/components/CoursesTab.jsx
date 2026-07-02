@@ -624,6 +624,22 @@ const CoursesTab = ({ currentUser }) => {
             <option value="price_desc">Prix ↓</option>
             <option value="price_asc">Prix ↑</option>
           </select>
+          {filterStatus === 'pending' && (() => {
+            const pendingItems = items.filter((i) => i.status === 'pending');
+            const allSelected = pendingItems.length > 0 && pendingItems.every((i) => selected[i.id]);
+            return (
+              <button
+                type="button"
+                onClick={() => allSelected ? clearSelection() : selectAllVisible()}
+                className={`cm-pill flex items-center gap-1 font-bold ${allSelected ? "!bg-cyan-500 !text-slate-900 !border-cyan-500" : "!border-cyan-500/40 !text-cyan-300"}`}
+                data-testid="appro-select-all-pill"
+                disabled={pendingItems.length === 0}
+              >
+                <CheckSquare className="w-3 h-3" strokeWidth={2.6} />
+                {allSelected ? "Tout décocher" : "Tout cocher"}
+              </button>
+            );
+          })()}
           <button
             type="button"
             onClick={() => setShowAdd((s) => !s)}
