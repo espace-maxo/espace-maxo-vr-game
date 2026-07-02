@@ -93,17 +93,40 @@ async def total_active_salaries():
     return {"count": len(docs), "total_monthly": total}
 
 
+async def _generate_matricule() -> str:
+    """Génère un matricule unique EMP-YYYY-XXXX (séquentiel sur l'année courante)."""
+    year = datetime.now(timezone.utc).year
+    prefix = f"EMP-{year}-"
+    # Cherche le plus grand suffixe déjà utilisé pour cette année
+    cursor = db.salaries.find(
+        {"matricule": {"$regex": f"^{prefix}\\d{{4}}$"}},
+        {"matricule": 1, "_id": 0},
+    )
+    max_seq = 0
+    async for d in cursor:
+        try:
+            seq = int((d.get("matricule") or "").split("-")[-1])
+            if seq > max_seq:
+                max_seq = seq
+        except (ValueError, IndexError):
+            continue
+    return f"{prefix}{max_seq + 1:04d}"
+
+
 @router.post("/salaries")
 async def create_salary(payload: SalaryCreate):
     if not payload.name or not payload.name.strip():
         raise HTTPException(status_code=400, detail="Le nom est obligatoire")
     if payload.monthly_amount is None or payload.monthly_amount < 0:
         raise HTTPException(status_code=400, detail="Le montant mensuel doit être positif")
+    matricule = (payload.matricule or "").strip()
+    if not matricule:
+        matricule = await _generate_matricule()
     doc = {
         "id": str(uuid.uuid4()),
         "name": payload.name.strip(),
         "role_title": (payload.role_title or "").strip(),
-        "matricule": (payload.matricule or "").strip(),
+        "matricule": matricule,
         "monthly_amount": float(payload.monthly_amount),
         "work_days_per_month": int(payload.work_days_per_month or 26),
         "leave_balance_days": float(payload.leave_balance_days or 0),

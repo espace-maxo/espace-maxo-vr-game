@@ -57,6 +57,7 @@ const MENU = [
       { value: "hebdo", label: "Faire le point", sub: "Synthèse hebdo", icon: BarChart3, hex: "#06b6d4", roles: ["manager", "admin"] },
       { value: "activite", label: "Activité & Historique", sub: "Logs d'opérations", icon: Activity, hex: "#10b981", hideRoles: ["manager"] },
       { value: "current-accounts", label: "Compte courant", sub: "Solde & relevés", icon: Wallet, hex: "#059669", roles: ["admin"] },
+      { value: "salaries", label: "Salaires", sub: "Employés & fiches de paie", icon: Wallet, hex: "#10b981", roles: ["admin"] },
       { value: "tips", label: "Pourboires", sub: "Cagnotte & distribution", icon: Coins, hex: "#eab308", badge: "tips" },
     ],
   },
@@ -82,7 +83,6 @@ const MENU = [
     desc: "Utilisateurs, audit, avis",
     items: [
       { value: "users", label: "Utilisateurs", sub: "Comptes & droits", icon: Settings, hex: "#ef4444", roles: ["admin"] },
-      { value: "salaries", label: "Salaires", sub: "Employés & charges", icon: Wallet, hex: "#10b981", roles: ["admin"] },
       { value: "guest-codes", label: "Codes Invité", sub: "Accès temporaires", icon: KeyRound, hex: "#f59e0b", roles: ["admin"] },
       { value: "audit", label: "Audit", sub: "Traçabilité complète", icon: ClipboardList, hex: "#f43f5e", roles: ["admin"] },
       { value: "customer-reviews", label: "Avis clients", sub: "Feedback public", icon: MessageSquare, hex: "#ec4899", badge: "reviews", roles: ["admin"] },

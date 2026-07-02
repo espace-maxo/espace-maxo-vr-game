@@ -11,6 +11,8 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 2026)
+- **🆕 Menu Salaires déplacé dans "Finances" (Feb 2026)** : L'item `Salaires` a été retiré du groupe "Administration" et placé dans "Finances" (Desktop `CaisseVerticalHub` + Mobile `MobileMenuHub`).
+- **🆕 Matricule auto-généré (Feb 2026)** : Lors de la création d'un employé sans matricule, backend génère automatiquement `EMP-{YYYY}-{NNNN}` séquentiel sur l'année courante (`/app/backend/routers/salaries.py::_generate_matricule`).
 - **🆕 Module Salaires (Feb 2026)** :
   - Nouveau menu **Administration → Salaires** (`SalariesTab.jsx`)
   - Backend `/api/salaries` (CRUD complet : GET/POST/PATCH/DELETE) + `/api/salaries/total`
