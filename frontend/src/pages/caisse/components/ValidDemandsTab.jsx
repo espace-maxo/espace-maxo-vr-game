@@ -246,7 +246,6 @@ function NeedCard({ item, onToggle, busy }) {
 
 function PurchaseCard({ item, onToggle, busy }) {
   const supplier = item.supplier || item.supplier_name || "—";
-  const amount = item.amount || item.total || 0;
   const status = item.status;
   return (
     <BaseCard processed={item.processed}>
@@ -269,7 +268,6 @@ function PurchaseCard({ item, onToggle, busy }) {
           <div className="flex items-center gap-3 mt-2 text-[10.5px] text-slate-500 flex-wrap">
             <span className="flex items-center gap-1"><ShoppingCart className="w-2.5 h-2.5" /> {supplier}</span>
             <span className="flex items-center gap-1"><Calendar className="w-2.5 h-2.5" /> {(item.created_at || "").slice(0, 10)}</span>
-            <span className="text-amber-300 font-mono ml-auto">{fmt(amount)} F</span>
           </div>
         </div>
         <ProcessButton processed={item.processed} onToggle={onToggle} busy={busy} />
