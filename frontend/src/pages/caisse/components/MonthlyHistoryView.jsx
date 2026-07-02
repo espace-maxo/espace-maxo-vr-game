@@ -147,95 +147,100 @@ const MonthCard = ({ m, open, onToggle }) => {
   const marge = totalIncome - (m.expenses_total || 0);
   const monthLabel = `${MONTH_NAMES[m.month - 1]} ${m.year}`;
   return (
-    <Card className={`border ${open ? "bg-slate-800/70 border-amber-500/40" : "bg-slate-800/40 border-slate-700"}`} data-testid={`monthly-card-${m.month_label}`}>
-      <CardHeader className="pb-2 cursor-pointer" onClick={onToggle}>
-        <CardTitle className="flex items-center gap-2 flex-wrap text-base">
-          {open ? <ChevronDown className="w-5 h-5 text-amber-300" /> : <ChevronRight className="w-5 h-5 text-slate-400" />}
-          <Calendar className="w-4 h-4 text-amber-300" />
-          <span className="text-amber-100">{monthLabel}</span>
-          <Badge className="bg-emerald-500/20 text-emerald-300 ml-1">{fmt(totalIncome)} F encaissé</Badge>
-          {(m.locations_balance_due || 0) > 0 && (
-            <Badge className="bg-amber-500/20 text-amber-200" title="Solde locations restant à encaisser">À encaisser {fmt(m.locations_balance_due)} F</Badge>
-          )}
-          {(m.expenses_total || 0) > 0 && (
-            <Badge className="bg-rose-500/20 text-rose-300">− {fmt(m.expenses_total)} F dépenses</Badge>
-          )}
-          <Badge className={`${marge >= 0 ? "bg-amber-500/20 text-amber-200" : "bg-rose-500/30 text-rose-200"}`}>
-            Marge {fmt(marge)} F
-          </Badge>
-          <Badge className="bg-slate-700 text-slate-300">{m.invoice_count} fact.</Badge>
-          <Button
-            variant="ghost" size="sm"
-            onClick={(e) => { e.stopPropagation(); openMonthlyPdf(m); }}
-            className="ml-auto h-7 text-[11px] text-cyan-300 hover:bg-cyan-500/10 border border-cyan-500/30"
-            data-testid={`monthly-pdf-${m.month_label}`}
-            title="Imprimer / télécharger PDF"
-          >
-            <Printer className="w-3.5 h-3.5 mr-1" /> PDF
-          </Button>
-        </CardTitle>
-      </CardHeader>
+    <div
+      className={`mhc-card rounded-xl border transition-colors ${open ? "bg-slate-800/70 border-amber-500/40" : "bg-slate-900/50 border-slate-800 hover:border-slate-700"}`}
+      data-testid={`monthly-card-${m.month_label}`}
+    >
+      {/* Header épuré : chevron + mois + encaissé + marge + PDF */}
+      <button
+        type="button"
+        onClick={onToggle}
+        className="w-full flex items-center gap-3 px-3.5 py-3 text-left"
+      >
+        {open
+          ? <ChevronDown className="w-4 h-4 text-amber-300 flex-shrink-0" strokeWidth={2.4} />
+          : <ChevronRight className="w-4 h-4 text-slate-500 flex-shrink-0" strokeWidth={2.4} />}
+        <div className="min-w-0 flex-1">
+          <p className="text-white font-black text-[14px] tracking-tight leading-tight truncate">{monthLabel}</p>
+          <p className="text-[11px] text-slate-500 leading-tight">
+            <span className="font-mono font-semibold text-emerald-300">{fmt(totalIncome)}</span>
+            <span className="text-emerald-300/60"> F encaissé</span>
+            <span className="text-slate-600 mx-1">·</span>
+            <span className={`font-mono font-semibold ${marge >= 0 ? "text-amber-300" : "text-rose-300"}`}>{fmt(marge)}</span>
+            <span className={marge >= 0 ? "text-amber-300/60" : "text-rose-300/60"}> F marge</span>
+            {m.invoice_count > 0 && (
+              <>
+                <span className="text-slate-600 mx-1">·</span>
+                <span className="font-mono">{m.invoice_count}</span>
+                <span> fact.</span>
+              </>
+            )}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={(e) => { e.stopPropagation(); openMonthlyPdf(m); }}
+          className="flex items-center gap-1 h-8 px-2.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 text-[11.5px] font-bold border border-cyan-500/30 flex-shrink-0"
+          data-testid={`monthly-pdf-${m.month_label}`}
+          title="Imprimer / télécharger PDF"
+        >
+          <Printer className="w-3.5 h-3.5" strokeWidth={2.4} />
+          <span className="hidden sm:inline">PDF</span>
+        </button>
+      </button>
+
       {open && (
-        <CardContent className="space-y-3 text-xs">
-          {/* KPIs principaux */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-            <div className="bg-slate-900/50 rounded p-2">
-              <p className="text-[10px] uppercase text-slate-400">CA Caisse</p>
-              <p className="text-base font-bold text-amber-300 font-mono">{fmt(m.total_revenue)} F</p>
+        <div className="px-3.5 pb-3.5 pt-1 space-y-3 text-xs border-t border-slate-800/60">
+          {/* KPIs principaux — compact 2 colonnes */}
+          <div className="grid grid-cols-2 gap-2 pt-2">
+            <div className="rounded-lg p-2.5 bg-slate-900/60 border-l-2 border-amber-500">
+              <p className="text-[9.5px] uppercase tracking-wider text-slate-500 font-bold">CA Caisse</p>
+              <p className="text-[15px] font-black text-amber-300 font-mono">{fmt(m.total_revenue)}<span className="text-[10px] text-amber-400/70 ml-0.5">F</span></p>
             </div>
-            <div className="bg-emerald-900/30 rounded p-2 border border-emerald-500/30">
-              <p className="text-[10px] uppercase text-emerald-300">Total recettes encaissées</p>
-              <p className="text-base font-bold text-emerald-300 font-mono">{fmt(totalIncome)} F</p>
-              <p className="text-[9px] text-slate-500">CA Caisse + Avances</p>
+            <div className="rounded-lg p-2.5 bg-slate-900/60 border-l-2 border-emerald-500">
+              <p className="text-[9.5px] uppercase tracking-wider text-slate-500 font-bold">Recettes tot.</p>
+              <p className="text-[15px] font-black text-emerald-300 font-mono">{fmt(totalIncome)}<span className="text-[10px] text-emerald-400/70 ml-0.5">F</span></p>
             </div>
-            <div className="bg-purple-900/20 rounded p-2 border border-purple-500/30">
-              <p className="text-[10px] uppercase text-purple-300">Total des locations</p>
-              <p className="text-base font-bold text-purple-300 font-mono">{fmt(m.locations_total)} F</p>
-              <p className="text-[9px] text-slate-500">{m.locations_count} réservation{m.locations_count > 1 ? "s" : ""}</p>
+            <div className="rounded-lg p-2.5 bg-slate-900/60 border-l-2 border-purple-500">
+              <p className="text-[9.5px] uppercase tracking-wider text-slate-500 font-bold">Locations</p>
+              <p className="text-[15px] font-black text-purple-300 font-mono">{fmt(m.locations_total)}<span className="text-[10px] text-purple-400/70 ml-0.5">F</span></p>
+              <p className="text-[9.5px] text-slate-500 mt-0.5">{m.locations_count} réserv.</p>
             </div>
-            <div className="bg-rose-900/20 rounded p-2 border border-rose-500/30">
-              <p className="text-[10px] uppercase text-rose-300">Dépenses</p>
-              <p className="text-base font-bold text-rose-300 font-mono">{fmt(m.expenses_total)} F</p>
-              <p className="text-[9px] text-slate-500">{m.expenses_count} opération{m.expenses_count > 1 ? "s" : ""}</p>
+            <div className="rounded-lg p-2.5 bg-slate-900/60 border-l-2 border-rose-500">
+              <p className="text-[9.5px] uppercase tracking-wider text-slate-500 font-bold">Dépenses</p>
+              <p className="text-[15px] font-black text-rose-300 font-mono">{fmt(m.expenses_total)}<span className="text-[10px] text-rose-400/70 ml-0.5">F</span></p>
+              <p className="text-[9.5px] text-slate-500 mt-0.5">{m.expenses_count} opé.</p>
             </div>
           </div>
 
-          {/* Détail Locations : Avances reçues vs Solde à payer */}
+          {/* Détail Locations (Avances/Solde) — visible si locations */}
           {(m.locations_total || 0) > 0 && (
-            <div className="bg-slate-900/40 rounded border border-purple-500/30 p-2">
-              <p className="text-[11px] font-semibold text-purple-200 mb-1.5">Détail Locations & Réservations</p>
-              <div className="grid grid-cols-3 gap-2">
-                <div className="bg-purple-900/30 rounded p-1.5">
-                  <p className="text-[10px] text-purple-300/80">Total locations</p>
-                  <p className="text-sm font-mono font-bold text-purple-200">{fmt(m.locations_total)} F</p>
-                </div>
-                <div className="bg-emerald-900/30 rounded p-1.5">
-                  <p className="text-[10px] text-emerald-300/80">Avances reçues</p>
-                  <p className="text-sm font-mono font-bold text-emerald-200">{fmt(m.locations_advances)} F</p>
-                </div>
-                <div className="bg-amber-900/30 rounded p-1.5">
-                  <p className="text-[10px] text-amber-300/80">Solde à payer</p>
-                  <p className="text-sm font-mono font-bold text-amber-200">{fmt(m.locations_balance_due)} F</p>
-                </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div className="rounded-lg p-2 bg-emerald-950/40 border border-emerald-900/50">
+                <p className="text-[9.5px] uppercase tracking-wider text-emerald-300/80 font-bold">Avances reçues</p>
+                <p className="text-[13px] font-black text-emerald-200 font-mono">{fmt(m.locations_advances)}<span className="text-[10px] text-emerald-400/70 ml-0.5">F</span></p>
+              </div>
+              <div className="rounded-lg p-2 bg-amber-950/40 border border-amber-900/50">
+                <p className="text-[9.5px] uppercase tracking-wider text-amber-300/80 font-bold">Solde à encaisser</p>
+                <p className="text-[13px] font-black text-amber-200 font-mono">{fmt(m.locations_balance_due)}<span className="text-[10px] text-amber-400/70 ml-0.5">F</span></p>
               </div>
             </div>
           )}
 
-          {/* CA par catégorie */}
+          {/* CA par catégorie — sober */}
           <div>
-            <p className="text-[11px] font-semibold text-amber-200 mb-1.5 flex items-center gap-1.5">
-              <TrendingUp className="w-3.5 h-3.5" /> CA Caisse par catégorie
+            <p className="text-[10px] uppercase tracking-wider text-slate-500 font-bold mb-1.5 flex items-center gap-1.5">
+              <TrendingUp className="w-3 h-3" strokeWidth={2.4} /> CA par catégorie
             </p>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <div className="grid grid-cols-2 gap-1.5">
               {Object.entries(GROUP_META).map(([k, meta]) => {
                 const Ic = meta.Icon;
                 const val = m.by_revenue_group?.[k] || 0;
                 return (
-                  <div key={k} className="bg-slate-900/40 rounded p-1.5 border border-slate-700">
-                    <p className={`text-[10px] flex items-center gap-1 ${meta.cls}`}>
-                      <Ic className="w-3 h-3" /> {meta.label}
-                    </p>
-                    <p className="text-sm font-mono text-white">{fmt(val)} F</p>
+                  <div key={k} className="flex items-center gap-2 p-1.5 rounded-md bg-slate-900/40 border border-slate-800/60">
+                    <Ic className={`w-3.5 h-3.5 flex-shrink-0 ${meta.cls.split(' ')[1] || 'text-slate-300'}`} strokeWidth={2.2} />
+                    <span className="text-[11px] text-slate-400 flex-1 truncate">{meta.label}</span>
+                    <span className="text-[12px] font-mono font-bold text-white">{fmt(val)}</span>
                   </div>
                 );
               })}
@@ -244,62 +249,58 @@ const MonthCard = ({ m, open, onToggle }) => {
 
           {/* CA par mode de paiement */}
           <div>
-            <p className="text-[11px] font-semibold text-amber-200 mb-1.5">Mode de paiement (CA)</p>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <p className="text-[10px] uppercase tracking-wider text-slate-500 font-bold mb-1.5">Mode de paiement (CA)</p>
+            <div className="grid grid-cols-2 gap-1.5">
               {Object.entries(PAYMENT_META).map(([k, meta]) => {
                 const Ic = meta.Icon;
                 const val = m.by_payment?.[k] || 0;
                 return (
-                  <div key={k} className={`rounded p-1.5 ${meta.cls}`}>
-                    <p className="text-[10px] flex items-center gap-1">
-                      <Ic className="w-3 h-3" /> {meta.label}
-                    </p>
-                    <p className="text-sm font-mono">{fmt(val)} F</p>
+                  <div key={k} className="flex items-center gap-2 p-1.5 rounded-md bg-slate-900/40 border border-slate-800/60">
+                    <Ic className={`w-3.5 h-3.5 flex-shrink-0 ${meta.cls.split(' ')[1] || 'text-slate-300'}`} strokeWidth={2.2} />
+                    <span className="text-[11px] text-slate-400 flex-1 truncate">{meta.label}</span>
+                    <span className="text-[12px] font-mono font-bold text-white">{fmt(val)}</span>
                   </div>
                 );
               })}
             </div>
           </div>
 
-          {/* Locations détails */}
+          {/* Locations détails (table) */}
           {(m.locations_details || []).length > 0 && (
             <div>
-              <p className="text-[11px] font-semibold text-amber-200 mb-1.5">
-                Locations & Réservations ({m.locations_count})
+              <p className="text-[10px] uppercase tracking-wider text-slate-500 font-bold mb-1.5">
+                Locations & Réservations · <span className="font-mono normal-case">{m.locations_count}</span>
               </p>
-              <div className="bg-slate-900/40 rounded border border-slate-700 max-h-44 overflow-y-auto">
+              <div className="bg-slate-900/40 rounded-lg border border-slate-800/60 max-h-44 overflow-y-auto">
                 <table className="w-full text-[10px]">
-                  <thead className="sticky top-0 bg-slate-800">
-                    <tr className="text-slate-400">
-                      <th className="text-left py-1 px-2">Date</th>
-                      <th className="text-left py-1 px-2">Client</th>
-                      <th className="text-right py-1 px-2">Total</th>
-                      <th className="text-right py-1 px-2">Avance</th>
-                      <th className="text-right py-1 px-2">Solde</th>
-                      <th className="text-left py-1 px-2">Statut</th>
+                  <thead className="sticky top-0 bg-slate-900">
+                    <tr className="text-slate-500">
+                      <th className="text-left py-1.5 px-2 font-semibold">Date</th>
+                      <th className="text-left py-1.5 px-2 font-semibold">Client</th>
+                      <th className="text-right py-1.5 px-2 font-semibold">Total</th>
+                      <th className="text-right py-1.5 px-2 font-semibold">Avance</th>
+                      <th className="text-right py-1.5 px-2 font-semibold">Solde</th>
                     </tr>
                   </thead>
                   <tbody>
                     {(m.locations_details || []).map((l) => (
-                      <tr key={l.id} className="border-t border-slate-800">
-                        <td className="py-1 px-2 text-slate-300 font-mono">{l.reservation_date}</td>
-                        <td className="py-1 px-2 text-slate-200 truncate max-w-[120px]">{l.client_name || "—"}</td>
-                        <td className="py-1 px-2 text-right font-mono text-purple-300">{fmt(l.rental_amount)} F</td>
-                        <td className="py-1 px-2 text-right font-mono text-emerald-300">{fmt(l.deposit_paid)} F</td>
-                        <td className={`py-1 px-2 text-right font-mono ${(l.balance_remaining || 0) > 0 ? "text-amber-300" : "text-slate-500"}`}>
-                          {fmt(l.balance_remaining || 0)} F
+                      <tr key={l.id} className="border-t border-slate-800/40">
+                        <td className="py-1 px-2 text-slate-400 font-mono">{l.reservation_date}</td>
+                        <td className="py-1 px-2 text-slate-200 truncate max-w-[100px]">{l.client_name || "—"}</td>
+                        <td className="py-1 px-2 text-right font-mono text-purple-300">{fmt(l.rental_amount)}</td>
+                        <td className="py-1 px-2 text-right font-mono text-emerald-300">{fmt(l.deposit_paid)}</td>
+                        <td className={`py-1 px-2 text-right font-mono ${(l.balance_remaining || 0) > 0 ? "text-amber-300" : "text-slate-600"}`}>
+                          {fmt(l.balance_remaining || 0)}
                         </td>
-                        <td className="py-1 px-2 text-[9px] text-slate-400">{l.status}</td>
                       </tr>
                     ))}
                   </tbody>
                   <tfoot>
-                    <tr className="border-t-2 border-purple-500/50 bg-slate-800/80">
-                      <td className="py-1.5 px-2 text-[10px] uppercase text-purple-200 font-bold" colSpan={2}>TOTAL ({m.locations_count})</td>
-                      <td className="py-1.5 px-2 text-right font-mono font-bold text-purple-200">{fmt(m.locations_total)} F</td>
-                      <td className="py-1.5 px-2 text-right font-mono font-bold text-emerald-300">{fmt(m.locations_advances)} F</td>
-                      <td className="py-1.5 px-2 text-right font-mono font-bold text-amber-300">{fmt(m.locations_balance_due)} F</td>
-                      <td></td>
+                    <tr className="border-t-2 border-slate-700 bg-slate-800/60">
+                      <td className="py-1.5 px-2 text-[10px] uppercase text-slate-400 font-bold" colSpan={2}>Total</td>
+                      <td className="py-1.5 px-2 text-right font-mono font-bold text-purple-200">{fmt(m.locations_total)}</td>
+                      <td className="py-1.5 px-2 text-right font-mono font-bold text-emerald-300">{fmt(m.locations_advances)}</td>
+                      <td className="py-1.5 px-2 text-right font-mono font-bold text-amber-300">{fmt(m.locations_balance_due)}</td>
                     </tr>
                   </tfoot>
                 </table>
@@ -307,29 +308,29 @@ const MonthCard = ({ m, open, onToggle }) => {
             </div>
           )}
 
-          {/* Dépenses */}
+          {/* Dépenses — visible si > 0 */}
           {(m.expenses_total || 0) > 0 && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <div>
-                <p className="text-[11px] font-semibold text-rose-200 mb-1">Dépenses par catégorie</p>
-                <div className="bg-slate-900/40 rounded border border-rose-500/20 max-h-32 overflow-y-auto">
+                <p className="text-[10px] uppercase tracking-wider text-slate-500 font-bold mb-1.5">Dép. par catégorie</p>
+                <div className="bg-slate-900/40 rounded-lg border border-slate-800/60 max-h-32 overflow-y-auto">
                   {Object.entries(m.by_expense_category || {}).sort((a, b) => b[1] - a[1]).map(([k, v]) => (
-                    <div key={k} className="flex justify-between py-0.5 px-2 border-b border-slate-800 last:border-b-0 text-[11px]">
-                      <span className="text-slate-300 truncate mr-2">{k}</span>
-                      <span className="text-rose-300 font-mono shrink-0">{fmt(v)} F</span>
+                    <div key={k} className="flex justify-between py-1 px-2 border-b border-slate-800/40 last:border-b-0 text-[11px]">
+                      <span className="text-slate-400 truncate mr-2">{k}</span>
+                      <span className="text-rose-300 font-mono font-semibold shrink-0">{fmt(v)}</span>
                     </div>
                   ))}
                 </div>
               </div>
               <div>
-                <p className="text-[11px] font-semibold text-rose-200 mb-1">Dépenses par mode</p>
-                <div className="bg-slate-900/40 rounded border border-rose-500/20">
+                <p className="text-[10px] uppercase tracking-wider text-slate-500 font-bold mb-1.5">Dép. par mode</p>
+                <div className="bg-slate-900/40 rounded-lg border border-slate-800/60">
                   {Object.entries(m.by_expense_payment_mode || {}).filter(([, v]) => v > 0).map(([k, v]) => {
                     const lbl = k === "fonds_propres" ? "Fonds propres" : k === "caisse_restau" ? "Caisse Restau" : "Autre";
                     return (
-                      <div key={k} className="flex justify-between py-0.5 px-2 border-b border-slate-800 last:border-b-0 text-[11px]">
-                        <span className="text-slate-300">{lbl}</span>
-                        <span className="text-rose-300 font-mono">{fmt(v)} F</span>
+                      <div key={k} className="flex justify-between py-1 px-2 border-b border-slate-800/40 last:border-b-0 text-[11px]">
+                        <span className="text-slate-400">{lbl}</span>
+                        <span className="text-rose-300 font-mono font-semibold">{fmt(v)}</span>
                       </div>
                     );
                   })}
@@ -337,9 +338,9 @@ const MonthCard = ({ m, open, onToggle }) => {
               </div>
             </div>
           )}
-        </CardContent>
+        </div>
       )}
-    </Card>
+    </div>
   );
 };
 
@@ -391,45 +392,79 @@ const MonthlyHistoryView = () => {
   }, [months]);
 
   return (
-    <div className="space-y-3" data-testid="monthly-history-view">
-      <Card className="bg-gradient-to-br from-amber-900/30 to-orange-900/20 border-amber-500/40">
-        <CardHeader className="pb-2">
-          <CardTitle className="flex items-center gap-2 text-base flex-wrap">
-            <Calendar className="w-5 h-5 text-amber-300" />
-            <span className="text-amber-100">Historique mensuel — depuis Janvier 2026</span>
-            <Button
-              variant="ghost" size="sm" onClick={load} disabled={loading}
-              className="ml-auto h-7 text-[11px] text-slate-300"
-              data-testid="monthly-refresh"
-            >
-              {loading ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : <RefreshCw className="w-3 h-3 mr-1" />}
-              Actualiser
-            </Button>
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-center text-xs">
-          <div className="bg-slate-900/50 rounded p-2">
-            <p className="text-[10px] uppercase text-slate-400">CA Caisse cumulé</p>
-            <p className="text-base font-bold text-amber-300 font-mono">{fmt(totals.revenue)} F</p>
+    <div className="mhv-root space-y-3" data-testid="monthly-history-view">
+      <style>{`
+        .mhv-root, .mhv-root * { font-family: 'Space Grotesk', 'Outfit', system-ui, sans-serif; }
+        .mhv-kpi {
+          display: flex; align-items: center; gap: 8px;
+          padding: 10px 12px;
+          border-radius: 10px;
+          background: rgba(30, 41, 59, 0.5);
+          border: 1px solid rgba(71, 85, 105, 0.4);
+          border-left-width: 3px;
+          flex: 1 1 140px; min-width: 140px;
+        }
+        .mhv-kpi-label { font-size: 9.5px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: rgb(148, 163, 184); }
+        .mhv-kpi-value { font-size: 15px; font-weight: 800; font-family: 'JetBrains Mono', monospace; }
+      `}</style>
+
+      {/* Header compact — 1 ligne titre + actualiser */}
+      <div className="flex items-center gap-2">
+        <Calendar className="w-5 h-5 text-amber-400 flex-shrink-0" strokeWidth={2.2} />
+        <div className="flex-1 min-w-0">
+          <p className="text-white font-black text-[15px] tracking-tight leading-tight truncate">Historique mensuel</p>
+          <p className="text-slate-500 text-[11px] leading-tight">Depuis Janvier 2026</p>
+        </div>
+        <button
+          type="button"
+          onClick={load}
+          disabled={loading}
+          className="w-9 h-9 rounded-lg bg-slate-800/70 hover:bg-slate-800 border border-slate-700/60 flex items-center justify-center text-slate-300 hover:text-white flex-shrink-0"
+          data-testid="monthly-refresh"
+          title="Actualiser"
+        >
+          {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" strokeWidth={2.4} />}
+        </button>
+      </div>
+
+      {/* Totaux cumulés — 5 KPI en strip flex-wrap */}
+      <div className="flex flex-wrap gap-2">
+        <div className="mhv-kpi" style={{ borderLeftColor: '#f59e0b' }}>
+          <TrendingUp className="w-4 h-4 text-amber-400 flex-shrink-0" strokeWidth={2.2} />
+          <div className="min-w-0 flex-1">
+            <p className="mhv-kpi-label">CA Cumulé</p>
+            <p className="mhv-kpi-value text-amber-300">{fmt(totals.revenue)}<span className="text-[10px] text-amber-400/70 ml-0.5">F</span></p>
           </div>
-          <div className="bg-purple-900/30 rounded p-2 border border-purple-500/30">
-            <p className="text-[10px] uppercase text-purple-300">Total locations</p>
-            <p className="text-base font-bold text-purple-300 font-mono">{fmt(totals.locations_total)} F</p>
+        </div>
+        <div className="mhv-kpi" style={{ borderLeftColor: '#a855f7' }}>
+          <Calendar className="w-4 h-4 text-purple-400 flex-shrink-0" strokeWidth={2.2} />
+          <div className="min-w-0 flex-1">
+            <p className="mhv-kpi-label">Locations</p>
+            <p className="mhv-kpi-value text-purple-300">{fmt(totals.locations_total)}<span className="text-[10px] text-purple-400/70 ml-0.5">F</span></p>
           </div>
-          <div className="bg-slate-900/50 rounded p-2 border border-emerald-500/30">
-            <p className="text-[10px] uppercase text-emerald-300">Avances locations</p>
-            <p className="text-base font-bold text-emerald-300 font-mono">{fmt(totals.locations_advances)} F</p>
+        </div>
+        <div className="mhv-kpi" style={{ borderLeftColor: '#10b981' }}>
+          <Banknote className="w-4 h-4 text-emerald-400 flex-shrink-0" strokeWidth={2.2} />
+          <div className="min-w-0 flex-1">
+            <p className="mhv-kpi-label">Avances</p>
+            <p className="mhv-kpi-value text-emerald-300">{fmt(totals.locations_advances)}<span className="text-[10px] text-emerald-400/70 ml-0.5">F</span></p>
           </div>
-          <div className="bg-amber-900/20 rounded p-2 border border-amber-500/30">
-            <p className="text-[10px] uppercase text-amber-300">Solde à encaisser</p>
-            <p className="text-base font-bold text-amber-300 font-mono">{fmt(totals.locations_balance_due)} F</p>
+        </div>
+        <div className="mhv-kpi" style={{ borderLeftColor: '#f59e0b' }}>
+          <Wallet className="w-4 h-4 text-amber-400 flex-shrink-0" strokeWidth={2.2} />
+          <div className="min-w-0 flex-1">
+            <p className="mhv-kpi-label">Solde restant</p>
+            <p className="mhv-kpi-value text-amber-300">{fmt(totals.locations_balance_due)}<span className="text-[10px] text-amber-400/70 ml-0.5">F</span></p>
           </div>
-          <div className="bg-rose-900/20 rounded p-2 border border-rose-500/30">
-            <p className="text-[10px] uppercase text-rose-300">Dépenses cumulées</p>
-            <p className="text-base font-bold text-rose-300 font-mono">{fmt(totals.expenses)} F</p>
+        </div>
+        <div className="mhv-kpi" style={{ borderLeftColor: '#f43f5e' }}>
+          <Receipt className="w-4 h-4 text-rose-400 flex-shrink-0" strokeWidth={2.2} />
+          <div className="min-w-0 flex-1">
+            <p className="mhv-kpi-label">Dépenses</p>
+            <p className="mhv-kpi-value text-rose-300">{fmt(totals.expenses)}<span className="text-[10px] text-rose-400/70 ml-0.5">F</span></p>
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </div>
 
       {loading && months.length === 0 && (
         <div className="flex items-center justify-center py-12 text-slate-400">
@@ -438,9 +473,10 @@ const MonthlyHistoryView = () => {
       )}
 
       {!loading && months.length === 0 && (
-        <p className="text-center text-slate-500 italic py-8">
-          Aucun mois disponible depuis Janvier 2026.
-        </p>
+        <div className="py-12 text-center text-slate-500 rounded-xl bg-slate-900/40 border border-dashed border-slate-800/60">
+          <Calendar className="w-10 h-10 mx-auto mb-2 opacity-40" />
+          <p className="text-[13px]">Aucun mois disponible depuis Janvier 2026.</p>
+        </div>
       )}
 
       <div className="space-y-2">
