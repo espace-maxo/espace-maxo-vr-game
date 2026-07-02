@@ -11,6 +11,14 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 2026)
+- **🆕 Refonte Achats & Dépenses (`AchatsTab.jsx`) — épuré Mobile & Pro (Feb 2026)** :
+  - Header condensé 1 ligne : titre + chip compteur + CTA primaire `+ Nouveau` + kebab `⋮` (Achat Boissons, Achats Fournisseurs, Archiver 4).
+  - Onglets principaux en pills légères (À valider · Validés · Historique · Achats Manager) avec compteurs mini badge.
+  - Sous-filtres en pills fines une seule rangée.
+  - Toolbar : dropdown tri compact + 3-4 icônes carrées (Vue lignes, Voir détail, Filtres avancés, Sélection).
+  - **Filtres par auteur repliés** derrière icône Filtres (SlidersHorizontal) — cachés par défaut.
+  - **Barre de sélection multi devient STICKY en bas purple**, visible uniquement quand `selectionMode` actif (style Gmail bulk action).
+  - **3 KPI cards compacts** avec border-left coloré, valeur monospace, sous-titre discret (au lieu de gros gradient cards).
 - **🆕 Refonte Appro Manager (`CoursesTab.jsx`) — épuré Mobile & Pro (Feb 2026)** :
   - Header compact 1 ligne : titre + chip "N/Total" + icônes Scan/Refresh (au lieu de 2 gros boutons).
   - Stats condensées en 1 seule ligne (À faire · Faits · Estimé · Réel) + barre de progression 6px.

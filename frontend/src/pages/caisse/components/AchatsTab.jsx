@@ -19,6 +19,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import {
   ShoppingCart, Plus, Eye, CheckCircle, AlertCircle, Edit2, Trash2,
   FileText, Printer, Receipt, Calendar, X, Truck, Wallet, Ban, Wine, PackagePlus,
+  MoreVertical, SlidersHorizontal, ArrowUpDown, LayoutList,
 } from "lucide-react";
 import ExpenseAnalysisBadges from "./ExpenseAnalysisBadges";
 import DrinkPurchaseDialog from "./DrinkPurchaseDialog";
@@ -207,6 +208,10 @@ const AchatsTab = ({ ctx }) => {
 
   // Author filter for "Validation en cours" (admin only) : 'all' | 'admin' | 'manager' | 'other'
   const [authorFilter, setAuthorFilter] = React.useState('all');
+
+  // UI : menu overflow (⋯) mobile + filtres avancés collapsibles
+  const [showActionMenu, setShowActionMenu] = React.useState(false);
+  const [showAdvancedFilters, setShowAdvancedFilters] = React.useState(false);
   // Tri global des listes : date_desc | date_asc | name_asc | name_desc | amount_desc | amount_asc
   const [sortBy, setSortBy] = React.useState('date_desc');
 
@@ -422,123 +427,245 @@ const AchatsTab = ({ ctx }) => {
   };
 
   return (
-            <div className="space-y-4">
-              {/* Header */}
-              <div className="flex items-center justify-between flex-wrap gap-4">
-                <h2 className="text-xl font-bold text-purple-300 flex items-center gap-2">
-                  <ShoppingCart className="w-6 h-6" />
-                  Achats & Dépenses
-                </h2>
+            <div className="ach-root space-y-3">
+              <style>{`
+                .ach-root, .ach-root * { font-family: 'Space Grotesk', 'Outfit', system-ui, sans-serif; }
+                .ach-title { font-size: 17px; font-weight: 800; letter-spacing: -0.01em; color: white; }
+                @media (min-width: 640px) { .ach-title { font-size: 20px; } }
+                .ach-chip {
+                  display: inline-flex; align-items: center; gap: 6px;
+                  padding: 4px 10px; border-radius: 999px;
+                  font-size: 11px; font-weight: 700;
+                  background: rgba(51, 65, 85, 0.5);
+                  border: 1px solid rgba(71, 85, 105, 0.4);
+                  color: rgb(203, 213, 225);
+                }
+                .ach-cta {
+                  height: 36px; padding: 0 14px;
+                  border-radius: 10px;
+                  background: rgb(147, 51, 234);
+                  color: white; font-weight: 700; font-size: 12.5px;
+                  display: inline-flex; align-items: center; gap: 6px;
+                  transition: background-color 140ms;
+                  flex-shrink: 0;
+                }
+                .ach-cta:hover { background: rgb(126, 34, 206); }
+                .ach-icon-btn {
+                  width: 36px; height: 36px; border-radius: 10px;
+                  display: flex; align-items: center; justify-content: center;
+                  background: rgba(30, 41, 59, 0.6);
+                  border: 1px solid rgba(71, 85, 105, 0.5);
+                  color: rgb(203, 213, 225);
+                  transition: background-color 140ms, color 140ms;
+                  flex-shrink: 0;
+                }
+                .ach-icon-btn:hover { background: rgba(51, 65, 85, 0.8); color: white; }
+                .ach-mtab {
+                  padding: 8px 14px; border-radius: 999px;
+                  font-size: 12.5px; font-weight: 700;
+                  background: transparent; color: rgb(148, 163, 184);
+                  border: 1px solid rgba(71, 85, 105, 0.4);
+                  transition: all 160ms; white-space: nowrap; flex-shrink: 0;
+                  display: inline-flex; align-items: center; gap: 6px;
+                }
+                .ach-mtab:hover { color: white; background: rgba(51,65,85,0.4); }
+                .ach-mtab[data-active="true"] {
+                  background: color-mix(in srgb, var(--tabc) 18%, transparent);
+                  color: var(--tabc);
+                  border-color: color-mix(in srgb, var(--tabc) 40%, transparent);
+                }
+                .ach-mtab-count {
+                  min-width: 18px; height: 18px; padding: 0 5px;
+                  border-radius: 5px;
+                  background: rgba(15, 23, 42, 0.7);
+                  color: currentColor;
+                  font-family: 'JetBrains Mono', monospace;
+                  font-size: 10px; font-weight: 700;
+                  line-height: 18px; text-align: center;
+                }
+                .ach-pill {
+                  padding: 4px 10px; border-radius: 999px;
+                  font-size: 11px; font-weight: 600;
+                  background: rgba(30, 41, 59, 0.5); color: rgb(148, 163, 184);
+                  border: 1px solid rgba(71, 85, 105, 0.4);
+                  transition: all 140ms; flex-shrink: 0;
+                }
+                .ach-pill:hover { color: white; background: rgba(51,65,85,0.6); }
+                .ach-pill[data-active="true"] {
+                  background: rgb(245, 158, 11); color: rgb(15, 23, 42);
+                  border-color: rgb(245, 158, 11); font-weight: 700;
+                }
+                .ach-kpi {
+                  border-radius: 12px; padding: 12px 14px;
+                  background: rgba(30, 41, 59, 0.5);
+                  border: 1px solid rgba(71, 85, 105, 0.4);
+                  border-left-width: 3px;
+                  text-align: left; display: block;
+                  transition: background-color 140ms;
+                }
+                .ach-kpi:hover { background: rgba(51, 65, 85, 0.6); }
+                .ach-kpi-label { font-size: 10.5px; font-weight: 700; letter-spacing: 0.13em; text-transform: uppercase; color: rgb(148, 163, 184); }
+                .ach-kpi-value { font-size: 20px; font-weight: 800; color: white; font-family: 'JetBrains Mono', monospace; margin-top: 4px; }
+                .ach-kpi-sub { font-size: 11px; color: rgb(148, 163, 184); margin-top: 2px; }
+                .ach-sticky-bulk {
+                  position: sticky; bottom: 12px;
+                  background: rgba(147, 51, 234, 0.95);
+                  backdrop-filter: blur(8px);
+                  box-shadow: 0 8px 24px -8px rgba(147, 51, 234, 0.55), 0 2px 6px rgba(0,0,0,0.4);
+                  border-radius: 14px;
+                  padding: 10px 14px;
+                  z-index: 20;
+                  display: flex; align-items: center; gap: 10px;
+                  flex-wrap: wrap;
+                }
+                .ach-menu {
+                  position: absolute; right: 0; top: calc(100% + 6px);
+                  min-width: 220px;
+                  background: rgb(15, 23, 42);
+                  border: 1px solid rgb(51, 65, 85);
+                  border-radius: 12px;
+                  padding: 6px;
+                  box-shadow: 0 12px 28px -10px rgba(0,0,0,0.6);
+                  z-index: 30;
+                }
+                .ach-menu-item {
+                  width: 100%; display: flex; align-items: center; gap: 10px;
+                  padding: 8px 10px; border-radius: 8px;
+                  font-size: 13px; font-weight: 600;
+                  color: rgb(203, 213, 225); text-align: left;
+                  transition: background-color 120ms;
+                }
+                .ach-menu-item:hover { background: rgba(51, 65, 85, 0.7); color: white; }
+              `}</style>
+
+              {/* ═══ HEADER COMPACT : titre + counter + CTA + kebab ═══ */}
+              <div className="flex items-center gap-2">
+                <ShoppingCart className="w-5 h-5 text-purple-300 flex-shrink-0" strokeWidth={2.2} />
+                <span className="ach-title flex-1 min-w-0 truncate">Achats &amp; Dépenses</span>
+                {expenses.length > 0 && (
+                  <span className="ach-chip" title="Nombre total de demandes">
+                    <span className="font-mono">{expenses.length}</span>
+                  </span>
+                )}
                 {(currentUser?.role === 'manager' || currentUser?.role === 'admin') && (
-                  <div className="flex gap-2 flex-wrap">
-                    <Button 
-                      onClick={() => setShowDrinksPurchase(true)}
-                      className="bg-orange-600 hover:bg-orange-700"
-                      data-testid="new-drinks-purchase-btn"
-                    >
-                      <Wine className="w-4 h-4 mr-2" />
-                      Achat Boissons
-                    </Button>
-                    <Button 
+                  <>
+                    <button
+                      type="button"
                       onClick={() => setShowExpenseModal(true)}
-                      className="bg-purple-600 hover:bg-purple-700"
+                      className="ach-cta"
                       data-testid="new-expense-btn"
                     >
-                      <Plus className="w-4 h-4 mr-2" />
-                      {currentUser?.role === 'admin' ? "Nouvelle demande d'achat" : "Achats communs"}
-                    </Button>
-                    {currentUser?.role === 'manager' && (
-                      <Button 
-                        onClick={() => setShowShoppingListModal(true)}
-                        className="bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700"
+                      <Plus className="w-4 h-4" strokeWidth={2.6} />
+                      <span className="hidden sm:inline">
+                        {currentUser?.role === 'admin' ? "Nouvelle demande" : "Achats communs"}
+                      </span>
+                      <span className="sm:hidden">Nouveau</span>
+                    </button>
+                    <div className="relative">
+                      <button
+                        type="button"
+                        onClick={() => setShowActionMenu((s) => !s)}
+                        className="ach-icon-btn"
+                        title="Plus d'actions"
+                        data-testid="achats-more-menu-btn"
                       >
-                        <ShoppingCart className="w-4 h-4 mr-2" />
-                        Achats Fournisseurs
-                        {shoppingList.length > 0 && (
-                          <Badge className="ml-2 bg-white/20 text-white">{shoppingList.length}</Badge>
-                        )}
-                      </Button>
-                    )}
-                    {currentUser?.role === 'admin' && (
-                      <ArchiveAllPurchasesButton
-                        currentUser={currentUser}
-                        onArchived={fetchExpenses}
-                      />
-                    )}
-                  </div>
+                        <MoreVertical className="w-4 h-4" strokeWidth={2.4} />
+                      </button>
+                      {showActionMenu && (
+                        <>
+                          <div className="fixed inset-0 z-20" onClick={() => setShowActionMenu(false)} />
+                          <div className="ach-menu">
+                            <button
+                              type="button"
+                              onClick={() => { setShowDrinksPurchase(true); setShowActionMenu(false); }}
+                              className="ach-menu-item"
+                              data-testid="new-drinks-purchase-btn"
+                            >
+                              <Wine className="w-4 h-4 text-orange-400" strokeWidth={2.2} />
+                              Achat Boissons
+                            </button>
+                            {currentUser?.role === 'manager' && (
+                              <button
+                                type="button"
+                                onClick={() => { setShowShoppingListModal(true); setShowActionMenu(false); }}
+                                className="ach-menu-item"
+                              >
+                                <ShoppingCart className="w-4 h-4 text-indigo-400" strokeWidth={2.2} />
+                                Achats Fournisseurs {shoppingList.length > 0 && <span className="ml-auto text-[10px] font-mono bg-slate-700 px-1.5 rounded">{shoppingList.length}</span>}
+                              </button>
+                            )}
+                            {currentUser?.role === 'admin' && (
+                              <div onClick={() => setShowActionMenu(false)}>
+                                <ArchiveAllPurchasesButton
+                                  currentUser={currentUser}
+                                  onArchived={fetchExpenses}
+                                />
+                              </div>
+                            )}
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  </>
                 )}
               </div>
 
-              {/* Sub-navigation — 4 onglets :
-                  1. À valider (pending + admin_review + revision_requested + mes demandes)
-                  2. Validés (approved standard)
-                  3. Historique (rejetés + répertoire prix d'achat)
-                  4. Achats Manager (Admin only — terminés + dépenses issues d'Appro Manager)
-              */}
-              <div className="flex items-center gap-2 border-b border-slate-700 pb-2 overflow-x-auto">
+              {/* ═══ ONGLETS PRINCIPAUX en pills ═══ */}
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-1" style={{ scrollbarWidth: 'none' }}>
                 {(() => {
                   const groups = [
                     {
-                      key: 'a_valider', label: 'À valider', color: 'purple',
+                      key: 'a_valider', label: 'À valider', color: '#a855f7',
                       sub: ['en_cours', 'a_reviser', ...(currentUser?.role === 'admin' ? ['mes_demandes'] : [])],
                       countFn: () => expenses.filter(e =>
                         e.status === 'pending' || e.status === 'admin_review' || e.status === 'revision_requested'
                       ).length,
                     },
                     {
-                      key: 'valides_group', label: 'Validés', color: 'green',
+                      key: 'valides_group', label: 'Validés', color: '#10b981',
                       sub: ['valides'],
                       countFn: () => expenses.filter(e => e.status === 'approved').length,
                     },
                     {
-                      key: 'historique', label: 'Historique', color: 'cyan',
+                      key: 'historique', label: 'Historique', color: '#06b6d4',
                       sub: ['rejetes', 'repertoire_prix', 'par_produit'],
                       countFn: () => expenses.filter(e => e.status === 'rejected').length,
                     },
-                    // 4ème sous-menu : Achats Manager — strictement Admin
                     ...(isAdminUser ? [{
-                      key: 'achats_manager', label: 'Achats Manager', color: 'amber',
+                      key: 'achats_manager', label: 'Achats Manager', color: '#f59e0b',
                       sub: ['achete'],
                       countFn: () => expenses.filter(e =>
                         e.source === 'appro_manager' && e.payment_mode
                       ).length,
                     }] : []),
                   ];
-                  // Currently active group based on subview — fall back to default if hidden for current role
                   const activeGroup = groups.find(g => g.sub.includes(achatsSubView)) || groups[0];
-                  return (
-                    <>
-                      {groups.map((g) => {
-                        const isActive = g.key === activeGroup.key;
-                        const colorMap = {
-                          purple: isActive ? 'bg-purple-600 text-white' : 'bg-slate-800/50 text-slate-400 hover:bg-slate-700/50',
-                          green:  isActive ? 'bg-green-600 text-white'  : 'bg-slate-800/50 text-slate-400 hover:bg-slate-700/50',
-                          cyan:   isActive ? 'bg-cyan-600 text-white'   : 'bg-slate-800/50 text-slate-400 hover:bg-slate-700/50',
-                          amber:  isActive ? 'bg-amber-600 text-white'  : 'bg-slate-800/50 text-slate-400 hover:bg-slate-700/50',
-                        };
-                        return (
-                          <button
-                            key={g.key}
-                            type="button"
-                            onClick={() => setAchatsSubView(g.sub[0])}
-                            data-testid={`achats-maintab-${g.key}`}
-                            className={`px-3 py-2 rounded-t text-sm font-medium transition-colors whitespace-nowrap ${colorMap[g.color]}`}
-                          >
-                            {g.label}
-                            <Badge className="ml-2 bg-white/20 text-white text-xs">{g.countFn()}</Badge>
-                          </button>
-                        );
-                      })}
-                    </>
-                  );
+                  return groups.map((g) => {
+                    const isActive = g.key === activeGroup.key;
+                    const count = g.countFn();
+                    return (
+                      <button
+                        key={g.key}
+                        type="button"
+                        onClick={() => setAchatsSubView(g.sub[0])}
+                        data-active={isActive}
+                        data-testid={`achats-maintab-${g.key}`}
+                        className="ach-mtab"
+                        style={{ "--tabc": g.color }}
+                      >
+                        <span>{g.label}</span>
+                        {count > 0 && <span className="ach-mtab-count">{count}</span>}
+                      </button>
+                    );
+                  });
                 })()}
               </div>
 
-              {/* Sub-filtres secondaires (selon onglet principal actif) */}
+              {/* ═══ SOUS-FILTRES en pills (si applicable) ═══ */}
               {(() => {
                 const subFilters = {
                   a_valider: [
-                    { key: 'en_cours', label: 'Validation en cours', count: expenses.filter(e => e.status === 'pending' || e.status === 'admin_review').length },
+                    { key: 'en_cours', label: 'En cours', count: expenses.filter(e => e.status === 'pending' || e.status === 'admin_review').length },
                     { key: 'a_reviser', label: 'À réviser', count: expenses.filter(e => e.status === 'revision_requested').length },
                     ...(currentUser?.role === 'admin' ? [{ key: 'mes_demandes', label: 'Mes demandes', count: expenses.filter(e => {
                       const me = currentUser?.full_name || currentUser?.username || '';
@@ -551,8 +678,8 @@ const AchatsTab = ({ ctx }) => {
                   historique: [
                     { key: 'rejetes', label: 'Rejetés', count: expenses.filter(e => e.status === 'rejected').length },
                     { key: 'repertoire_prix', label: 'Répertoire prix' },
-                    { key: 'par_produit', label: 'Par produit (regroupé)' },
-                    ...(currentUser?.role === 'admin' ? [{ key: 'archives', label: '🗄️ Archives' }] : []),
+                    { key: 'par_produit', label: 'Par produit' },
+                    ...(currentUser?.role === 'admin' ? [{ key: 'archives', label: 'Archives' }] : []),
                   ],
                   achats_manager: [
                     { key: 'achete', label: 'Produits achetés', count: expenses.filter(e => e.source === 'appro_manager' && e.payment_mode).length },
@@ -566,22 +693,19 @@ const AchatsTab = ({ ctx }) => {
                 const list = subFilters[groupKey] || [];
                 if (list.length <= 1) return null;
                 return (
-                  <div className="flex gap-1.5 flex-wrap" data-testid="achats-subfilters">
+                  <div className="flex gap-1.5 flex-wrap items-center" data-testid="achats-subfilters">
                     {list.map((f) => (
                       <button
                         key={f.key}
                         type="button"
                         onClick={() => setAchatsSubView(f.key)}
+                        data-active={achatsSubView === f.key}
                         data-testid={`achats-subtab-${f.key.replace(/_/g, '-')}`}
-                        className={`text-[11px] px-2.5 py-1 rounded-full font-medium transition ${
-                          achatsSubView === f.key
-                            ? 'bg-amber-500 text-slate-900'
-                            : 'bg-slate-800 text-slate-300 hover:bg-slate-700 border border-slate-700'
-                        }`}
+                        className="ach-pill"
                       >
                         {f.label}
-                        {typeof f.count === 'number' && (
-                          <span className="ml-1.5 opacity-80 text-[10px]">({f.count})</span>
+                        {typeof f.count === 'number' && f.count > 0 && (
+                          <span className="ml-1.5 opacity-75 text-[9.5px] font-mono">{f.count}</span>
                         )}
                       </button>
                     ))}
@@ -593,135 +717,110 @@ const AchatsTab = ({ ctx }) => {
                achatsSubView === 'par_produit' ? <ExpensesByProductTab /> :
                achatsSubView === 'archives' ? <ArchivedExpensesView currentUser={currentUser} /> : (<>
 
-              {/* Toolbar (tri + voir tout) — légende retirée pour aérer la vue */}
-              <div className="flex flex-wrap gap-2 items-center justify-end">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-slate-400 text-xs">Tri :</span>
-                  <select
-                    value={sortBy}
-                    onChange={(e) => setSortBy(e.target.value)}
-                    className="bg-slate-700 border border-slate-600 text-slate-200 text-[11px] rounded px-2 py-1"
-                    data-testid="achats-sort-select"
+              {/* ═══ TOOLBAR compacte : tri + toggles icônes + filtres avancés ═══ */}
+              <div className="flex flex-wrap gap-2 items-center">
+                {/* Tri en select compact (sans label) */}
+                <select
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value)}
+                  className="bg-slate-900/70 border border-slate-700 text-slate-200 text-[11.5px] rounded-lg px-2.5 py-1.5"
+                  data-testid="achats-sort-select"
+                  title="Trier"
+                >
+                  <option value="date_desc">Plus récent</option>
+                  <option value="date_asc">Plus ancien</option>
+                  <option value="name_asc">A → Z</option>
+                  <option value="name_desc">Z → A</option>
+                  <option value="amount_desc">Montant ↓</option>
+                  <option value="amount_asc">Montant ↑</option>
+                </select>
+
+                {/* Toggle Vue lignes/cartes */}
+                <button
+                  type="button"
+                  onClick={() => setCompactMode(!compactMode)}
+                  className="ach-icon-btn"
+                  data-testid="toggle-compact-view"
+                  title={compactMode ? "Passer en cartes détaillées" : "Passer en lignes compactes"}
+                  style={compactMode ? { background: 'rgba(245, 158, 11, 0.15)', borderColor: 'rgba(245, 158, 11, 0.35)', color: '#fbbf24' } : {}}
+                >
+                  <LayoutList className="w-4 h-4" strokeWidth={2.4} />
+                </button>
+
+                {/* Toggle Voir tout en détail */}
+                <button
+                  type="button"
+                  onClick={() => setShowAllExpenses(!showAllExpenses)}
+                  className="ach-icon-btn"
+                  title={showAllExpenses ? 'Masquer détails' : 'Voir tout en détail'}
+                  style={showAllExpenses ? { background: 'rgba(6, 182, 212, 0.15)', borderColor: 'rgba(6, 182, 212, 0.35)', color: '#22d3ee' } : {}}
+                >
+                  <Eye className="w-4 h-4" strokeWidth={2.4} />
+                </button>
+
+                {/* Filtres avancés — visibles pour admin en_cours */}
+                {currentUser?.role === 'admin' && achatsSubView === 'en_cours' && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAdvancedFilters((s) => !s)}
+                    className="ach-icon-btn"
+                    title="Filtres avancés"
+                    style={showAdvancedFilters || authorFilter !== 'all' ? { background: 'rgba(168, 85, 247, 0.15)', borderColor: 'rgba(168, 85, 247, 0.35)', color: '#c084fc' } : {}}
+                    data-testid="achats-toggle-filters"
                   >
-                    <option value="date_desc">Plus récent</option>
-                    <option value="date_asc">Plus ancien</option>
-                    <option value="name_asc">A → Z</option>
-                    <option value="name_desc">Z → A</option>
-                    <option value="amount_desc">Montant décroissant</option>
-                    <option value="amount_asc">Montant croissant</option>
-                  </select>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setShowAllExpenses(!showAllExpenses)}
-                    className="border-slate-600 text-slate-300 hover:bg-slate-700"
+                    <SlidersHorizontal className="w-4 h-4" strokeWidth={2.4} />
+                  </button>
+                )}
+
+                {/* Mode sélection multiple (admin) */}
+                {currentUser?.role === 'admin' && !selectionMode && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectionMode(true)}
+                    className="ach-icon-btn ml-auto"
+                    title="Sélection multiple"
+                    data-testid="enter-selection-mode-btn"
                   >
-                    <Eye className="w-4 h-4 mr-1" />
-                    {showAllExpenses ? 'Masquer détails' : 'Voir tout en détail'}
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setCompactMode(!compactMode)}
-                    className={compactMode ? "border-amber-500/40 text-amber-300 hover:bg-amber-500/10" : "border-slate-600 text-slate-300 hover:bg-slate-700"}
-                    data-testid="toggle-compact-view"
-                    title={compactMode ? "Repasser en cartes détaillées" : "Passer en lignes compactes (tirets cliquables)"}
-                  >
-                    {compactMode ? 'Vue : lignes' : 'Vue : cartes'}
-                  </Button>
-                </div>
+                    <CheckCircle className="w-4 h-4" strokeWidth={2.4} />
+                  </button>
+                )}
               </div>
 
-              {/* AUTHOR FILTER (admin only) — visible only on "Validation en cours" subtab */}
-              {currentUser?.role === 'admin' && achatsSubView === 'en_cours' && (
-                <div className="flex items-center gap-2 flex-wrap" data-testid="author-filter-bar">
-                  <span className="text-slate-400 text-xs uppercase tracking-wide font-medium">Filtrer par auteur :</span>
-                  {[
-                    { value: 'all',     label: 'Tous',     color: 'bg-slate-600' },
-                    { value: 'admin',   label: 'Admin',    color: 'bg-amber-600' },
-                    { value: 'manager', label: 'Responsable Op. & Log',  color: 'bg-purple-600' },
-                    { value: 'other',   label: 'Autres',   color: 'bg-blue-600' },
-                  ].map(opt => (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      onClick={() => setAuthorFilter(opt.value)}
-                      data-testid={`author-filter-${opt.value}`}
-                      className={`px-3 py-1 rounded-full text-xs font-medium transition-colors ${
-                        authorFilter === opt.value
-                          ? `${opt.color} text-white`
-                          : 'bg-slate-800/50 text-slate-400 border border-slate-700 hover:border-slate-500'
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                  {allAuthors.length > 0 && (
-                    <select
-                      value={['all','admin','manager','other'].includes(authorFilter) ? '' : authorFilter}
-                      onChange={(e) => setAuthorFilter(e.target.value || 'all')}
-                      className="bg-slate-800/50 border border-slate-700 text-slate-300 text-xs rounded px-2 py-1"
-                      data-testid="author-filter-named"
-                    >
-                      <option value="">— Auteur précis —</option>
-                      {allAuthors.map(a => <option key={a} value={a}>{a}</option>)}
-                    </select>
-                  )}
-                </div>
-              )}
-
-              {/* ALERT ratio Dépenses/CA — supprimée pour aérer la vue */}
-
-              {/* === Barre de sélection multiple (Admin) — rattachement à période === */}
-              {currentUser?.role === 'admin' && (
-                <div className="flex items-center gap-2 flex-wrap" data-testid="bulk-assign-bar">
-                  {!selectionMode ? (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setSelectionMode(true)}
-                      className="border-purple-500/40 text-purple-300 hover:bg-purple-500/10"
-                      data-testid="enter-selection-mode-btn"
-                    >
-                      <CheckCircle className="w-4 h-4 mr-1.5" />
-                      Sélection multiple
-                    </Button>
-                  ) : (
-                    <>
-                      <span className="text-purple-300 text-xs font-semibold">
-                        Mode sélection · {selectedIds.size} achat{selectedIds.size > 1 ? 's' : ''} coché{selectedIds.size > 1 ? 's' : ''}
-                      </span>
-                      <Button
-                        size="sm"
-                        onClick={() => setShowAssignDateDialog(true)}
-                        disabled={selectedIds.size === 0}
-                        className="bg-purple-600 hover:bg-purple-700"
-                        data-testid="open-assign-date-btn"
+              {/* ═══ FILTRE AUTEUR (avancé, replié par défaut) ═══ */}
+              {currentUser?.role === 'admin' && achatsSubView === 'en_cours' && showAdvancedFilters && (
+                <div className="p-3 rounded-xl bg-slate-900/50 border border-slate-800/70 space-y-2" data-testid="author-filter-bar">
+                  <p className="text-slate-500 text-[10.5px] uppercase tracking-[0.13em] font-bold">Filtrer par auteur</p>
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    {[
+                      { value: 'all',     label: 'Tous' },
+                      { value: 'admin',   label: 'Admin' },
+                      { value: 'manager', label: 'Resp. Op. & Log' },
+                      { value: 'other',   label: 'Autres' },
+                    ].map(opt => (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        onClick={() => setAuthorFilter(opt.value)}
+                        data-active={authorFilter === opt.value}
+                        data-testid={`author-filter-${opt.value}`}
+                        className="ach-pill"
                       >
-                        <Calendar className="w-4 h-4 mr-1.5" />
-                        Rattacher à une période…
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={clearSelection}
-                        disabled={selectedIds.size === 0}
-                        className="border-slate-600 text-slate-300"
-                        data-testid="clear-selection-btn"
+                        {opt.label}
+                      </button>
+                    ))}
+                    {allAuthors.length > 0 && (
+                      <select
+                        value={['all','admin','manager','other'].includes(authorFilter) ? '' : authorFilter}
+                        onChange={(e) => setAuthorFilter(e.target.value || 'all')}
+                        className="ach-pill ml-1 !bg-slate-900/70 !text-slate-300"
+                        data-testid="author-filter-named"
+                        style={{ appearance: 'auto' }}
                       >
-                        Vider
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => { setSelectionMode(false); clearSelection(); }}
-                        className="border-slate-600 text-slate-300"
-                        data-testid="exit-selection-mode-btn"
-                      >
-                        <X className="w-4 h-4 mr-1" /> Quitter
-                      </Button>
-                    </>
-                  )}
+                        <option value="">— Auteur précis —</option>
+                        {allAuthors.map(a => <option key={a} value={a}>{a}</option>)}
+                      </select>
+                    )}
+                  </div>
                 </div>
               )}
 
@@ -745,89 +844,117 @@ const AchatsTab = ({ ctx }) => {
                 const totalAmount = visibleExpenses.reduce((s, e) => s + (e.amount || 0), 0);
 
                 return (
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3" data-testid="achats-kpi-cards">
-                    {/* À TRAITER → onglet Validation en cours */}
+                  <div className="grid grid-cols-3 gap-2" data-testid="achats-kpi-cards">
+                    {/* À TRAITER */}
                     <button
                       type="button"
                       onClick={() => setAchatsSubView('en_cours')}
-                      className="text-left group focus:outline-none focus:ring-2 focus:ring-amber-500/60 rounded-lg"
+                      className="ach-kpi group focus:outline-none focus:ring-2 focus:ring-amber-500/60"
+                      style={{ borderLeftColor: '#f59e0b' }}
                       data-testid="kpi-a-traiter-card"
                     >
-                      <Card className="bg-gradient-to-br from-amber-900/30 to-orange-900/20 border-amber-500/40 hover:border-amber-400 hover:from-amber-900/50 hover:to-orange-900/30 transition-all cursor-pointer h-full">
-                        <CardContent className="py-4">
-                          <div className="flex items-start justify-between gap-2">
-                            <div>
-                              <p className="text-amber-300/80 text-xs uppercase tracking-wider font-medium">À traiter</p>
-                              <p className="text-amber-300 font-bold text-2xl mt-1" data-testid="kpi-a-traiter-amount">
-                                {formatPrice(aTraiterAmount)} <span className="text-base text-amber-400/70">F</span>
-                              </p>
-                              <p className="text-slate-400 text-xs mt-1">{aTraiterCount} demande{aTraiterCount > 1 ? 's' : ''} • <span className="text-amber-400/80 group-hover:underline">voir →</span></p>
-                            </div>
-                            <AlertCircle className="w-7 h-7 text-amber-400/60 flex-shrink-0 group-hover:text-amber-300 transition-colors" />
-                          </div>
-                        </CardContent>
-                      </Card>
+                      <div className="flex items-start justify-between gap-1">
+                        <p className="ach-kpi-label" style={{ color: '#fbbf24' }}>À traiter</p>
+                        <AlertCircle className="w-3.5 h-3.5 text-amber-400/70 flex-shrink-0" strokeWidth={2.4} />
+                      </div>
+                      <p className="ach-kpi-value" data-testid="kpi-a-traiter-amount">
+                        {formatPrice(aTraiterAmount)}<span className="text-[11px] text-amber-400/70 ml-0.5">F</span>
+                      </p>
+                      <p className="ach-kpi-sub">{aTraiterCount} demande{aTraiterCount > 1 ? 's' : ''}</p>
                     </button>
 
-                    {/* VALIDÉS → onglet Achats validés */}
+                    {/* VALIDÉS */}
                     <button
                       type="button"
                       onClick={() => setAchatsSubView('valides')}
-                      className="text-left group focus:outline-none focus:ring-2 focus:ring-green-500/60 rounded-lg"
+                      className="ach-kpi group focus:outline-none focus:ring-2 focus:ring-green-500/60"
+                      style={{ borderLeftColor: '#10b981' }}
                       data-testid="kpi-valides-card"
                     >
-                      <Card className="bg-gradient-to-br from-green-900/30 to-emerald-900/20 border-green-500/40 hover:border-green-400 hover:from-green-900/50 hover:to-emerald-900/30 transition-all cursor-pointer h-full">
-                        <CardContent className="py-4">
-                          <div className="flex items-start justify-between gap-2">
-                            <div>
-                              <p className="text-green-300/80 text-xs uppercase tracking-wider font-medium">{isAdmin ? "Validés & terminés" : "Validés"}</p>
-                              <p className="text-green-300 font-bold text-2xl mt-1" data-testid="kpi-valides-amount">
-                                {formatPrice(validesAmount)} <span className="text-base text-green-400/70">F</span>
-                              </p>
-                              <p className="text-slate-400 text-xs mt-1">{validesCount} demande{validesCount > 1 ? 's' : ''} • <span className="text-green-400/80 group-hover:underline">voir →</span></p>
-                            </div>
-                            <CheckCircle className="w-7 h-7 text-green-400/60 flex-shrink-0 group-hover:text-green-300 transition-colors" />
-                          </div>
-                        </CardContent>
-                      </Card>
+                      <div className="flex items-start justify-between gap-1">
+                        <p className="ach-kpi-label" style={{ color: '#34d399' }}>{isAdmin ? "Terminés" : "Validés"}</p>
+                        <CheckCircle className="w-3.5 h-3.5 text-emerald-400/70 flex-shrink-0" strokeWidth={2.4} />
+                      </div>
+                      <p className="ach-kpi-value" data-testid="kpi-valides-amount">
+                        {formatPrice(validesAmount)}<span className="text-[11px] text-emerald-400/70 ml-0.5">F</span>
+                      </p>
+                      <p className="ach-kpi-sub">{validesCount} demande{validesCount > 1 ? 's' : ''}</p>
                     </button>
 
-                    {/* TOTAL GÉNÉRAL → vue détaillée */}
+                    {/* TOTAL */}
                     <button
                       type="button"
                       onClick={() => setShowAllExpenses(true)}
-                      className="text-left group focus:outline-none focus:ring-2 focus:ring-purple-500/60 rounded-lg"
+                      className="ach-kpi group focus:outline-none focus:ring-2 focus:ring-purple-500/60"
+                      style={{ borderLeftColor: '#a855f7' }}
                       data-testid="kpi-total-card"
                     >
-                      <Card className="bg-gradient-to-br from-purple-900/30 to-indigo-900/20 border-purple-500/40 hover:border-purple-400 hover:from-purple-900/50 hover:to-indigo-900/30 transition-all cursor-pointer h-full">
-                        <CardContent className="py-4">
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="flex-1 min-w-0">
-                              <p className="text-purple-300/80 text-xs uppercase tracking-wider font-medium">Total général</p>
-                              <p className="text-white font-bold text-2xl mt-1" data-testid="kpi-total-amount">
-                                {formatPrice(totalAmount)} <span className="text-base text-purple-400/70">F</span>
-                              </p>
-                              {isAdmin && expenseRatioAlert ? (
-                                <p
-                                  className={`text-xs mt-1 ${expenseRatioAlert.isOverLimit ? 'text-red-400' : 'text-green-400'}`}
-                                  data-testid="expense-ratio-ok"
-                                >
-                                  Ratio Dép./CA sem. : <span className="font-bold">{expenseRatioAlert.ratio}%</span>
-                                  <span className="text-slate-500"> • </span>
-                                  <span className="text-purple-400/80 group-hover:underline">détails →</span>
-                                </p>
-                              ) : (
-                                <p className="text-slate-400 text-xs mt-1">{expenses.length} demande{expenses.length > 1 ? 's' : ''} • <span className="text-purple-400/80 group-hover:underline">détails →</span></p>
-                              )}
-                            </div>
-                            <Wallet className="w-7 h-7 text-purple-400/60 flex-shrink-0 group-hover:text-purple-300 transition-colors" />
-                          </div>
-                        </CardContent>
-                      </Card>
+                      <div className="flex items-start justify-between gap-1">
+                        <p className="ach-kpi-label" style={{ color: '#c084fc' }}>Total</p>
+                        <Wallet className="w-3.5 h-3.5 text-purple-400/70 flex-shrink-0" strokeWidth={2.4} />
+                      </div>
+                      <p className="ach-kpi-value" data-testid="kpi-total-amount">
+                        {formatPrice(totalAmount)}<span className="text-[11px] text-purple-400/70 ml-0.5">F</span>
+                      </p>
+                      {isAdmin && expenseRatioAlert ? (
+                        <p
+                          className={`ach-kpi-sub ${expenseRatioAlert.isOverLimit ? '!text-red-400' : '!text-emerald-400'}`}
+                          data-testid="expense-ratio-ok"
+                        >
+                          Ratio {expenseRatioAlert.ratio}%
+                        </p>
+                      ) : (
+                        <p className="ach-kpi-sub">{expenses.length} demande{expenses.length > 1 ? 's' : ''}</p>
+                      )}
                     </button>
                   </div>
                 );
               })()}
+
+              {/* Barre bulk sticky en bas — visible uniquement si sélection active */}
+              {currentUser?.role === 'admin' && selectionMode && (
+                <div className="ach-sticky-bulk" data-testid="bulk-assign-bar">
+                  <button
+                    type="button"
+                    onClick={() => { setSelectionMode(false); clearSelection(); }}
+                    className="text-white/90 hover:text-white p-1"
+                    title="Quitter le mode sélection"
+                    data-testid="exit-selection-mode-btn"
+                  >
+                    <X className="w-4 h-4" strokeWidth={2.6} />
+                  </button>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-white font-black text-[14px] leading-tight">
+                      {selectedIds.size} sélectionné{selectedIds.size > 1 ? 's' : ''}
+                    </p>
+                    <p className="text-white/80 text-[11px] leading-tight">
+                      Mode sélection actif · cochez les demandes
+                    </p>
+                  </div>
+                  {selectedIds.size > 0 && (
+                    <Button
+                      size="sm"
+                      onClick={() => setShowAssignDateDialog(true)}
+                      className="bg-white text-purple-700 hover:bg-white/90 font-bold h-9 text-[12.5px]"
+                      data-testid="open-assign-date-btn"
+                    >
+                      <Calendar className="w-3.5 h-3.5 mr-1" />
+                      Rattacher…
+                    </Button>
+                  )}
+                  {selectedIds.size > 0 && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={clearSelection}
+                      className="text-white/90 hover:text-white h-9 text-[12px]"
+                      data-testid="clear-selection-btn"
+                    >
+                      Vider
+                    </Button>
+                  )}
+                </div>
+              )}
 
               {/* FULL DETAIL VIEW - All expenses */}
               {showAllExpenses && expenses.length > 0 && (
