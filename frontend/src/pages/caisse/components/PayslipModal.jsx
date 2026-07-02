@@ -8,7 +8,7 @@
  *  - Sauvegarde POST /salaries/{id}/payslip/{year}/{month}
  *  - Impression PDF (window.print sur une vue mise en page A4)
  */
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useRef } from "react";
 import axios from "axios";
 import { toast } from "sonner";
 import { X, Save, Printer, Plus, Trash2, Loader2, ChevronLeft, ChevronRight, FileText } from "lucide-react";
@@ -34,6 +34,32 @@ export default function PayslipModal({ open, onClose, salaryId, initialYear, ini
   const [notes, setNotes] = useState("");
   const [periodStart, setPeriodStart] = useState("");   // ISO YYYY-MM-DD
   const [periodEnd, setPeriodEnd] = useState("");       // ISO YYYY-MM-DD
+  // Ref pour préserver la saisie utilisateur pendant l'auto-navigation
+  const pendingDatesRef = useRef(null);
+
+  // Handlers : quand l'utilisateur choisit une date HORS du mois affiché,
+  // on bascule automatiquement la fiche sur ce mois-là (auto-navigation)
+  // en préservant les 2 dates saisies via le ref.
+  const handlePeriodStartChange = (val) => {
+    setPeriodStart(val);
+    if (val) {
+      const [y, m] = val.split("-").map((x) => parseInt(x, 10));
+      if (y && m && (y !== year || m !== month)) {
+        pendingDatesRef.current = { start: val, end: periodEnd };
+        setYear(y); setMonth(m);
+      }
+    }
+  };
+  const handlePeriodEndChange = (val) => {
+    setPeriodEnd(val);
+    if (val && !periodStart) {
+      const [y, m] = val.split("-").map((x) => parseInt(x, 10));
+      if (y && m && (y !== year || m !== month)) {
+        pendingDatesRef.current = { start: periodStart, end: val };
+        setYear(y); setMonth(m);
+      }
+    }
+  };
 
   const load = async () => {
     if (!salaryId) return;
@@ -48,8 +74,16 @@ export default function PayslipModal({ open, onClose, salaryId, initialYear, ini
       setBonuses(d.bonuses || []);
       setDeductions(d.deductions || []);
       setNotes(d.notes || "");
-      setPeriodStart(d.period_start_date || "");
-      setPeriodEnd(d.period_end_date || "");
+      // Si l'utilisateur venait de saisir des dates hors mois (auto-nav),
+      // on restaure ses valeurs — sinon on prend celles de la fiche.
+      if (pendingDatesRef.current) {
+        setPeriodStart(pendingDatesRef.current.start || "");
+        setPeriodEnd(pendingDatesRef.current.end || "");
+        pendingDatesRef.current = null;
+      } else {
+        setPeriodStart(d.period_start_date || "");
+        setPeriodEnd(d.period_end_date || "");
+      }
     } catch (e) {
       toast.error("Erreur : " + (e?.response?.data?.detail || e.message));
     } finally { setLoading(false); }
@@ -218,9 +252,7 @@ export default function PayslipModal({ open, onClose, salaryId, initialYear, ini
                     <input
                       type="date"
                       value={periodStart}
-                      min={monthStart}
-                      max={monthEnd}
-                      onChange={(e) => setPeriodStart(e.target.value)}
+                      onChange={(e) => handlePeriodStartChange(e.target.value)}
                       className="ps-inp"
                       data-testid="payslip-period-start"
                     />
@@ -230,9 +262,7 @@ export default function PayslipModal({ open, onClose, salaryId, initialYear, ini
                     <input
                       type="date"
                       value={periodEnd}
-                      min={monthStart}
-                      max={monthEnd}
-                      onChange={(e) => setPeriodEnd(e.target.value)}
+                      onChange={(e) => handlePeriodEndChange(e.target.value)}
                       className="ps-inp"
                       data-testid="payslip-period-end"
                     />
@@ -240,7 +270,7 @@ export default function PayslipModal({ open, onClose, salaryId, initialYear, ini
                 </div>
                 <p className="text-cyan-200/70 text-[10.5px] leading-snug">
                   {(periodStart || periodEnd)
-                    ? `Prorata : ${calendarDaysWorked} j calendaires / ${daysInMonth} → ${daysInPeriod} j ouvrés à payer`
+                    ? `Prorata : ${calendarDaysWorked} j calendaires travaillés / ${daysInMonth} du mois → ${daysInPeriod} j ouvrés à payer`
                     : `Aucune date saisie = mois complet (${workDays} j ouvrés).`}
                 </p>
               </div>
@@ -274,8 +304,8 @@ export default function PayslipModal({ open, onClose, salaryId, initialYear, ini
                     <input type="number" min="0" value={leaveTaken} onChange={(e) => setLeaveTaken(parseInt(e.target.value) || 0)} className="ps-inp" data-testid="payslip-leave-days" />
                   </div>
                   <div>
-                    <label className="ps-lbl block mb-1">Jours payés</label>
-                    <p className="text-emerald-300 ps-mono text-[13px]">{daysPaid} / {workDays}</p>
+                    <label className="ps-lbl block mb-1">Jours de travail</label>
+                    <p className="text-emerald-300 ps-mono text-[13px]" data-testid="payslip-days-paid">{daysPaid} / {(periodStart || periodEnd) ? daysInPeriod : workDays}</p>
                   </div>
                   <div>
                     <label className="ps-lbl block mb-1">Solde congés</label>
