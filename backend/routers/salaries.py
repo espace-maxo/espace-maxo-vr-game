@@ -252,10 +252,11 @@ async def get_payslip(salary_id: str, year: int, month: int):
     days_absent = int(slip.get("days_absent") or 0)
     leave_days_taken = int(slip.get("leave_days_taken") or 0)
 
-    # ── Période effective de travail dans le mois (prorata) ─────────────
-    # Par défaut : mois complet → days_in_period = work_days_per_month.
-    # Si period_start_date / period_end_date fournies : calcul au prorata
-    # sur le nombre de jours calendaires effectifs / total du mois × work_days.
+    # ── Période effective de travail dans le mois ───────────────────────
+    # Formule utilisateur : Net = jours de travail effectif × (salaire mensuel / 26)
+    # → daily_rate = salaire / work_days_per_month (26 par défaut)
+    # → si dates fournies : jours travaillés = nombre de jours calendaires entre start/end
+    # → sinon : mois complet (work_days_per_month jours)
     period_start_date = slip.get("period_start_date") or ""
     period_end_date = slip.get("period_end_date") or ""
     _days_in_month = calendar.monthrange(year, month)[1]
@@ -272,8 +273,8 @@ async def get_payslip(salary_id: str, year: int, month: int):
             pe = min(pe, _month_end)
             if pe >= ps:
                 calendar_days_worked = (pe - ps).days + 1
-                # Prorata linéaire : work_days × (jours calendaires effectifs / jours du mois)
-                days_in_period = round(work_days * calendar_days_worked / _days_in_month, 2)
+                # Jours effectifs de travail = jours calendaires entre les 2 dates
+                days_in_period = calendar_days_worked
             else:
                 calendar_days_worked = 0
                 days_in_period = 0

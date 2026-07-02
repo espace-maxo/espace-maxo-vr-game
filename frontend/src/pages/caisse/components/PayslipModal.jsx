@@ -91,11 +91,11 @@ export default function PayslipModal({ open, onClose, salaryId, initialYear, ini
 
   useEffect(() => { if (open) load(); }, [open, salaryId, year, month]);
 
-  // Calcul temps réel (basé sur data + overrides du form)
+  // Calcul temps réel — Formule : Net = jours travaillés × (salaire mensuel / 26)
   const workDays = data?.work_days_per_month || 26;
   const dailyRate = data?.daily_rate || 0;
-  // Prorata : si date début/fin fournies → recalcul days_in_period ; sinon mois complet
-  const daysInMonth = new Date(year, month, 0).getDate(); // dernier jour du mois
+  // Si dates fournies → jours effectifs = nombre de jours calendaires entre start/end (clampé au mois)
+  const daysInMonth = new Date(year, month, 0).getDate();
   const monthStart = `${year}-${String(month).padStart(2, '0')}-01`;
   const monthEnd = `${year}-${String(month).padStart(2, '0')}-${String(daysInMonth).padStart(2, '0')}`;
   let daysInPeriod = workDays;
@@ -111,7 +111,7 @@ export default function PayslipModal({ open, onClose, salaryId, initialYear, ini
     const peC = pe > me ? me : pe;
     if (!isNaN(psC) && !isNaN(peC) && peC >= psC) {
       calendarDaysWorked = Math.round((peC - psC) / 86400000) + 1;
-      daysInPeriod = Math.round((workDays * calendarDaysWorked / daysInMonth) * 100) / 100;
+      daysInPeriod = calendarDaysWorked; // jours effectifs directs
     } else {
       calendarDaysWorked = 0;
       daysInPeriod = 0;
@@ -270,8 +270,8 @@ export default function PayslipModal({ open, onClose, salaryId, initialYear, ini
                 </div>
                 <p className="text-cyan-200/70 text-[10.5px] leading-snug">
                   {(periodStart || periodEnd)
-                    ? `Prorata : ${calendarDaysWorked} j calendaires travaillés / ${daysInMonth} du mois → ${daysInPeriod} j ouvrés à payer`
-                    : `Aucune date saisie = mois complet (${workDays} j ouvrés).`}
+                    ? `${calendarDaysWorked} jours de travail effectif × (${fmt(data?.base_monthly)} / ${workDays}) = ${fmt(dailyRate * calendarDaysWorked)} F`
+                    : `Aucune date saisie = mois complet (${workDays} j).`}
                 </p>
               </div>
 
