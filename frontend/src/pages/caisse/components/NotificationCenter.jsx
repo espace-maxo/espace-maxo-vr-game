@@ -137,55 +137,77 @@ export const CrossRoleBanner = ({ crossRole, role, onOpenLatest, onDismiss }) =>
   if (!crossRole || crossRole.total <= 0) return null;
   if (role !== "admin" && role !== "manager") return null;
 
-  const breakdown = Object.entries(crossRole.items)
+  // On garde les 2 items les plus importants uniquement pour la lisibilité
+  const topItems = Object.entries(crossRole.items)
     .filter(([, v]) => v.count > 0)
     .sort((a, b) => b[1].count - a[1].count)
-    .map(([k, v]) => `${v.count} ${(COUNT_META[k]?.label || k).toLowerCase()}`)
-    .join(" • ");
+    .slice(0, 2);
+
+  const accent = role === "manager" ? "#f59e0b" : "#10b981";
 
   return (
     <div
-      className={`sticky top-[60px] z-[80] w-full border-b-2 shadow-lg animate-pulse ${
-        role === "manager"
-          ? "bg-gradient-to-r from-amber-600/95 via-orange-600/95 to-amber-600/95 border-amber-300"
-          : "bg-gradient-to-r from-emerald-600/95 via-teal-600/95 to-emerald-600/95 border-emerald-300"
-      }`}
+      className="crb-root sticky top-[60px] z-[80] w-full border-b bg-slate-900/95 backdrop-blur-md"
+      style={{ borderBottomColor: `${accent}55` }}
       data-testid="cross-role-banner"
     >
-      <div className="max-w-7xl mx-auto px-4 py-2.5 flex items-center justify-between gap-3 flex-wrap">
+      <style>{`
+        .crb-root, .crb-root * { font-family: 'Space Grotesk', 'Outfit', system-ui, sans-serif; }
+        .crb-count {
+          display: inline-flex; align-items: center; justify-content: center;
+          min-width: 22px; height: 22px; padding: 0 6px;
+          border-radius: 6px;
+          font-family: 'JetBrains Mono', monospace;
+          font-size: 11px; font-weight: 700;
+          background: var(--accent);
+          color: rgb(15, 23, 42);
+        }
+        .crb-pill {
+          display: inline-flex; align-items: center; gap: 5px;
+          padding: 2px 8px; border-radius: 999px;
+          font-size: 11px; font-weight: 600;
+          background: rgba(51, 65, 85, 0.5);
+          border: 1px solid rgba(71, 85, 105, 0.4);
+          color: rgb(203, 213, 225);
+        }
+      `}</style>
+      <div className="max-w-7xl mx-auto px-3 py-2 flex items-center gap-2.5" style={{ ["--accent"]: accent }}>
         <button
           type="button"
           onClick={onOpenLatest}
-          className="flex items-center gap-3 text-white font-semibold flex-1 min-w-0 text-left hover:opacity-90 transition-opacity"
+          className="flex items-center gap-2.5 flex-1 min-w-0 text-left hover:opacity-80 transition"
           data-testid="cross-role-banner-link"
         >
-          <span className="relative inline-flex shrink-0">
-            <span className="absolute inset-0 rounded-full bg-white/40 opacity-75 animate-ping" />
-            <span className="relative inline-flex items-center justify-center rounded-full bg-white text-slate-900 text-sm font-bold px-2.5 min-w-[32px] h-[32px]">
-              {crossRole.total > 99 ? "99+" : crossRole.total}
-            </span>
+          <span className="crb-count" style={{ background: accent }}>
+            {crossRole.total > 99 ? "99+" : crossRole.total}
           </span>
-          <div className="flex flex-col min-w-0">
-            <span className="text-base sm:text-lg leading-tight">
-              Nouvelle(s) information(s) de <span className="underline underline-offset-2">{crossRole.source_label}</span>
-            </span>
-            <span className="text-xs text-white/90 truncate">
-              {breakdown}
-              {crossRole.latest_timestamp && ` — ${formatRelativeTime(crossRole.latest_timestamp)}`}
-            </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-slate-200 text-[12.5px] font-semibold leading-tight truncate">
+              <span style={{ color: accent }}>{crossRole.source_label}</span>
+              <span className="text-slate-400"> · nouvelles infos</span>
+            </p>
+            <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
+              {topItems.map(([k, v]) => (
+                <span key={k} className="crb-pill">
+                  <span className="font-mono font-bold" style={{ color: accent }}>{v.count}</span>
+                  <span className="text-slate-400 truncate">{(COUNT_META[k]?.label || k).toLowerCase()}</span>
+                </span>
+              ))}
+              {crossRole.latest_timestamp && (
+                <span className="text-slate-500 text-[10.5px]">{formatRelativeTime(crossRole.latest_timestamp)}</span>
+              )}
+            </div>
           </div>
-          <span className="hidden sm:inline-flex items-center gap-1 text-white text-sm underline underline-offset-2 shrink-0 ml-auto">
-            Ouvrir <ChevronRight className="w-4 h-4" />
-          </span>
+          <ChevronRight className="w-4 h-4 text-slate-500 flex-shrink-0" strokeWidth={2.4} />
         </button>
         <button
           type="button"
           onClick={onDismiss}
-          className="shrink-0 text-white/80 hover:text-white p-1.5 hover:bg-white/10 rounded"
-          title="Masquer la bannière"
+          className="shrink-0 w-7 h-7 rounded-md text-slate-500 hover:text-white hover:bg-slate-700/60 flex items-center justify-center"
+          title="Masquer"
           data-testid="cross-role-banner-dismiss"
         >
-          <X className="w-5 h-5" />
+          <X className="w-4 h-4" strokeWidth={2.4} />
         </button>
       </div>
     </div>
