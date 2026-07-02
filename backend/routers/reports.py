@@ -807,3 +807,83 @@ async def get_monthly_history(start_year: int = 2026, start_month: int = 1):
     except Exception as e:
         logger.error(f"Error getting monthly history: {e}")
         raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/reports/diagnostic-expenses/{year}/{month}")
+async def diagnostic_expenses(year: int, month: int):
+    """Diagnostic : liste toutes les dépenses qui *pourraient* concerner le mois demandé,
+    et indique pour chacune si elle est comptée dans l'Historique mensuel + le motif.
+
+    Utile lorsque l'utilisateur signale qu'une dépense n'apparaît pas :
+    on voit d'un coup d'œil les champs status / assigned_date / archived / created_at.
+    """
+    try:
+        last_day_num = calendar.monthrange(year, month)[1]
+        date_prefix = f"{year}-{month:02d}"
+        month_start = f"{date_prefix}-01"
+        month_end = f"{date_prefix}-{last_day_num:02d}"
+
+        # Prend TOUT ce qui a une piste vers ce mois
+        docs = await db.expenses.find({
+            "$or": [
+                {"assigned_date": {"$regex": f"^{date_prefix}"}},
+                {"created_at":    {"$regex": f"^{date_prefix}"}},
+                {"paid_at":       {"$regex": f"^{date_prefix}"}},
+                {"completed_at":  {"$regex": f"^{date_prefix}"}},
+            ]
+        }, {"_id": 0}).to_list(500)
+
+        valid_statuses = {"paid", "approved", "purchased", "fulfilled", "completed"}
+        results = []
+        for d in docs:
+            status = d.get("status") or ""
+            archived = bool(d.get("archived"))
+            assigned_date = d.get("assigned_date") or ""
+            created_at = d.get("created_at") or ""
+            in_month_by_assigned = bool(assigned_date) and month_start <= assigned_date <= month_end
+            in_month_by_created = (not assigned_date) and month_start <= created_at[:10] <= month_end
+            counted = (
+                status in valid_statuses and not archived
+                and (in_month_by_assigned or in_month_by_created)
+            )
+            reasons = []
+            if not counted:
+                if status not in valid_statuses:
+                    reasons.append(f"status='{status}' non validé (attendu : {sorted(valid_statuses)})")
+                if archived:
+                    reasons.append("archived=true")
+                if not (in_month_by_assigned or in_month_by_created):
+                    if assigned_date and not in_month_by_assigned:
+                        reasons.append(f"assigned_date='{assigned_date}' hors {month_start}..{month_end}")
+                    elif not assigned_date and not in_month_by_created:
+                        reasons.append(f"created_at='{created_at[:10]}' hors {month_start}..{month_end}")
+            results.append({
+                "id": d.get("id"),
+                "description": d.get("description") or d.get("name"),
+                "amount": d.get("amount"),
+                "category": d.get("category"),
+                "status": status,
+                "archived": archived,
+                "assigned_date": assigned_date,
+                "assigned_precision": d.get("assignment_precision"),
+                "assigned_by": d.get("assigned_by"),
+                "created_at": created_at,
+                "paid_at": d.get("paid_at"),
+                "counted_in_monthly_report": counted,
+                "exclusion_reasons": reasons,
+            })
+
+        return {
+            "year": year,
+            "month": month,
+            "month_start": month_start,
+            "month_end": month_end,
+            "count_total": len(results),
+            "count_counted": sum(1 for r in results if r["counted_in_monthly_report"]),
+            "count_excluded": sum(1 for r in results if not r["counted_in_monthly_report"]),
+            "expenses": results,
+        }
+    except Exception as e:
+        logger.error(f"Error diagnostic_expenses: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
