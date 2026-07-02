@@ -86,7 +86,6 @@ const FAMILIES = [
     key: "admin", label: "Administration", icon: ShieldCheck, hex: "#ef4444",
     items: [
       { value: "users", label: "Utilisateurs", icon: Settings, hex: "#ef4444", roles: ["admin"] },
-      { value: "salaries", label: "Salaires", icon: Wallet, hex: "#10b981", roles: ["admin"], testid: "tab-salaries" },
       { value: "guest-codes", label: "Codes Invité", icon: KeyRound, hex: "#f59e0b", roles: ["admin"], testid: "tab-guest-codes" },
       { value: "audit", label: "Audit", icon: ClipboardList, hex: "#f43f5e", roles: ["admin"], testid: "tab-audit" },
       { value: "customer-reviews", label: "Avis clients", icon: MessageSquare, hex: "#ec4899", badge: "reviews", roles: ["admin"], testid: "tab-customer-reviews" },
