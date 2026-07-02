@@ -809,6 +809,20 @@ async def get_monthly_history(start_year: int = 2026, start_month: int = 1):
                     cat_label = f"Reversement · {reason[:40]}"
                     by_expense_category[cat_label] = by_expense_category.get(cat_label, 0) + delta
 
+            # === NOUVEAU : intégration de la charge Salaires du mois ===
+            # Le total des salaires actifs pour le mois est ajouté aux dépenses
+            # sous la catégorie "Salaires" (mode de paiement : caisse_restau par convention).
+            try:
+                from routers.salaries import compute_salaries_expense_for_month
+                salaries_total = await compute_salaries_expense_for_month(db, y, m)
+            except Exception:
+                salaries_total = 0.0
+            if salaries_total > 0.5:
+                expenses_total += salaries_total
+                expenses_count += 1
+                by_expense_category["Salaires"] = by_expense_category.get("Salaires", 0) + salaries_total
+                by_expense_payment_mode["caisse_restau"] += salaries_total
+
             out.append({
                 "year": y,
                 "month": m,

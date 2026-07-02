@@ -82,6 +82,7 @@ const MENU = [
     desc: "Utilisateurs, audit, avis",
     items: [
       { value: "users", label: "Utilisateurs", sub: "Comptes & droits", icon: Settings, hex: "#ef4444", roles: ["admin"] },
+      { value: "salaries", label: "Salaires", sub: "Employés & charges", icon: Wallet, hex: "#10b981", roles: ["admin"] },
       { value: "guest-codes", label: "Codes Invité", sub: "Accès temporaires", icon: KeyRound, hex: "#f59e0b", roles: ["admin"] },
       { value: "audit", label: "Audit", sub: "Traçabilité complète", icon: ClipboardList, hex: "#f43f5e", roles: ["admin"] },
       { value: "customer-reviews", label: "Avis clients", sub: "Feedback public", icon: MessageSquare, hex: "#ec4899", badge: "reviews", roles: ["admin"] },

@@ -11,6 +11,13 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 2026)
+- **🆕 Module Salaires (Feb 2026)** :
+  - Nouveau menu **Administration → Salaires** (`SalariesTab.jsx`)
+  - Backend `/api/salaries` (CRUD complet : GET/POST/PATCH/DELETE) + `/api/salaries/total`
+  - Modèle : `{name, role_title, monthly_amount, notes, active, start_date, end_date}`
+  - UI : 2 KPI (nombre d'employés actifs + charge mensuelle totale), formulaire add/edit inline, liste actifs + archives, actions Modifier/Archiver/Supprimer
+  - **Intégration automatique dans l'Historique mensuel** : le total mensuel des employés actifs est ajouté aux dépenses de CHAQUE mois sous la catégorie "Salaires" (payment_mode `caisse_restau`)
+  - Support intervalle `start_date` / `end_date` — un employé n'est compté que pendant sa période de présence
 - **🆕 FIX : Dépenses Mobile Money issues des ajustements de reversement (Feb 2026)** :
   - Bug identifié : quand un manager réduit `mobile_amount` (ou `cash_amount`, `cheque_amount`, `wallet_amount`) d'un reversement avec un motif (ex: "Payé fournisseur"), la baisse était traçée dans `financial_points.adjustments[]` mais **JAMAIS reflétée en dépense** dans les statistiques.
   - Fix backend `/reports/monthly-history` : parcours des `financial_points` du mois + agrégation des ajustements où `new_value < old_value` → intégrés dans `expenses_total`, `by_expense_payment_mode` (mobile/cash/cheque/wallet), et catégorie `"Reversement · <motif>"`.

@@ -71,6 +71,7 @@ import useInactivityLock from "../hooks/useInactivityLock";
 import GuestLoginModal from "../components/GuestLoginModal";
 import GuestRequestsBanner from "../components/admin/GuestRequestsBanner";
 import GuestCodesManagerPanel from "../components/admin/GuestCodesManagerPanel";
+import SalariesTab from "./caisse/components/SalariesTab";
 import AdminMegaMenu from "../components/admin/AdminMegaMenu";
 import AdminBottomNav from "../components/admin/AdminBottomNav";
 import AdminSidebar from "../components/admin/AdminSidebar";
@@ -6308,6 +6309,13 @@ _Responsable Op. & Log - Espace Maxo_
           {currentUser?.role === 'admin' && (
             <TabsContent value="guest-codes">
               <GuestCodesManagerPanel />
+            </TabsContent>
+          )}
+
+          {/* ==================== SALAIRES TAB (Admin only) ==================== */}
+          {currentUser?.role === 'admin' && (
+            <TabsContent value="salaries">
+              <SalariesTab currentUser={currentUser} />
             </TabsContent>
           )}
 
