@@ -8126,18 +8126,6 @@ _Responsable Op. & Log - Espace Maxo_
                           onApply={(desc, qty) => setCommonNewItem({ ...commonNewItem, description: desc, quantity: qty })}
                           testIdPrefix="common"
                         />
-                        {/* Picker rapide de produits du catalogue Marché */}
-                        <QuickProductPicker
-                          dataTestidPrefix="expense-qpp"
-                          onPick={(p) => {
-                            setCommonNewItem({
-                              ...commonNewItem,
-                              description: p.unit ? `${p.name} (${p.unit})` : p.name,
-                              unit_price: Number(p.unit_cost || 0),
-                              quantity: commonNewItem.quantity || 1,
-                            });
-                          }}
-                        />
                       </>
                     )}
                   </CardContent>
