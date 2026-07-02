@@ -195,15 +195,28 @@ async def compute_salaries_expense_for_month(db_ref, year: int, month: int) -> f
 #  Fiches de paie (payslips)
 # ═════════════════════════════════════════════════════════════════════
 
-async def _fetch_employee_credit_total(name: str, month_key: str) -> tuple[float, list]:
+async def _fetch_employee_credit_total(name: str, month_key: str, employee_id: str = None) -> tuple[float, list]:
     """Récupère les bons à crédit d'un employé pour un mois (status=authorized).
+
+    Priorité de matching :
+      1. `employee_id` (lien fort depuis salaries.id) — si fourni
+      2. Fallback sur `employee_name` (compatibilité rétro pour les bons créés
+         avant l'introduction du lien fort).
 
     Retourne (total, liste_bons) où chaque bon = {id, date, total, description}.
     """
-    if not name:
+    if not name and not employee_id:
         return 0.0, []
+    # OR entre lien fort et nom (couvre les 2 populations)
+    or_clauses = []
+    if employee_id:
+        or_clauses.append({"employee_id": employee_id})
+    if name:
+        or_clauses.append({"employee_name": name, "employee_id": {"$in": [None, ""]}})
+        # Aussi : anciens bons sans employee_id du tout
+        or_clauses.append({"employee_name": name, "employee_id": {"$exists": False}})
     q = {
-        "employee_name": name,
+        "$or": or_clauses,
         "month_period": month_key,
         "status": {"$in": ["authorized", "settled"]},
     }
@@ -277,7 +290,9 @@ async def get_payslip(salary_id: str, year: int, month: int):
     advance_paid = float(slip.get("advance_paid") or 0)
 
     # Bons à crédit — récupérés depuis employee_orders (source de vérité)
-    credit_total, credit_bons = await _fetch_employee_credit_total(emp.get("name"), month_key)
+    credit_total, credit_bons = await _fetch_employee_credit_total(
+        emp.get("name"), month_key, employee_id=emp.get("id"),
+    )
 
     net_to_pay = round(gross + bonus_total - deduction_total - credit_total - advance_paid, 2)
 

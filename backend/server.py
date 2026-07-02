@@ -6013,8 +6013,13 @@ async def create_employee_order(
     items: list = Body(...),
     notes: str = Body(""),
     created_by: str = Body(...),
+    employee_id: Optional[str] = Body(None),
 ):
-    """Create an employee order. Validates monthly cap. Stock NOT yet deducted (waits for both authorizations)."""
+    """Create an employee order. Validates monthly cap. Stock NOT yet deducted (waits for both authorizations).
+
+    `employee_id` (optionnel) : id issu de la collection `salaries`. Permet un
+    lien fort employé → bon à crédit, indépendant de la casse du nom.
+    """
     try:
         # Validations
         if not employee_name or not employee_name.strip():
@@ -6023,6 +6028,14 @@ async def create_employee_order(
             raise HTTPException(status_code=400, detail="Le poste de l'employé est obligatoire")
         if not items or not isinstance(items, list) or len(items) == 0:
             raise HTTPException(status_code=400, detail="Au moins un article est requis")
+
+        # Si employee_id fourni, on récupère et normalise le nom/poste depuis salaries
+        # pour garantir la cohérence avec la source de vérité.
+        if employee_id:
+            emp_doc = await db.salaries.find_one({"id": employee_id}, {"_id": 0})
+            if emp_doc:
+                employee_name = emp_doc.get("name") or employee_name
+                employee_position = emp_doc.get("role_title") or employee_position
 
         # Compute amounts
         subtotal = 0.0
@@ -6055,6 +6068,7 @@ async def create_employee_order(
         now_iso = datetime.now(timezone.utc).isoformat()
         order = {
             "id": order_id,
+            "employee_id": employee_id or None,
             "employee_name": employee_name.strip(),
             "employee_position": employee_position.strip(),
             "items": items,

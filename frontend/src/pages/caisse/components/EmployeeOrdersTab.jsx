@@ -40,10 +40,13 @@ const EmployeeOrdersTab = ({ currentUser, formatPrice, products = [] }) => {
   const [stats, setStats] = useState({});
   const [loading, setLoading] = useState(false);
   const [filterMonth, setFilterMonth] = useState(monthKey());
+  // Liste des employés (source unique = collection `salaries`)
+  const [employees, setEmployees] = useState([]);
 
   // Form state
   const [showModal, setShowModal] = useState(false);
   const [editingOrder, setEditingOrder] = useState(null);
+  const [employeeId, setEmployeeId] = useState("");
   const [employeeName, setEmployeeName] = useState("");
   const [positionChoice, setPositionChoice] = useState("");
   const [positionCustom, setPositionCustom] = useState("");
@@ -59,6 +62,34 @@ const EmployeeOrdersTab = ({ currentUser, formatPrice, products = [] }) => {
   useEffect(() => {
     fetchOrders();
   }, [filterMonth]);
+
+  // Charge la liste des employés actifs depuis /api/salaries (source unique)
+  useEffect(() => {
+    (async () => {
+      try {
+        const r = await axios.get(`${API}/salaries`, { params: { active_only: true } });
+        setEmployees(Array.isArray(r.data) ? r.data : []);
+      } catch (e) {
+        console.error("fetch salaries err", e);
+      }
+    })();
+  }, []);
+
+  const pickEmployee = (id) => {
+    setEmployeeId(id);
+    const emp = employees.find((e) => e.id === id);
+    if (emp) {
+      setEmployeeName(emp.name || "");
+      const role = emp.role_title || "";
+      if (POSITIONS.includes(role)) {
+        setPositionChoice(role);
+        setPositionCustom("");
+      } else if (role) {
+        setPositionChoice("Autre");
+        setPositionCustom(role);
+      }
+    }
+  };
 
   const fetchOrders = async () => {
     try {
@@ -86,6 +117,7 @@ const EmployeeOrdersTab = ({ currentUser, formatPrice, products = [] }) => {
 
   const resetForm = () => {
     setEditingOrder(null);
+    setEmployeeId("");
     setEmployeeName("");
     setPositionChoice("");
     setPositionCustom("");
@@ -106,6 +138,7 @@ const EmployeeOrdersTab = ({ currentUser, formatPrice, products = [] }) => {
       return;
     }
     setEditingOrder(order);
+    setEmployeeId(order.employee_id || "");
     setEmployeeName(order.employee_name || "");
     const pos = order.employee_position || "";
     if (POSITIONS.includes(pos)) {
@@ -154,7 +187,7 @@ const EmployeeOrdersTab = ({ currentUser, formatPrice, products = [] }) => {
   const willExceedCap = projectedUsed > MAX_PER_MONTH + 0.01;
 
   const handleSubmit = async () => {
-    if (!employeeName.trim()) { toast.error("Nom de l'employé requis"); return; }
+    if (!employeeId && !employeeName.trim()) { toast.error("Sélectionnez un employé dans la liste"); return; }
     if (!resolvedPosition) { toast.error("Poste de l'employé requis"); return; }
     if (selectedItems.length === 0) { toast.error("Au moins un article requis"); return; }
     if (willExceedCap) {
@@ -165,6 +198,7 @@ const EmployeeOrdersTab = ({ currentUser, formatPrice, products = [] }) => {
     setLoading(true);
     try {
       const payload = {
+        employee_id: employeeId || null,
         employee_name: employeeName.trim(),
         employee_position: resolvedPosition,
         items: selectedItems,
@@ -424,36 +458,34 @@ const EmployeeOrdersTab = ({ currentUser, formatPrice, products = [] }) => {
               </p>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div>
-                  <Label className="text-slate-300 text-xs mb-1 block">Nom de l'employé *</Label>
-                  <Input
-                    value={employeeName}
-                    onChange={(e) => setEmployeeName(e.target.value)}
-                    placeholder="Ex: Mariam DOSSOU"
-                    className="bg-slate-800 border-slate-700 text-white"
-                    data-testid="emp-input-name"
-                  />
-                </div>
-                <div>
-                  <Label className="text-slate-300 text-xs mb-1 block">Poste *</Label>
-                  <Select value={positionChoice} onValueChange={setPositionChoice}>
-                    <SelectTrigger className="bg-slate-800 border-slate-700 text-white" data-testid="emp-select-position">
-                      <SelectValue placeholder="Sélectionner un poste" />
+                  <Label className="text-slate-300 text-xs mb-1 block">Employé * (liste Salaires)</Label>
+                  <Select value={employeeId} onValueChange={pickEmployee}>
+                    <SelectTrigger className="bg-slate-800 border-slate-700 text-white" data-testid="emp-select-employee">
+                      <SelectValue placeholder={employees.length ? "Choisir un employé…" : "Aucun employé dans Salaires"} />
                     </SelectTrigger>
-                    <SelectContent className="bg-slate-800 border-slate-700">
-                      {POSITIONS.map(p => (
-                        <SelectItem key={p} value={p} className="text-white">{p}</SelectItem>
+                    <SelectContent className="bg-slate-800 border-slate-700 max-h-72">
+                      {employees.map((e) => (
+                        <SelectItem key={e.id} value={e.id} className="text-white">
+                          {e.name}{e.role_title ? ` — ${e.role_title}` : ""}{e.matricule ? ` · ${e.matricule}` : ""}
+                        </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
-                  {positionChoice === "Autre" && (
-                    <Input
-                      value={positionCustom}
-                      onChange={(e) => setPositionCustom(e.target.value)}
-                      placeholder="Préciser le poste"
-                      className="bg-slate-800 border-slate-700 text-white mt-2"
-                      data-testid="emp-input-position-custom"
-                    />
+                  {!employees.length && (
+                    <p className="text-amber-300 text-[10.5px] mt-1">
+                      Créez d&apos;abord vos employés dans <span className="font-bold">Finances → Salaires</span>.
+                    </p>
                   )}
+                </div>
+                <div>
+                  <Label className="text-slate-300 text-xs mb-1 block">Poste (auto)</Label>
+                  <Input
+                    value={positionChoice === "Autre" ? positionCustom : positionChoice}
+                    readOnly
+                    placeholder="Sélectionnez un employé"
+                    className="bg-slate-800/60 border-slate-700 text-slate-300 cursor-not-allowed"
+                    data-testid="emp-input-position-auto"
+                  />
                 </div>
               </div>
 
