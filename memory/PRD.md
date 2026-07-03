@@ -11,6 +11,11 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 2026)
+- **🆕 Bulletin de paie PRO amélioré (Feb 2026)** :
+  - **Formatage des montants** avec espaces insécables : `30 000 F` au lieu de `30000 F` (via nouvelle fonction `fmtMoney` utilisant `\u00a0` explicite pour garantir le rendu dans la fenêtre d'impression).
+  - **Mois de paie proéminent** dans le bloc Net à payer : "Net à payer — Juillet 2026".
+  - **Montant en lettres** (numberToWordsFR) sous le net : "Arrêté à la somme de vingt-neuf mille francs CFA" — touche pro comptable.
+  - **N° bulletin propre** : `MAXO-2026-07-0042` (matricule nettoyé) au lieu de `MAXO-2026-07-69B`.
 - **🆕 Modification des Bons Client par Admin/Manager avec signalement (Feb 2026)** :
   - Backend `PUT /invoices/{id}/update-items` : contourne la restriction `modification_allowed` pour les rôles admin/manager (le serveur reste soumis au workflow classique).
   - Stocke `modified_at`, `modified_by`, `modified_by_role` sur la facture.

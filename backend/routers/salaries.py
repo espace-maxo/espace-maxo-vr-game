@@ -408,10 +408,15 @@ async def get_payslip(salary_id: str, year: int, month: int):
 
     net_to_pay = round(gross + bonus_total - deduction_total - credit_total - manual_credits_total - advance_paid, 2)
 
+    # N° bulletin : MAXO-YYYY-MM-XXX
+    # Priorité : matricule employé (ex EMP-2026-0001 → "0001"), sinon 3 premiers caractères ID upper
+    mat_suffix = (emp.get("matricule") or "").replace("EMP-", "").replace(f"{year}-", "").replace("-", "")
+    if not mat_suffix:
+        mat_suffix = (emp.get("id", "")[:4] or "0001").upper()
+    bulletin_no = f"MAXO-{year:04d}-{month:02d}-{mat_suffix}"
     # ── Signature SHA-256 : intégrité du bulletin ────────────────────────
     # Génère toujours le hash actuel. Si un hash est stocké (fiche signée),
     # on compare pour détecter toute altération post-signature.
-    bulletin_no = f"MAXO-{year:04d}-{month:02d}-{(emp.get('matricule') or '').replace('EMP-', '').replace(f'{year}-', '') or emp.get('id', '')[:3].upper()}"
     current_signature = _compute_signature(bulletin_no, salary_id, month_key, net_to_pay, days_paid, gross)
     stored_signature = slip.get("signature")
     signed = bool(stored_signature)

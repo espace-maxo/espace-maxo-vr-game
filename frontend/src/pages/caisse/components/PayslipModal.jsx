@@ -645,23 +645,64 @@ function buildPrintHTML(d, extra) {
   const bulletin_no = d.bulletin_number || `MAXO-${d.year}-${String(d.month).padStart(2,'0')}`;
   const printed = new Date().toLocaleDateString('fr-FR');
   const logoUrl = `${window.location.origin}/logo_espace_maxo.png`;
-  // QR code de vérification — pointe vers l'URL de vérification du bulletin
   const verifyUrl = `${window.location.origin}/verify-bulletin/${bulletin_no}`;
   const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=110x110&margin=2&data=${encodeURIComponent(verifyUrl)}`;
-  // Formattage des dates au format français DD/MM/YYYY
+  // Formattage FR : espaces insécables comme séparateurs de milliers
+  const fmtMoney = (v) => {
+    const n = Math.round(Number(v) || 0);
+    return n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0');
+  };
   const fmtDate = (iso) => {
     if (!iso) return "—";
     const s = String(iso).slice(0, 10);
     const [y, m, day] = s.split("-");
     return y && m && day ? `${day}/${m}/${y}` : iso;
   };
+  // Montant en lettres (français) — pour signature légale
+  const numberToWordsFR = (num) => {
+    if (num === 0) return "zéro";
+    const units = ["", "un", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix", "onze", "douze", "treize", "quatorze", "quinze", "seize", "dix-sept", "dix-huit", "dix-neuf"];
+    const tens = ["", "", "vingt", "trente", "quarante", "cinquante", "soixante", "soixante", "quatre-vingt", "quatre-vingt"];
+    const under100 = (n) => {
+      if (n < 20) return units[n];
+      const t = Math.floor(n / 10), u = n % 10;
+      if (t === 7 || t === 9) {
+        const base = tens[t];
+        const extra = 10 + u;
+        return (t === 7 && u === 1) ? "soixante-et-onze" : `${base}-${units[extra]}`;
+      }
+      if (t === 8 && u === 0) return "quatre-vingts";
+      if (u === 0) return tens[t];
+      if (u === 1 && t !== 8) return `${tens[t]}-et-un`;
+      return `${tens[t]}-${units[u]}`;
+    };
+    const under1000 = (n) => {
+      if (n < 100) return under100(n);
+      const c = Math.floor(n / 100), r = n % 100;
+      let cent = c === 1 ? "cent" : `${units[c]} cent`;
+      if (c > 1 && r === 0) cent += "s";
+      return r === 0 ? cent : `${cent} ${under100(r)}`;
+    };
+    const parts = [];
+    const millions = Math.floor(num / 1000000);
+    const thousands = Math.floor((num % 1000000) / 1000);
+    const rest = num % 1000;
+    if (millions > 0) parts.push(millions === 1 ? "un million" : `${under1000(millions)} millions`);
+    if (thousands > 0) parts.push(thousands === 1 ? "mille" : `${under1000(thousands)} mille`);
+    if (rest > 0) parts.push(under1000(rest));
+    return parts.join(" ");
+  };
+  const netInWords = (() => {
+    const w = numberToWordsFR(Math.round(extra.net || 0));
+    return w.charAt(0).toUpperCase() + w.slice(1) + " francs CFA";
+  })();
 
   const kv = (label, value) => `<div style="display:flex;justify-content:space-between;padding:3px 0;font-size:11px;border-bottom:1px dotted #e2e8f0"><span style="color:#64748b">${label}</span><span style="font-weight:600;color:#1e293b">${value || '—'}</span></div>`;
   const line = (lbl, val, color = '#1e293b') => `<tr><td style="padding:5px 10px;border-bottom:1px solid #f1f5f9;font-size:12px">${lbl}</td><td style="padding:5px 10px;text-align:right;font-family:'Courier New',monospace;font-weight:700;border-bottom:1px solid #f1f5f9;color:${color};font-size:12px">${val}</td></tr>`;
-  const bonusRows = (extra.bonuses || []).map(b => line(`+ ${b.label || '(prime)'}`, `${fmt(b.amount)} F`, '#065f46')).join('');
-  const dedRows = (extra.deductions || []).map(x => line(`− ${x.label || '(retenue)'}`, `${fmt(x.amount)} F`, '#991b1b')).join('');
-  const creditRows = (d.credit_orders || []).map(c => `<tr><td style="padding:4px 8px;font-size:11px">${fmtDate(c.date)}</td><td style="padding:4px 8px;font-size:11px">${c.description}</td><td style="padding:4px 8px;text-align:right;font-family:monospace;font-size:11px">${fmt(c.total)} F</td></tr>`).join('');
-  const manualCredRows = (d.manual_credits || []).map(c => `<tr><td style="padding:4px 8px;font-size:11px">${fmtDate(c.date)}</td><td style="padding:4px 8px;font-size:11px">${c.label || '(bon manuel)'}</td><td style="padding:4px 8px;text-align:right;font-family:monospace;font-size:11px">${fmt(c.amount)} F</td></tr>`).join('');
+  const bonusRows = (extra.bonuses || []).map(b => line(`+ ${b.label || '(prime)'}`, `${fmtMoney(b.amount)} F`, '#065f46')).join('');
+  const dedRows = (extra.deductions || []).map(x => line(`− ${x.label || '(retenue)'}`, `${fmtMoney(x.amount)} F`, '#991b1b')).join('');
+  const creditRows = (d.credit_orders || []).map(c => `<tr><td style="padding:4px 8px;font-size:11px">${fmtDate(c.date)}</td><td style="padding:4px 8px;font-size:11px">${c.description}</td><td style="padding:4px 8px;text-align:right;font-family:monospace;font-size:11px">${fmtMoney(c.total)} F</td></tr>`).join('');
+  const manualCredRows = (d.manual_credits || []).map(c => `<tr><td style="padding:4px 8px;font-size:11px">${fmtDate(c.date)}</td><td style="padding:4px 8px;font-size:11px">${c.label || '(bon manuel)'}</td><td style="padding:4px 8px;text-align:right;font-family:monospace;font-size:11px">${fmtMoney(c.amount)} F</td></tr>`).join('');
   const allCredRows = creditRows + manualCredRows || '<tr><td colspan="3" style="padding:6px 8px;font-style:italic;color:#94a3b8;text-align:center;font-size:11px">Aucun bon à crédit ce mois</td></tr>';
   const totalCreditsAll = (d.credit_orders_total || 0) + (d.manual_credits_total || 0);
 
@@ -728,9 +769,9 @@ function buildPrintHTML(d, extra) {
     <div class="card">
       <div class="card-title">Période & base</div>
       ${kv('Période travaillée', (extra.periodStart || extra.periodEnd) ? `du ${fmtDate(extra.periodStart)} au ${fmtDate(extra.periodEnd)}` : 'Mois complet')}
-      ${kv('Jours de travail effectifs', `${extra.daysPaid} jour(s)`)}
-      ${kv('Taux journalier', `${fmt(d.daily_rate)} F/j (÷ ${d.work_days_per_month})`)}
-      ${kv('Salaire mensuel de base', `${fmt(d.base_monthly)} F`)}
+      ${kv('Jours de travail effectifs', `<b>${extra.daysPaid} jour(s)</b>`)}
+      ${kv('Taux journalier', `${fmtMoney(d.daily_rate)} F/j (÷ ${d.work_days_per_month})`)}
+      ${kv('Salaire mensuel de base', `${fmtMoney(d.base_monthly)} F`)}
       ${extra.daysAbsent > 0 ? kv("Jours d'absence", `${extra.daysAbsent} j`) : ''}
       ${extra.leaveTaken > 0 ? kv('Congés pris (payés)', `${extra.leaveTaken} j`) : ''}
     </div>
@@ -739,10 +780,10 @@ function buildPrintHTML(d, extra) {
   <!-- ÉLÉMENTS DE RÉMUNÉRATION -->
   <h2>Éléments de rémunération</h2>
   <table style="border:1px solid #e2e8f0;border-radius:6px;overflow:hidden">
-    ${line('Salaire brut (' + extra.daysPaid + ' j × ' + fmt(d.daily_rate) + ')', `<b>${fmt(extra.gross)} F</b>`)}
+    ${line('Salaire brut (' + extra.daysPaid + ' j × ' + fmtMoney(d.daily_rate) + ')', `<b>${fmtMoney(extra.gross)} F</b>`)}
     ${bonusRows}
     ${dedRows}
-    ${(parseFloat(extra.advance) || 0) > 0 ? line('− Avance déjà versée', `${fmt(extra.advance)} F`, '#991b1b') : ''}
+    ${(parseFloat(extra.advance) || 0) > 0 ? line('− Avance déjà versée', `${fmtMoney(extra.advance)} F`, '#991b1b') : ''}
   </table>
 
   ${((d.credit_orders && d.credit_orders.length > 0) || (d.manual_credits && d.manual_credits.length > 0)) ? `
@@ -750,17 +791,20 @@ function buildPrintHTML(d, extra) {
   <table style="border:1px solid #e2e8f0;border-radius:6px;overflow:hidden">
     <thead><tr style="background:#faf5ff;color:#6b21a8;font-weight:700;font-size:10.5px;text-transform:uppercase;letter-spacing:0.08em"><td style="padding:6px 8px">Date</td><td style="padding:6px 8px">Description</td><td style="padding:6px 8px;text-align:right">Montant</td></tr></thead>
     <tbody>${allCredRows}</tbody>
-    <tfoot><tr style="background:#f3e8ff"><td colspan="2" style="padding:6px 8px;font-weight:700;color:#6b21a8;font-size:11px">Total bons à crédit</td><td style="padding:6px 8px;text-align:right;font-family:monospace;font-weight:900;color:#6b21a8;font-size:12px">− ${fmt(totalCreditsAll)} F</td></tr></tfoot>
+    <tfoot><tr style="background:#f3e8ff"><td colspan="2" style="padding:6px 8px;font-weight:700;color:#6b21a8;font-size:11px">Total bons à crédit</td><td style="padding:6px 8px;text-align:right;font-family:monospace;font-weight:900;color:#6b21a8;font-size:12px">− ${fmtMoney(totalCreditsAll)} F</td></tr></tfoot>
   </table>
   ` : ''}
 
   <!-- NET À PAYER -->
   <div class="net-box">
-    <div>
-      <div class="lbl">Net à payer</div>
+    <div style="flex:1">
+      <div class="lbl">Net à payer — ${MONTHS[d.month - 1]} ${d.year}</div>
+      <div style="font-size:11px;font-style:italic;opacity:0.85;margin-top:6px;line-height:1.4">
+        Arrêté à la somme de <b>${netInWords}</b>
+      </div>
       ${extra.notes ? `<div style="font-size:10.5px;opacity:0.75;margin-top:4px">${extra.notes}</div>` : ''}
     </div>
-    <div class="val">${fmt(extra.net)} F CFA</div>
+    <div class="val">${fmtMoney(extra.net)} F CFA</div>
   </div>
 
   <!-- SIGNATURES -->
