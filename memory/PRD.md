@@ -11,6 +11,10 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 2026)
+- **🆕 QR code + Page de vérification publique (Feb 2026)** :
+  - Le PDF bulletin de paie contient désormais un **QR code** en pied de page (généré via `api.qrserver.com`) pointant vers `/verify-bulletin/{bulletin_no}`.
+  - Nouvelle page publique `/verify-bulletin/:bulletin_no` (`VerifyBulletinPage.jsx`) : logo Espace Maxo, bouclier vert "Bulletin authentique", récap employé/employeur/période. Bouclier rouge "Bulletin non reconnu" en cas d'erreur.
+  - Endpoint backend `GET /api/verify-bulletin/{bulletin_no}` (public, read-only) qui parse le format `MAXO-YYYY-MM-XXX` et retourne les infos non sensibles.
 - **🆕 Refonte Pro Salaires + Bulletin de paie (Feb 2026)** :
   - Header Salaires refondu avec **logo Espace Maxo** + baseline "Gestion RH & Paie" + bouton Ajouter en rouge bourgogne (#a92e2e — couleur identitaire).
   - Config entreprise centralisée dans `/app/backend/routers/salaries.py::COMPANY` : ESPACE MAXO SARL, Fifadji Cotonou, IFU 3202214184317, RCCM RB/COT/22 B 32037, Tél 0141470000. Endpoint `GET /api/salaries/company`.

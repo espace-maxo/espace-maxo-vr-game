@@ -117,6 +117,51 @@ async def get_company_info():
     return COMPANY
 
 
+@router.get("/verify-bulletin/{bulletin_no}")
+async def verify_bulletin(bulletin_no: str):
+    """Vérification publique d'un bulletin de paie via son numéro MAXO-YYYY-MM-XXX.
+
+    Permet à quiconque scannant le QR code d'un bulletin de vérifier
+    son authenticité — retourne les infos non sensibles.
+    """
+    try:
+        # Format attendu : MAXO-{YYYY}-{MM}-{matricule_suffix}
+        parts = (bulletin_no or "").split("-")
+        if len(parts) < 4 or parts[0] != "MAXO":
+            raise HTTPException(status_code=400, detail="Format de bulletin invalide")
+        year = int(parts[1])
+        month = int(parts[2])
+        matricule_suffix = "-".join(parts[3:])
+    except (ValueError, IndexError):
+        raise HTTPException(status_code=400, detail="Numéro de bulletin invalide")
+
+    # Cherche l'employé par matricule (suffix) et sa fiche mensuelle
+    emp = await db.salaries.find_one(
+        {"$or": [
+            {"matricule": {"$regex": matricule_suffix + "$"}},
+            {"id": {"$regex": "^" + matricule_suffix.lower()}},
+        ]},
+        {"_id": 0},
+    )
+    if not emp:
+        raise HTTPException(status_code=404, detail="Bulletin introuvable")
+
+    period = f"{year:04d}-{month:02d}"
+    slip = await db.payslips.find_one({"salary_id": emp.get("id"), "period": period}, {"_id": 0})
+
+    return {
+        "authentic": True,
+        "bulletin_number": bulletin_no,
+        "period": period,
+        "employee_name": emp.get("name"),
+        "matricule": emp.get("matricule"),
+        "role_title": emp.get("role_title"),
+        "company": COMPANY.get("name"),
+        "issued": bool(slip),
+        "issued_at": slip.get("updated_at") if slip else None,
+    }
+
+
 @router.get("/salaries/total")
 async def total_active_salaries():
     docs = await db.salaries.find({"active": True}).to_list(500)

@@ -447,6 +447,9 @@ function buildPrintHTML(d, extra) {
   const bulletin_no = d.bulletin_number || `MAXO-${d.year}-${String(d.month).padStart(2,'0')}`;
   const printed = new Date().toLocaleDateString('fr-FR');
   const logoUrl = `${window.location.origin}/logo_espace_maxo.png`;
+  // QR code de vérification — pointe vers l'URL de vérification du bulletin
+  const verifyUrl = `${window.location.origin}/verify-bulletin/${bulletin_no}`;
+  const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=110x110&margin=2&data=${encodeURIComponent(verifyUrl)}`;
 
   const kv = (label, value) => `<div style="display:flex;justify-content:space-between;padding:3px 0;font-size:11px;border-bottom:1px dotted #e2e8f0"><span style="color:#64748b">${label}</span><span style="font-weight:600;color:#1e293b">${value || '—'}</span></div>`;
   const line = (lbl, val, color = '#1e293b') => `<tr><td style="padding:5px 10px;border-bottom:1px solid #f1f5f9;font-size:12px">${lbl}</td><td style="padding:5px 10px;text-align:right;font-family:'Courier New',monospace;font-weight:700;border-bottom:1px solid #f1f5f9;color:${color};font-size:12px">${val}</td></tr>`;
@@ -564,7 +567,16 @@ function buildPrintHTML(d, extra) {
     </div>
   </div>
 
-  <!-- FOOTER LÉGAL -->
+  <!-- FOOTER LÉGAL + QR code de vérification -->
+  <div style="margin-top:22px;display:flex;align-items:center;gap:14px;padding:10px 14px;border:1px solid #e2e8f0;border-radius:6px;background:#f8fafc">
+    <img src="${qrUrl}" alt="QR vérification" style="width:70px;height:70px;flex-shrink:0" />
+    <div style="flex:1;font-size:10px;color:#475569;line-height:1.5">
+      <div style="font-weight:800;color:#1F3661;font-size:10.5px;letter-spacing:0.1em;text-transform:uppercase;margin-bottom:3px">Bulletin authentique</div>
+      Scannez le QR code pour vérifier l'authenticité de ce bulletin en ligne.<br/>
+      Réf. : <b>${bulletin_no}</b> · ${verifyUrl}
+    </div>
+  </div>
+
   <div class="legal">
     Émis le ${printed} · Ce bulletin de paie est établi par ${co.name || 'ESPACE MAXO SARL'} conformément à la législation en vigueur au Bénin.<br/>
     À conserver par l&apos;employé et l&apos;employeur — Toute contestation doit être signalée dans un délai de 30 jours.

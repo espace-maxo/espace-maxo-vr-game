@@ -22,6 +22,7 @@ import CaisseLayoutDemo from "@/pages/CaisseLayoutDemo";
 import StockPage from "@/pages/StockPage";
 import ProformaPublicView from "@/pages/ProformaPublicView";
 import PublicTicketPage from "@/pages/PublicTicketPage";
+import VerifyBulletinPage from "@/pages/VerifyBulletinPage";
 
 function App() {
   return (
@@ -36,6 +37,8 @@ function App() {
           <Route path="/proforma/:id" element={<ProformaPublicView />} />
           {/* Public ticket view (QR code on BON CLIENT) — review & feedback */}
           <Route path="/ticket/:id" element={<PublicTicketPage />} />
+          {/* Public bulletin verification (QR code on payslip PDF) */}
+          <Route path="/verify-bulletin/:bulletin_no" element={<VerifyBulletinPage />} />
           
           {/* Main website with navbar/footer */}
           <Route path="/*" element={
