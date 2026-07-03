@@ -93,10 +93,10 @@ export default function PayslipModal({ open, onClose, salaryId, initialYear, ini
 
   useEffect(() => { if (open) load(); }, [open, salaryId, year, month]);
 
-  // Calcul temps réel — Formule : Net = jours travaillés × (salaire mensuel / 26)
+  // Calcul temps réel — Formule : Net = jours ouvrés (hors dimanches) × (salaire mensuel / 26)
   const workDays = data?.work_days_per_month || 26;
   const dailyRate = data?.daily_rate || 0;
-  // Si dates fournies → jours effectifs = nombre de jours calendaires entre start/end (clampé au mois)
+  // Si dates fournies → jours effectifs = jours calendaires HORS DIMANCHES entre start/end (clampé au mois)
   const daysInMonth = new Date(year, month, 0).getDate();
   const monthStart = `${year}-${String(month).padStart(2, '0')}-01`;
   const monthEnd = `${year}-${String(month).padStart(2, '0')}-${String(daysInMonth).padStart(2, '0')}`;
@@ -113,7 +113,13 @@ export default function PayslipModal({ open, onClose, salaryId, initialYear, ini
     const peC = pe > me ? me : pe;
     if (!isNaN(psC) && !isNaN(peC) && peC >= psC) {
       calendarDaysWorked = Math.round((peC - psC) / 86400000) + 1;
-      daysInPeriod = calendarDaysWorked; // jours effectifs directs
+      // Compte les jours ouvrés hors dimanches
+      let working = 0;
+      for (let i = 0; i < calendarDaysWorked; i++) {
+        const d = new Date(psC.getTime() + i * 86400000);
+        if (d.getDay() !== 0) working += 1; // getDay() 0 = dimanche
+      }
+      daysInPeriod = working;
     } else {
       calendarDaysWorked = 0;
       daysInPeriod = 0;

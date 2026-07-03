@@ -18,7 +18,7 @@ dans les dépenses du mois (catégorie "Salaires", payment_mode "other").
 """
 from fastapi import APIRouter, HTTPException, Body
 from pydantic import BaseModel
-from datetime import datetime, timezone, date
+from datetime import datetime, timezone, date, timedelta
 from typing import Optional
 import calendar
 import hashlib
@@ -358,9 +358,9 @@ async def get_payslip(salary_id: str, year: int, month: int):
 
     # ── Période effective de travail dans le mois ───────────────────────
     # Formule utilisateur : Net = jours de travail effectif × (salaire mensuel / 26)
-    # → daily_rate = salaire / work_days_per_month (26 par défaut)
-    # → si dates fournies : jours travaillés = nombre de jours calendaires entre start/end
-    # → sinon : mois complet (work_days_per_month jours)
+    # → daily_rate = salaire / work_days_per_month (26 par défaut = jours ouvrés)
+    # → jours travaillés = jours calendaires entre start/end EXCLUANT les DIMANCHES
+    # → si dates non fournies : mois complet (work_days_per_month jours = 26)
     period_start_date = slip.get("period_start_date") or ""
     period_end_date = slip.get("period_end_date") or ""
     _days_in_month = calendar.monthrange(year, month)[1]
@@ -376,9 +376,13 @@ async def get_payslip(salary_id: str, year: int, month: int):
             ps = max(ps, _month_start)
             pe = min(pe, _month_end)
             if pe >= ps:
+                # Compte les jours ouvrés hors dimanches (Sunday = weekday 6)
                 calendar_days_worked = (pe - ps).days + 1
-                # Jours effectifs de travail = jours calendaires entre les 2 dates
-                days_in_period = calendar_days_worked
+                working_days = sum(
+                    1 for i in range((pe - ps).days + 1)
+                    if (ps + timedelta(days=i)).weekday() != 6
+                )
+                days_in_period = working_days
             else:
                 calendar_days_worked = 0
                 days_in_period = 0
