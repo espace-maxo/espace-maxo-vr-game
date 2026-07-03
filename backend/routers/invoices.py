@@ -1067,13 +1067,19 @@ async def update_invoice_items(
     actor_name: Optional[str] = Query(None),
     actor_role: Optional[str] = Query(None),
 ):
-    """Update invoice items (only if modification_allowed)"""
+    """Update invoice items.
+
+    - Serveur : uniquement si `modification_allowed=true` (workflow classique)
+    - Admin / Manager : peut modifier N'IMPORTE QUELLE facture (avec traçabilité)
+    """
     try:
         items = data.get("items", [])
         invoice = await db.invoices.find_one({"id": invoice_id})
         if not invoice:
             raise HTTPException(status_code=404, detail="Facture non trouvée")
-        if not invoice.get("modification_allowed"):
+
+        is_privileged = (actor_role or "").lower() in ("admin", "manager")
+        if not invoice.get("modification_allowed") and not is_privileged:
             raise HTTPException(status_code=403, detail="Modification non autorisée")
 
         subtotal = sum(item.get("price", 0) * item.get("quantity", 1) for item in items)
@@ -1096,21 +1102,28 @@ async def update_invoice_items(
         }
         diff = _diff_invoice(invoice, patch)
 
+        set_doc = {
+            "items": items,
+            "subtotal": subtotal,
+            "discount_amount": discount_amount,
+            "total": new_total,
+            "totals_by_department": totals_by_department,
+            "modified_at": datetime.now(timezone.utc).isoformat(),
+            "modified_by": (actor_name or "").strip() or "Admin",
+            "modified_by_role": (actor_role or "").strip() or "",
+        }
+        # Serveur : on repasse en pending et on retire l'autorisation
+        # Admin/Manager : garde le statut actuel, la facture reste finalisée
+        if not is_privileged:
+            set_doc["modification_allowed"] = False
+            set_doc["validation_status"] = "pending"
+
         await db.invoices.update_one(
             {"id": invoice_id},
-            {"$set": {
-                "items": items,
-                "subtotal": subtotal,
-                "discount_amount": discount_amount,
-                "total": new_total,
-                "totals_by_department": totals_by_department,
-                "modification_allowed": False,
-                "modified_at": datetime.now(timezone.utc).isoformat(),
-                "validation_status": "pending"
-            }}
+            {"$set": set_doc},
         )
 
-        refreshed = {**invoice, **patch, "validation_status": "pending"}
+        refreshed = {**invoice, **patch, **set_doc}
         await _log_audit(
             "invoice",
             refreshed,

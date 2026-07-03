@@ -11,7 +11,12 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 2026)
-- **🆕 Calcul en jours ouvrés hors dimanches (Feb 2026)** : La formule Net = jours effectifs × (salaire / 26) utilise désormais les **jours ouvrés** (excluant les dimanches) au lieu des jours calendaires. Un mois complet donne bien 26 jours (30 cal. − 4 dim.).
+- **🆕 Modification des Bons Client par Admin/Manager avec signalement (Feb 2026)** :
+  - Backend `PUT /invoices/{id}/update-items` : contourne la restriction `modification_allowed` pour les rôles admin/manager (le serveur reste soumis au workflow classique).
+  - Stocke `modified_at`, `modified_by`, `modified_by_role` sur la facture.
+  - Journal d'audit (`_log_audit` avec diff) automatique pour chaque modification.
+  - Frontend `BonsTab.jsx` : bouton **"Modifier"** ambre disponible pour admin/manager sur toutes les factures + badge **"MODIFIÉ · JJ/MM par Admin"** visible dans la liste. Tooltip affiche la date complète et l'auteur.
+- **🆕 Format dates FR + adresse Fijrosse (Feb 2026)** : Bulletin PDF affiche les dates au format `JJ/MM/YYYY`. Adresse entreprise corrigée : `Fijrosse · Cotonou · Bénin`.
 - **🆕 Rattachement / Promotion des Bons à crédit (Feb 2026)** :
   - **Rattacher un bon système** : dropdown dans la fiche listant les bons de `employee_orders` non encore liés pour ce mois-ci. Ajoute le bon comme entrée manual_credits liée via `employee_order_id` (badge "LIÉ" affiché, champs verrouillés).
   - **Promouvoir un bon manuel → système** : bouton `→ SYS` sur chaque manual_credit non lié. Crée un `employee_order` avec status `settled`, retire le manual_credit et lie le tout. Endpoint `POST /api/salaries/{id}/payslip/{y}/{m}/promote-manual/{index}`.

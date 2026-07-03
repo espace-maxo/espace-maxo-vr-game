@@ -281,6 +281,12 @@ const BonsTab = ({
                           {invoice.modification_allowed && (
                             <Badge className="bg-green-500/20 text-green-400 text-xs">✓ Modif. autorisée</Badge>
                           )}
+                          {invoice.modified_at && (
+                            <Badge className="bg-amber-500/20 text-amber-300 text-xs" data-testid="invoice-modified-badge" title={`Modifié le ${new Date(invoice.modified_at).toLocaleString('fr-FR')}`}>
+                              MODIFIÉ · {new Date(invoice.modified_at).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' })}
+                              {invoice.modified_by ? ` par ${invoice.modified_by}` : ""}
+                            </Badge>
+                          )}
                         </div>
                         <p className="text-slate-400 text-sm">
                           {invoice.customer_name} • <span className="text-amber-400 font-bold">{formatPrice(invoice.total)} F</span>
@@ -320,6 +326,18 @@ const BonsTab = ({
                         <Button size="sm" variant="ghost" onClick={() => setViewInvoice(invoice)} className="text-slate-400 hover:text-white">
                           <Eye className="w-4 h-4" />
                         </Button>
+                        {canManage && (
+                          <Button
+                            size="sm"
+                            onClick={() => startEditingInvoice(invoice)}
+                            className="bg-amber-600 hover:bg-amber-700 text-white"
+                            title={invoice.modified_at ? `Déjà modifié le ${new Date(invoice.modified_at).toLocaleString('fr-FR')} par ${invoice.modified_by || 'Admin'}` : "Modifier cette facture (signalement automatique)"}
+                            data-testid="invoice-admin-edit"
+                          >
+                            <Edit2 className="w-4 h-4 mr-1" />
+                            Modifier
+                          </Button>
+                        )}
                         {isServer && invoice.created_by === serverName && (
                           invoice.modification_allowed ? (
                             <Button size="sm" onClick={() => startEditingInvoice(invoice)} className="bg-blue-600 hover:bg-blue-700 text-white">
@@ -332,8 +350,7 @@ const BonsTab = ({
                               variant="outline"
                               onClick={() => requestModification(invoice)}
                               className="border-blue-500/50 text-blue-400 hover:bg-blue-500/20"
-                              disabled={modificationRequests.some(r => r.invoice_id === invoice.id)}
-                            >
+                              disabled={modificationRequests.some(r => r.invoice_id === invoice.id)}                            >
                               {modificationRequests.some(r => r.invoice_id === invoice.id) ? (
                                 <span className="text-xs">Envoyé</span>
                               ) : (
