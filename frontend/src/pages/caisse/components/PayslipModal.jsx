@@ -648,13 +648,20 @@ function buildPrintHTML(d, extra) {
   // QR code de vérification — pointe vers l'URL de vérification du bulletin
   const verifyUrl = `${window.location.origin}/verify-bulletin/${bulletin_no}`;
   const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=110x110&margin=2&data=${encodeURIComponent(verifyUrl)}`;
+  // Formattage des dates au format français DD/MM/YYYY
+  const fmtDate = (iso) => {
+    if (!iso) return "—";
+    const s = String(iso).slice(0, 10);
+    const [y, m, day] = s.split("-");
+    return y && m && day ? `${day}/${m}/${y}` : iso;
+  };
 
   const kv = (label, value) => `<div style="display:flex;justify-content:space-between;padding:3px 0;font-size:11px;border-bottom:1px dotted #e2e8f0"><span style="color:#64748b">${label}</span><span style="font-weight:600;color:#1e293b">${value || '—'}</span></div>`;
   const line = (lbl, val, color = '#1e293b') => `<tr><td style="padding:5px 10px;border-bottom:1px solid #f1f5f9;font-size:12px">${lbl}</td><td style="padding:5px 10px;text-align:right;font-family:'Courier New',monospace;font-weight:700;border-bottom:1px solid #f1f5f9;color:${color};font-size:12px">${val}</td></tr>`;
   const bonusRows = (extra.bonuses || []).map(b => line(`+ ${b.label || '(prime)'}`, `${fmt(b.amount)} F`, '#065f46')).join('');
   const dedRows = (extra.deductions || []).map(x => line(`− ${x.label || '(retenue)'}`, `${fmt(x.amount)} F`, '#991b1b')).join('');
-  const creditRows = (d.credit_orders || []).map(c => `<tr><td style="padding:4px 8px;font-size:11px">${c.date}</td><td style="padding:4px 8px;font-size:11px">${c.description}</td><td style="padding:4px 8px;text-align:right;font-family:monospace;font-size:11px">${fmt(c.total)} F</td></tr>`).join('');
-  const manualCredRows = (d.manual_credits || []).map(c => `<tr><td style="padding:4px 8px;font-size:11px">${c.date || '—'}</td><td style="padding:4px 8px;font-size:11px">${c.label || '(bon manuel)'}</td><td style="padding:4px 8px;text-align:right;font-family:monospace;font-size:11px">${fmt(c.amount)} F</td></tr>`).join('');
+  const creditRows = (d.credit_orders || []).map(c => `<tr><td style="padding:4px 8px;font-size:11px">${fmtDate(c.date)}</td><td style="padding:4px 8px;font-size:11px">${c.description}</td><td style="padding:4px 8px;text-align:right;font-family:monospace;font-size:11px">${fmt(c.total)} F</td></tr>`).join('');
+  const manualCredRows = (d.manual_credits || []).map(c => `<tr><td style="padding:4px 8px;font-size:11px">${fmtDate(c.date)}</td><td style="padding:4px 8px;font-size:11px">${c.label || '(bon manuel)'}</td><td style="padding:4px 8px;text-align:right;font-family:monospace;font-size:11px">${fmt(c.amount)} F</td></tr>`).join('');
   const allCredRows = creditRows + manualCredRows || '<tr><td colspan="3" style="padding:6px 8px;font-style:italic;color:#94a3b8;text-align:center;font-size:11px">Aucun bon à crédit ce mois</td></tr>';
   const totalCreditsAll = (d.credit_orders_total || 0) + (d.manual_credits_total || 0);
 
@@ -714,13 +721,13 @@ function buildPrintHTML(d, extra) {
       ${kv('Nom & Prénom', `<b>${emp.name || '—'}</b>`)}
       ${kv('Matricule', emp.matricule)}
       ${kv('Poste', emp.role_title)}
-      ${kv("Date d'embauche", emp.start_date)}
+      ${kv("Date d'embauche", fmtDate(emp.start_date))}
       ${emp.marital_status ? kv('Situation familiale', `${emp.marital_status}${emp.children_count ? ' · ' + emp.children_count + ' enfant(s)' : ''}`) : ''}
       ${emp.mobile_money ? kv('Mobile Money', emp.mobile_money) : ''}
     </div>
     <div class="card">
       <div class="card-title">Période & base</div>
-      ${kv('Période travaillée', (extra.periodStart || extra.periodEnd) ? `du ${extra.periodStart || '—'} au ${extra.periodEnd || '—'}` : 'Mois complet')}
+      ${kv('Période travaillée', (extra.periodStart || extra.periodEnd) ? `du ${fmtDate(extra.periodStart)} au ${fmtDate(extra.periodEnd)}` : 'Mois complet')}
       ${kv('Jours de travail effectifs', `${extra.daysPaid} jour(s)`)}
       ${kv('Taux journalier', `${fmt(d.daily_rate)} F/j (÷ ${d.work_days_per_month})`)}
       ${kv('Salaire mensuel de base', `${fmt(d.base_monthly)} F`)}

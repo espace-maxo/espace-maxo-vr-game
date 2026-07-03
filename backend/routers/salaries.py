@@ -41,7 +41,7 @@ def set_db(database):
 COMPANY = {
     "name": "ESPACE MAXO SARL",
     "tagline": "Restaurant & Jeux VR",
-    "address": "Fifadji · Cotonou · Bénin",
+    "address": "Fijrosse · Cotonou · Bénin",
     "ifu": "3202214184317",
     "rccm": "RB/COT/22 B 32037",
     "phone": "01 41 47 00 00",
