@@ -504,6 +504,69 @@ async def upsert_payslip(salary_id: str, year: int, month: int, payload: Payslip
     return await get_payslip(salary_id, year, month)
 
 
+@router.post("/salaries/{salary_id}/payslip/{year}/{month}/promote-manual/{index}")
+async def promote_manual_credit(salary_id: str, year: int, month: int, index: int):
+    """Convertit un bon manuel en bon officiel du système (`employee_orders`).
+
+    Crée un employee_order avec status='settled' (déjà réglé via déduction sur salaire),
+    puis retire le bon manuel de la fiche et enregistre le lien via employee_order_id.
+    """
+    emp = await db.salaries.find_one({"id": salary_id}, {"_id": 0})
+    if not emp:
+        raise HTTPException(status_code=404, detail="Employé introuvable")
+
+    period = f"{year:04d}-{month:02d}"
+    slip = await db.payslips.find_one({"salary_id": salary_id, "period": period}, {"_id": 0}) or {}
+    manuals = list(slip.get("manual_credits") or [])
+    if index < 0 or index >= len(manuals):
+        raise HTTPException(status_code=400, detail="Index de bon manuel invalide")
+
+    bon = manuals[index]
+    amount = float(bon.get("amount") or 0)
+    label = (bon.get("label") or "Bon manuel de paie").strip()
+    bon_date = (bon.get("date") or f"{period}-01") + "T00:00:00+00:00"
+
+    # Création du employee_order officiel
+    new_order = {
+        "id": str(uuid.uuid4()),
+        "employee_id": salary_id,
+        "employee_name": emp.get("name") or "",
+        "employee_position": emp.get("role_title") or "",
+        "items": [{
+            "product_id": "manual",
+            "name": label,
+            "category": "Divers",
+            "price": amount,
+            "quantity": 1,
+        }],
+        "total": amount,
+        "notes": f"Promu depuis fiche de paie {period}",
+        "created_by": "salaries-promotion",
+        "created_at": bon_date,
+        "month_period": period,
+        "status": "settled",  # déjà réglé via déduction sur salaire
+        "manager_authorized_by": "auto (promu depuis paie)",
+        "director_authorized_by": "auto (promu depuis paie)",
+        "authorized_at": datetime.now(timezone.utc).isoformat(),
+        "settled_at": datetime.now(timezone.utc).isoformat(),
+    }
+    await db.employee_orders.insert_one(new_order)
+
+    # Retire le bon manuel de la fiche (il est maintenant tracé côté employee_orders)
+    manuals.pop(index)
+    await db.payslips.update_one(
+        {"salary_id": salary_id, "period": period},
+        {"$set": {"manual_credits": manuals, "updated_at": datetime.now(timezone.utc).isoformat()}},
+    )
+    return {
+        "ok": True,
+        "employee_order_id": new_order["id"],
+        "payslip": await get_payslip(salary_id, year, month),
+    }
+
+
+
+
 class PayslipSign(BaseModel):
     signed_by: Optional[str] = None
     notes: Optional[str] = None

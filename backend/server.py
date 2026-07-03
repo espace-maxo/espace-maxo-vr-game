@@ -5953,13 +5953,16 @@ async def _employee_month_used(employee_name: str, month_key: str, exclude_id: O
 async def get_employee_orders(
     month: Optional[str] = None,           # YYYY-MM
     employee_name: Optional[str] = None,
+    employee_id: Optional[str] = None,     # lien fort vers salaries.id
     status: Optional[str] = None,
 ):
     try:
         q = {}
         if month:
             q["month_period"] = month
-        if employee_name:
+        if employee_id:
+            q["employee_id"] = employee_id
+        elif employee_name:
             q["employee_name"] = employee_name
         if status:
             q["status"] = status

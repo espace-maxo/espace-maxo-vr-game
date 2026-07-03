@@ -11,6 +11,11 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 2026)
+- **🆕 Calcul en jours ouvrés hors dimanches (Feb 2026)** : La formule Net = jours effectifs × (salaire / 26) utilise désormais les **jours ouvrés** (excluant les dimanches) au lieu des jours calendaires. Un mois complet donne bien 26 jours (30 cal. − 4 dim.).
+- **🆕 Rattachement / Promotion des Bons à crédit (Feb 2026)** :
+  - **Rattacher un bon système** : dropdown dans la fiche listant les bons de `employee_orders` non encore liés pour ce mois-ci. Ajoute le bon comme entrée manual_credits liée via `employee_order_id` (badge "LIÉ" affiché, champs verrouillés).
+  - **Promouvoir un bon manuel → système** : bouton `→ SYS` sur chaque manual_credit non lié. Crée un `employee_order` avec status `settled`, retire le manual_credit et lie le tout. Endpoint `POST /api/salaries/{id}/payslip/{y}/{m}/promote-manual/{index}`.
+  - Backend `GET /employee-orders` accepte désormais `?employee_id=X` pour un filtrage par lien fort.
 - **🆕 Saisie manuelle des Bons à crédit dans la fiche de paie (Feb 2026)** :
   - La section "Bons à crédit du mois" est désormais éditable en plus des bons auto issus de `employee_orders`. Bouton **"+ Ajouter un bon"** avec 3 champs : date, description, montant + corbeille pour suppression.
   - Champs `manual_credits` (liste de `{label, amount, date}`) et `manual_credits_total` ajoutés au modèle `PayslipUpsert` et à la réponse de `get_payslip`.

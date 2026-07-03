@@ -32,6 +32,7 @@ export default function PayslipModal({ open, onClose, salaryId, initialYear, ini
   const [bonuses, setBonuses] = useState([]);
   const [deductions, setDeductions] = useState([]);
   const [manualCredits, setManualCredits] = useState([]);
+  const [availableSystemBons, setAvailableSystemBons] = useState([]);
   const [notes, setNotes] = useState("");
   const [periodStart, setPeriodStart] = useState("");   // ISO YYYY-MM-DD
   const [periodEnd, setPeriodEnd] = useState("");       // ISO YYYY-MM-DD
@@ -76,6 +77,16 @@ export default function PayslipModal({ open, onClose, salaryId, initialYear, ini
       setDeductions(d.deductions || []);
       setManualCredits(d.manual_credits || []);
       setNotes(d.notes || "");
+      // Charge les bons système disponibles pour ce mois (excluant ceux déjà auto-liés)
+      try {
+        const ordersRes = await axios.get(`${API}/employee-orders`, {
+          params: { employee_id: salaryId, month: `${year}-${String(month).padStart(2, '0')}` },
+        });
+        const linkedIds = new Set((d.credit_orders || []).map(c => c.id));
+        setAvailableSystemBons((ordersRes.data?.orders || []).filter(o => !linkedIds.has(o.id) && o.status !== 'rejected'));
+      } catch (e) {
+        setAvailableSystemBons([]);
+      }
       // Si l'utilisateur venait de saisir des dates hors mois (auto-nav),
       // on restaure ses valeurs — sinon on prend celles de la fiche.
       if (pendingDatesRef.current) {
@@ -152,6 +163,35 @@ export default function PayslipModal({ open, onClose, salaryId, initialYear, ini
     } catch (e) {
       toast.error("Erreur : " + (e?.response?.data?.detail || e.message));
     } finally { setSaving(false); }
+  };
+
+  const promoteManualCredit = async (index) => {
+    if (!window.confirm("Convertir ce bon manuel en bon officiel du système (Opérations → Bons à crédit) ?")) return;
+    try {
+      const r = await axios.post(`${API}/salaries/${salaryId}/payslip/${year}/${month}/promote-manual/${index}`);
+      if (r.data?.payslip) {
+        setData(r.data.payslip);
+        setManualCredits(r.data.payslip.manual_credits || []);
+      }
+      toast.success("Bon promu en bon officiel du système");
+    } catch (e) {
+      toast.error("Erreur : " + (e?.response?.data?.detail || e.message));
+    }
+  };
+
+  const attachSystemBon = async (bonId) => {
+    const bon = availableSystemBons.find(b => b.id === bonId);
+    if (!bon) return;
+    // Ajoute une entrée manual_credits liée à l'employee_order (label + amount + date + employee_order_id)
+    setManualCredits([...manualCredits, {
+      label: `[Bon système] ${(bon.items || []).map(i => i.name).join(', ') || 'Bon à crédit'}`,
+      amount: bon.total || 0,
+      date: (bon.created_at || "").slice(0, 10),
+      employee_order_id: bon.id,
+    }]);
+    // Retire de la liste des disponibles
+    setAvailableSystemBons(availableSystemBons.filter(b => b.id !== bonId));
+    toast.success("Bon système rattaché — n'oubliez pas d'enregistrer");
   };
 
   const signBulletin = async () => {
@@ -436,18 +476,35 @@ export default function PayslipModal({ open, onClose, salaryId, initialYear, ini
 
               {/* Bloc 4 : Bons à crédit — auto (employee-orders) + saisie manuelle */}
               <div className="p-3 rounded-xl bg-purple-950/30 border border-purple-500/30 space-y-2">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between flex-wrap gap-2">
                   <p className="ps-lbl text-purple-300">Bons à crédit du mois</p>
-                  <button
-                    type="button"
-                    onClick={() => setManualCredits([...manualCredits, { label: "", amount: 0, date: `${year}-${String(month).padStart(2,'0')}-${String(new Date().getDate()).padStart(2,'0')}` }])}
-                    disabled={data?.signed}
-                    className="text-purple-300 hover:text-purple-200 text-[11px] font-bold flex items-center gap-1 disabled:opacity-40"
-                    data-testid="payslip-add-manual-credit"
-                  >
-                    <Plus className="w-3 h-3" strokeWidth={2.6} />
-                    Ajouter un bon
-                  </button>
+                  <div className="flex items-center gap-2">
+                    {availableSystemBons.length > 0 && !data?.signed && (
+                      <select
+                        value=""
+                        onChange={(e) => { if (e.target.value) attachSystemBon(e.target.value); }}
+                        className="ps-inp !py-1 !text-[11px] !bg-purple-950 !border-purple-500/40 max-w-[220px]"
+                        data-testid="payslip-attach-system-bon"
+                      >
+                        <option value="">+ Rattacher un bon système…</option>
+                        {availableSystemBons.map(b => (
+                          <option key={b.id} value={b.id}>
+                            {(b.items || []).map(i => i.name).join(', ').slice(0, 30) || 'Bon'} — {fmt(b.total)} F ({b.status})
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setManualCredits([...manualCredits, { label: "", amount: 0, date: `${year}-${String(month).padStart(2,'0')}-${String(new Date().getDate()).padStart(2,'0')}` }])}
+                      disabled={data?.signed}
+                      className="text-purple-300 hover:text-purple-200 text-[11px] font-bold flex items-center gap-1 disabled:opacity-40"
+                      data-testid="payslip-add-manual-credit"
+                    >
+                      <Plus className="w-3 h-3" strokeWidth={2.6} />
+                      Nouveau bon
+                    </button>
+                  </div>
                 </div>
 
                 {/* Bons AUTO (lecture seule depuis employee_orders) */}
@@ -475,13 +532,13 @@ export default function PayslipModal({ open, onClose, salaryId, initialYear, ini
                           type="date"
                           value={c.date || ""}
                           onChange={(e) => { const arr = [...manualCredits]; arr[i] = { ...c, date: e.target.value }; setManualCredits(arr); }}
-                          disabled={data?.signed}
+                          disabled={data?.signed || !!c.employee_order_id}
                           className="ps-inp !w-28 !text-[10.5px] !py-1 !px-1.5"
                         />
                         <input
                           value={c.label || ""}
                           onChange={(e) => { const arr = [...manualCredits]; arr[i] = { ...c, label: e.target.value }; setManualCredits(arr); }}
-                          disabled={data?.signed}
+                          disabled={data?.signed || !!c.employee_order_id}
                           placeholder="Description du bon"
                           className="ps-inp !flex-1 !py-1"
                         />
@@ -489,9 +546,24 @@ export default function PayslipModal({ open, onClose, salaryId, initialYear, ini
                           type="number"
                           value={c.amount || 0}
                           onChange={(e) => { const arr = [...manualCredits]; arr[i] = { ...c, amount: parseFloat(e.target.value) || 0 }; setManualCredits(arr); }}
-                          disabled={data?.signed}
+                          disabled={data?.signed || !!c.employee_order_id}
                           className="ps-inp !w-24 !text-right !py-1"
                         />
+                        {c.employee_order_id ? (
+                          <span className="px-1.5 py-0.5 rounded text-[9px] font-black uppercase bg-purple-500/25 text-purple-200 border border-purple-500/40" title="Rattaché à un bon officiel du système">
+                            LIÉ
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => promoteManualCredit(i)}
+                            disabled={data?.signed || !c.label || !c.amount}
+                            className="text-emerald-300 hover:text-emerald-200 text-[10px] font-black disabled:opacity-40 px-1"
+                            title="Convertir en bon officiel du système (Opérations)"
+                          >
+                            → SYS
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => setManualCredits(manualCredits.filter((_, idx) => idx !== i))}
@@ -506,7 +578,7 @@ export default function PayslipModal({ open, onClose, salaryId, initialYear, ini
                 )}
 
                 {(!data.credit_orders || data.credit_orders.length === 0) && manualCredits.length === 0 && (
-                  <p className="text-slate-500 italic text-[11.5px] text-center py-2">Aucun bon à crédit ce mois — cliquez sur &quot;Ajouter un bon&quot; pour en saisir un.</p>
+                  <p className="text-slate-500 italic text-[11.5px] text-center py-2">Aucun bon à crédit ce mois — cliquez sur &quot;Nouveau bon&quot; ou rattachez un bon système existant.</p>
                 )}
 
                 {(creditTot > 0 || manualCredTot > 0) && (
