@@ -9,7 +9,7 @@
 import React, { useEffect, useState } from "react";
 import axios from "axios";
 import { toast } from "sonner";
-import { Wallet, Plus, Edit2, Trash2, X, Check, Users, TrendingUp, Loader2, RefreshCw, FileText } from "lucide-react";
+import { Plus, Edit2, Trash2, X, Check, Users, TrendingUp, Loader2, RefreshCw, FileText } from "lucide-react";
 import PayslipModal from "./PayslipModal";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
@@ -402,6 +402,7 @@ export default function SalariesTab({ currentUser }) {
         open={!!payslipFor}
         onClose={() => setPayslipFor(null)}
         salaryId={payslipFor}
+        currentUser={currentUser}
       />
     </div>
   );

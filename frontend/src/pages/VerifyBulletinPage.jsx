@@ -56,10 +56,31 @@ export default function VerifyBulletinPage() {
           ) : (
             <div>
               <div className="flex flex-col items-center py-4 mb-4">
-                <div className="w-16 h-16 rounded-full flex items-center justify-center mb-3" style={{ background: "#ecfdf5", border: "3px solid #10b981" }}>
-                  <ShieldCheck className="w-10 h-10 text-emerald-600" strokeWidth={2.2} />
-                </div>
-                <p className="text-emerald-700 font-black text-[18px]">Bulletin authentique</p>
+                {state.data.tampered ? (
+                  <>
+                    <div className="w-16 h-16 rounded-full flex items-center justify-center mb-3" style={{ background: "#fef2f2", border: "3px solid #dc2626" }}>
+                      <XCircle className="w-10 h-10 text-red-600" strokeWidth={2.2} />
+                    </div>
+                    <p className="text-red-700 font-black text-[18px]">Signature invalide</p>
+                    <p className="text-slate-500 text-xs text-center mt-1">Ce bulletin a été modifié après verrouillage</p>
+                  </>
+                ) : state.data.signed ? (
+                  <>
+                    <div className="w-16 h-16 rounded-full flex items-center justify-center mb-3" style={{ background: "#ecfdf5", border: "3px solid #10b981" }}>
+                      <ShieldCheck className="w-10 h-10 text-emerald-600" strokeWidth={2.2} />
+                    </div>
+                    <p className="text-emerald-700 font-black text-[18px]">Bulletin authentique</p>
+                    <p className="text-emerald-600 text-xs text-center mt-1">Verrouillé & signé (SHA-256)</p>
+                  </>
+                ) : (
+                  <>
+                    <div className="w-16 h-16 rounded-full flex items-center justify-center mb-3" style={{ background: "#fefce8", border: "3px solid #eab308" }}>
+                      <ShieldCheck className="w-10 h-10 text-amber-600" strokeWidth={2.2} />
+                    </div>
+                    <p className="text-amber-700 font-black text-[18px]">Bulletin reconnu</p>
+                    <p className="text-amber-600 text-xs text-center mt-1">Non verrouillé — modifications possibles</p>
+                  </>
+                )}
               </div>
               <div className="space-y-2 text-[13px]">
                 {[
@@ -70,6 +91,7 @@ export default function VerifyBulletinPage() {
                   ["Poste", state.data.role_title || "—"],
                   ["Employeur", state.data.company, "font-bold"],
                   ["Fiche éditée", state.data.issued ? "Oui — enregistrée" : "En cours"],
+                  ...(state.data.net_to_pay ? [["Net à payer", `${Math.round(state.data.net_to_pay).toLocaleString('fr-FR')} F`, "font-mono font-bold text-emerald-700"]] : []),
                 ].map(([k, v, extra]) => (
                   <div key={k} className="flex justify-between border-b border-slate-100 pb-1.5">
                     <span className="text-slate-500">{k}</span>

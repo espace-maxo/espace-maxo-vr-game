@@ -11,13 +11,13 @@
 import React, { useEffect, useState, useRef } from "react";
 import axios from "axios";
 import { toast } from "sonner";
-import { X, Save, Printer, Plus, Trash2, Loader2, ChevronLeft, ChevronRight, FileText } from "lucide-react";
+import { X, Save, Printer, Plus, Trash2, Loader2, ChevronLeft, ChevronRight, FileText, Lock, Unlock, AlertTriangle } from "lucide-react";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 const fmt = (v) => (Math.round(v || 0)).toLocaleString('fr-FR');
 const MONTHS = ["Janvier","Février","Mars","Avril","Mai","Juin","Juillet","Août","Septembre","Octobre","Novembre","Décembre"];
 
-export default function PayslipModal({ open, onClose, salaryId, initialYear, initialMonth }) {
+export default function PayslipModal({ open, onClose, salaryId, initialYear, initialMonth, currentUser }) {
   const now = new Date();
   const [year, setYear] = useState(initialYear || now.getFullYear());
   const [month, setMonth] = useState(initialMonth || (now.getMonth() + 1));
@@ -144,6 +144,34 @@ export default function PayslipModal({ open, onClose, salaryId, initialYear, ini
     } finally { setSaving(false); }
   };
 
+  const signBulletin = async () => {
+    if (!data) return;
+    // Sauver d'abord au cas où des changements non sauvés
+    await save();
+    if (!window.confirm("Verrouiller ce bulletin ? Une fois signé, toute modification sera détectée par la signature SHA-256.")) return;
+    try {
+      const r = await axios.post(`${API}/salaries/${salaryId}/payslip/${year}/${month}/sign`, {
+        signed_by: currentUser?.username || currentUser?.name || "admin",
+      });
+      setData(r.data);
+      toast.success("Bulletin verrouillé et signé");
+    } catch (e) {
+      toast.error("Erreur : " + (e?.response?.data?.detail || e.message));
+    }
+  };
+
+  const unsignBulletin = async () => {
+    if (!data) return;
+    if (!window.confirm("Retirer le verrouillage de ce bulletin ? Le hash de signature sera effacé.")) return;
+    try {
+      const r = await axios.post(`${API}/salaries/${salaryId}/payslip/${year}/${month}/unsign`);
+      setData(r.data);
+      toast.success("Verrouillage retiré");
+    } catch (e) {
+      toast.error("Erreur : " + (e?.response?.data?.detail || e.message));
+    }
+  };
+
   const print = () => {
     if (!data) return;
     const win = window.open('', '_blank', 'width=800,height=1000');
@@ -203,9 +231,21 @@ export default function PayslipModal({ open, onClose, salaryId, initialYear, ini
         <div className="flex items-center gap-2 px-4 py-3 border-b border-slate-800 bg-slate-900/70">
           <FileText className="w-5 h-5 text-emerald-400" strokeWidth={2.4} />
           <div className="flex-1 min-w-0">
-            <p className="text-white font-black text-[15px] tracking-tight truncate">
-              Fiche de paie {data?.employee?.name ? `— ${data.employee.name}` : ""}
-            </p>
+            <div className="flex items-center gap-2 flex-wrap">
+              <p className="text-white font-black text-[15px] tracking-tight truncate">
+                Fiche de paie {data?.employee?.name ? `— ${data.employee.name}` : ""}
+              </p>
+              {data?.signed && !data?.tampered && (
+                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-[9.5px] font-black uppercase tracking-wider" data-testid="payslip-signed-badge">
+                  <Lock className="w-2.5 h-2.5" strokeWidth={3} /> Verrouillé
+                </span>
+              )}
+              {data?.tampered && (
+                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-rose-500/15 border border-rose-500/40 text-rose-300 text-[9.5px] font-black uppercase tracking-wider" data-testid="payslip-tampered-badge">
+                  <AlertTriangle className="w-2.5 h-2.5" strokeWidth={3} /> Altéré
+                </span>
+              )}
+            </div>
             <p className="text-slate-500 text-[11px]">
               {MONTHS[month - 1]} {year} · {workDays}j ouvrés{(periodStart || periodEnd) ? ` · prorata ${daysInPeriod}j` : ""}
             </p>
@@ -244,6 +284,16 @@ export default function PayslipModal({ open, onClose, salaryId, initialYear, ini
             <p className="text-slate-500 text-center py-16">Aucune donnée.</p>
           ) : (
             <>
+              {/* Alerte falsification si tampered */}
+              {data?.tampered && (
+                <div className="p-3 rounded-xl bg-rose-950/40 border border-rose-500/50 flex items-start gap-2" data-testid="payslip-tampered-warning">
+                  <AlertTriangle className="w-4 h-4 text-rose-400 flex-shrink-0 mt-0.5" strokeWidth={2.4} />
+                  <div className="text-[11.5px] text-rose-200 leading-snug">
+                    <b>Signature invalide.</b> Le bulletin a été modifié après son verrouillage. La signature stockée ne correspond plus au contenu actuel. Contactez l&apos;administration.
+                  </div>
+                </div>
+              )}
+
               {/* Bloc 0 : Période de travail effective (prorata mi-mois) */}
               <div className="p-3 rounded-xl bg-cyan-950/30 border border-cyan-500/30 space-y-2">
                 <div className="flex items-center justify-between">
@@ -425,13 +475,24 @@ export default function PayslipModal({ open, onClose, salaryId, initialYear, ini
         </div>
 
         {/* Footer actions */}
-        <div className="flex items-center gap-2 px-4 py-3 border-t border-slate-800 bg-slate-900/70">
+        <div className="flex items-center gap-2 px-4 py-3 border-t border-slate-800 bg-slate-900/70 flex-wrap">
           <button onClick={print} disabled={!data} className="flex items-center gap-1.5 h-9 px-3 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-[12.5px] disabled:opacity-50" data-testid="payslip-print">
             <Printer className="w-3.5 h-3.5" strokeWidth={2.4} />
             Imprimer PDF
           </button>
+          {data?.signed ? (
+            <button onClick={unsignBulletin} disabled={!data} className="flex items-center gap-1.5 h-9 px-3 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-[12.5px] disabled:opacity-50" data-testid="payslip-unsign" title="Retirer le verrouillage">
+              <Unlock className="w-3.5 h-3.5" strokeWidth={2.4} />
+              Déverrouiller
+            </button>
+          ) : (
+            <button onClick={signBulletin} disabled={!data} className="flex items-center gap-1.5 h-9 px-3 rounded-lg text-slate-900 font-bold text-[12.5px] disabled:opacity-50" style={{ background: '#a92e2e', color: 'white' }} data-testid="payslip-sign" title="Verrouiller et signer avec SHA-256">
+              <Lock className="w-3.5 h-3.5" strokeWidth={2.6} />
+              Verrouiller & signer
+            </button>
+          )}
           <div className="flex-1" />
-          <button onClick={save} disabled={saving} className="flex items-center gap-1.5 h-9 px-4 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-slate-900 font-bold text-[12.5px] disabled:opacity-50" data-testid="payslip-save">
+          <button onClick={save} disabled={saving || data?.signed} className="flex items-center gap-1.5 h-9 px-4 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-slate-900 font-bold text-[12.5px] disabled:opacity-50" data-testid="payslip-save" title={data?.signed ? "Bulletin verrouillé — déverrouillez pour modifier" : ""}>
             {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" strokeWidth={2.6} />}
             Enregistrer
           </button>
@@ -573,7 +634,8 @@ function buildPrintHTML(d, extra) {
     <div style="flex:1;font-size:10px;color:#475569;line-height:1.5">
       <div style="font-weight:800;color:#1F3661;font-size:10.5px;letter-spacing:0.1em;text-transform:uppercase;margin-bottom:3px">Bulletin authentique</div>
       Scannez le QR code pour vérifier l'authenticité de ce bulletin en ligne.<br/>
-      Réf. : <b>${bulletin_no}</b> · ${verifyUrl}
+      Réf. : <b>${bulletin_no}</b> · ${verifyUrl}<br/>
+      ${d.signed ? `<span style="font-family:monospace;font-size:8.5px;color:#94a3b8">Signature SHA-256 : ${(d.signature || '').substring(0, 40)}…</span>` : `<span style="color:#a92e2e;font-weight:700;font-size:9.5px">⚠ Bulletin non verrouillé — signature non générée</span>`}
     </div>
   </div>
 

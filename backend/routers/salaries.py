@@ -21,6 +21,7 @@ from pydantic import BaseModel
 from datetime import datetime, timezone, date
 from typing import Optional
 import calendar
+import hashlib
 import uuid
 import logging
 
@@ -149,6 +150,20 @@ async def verify_bulletin(bulletin_no: str):
     period = f"{year:04d}-{month:02d}"
     slip = await db.payslips.find_one({"salary_id": emp.get("id"), "period": period}, {"_id": 0})
 
+    # Récupère aussi le statut de signature via get_payslip qui recalcule tout
+    signed = False
+    tampered = False
+    net_to_pay = None
+    if slip:
+        try:
+            full = await get_payslip(emp.get("id"), year, month)
+            signed = bool(full.get("signed"))
+            tampered = bool(full.get("tampered"))
+            if signed and not tampered:
+                net_to_pay = full.get("net_to_pay")
+        except Exception:
+            pass
+
     return {
         "authentic": True,
         "bulletin_number": bulletin_no,
@@ -159,6 +174,9 @@ async def verify_bulletin(bulletin_no: str):
         "company": COMPANY.get("name"),
         "issued": bool(slip),
         "issued_at": slip.get("updated_at") if slip else None,
+        "signed": signed,
+        "tampered": tampered,
+        "net_to_pay": net_to_pay,  # affiché seulement si signé et non altéré
     }
 
 
@@ -167,6 +185,15 @@ async def total_active_salaries():
     docs = await db.salaries.find({"active": True}).to_list(500)
     total = sum((d.get("monthly_amount") or 0) for d in docs)
     return {"count": len(docs), "total_monthly": total}
+
+
+def _compute_signature(bulletin_no: str, salary_id: str, period: str, net: float, days_paid: float, gross: float) -> str:
+    """Empreinte SHA-256 des champs critiques du bulletin.
+
+    Utilisé pour détecter toute modification après signature ("verrouillage").
+    """
+    raw = f"{bulletin_no}|{salary_id}|{period}|{round(net, 2)}|{round(days_paid, 2)}|{round(gross, 2)}"
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 
 async def _generate_matricule() -> str:
@@ -372,6 +399,15 @@ async def get_payslip(salary_id: str, year: int, month: int):
 
     net_to_pay = round(gross + bonus_total - deduction_total - credit_total - advance_paid, 2)
 
+    # ── Signature SHA-256 : intégrité du bulletin ────────────────────────
+    # Génère toujours le hash actuel. Si un hash est stocké (fiche signée),
+    # on compare pour détecter toute altération post-signature.
+    bulletin_no = f"MAXO-{year:04d}-{month:02d}-{(emp.get('matricule') or '').replace('EMP-', '').replace(f'{year}-', '') or emp.get('id', '')[:3].upper()}"
+    current_signature = _compute_signature(bulletin_no, salary_id, month_key, net_to_pay, days_paid, gross)
+    stored_signature = slip.get("signature")
+    signed = bool(stored_signature)
+    tampered = signed and (stored_signature != current_signature)
+
     return {
         "salary_id": salary_id,
         "period": month_key,
@@ -388,8 +424,15 @@ async def get_payslip(salary_id: str, year: int, month: int):
             "children_count": emp.get("children_count") or 0,
         },
         # N° bulletin MAXO-YYYY-MM-XXX (basé sur l'ordre alphabétique dans le mois)
-        "bulletin_number": f"MAXO-{year:04d}-{month:02d}-{(emp.get('matricule') or '').replace('EMP-', '').replace(f'{year}-', '') or emp.get('id', '')[:3].upper()}",
+        "bulletin_number": bulletin_no,
         "company": COMPANY,
+        # Intégrité
+        "signature": current_signature,
+        "signed": signed,
+        "signed_at": slip.get("signed_at"),
+        "signed_by": slip.get("signed_by"),
+        "tampered": tampered,
+        "stored_signature": stored_signature,
         # Base
         "base_monthly": base,
         "work_days_per_month": work_days,
@@ -418,8 +461,6 @@ async def get_payslip(salary_id: str, year: int, month: int):
         "net_to_pay": net_to_pay,
         # Meta
         "notes": slip.get("notes") or "",
-        "signed": bool(slip.get("signed")),
-        "signed_at": slip.get("signed_at"),
         "updated_at": slip.get("updated_at"),
     }
 
@@ -449,3 +490,45 @@ async def upsert_payslip(salary_id: str, year: int, month: int, payload: Payslip
         upsert=True,
     )
     return await get_payslip(salary_id, year, month)
+
+
+class PayslipSign(BaseModel):
+    signed_by: Optional[str] = None
+    notes: Optional[str] = None
+
+
+@router.post("/salaries/{salary_id}/payslip/{year}/{month}/sign")
+async def sign_payslip(salary_id: str, year: int, month: int, payload: PayslipSign):
+    """Verrouille la fiche en calculant et stockant sa signature SHA-256.
+
+    Une fois signée, toute modification ultérieure des montants ou jours sera
+    détectée par recalcul du hash (`tampered=true`).
+    """
+    payslip = await get_payslip(salary_id, year, month)
+    if payslip.get("signed"):
+        raise HTTPException(status_code=400, detail="Bulletin déjà signé")
+
+    signature = payslip.get("signature")
+    period = payslip.get("period")
+    await db.payslips.update_one(
+        {"salary_id": salary_id, "period": period},
+        {"$set": {
+            "signature": signature,
+            "signed_at": datetime.now(timezone.utc).isoformat(),
+            "signed_by": (payload.signed_by or "admin").strip(),
+        }},
+        upsert=True,
+    )
+    return await get_payslip(salary_id, year, month)
+
+
+@router.post("/salaries/{salary_id}/payslip/{year}/{month}/unsign")
+async def unsign_payslip(salary_id: str, year: int, month: int):
+    """Retire le verrouillage (usage exceptionnel — admin only côté frontend)."""
+    period = f"{year:04d}-{month:02d}"
+    await db.payslips.update_one(
+        {"salary_id": salary_id, "period": period},
+        {"$unset": {"signature": "", "signed_at": "", "signed_by": ""}},
+    )
+    return await get_payslip(salary_id, year, month)
+

@@ -11,6 +11,14 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 2026)
+- **🆕 Signature SHA-256 & détection de falsification (Feb 2026)** :
+  - Nouveau bouton **"Verrouiller & signer"** dans la fiche de paie qui calcule et stocke une empreinte SHA-256 des champs critiques (bulletin_no, salary_id, période, net, jours payés, brut).
+  - Endpoints `POST /api/salaries/{id}/payslip/{y}/{m}/sign` et `/unsign`.
+  - Le `GET /payslip` retourne `signature`, `signed`, `signed_at`, `signed_by`, `tampered` (recalcul du hash à chaque appel et comparaison avec le stored).
+  - Badge **VERROUILLÉ** (vert) ou **ALTÉRÉ** (rouge) affiché dans le header de la modale + bannière d'alerte détaillée si tampered.
+  - Bouton "Enregistrer" désactivé quand signé (déverrouiller requis pour modifier).
+  - PDF affiche les 40 premiers caractères de la signature en pied.
+  - Page publique `/verify-bulletin/{no}` affiche 3 états : Signature invalide (rouge, XCircle) · Authentique verrouillé (vert, ShieldCheck) · Reconnu non verrouillé (ambre). Net à payer visible uniquement si signé et intègre.
 - **🆕 QR code + Page de vérification publique (Feb 2026)** :
   - Le PDF bulletin de paie contient désormais un **QR code** en pied de page (généré via `api.qrserver.com`) pointant vers `/verify-bulletin/{bulletin_no}`.
   - Nouvelle page publique `/verify-bulletin/:bulletin_no` (`VerifyBulletinPage.jsx`) : logo Espace Maxo, bouclier vert "Bulletin authentique", récap employé/employeur/période. Bouclier rouge "Bulletin non reconnu" en cas d'erreur.
