@@ -11,6 +11,10 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 2026)
+- **🆕 Saisie manuelle des Bons à crédit dans la fiche de paie (Feb 2026)** :
+  - La section "Bons à crédit du mois" est désormais éditable en plus des bons auto issus de `employee_orders`. Bouton **"+ Ajouter un bon"** avec 3 champs : date, description, montant + corbeille pour suppression.
+  - Champs `manual_credits` (liste de `{label, amount, date}`) et `manual_credits_total` ajoutés au modèle `PayslipUpsert` et à la réponse de `get_payslip`.
+  - Total combiné (auto + manuel) affiché dans le récap et le PDF. Désactivation quand le bulletin est signé.
 - **🆕 Signature SHA-256 & détection de falsification (Feb 2026)** :
   - Nouveau bouton **"Verrouiller & signer"** dans la fiche de paie qui calcule et stocke une empreinte SHA-256 des champs critiques (bulletin_no, salary_id, période, net, jours payés, brut).
   - Endpoints `POST /api/salaries/{id}/payslip/{y}/{m}/sign` et `/unsign`.

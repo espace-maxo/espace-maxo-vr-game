@@ -31,6 +31,7 @@ export default function PayslipModal({ open, onClose, salaryId, initialYear, ini
   const [advance, setAdvance] = useState(0);
   const [bonuses, setBonuses] = useState([]);
   const [deductions, setDeductions] = useState([]);
+  const [manualCredits, setManualCredits] = useState([]);
   const [notes, setNotes] = useState("");
   const [periodStart, setPeriodStart] = useState("");   // ISO YYYY-MM-DD
   const [periodEnd, setPeriodEnd] = useState("");       // ISO YYYY-MM-DD
@@ -73,6 +74,7 @@ export default function PayslipModal({ open, onClose, salaryId, initialYear, ini
       setAdvance(d.advance_paid || 0);
       setBonuses(d.bonuses || []);
       setDeductions(d.deductions || []);
+      setManualCredits(d.manual_credits || []);
       setNotes(d.notes || "");
       // Si l'utilisateur venait de saisir des dates hors mois (auto-nav),
       // on restaure ses valeurs — sinon on prend celles de la fiche.
@@ -122,7 +124,8 @@ export default function PayslipModal({ open, onClose, salaryId, initialYear, ini
   const bonusTot = bonuses.reduce((s, b) => s + (parseFloat(b.amount) || 0), 0);
   const deductTot = deductions.reduce((s, d) => s + (parseFloat(d.amount) || 0), 0);
   const creditTot = data?.credit_orders_total || 0;
-  const net = Math.round(gross + bonusTot - deductTot - creditTot - (parseFloat(advance) || 0));
+  const manualCredTot = manualCredits.reduce((s, c) => s + (parseFloat(c.amount) || 0), 0);
+  const net = Math.round(gross + bonusTot - deductTot - creditTot - manualCredTot - (parseFloat(advance) || 0));
 
   const save = async () => {
     setSaving(true);
@@ -136,6 +139,7 @@ export default function PayslipModal({ open, onClose, salaryId, initialYear, ini
         notes,
         period_start_date: periodStart || null,
         period_end_date: periodEnd || null,
+        manual_credits: manualCredits,
       });
       setData(r.data);
       toast.success("Fiche de paie enregistrée");
@@ -424,30 +428,85 @@ export default function PayslipModal({ open, onClose, salaryId, initialYear, ini
                 </div>
               </div>
 
-              {/* Bloc 4 : Bons à crédit (lecture seule) */}
+              {/* Bloc 4 : Bons à crédit — auto (employee-orders) + saisie manuelle */}
               <div className="p-3 rounded-xl bg-purple-950/30 border border-purple-500/30 space-y-2">
                 <div className="flex items-center justify-between">
                   <p className="ps-lbl text-purple-300">Bons à crédit du mois</p>
-                  <span className="text-purple-200 text-[10.5px] italic">(auto — Opérations → Bons à crédit)</span>
+                  <button
+                    type="button"
+                    onClick={() => setManualCredits([...manualCredits, { label: "", amount: 0, date: `${year}-${String(month).padStart(2,'0')}-${String(new Date().getDate()).padStart(2,'0')}` }])}
+                    disabled={data?.signed}
+                    className="text-purple-300 hover:text-purple-200 text-[11px] font-bold flex items-center gap-1 disabled:opacity-40"
+                    data-testid="payslip-add-manual-credit"
+                  >
+                    <Plus className="w-3 h-3" strokeWidth={2.6} />
+                    Ajouter un bon
+                  </button>
                 </div>
-                {(!data.credit_orders || data.credit_orders.length === 0) ? (
-                  <p className="text-slate-500 italic text-[11.5px] text-center py-2">Aucun bon à crédit ce mois</p>
-                ) : (
+
+                {/* Bons AUTO (lecture seule depuis employee_orders) */}
+                {data.credit_orders && data.credit_orders.length > 0 && (
                   <div className="space-y-1">
                     {data.credit_orders.map((c) => (
                       <div key={c.id} className="flex items-center gap-2 text-[11.5px]">
                         <span className="text-slate-500 font-mono">{c.date}</span>
                         <span className="text-slate-300 flex-1 truncate">{c.description}</span>
-                        <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold uppercase ${c.status === 'settled' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-purple-500/20 text-purple-300'}`}>
-                          {c.status}
+                        <span className="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase bg-purple-500/20 text-purple-300" title="Bon issu de Opérations → Bons à crédit">
+                          auto
                         </span>
                         <span className="text-purple-300 ps-mono">{fmt(c.total)} F</span>
                       </div>
                     ))}
-                    <div className="flex items-center justify-between pt-1.5 mt-1.5 border-t border-purple-500/30">
-                      <span className="text-purple-200 font-bold text-[12px]">Total bons à crédit</span>
-                      <span className="text-purple-200 ps-mono text-[13px]">{fmt(creditTot)} F</span>
-                    </div>
+                  </div>
+                )}
+
+                {/* Bons MANUELS (saisie libre) */}
+                {manualCredits.length > 0 && (
+                  <div className="space-y-1 pt-1">
+                    {manualCredits.map((c, i) => (
+                      <div key={i} className="flex items-center gap-1.5">
+                        <input
+                          type="date"
+                          value={c.date || ""}
+                          onChange={(e) => { const arr = [...manualCredits]; arr[i] = { ...c, date: e.target.value }; setManualCredits(arr); }}
+                          disabled={data?.signed}
+                          className="ps-inp !w-28 !text-[10.5px] !py-1 !px-1.5"
+                        />
+                        <input
+                          value={c.label || ""}
+                          onChange={(e) => { const arr = [...manualCredits]; arr[i] = { ...c, label: e.target.value }; setManualCredits(arr); }}
+                          disabled={data?.signed}
+                          placeholder="Description du bon"
+                          className="ps-inp !flex-1 !py-1"
+                        />
+                        <input
+                          type="number"
+                          value={c.amount || 0}
+                          onChange={(e) => { const arr = [...manualCredits]; arr[i] = { ...c, amount: parseFloat(e.target.value) || 0 }; setManualCredits(arr); }}
+                          disabled={data?.signed}
+                          className="ps-inp !w-24 !text-right !py-1"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setManualCredits(manualCredits.filter((_, idx) => idx !== i))}
+                          disabled={data?.signed}
+                          className="w-6 h-6 rounded bg-rose-500/20 hover:bg-rose-500/40 text-rose-300 flex items-center justify-center disabled:opacity-40"
+                        >
+                          <Trash2 className="w-3 h-3" strokeWidth={2.4} />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {(!data.credit_orders || data.credit_orders.length === 0) && manualCredits.length === 0 && (
+                  <p className="text-slate-500 italic text-[11.5px] text-center py-2">Aucun bon à crédit ce mois — cliquez sur &quot;Ajouter un bon&quot; pour en saisir un.</p>
+                )}
+
+                {(creditTot > 0 || manualCredTot > 0) && (
+                  <div className="flex items-center justify-between pt-1.5 mt-1.5 border-t border-purple-500/30">
+                    <span className="text-purple-200 font-bold text-[12px]">Total bons à crédit</span>
+                    <span className="text-purple-200 ps-mono text-[13px]">{fmt(creditTot + manualCredTot)} F</span>
                   </div>
                 )}
               </div>
@@ -463,7 +522,7 @@ export default function PayslipModal({ open, onClose, salaryId, initialYear, ini
                 <div className="flex justify-between text-slate-300 text-[12.5px]"><span>Salaire brut ({daysPaid}j)</span><span className="ps-mono">{fmt(gross)} F</span></div>
                 <div className="flex justify-between text-emerald-300 text-[12.5px]"><span>+ Primes</span><span className="ps-mono">{fmt(bonusTot)} F</span></div>
                 <div className="flex justify-between text-rose-300 text-[12.5px]"><span>− Retenues</span><span className="ps-mono">{fmt(deductTot)} F</span></div>
-                <div className="flex justify-between text-purple-300 text-[12.5px]"><span>− Bons crédit</span><span className="ps-mono">{fmt(creditTot)} F</span></div>
+                <div className="flex justify-between text-purple-300 text-[12.5px]"><span>− Bons crédit</span><span className="ps-mono">{fmt(creditTot + manualCredTot)} F</span></div>
                 <div className="flex justify-between text-amber-300 text-[12.5px]"><span>− Avance</span><span className="ps-mono">{fmt(parseFloat(advance) || 0)} F</span></div>
                 <div className="flex justify-between text-white font-black text-[16px] pt-2 mt-1 border-t border-emerald-500/40">
                   <span>NET À PAYER</span>
@@ -516,7 +575,10 @@ function buildPrintHTML(d, extra) {
   const line = (lbl, val, color = '#1e293b') => `<tr><td style="padding:5px 10px;border-bottom:1px solid #f1f5f9;font-size:12px">${lbl}</td><td style="padding:5px 10px;text-align:right;font-family:'Courier New',monospace;font-weight:700;border-bottom:1px solid #f1f5f9;color:${color};font-size:12px">${val}</td></tr>`;
   const bonusRows = (extra.bonuses || []).map(b => line(`+ ${b.label || '(prime)'}`, `${fmt(b.amount)} F`, '#065f46')).join('');
   const dedRows = (extra.deductions || []).map(x => line(`− ${x.label || '(retenue)'}`, `${fmt(x.amount)} F`, '#991b1b')).join('');
-  const creditRows = (d.credit_orders || []).map(c => `<tr><td style="padding:4px 8px;font-size:11px">${c.date}</td><td style="padding:4px 8px;font-size:11px">${c.description}</td><td style="padding:4px 8px;text-align:right;font-family:monospace;font-size:11px">${fmt(c.total)} F</td></tr>`).join('') || '<tr><td colspan="3" style="padding:6px 8px;font-style:italic;color:#94a3b8;text-align:center;font-size:11px">Aucun bon à crédit ce mois</td></tr>';
+  const creditRows = (d.credit_orders || []).map(c => `<tr><td style="padding:4px 8px;font-size:11px">${c.date}</td><td style="padding:4px 8px;font-size:11px">${c.description}</td><td style="padding:4px 8px;text-align:right;font-family:monospace;font-size:11px">${fmt(c.total)} F</td></tr>`).join('');
+  const manualCredRows = (d.manual_credits || []).map(c => `<tr><td style="padding:4px 8px;font-size:11px">${c.date || '—'}</td><td style="padding:4px 8px;font-size:11px">${c.label || '(bon manuel)'}</td><td style="padding:4px 8px;text-align:right;font-family:monospace;font-size:11px">${fmt(c.amount)} F</td></tr>`).join('');
+  const allCredRows = creditRows + manualCredRows || '<tr><td colspan="3" style="padding:6px 8px;font-style:italic;color:#94a3b8;text-align:center;font-size:11px">Aucun bon à crédit ce mois</td></tr>';
+  const totalCreditsAll = (d.credit_orders_total || 0) + (d.manual_credits_total || 0);
 
   return `<!DOCTYPE html>
 <html><head><meta charset="utf-8"><title>Bulletin ${bulletin_no} — ${emp.name || ''}</title>
@@ -598,12 +660,12 @@ function buildPrintHTML(d, extra) {
     ${(parseFloat(extra.advance) || 0) > 0 ? line('− Avance déjà versée', `${fmt(extra.advance)} F`, '#991b1b') : ''}
   </table>
 
-  ${(d.credit_orders && d.credit_orders.length > 0) ? `
+  ${((d.credit_orders && d.credit_orders.length > 0) || (d.manual_credits && d.manual_credits.length > 0)) ? `
   <h2>Bons à crédit du mois</h2>
   <table style="border:1px solid #e2e8f0;border-radius:6px;overflow:hidden">
     <thead><tr style="background:#faf5ff;color:#6b21a8;font-weight:700;font-size:10.5px;text-transform:uppercase;letter-spacing:0.08em"><td style="padding:6px 8px">Date</td><td style="padding:6px 8px">Description</td><td style="padding:6px 8px;text-align:right">Montant</td></tr></thead>
-    <tbody>${creditRows}</tbody>
-    <tfoot><tr style="background:#f3e8ff"><td colspan="2" style="padding:6px 8px;font-weight:700;color:#6b21a8;font-size:11px">Total bons à crédit</td><td style="padding:6px 8px;text-align:right;font-family:monospace;font-weight:900;color:#6b21a8;font-size:12px">− ${fmt(d.credit_orders_total)} F</td></tr></tfoot>
+    <tbody>${allCredRows}</tbody>
+    <tfoot><tr style="background:#f3e8ff"><td colspan="2" style="padding:6px 8px;font-weight:700;color:#6b21a8;font-size:11px">Total bons à crédit</td><td style="padding:6px 8px;text-align:right;font-family:monospace;font-weight:900;color:#6b21a8;font-size:12px">− ${fmt(totalCreditsAll)} F</td></tr></tfoot>
   </table>
   ` : ''}
 

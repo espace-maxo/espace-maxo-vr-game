@@ -93,6 +93,8 @@ class PayslipUpsert(BaseModel):
     # Prorata sur période partielle du mois (embauche/départ mi-mois, congé sans solde…)
     period_start_date: Optional[str] = None  # ISO YYYY-MM-DD
     period_end_date: Optional[str] = None    # ISO YYYY-MM-DD
+    # Bons à crédit saisis manuellement (en plus des employee_orders auto-fetchés)
+    manual_credits: Optional[list] = []  # [{label, amount, date?}, ...]
 
 
 def _serialize(doc):
@@ -396,8 +398,11 @@ async def get_payslip(salary_id: str, year: int, month: int):
     credit_total, credit_bons = await _fetch_employee_credit_total(
         emp.get("name"), month_key, employee_id=emp.get("id"),
     )
+    # Bons à crédit saisis manuellement dans la fiche (en plus des auto)
+    manual_credits = slip.get("manual_credits") or []
+    manual_credits_total = sum(float(c.get("amount") or 0) for c in manual_credits)
 
-    net_to_pay = round(gross + bonus_total - deduction_total - credit_total - advance_paid, 2)
+    net_to_pay = round(gross + bonus_total - deduction_total - credit_total - manual_credits_total - advance_paid, 2)
 
     # ── Signature SHA-256 : intégrité du bulletin ────────────────────────
     # Génère toujours le hash actuel. Si un hash est stocké (fiche signée),
@@ -458,6 +463,8 @@ async def get_payslip(salary_id: str, year: int, month: int):
         "advance_paid": advance_paid,
         "credit_orders_total": credit_total,
         "credit_orders": credit_bons,
+        "manual_credits": manual_credits,
+        "manual_credits_total": manual_credits_total,
         "net_to_pay": net_to_pay,
         # Meta
         "notes": slip.get("notes") or "",
@@ -482,6 +489,7 @@ async def upsert_payslip(salary_id: str, year: int, month: int, payload: Payslip
         "notes": (payload.notes or "").strip(),
         "period_start_date": (payload.period_start_date or "").strip() or None,
         "period_end_date": (payload.period_end_date or "").strip() or None,
+        "manual_credits": payload.manual_credits or [],
         "updated_at": datetime.now(timezone.utc).isoformat(),
     }
     await db.payslips.update_one(
