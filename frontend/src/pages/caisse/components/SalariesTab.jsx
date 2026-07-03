@@ -26,6 +26,9 @@ const emptyForm = () => ({
   notes: "",
   start_date: "",
   end_date: "",
+  mobile_money: "",
+  marital_status: "",
+  children_count: 0,
 });
 
 export default function SalariesTab({ currentUser }) {
@@ -71,6 +74,9 @@ export default function SalariesTab({ currentUser }) {
         notes: form.notes.trim(),
         start_date: form.start_date || null,
         end_date: form.end_date || null,
+        mobile_money: (form.mobile_money || "").trim(),
+        marital_status: form.marital_status || "",
+        children_count: parseInt(form.children_count) || 0,
       };
       if (editingId) {
         await axios.patch(`${API}/salaries/${editingId}`, payload);
@@ -97,6 +103,9 @@ export default function SalariesTab({ currentUser }) {
       notes: row.notes || "",
       start_date: row.start_date || "",
       end_date: row.end_date || "",
+      mobile_money: row.mobile_money || "",
+      marital_status: row.marital_status || "",
+      children_count: row.children_count || 0,
     });
     setEditingId(row.id);
     setShowAdd(true);
@@ -183,17 +192,22 @@ export default function SalariesTab({ currentUser }) {
         .sal-label { font-size: 10px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: rgb(148, 163, 184); margin-bottom: 4px; display: block; }
       `}</style>
 
-      {/* HEADER */}
-      <div className="flex items-center gap-2">
-        <Wallet className="w-5 h-5 text-emerald-400 flex-shrink-0" strokeWidth={2.2} />
+      {/* HEADER — Espace Maxo branding */}
+      <div className="flex items-center gap-3 p-3 rounded-xl bg-gradient-to-r from-slate-900/80 to-slate-900/40 border border-slate-700/50">
+        <img
+          src="/logo_espace_maxo.png"
+          alt="Espace Maxo"
+          className="h-10 w-auto object-contain flex-shrink-0"
+        />
         <div className="flex-1 min-w-0">
-          <p className="sal-title truncate">Salaires</p>
-          <p className="text-slate-500 text-[11px] leading-tight">Employés actifs · charges mensuelles</p>
+          <p className="sal-title truncate">Gestion RH & Paie</p>
+          <p className="text-slate-500 text-[11px] leading-tight">Espace Maxo · Employés & bulletins de paie</p>
         </div>
         <button
           type="button"
           onClick={() => { setForm(emptyForm()); setEditingId(null); setShowAdd((s) => !s); }}
-          className="h-9 px-3 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-slate-900 font-bold text-[12.5px] flex items-center gap-1.5"
+          className="h-9 px-3 rounded-lg font-bold text-[12.5px] flex items-center gap-1.5 text-white"
+          style={{ background: '#a92e2e' }}
           data-testid="salaries-add-toggle"
         >
           <Plus className="w-4 h-4" strokeWidth={2.6} />
@@ -262,12 +276,30 @@ export default function SalariesTab({ currentUser }) {
               <input type="number" step="0.5" value={form.leave_balance_days} onChange={(e) => setForm({ ...form, leave_balance_days: e.target.value })} className="sal-input" placeholder="0" />
             </div>
             <div>
-              <label className="sal-label">Date d&apos;entrée</label>
+              <label className="sal-label">Date d&apos;entrée / embauche</label>
               <input type="date" value={form.start_date} onChange={(e) => setForm({ ...form, start_date: e.target.value })} className="sal-input" />
             </div>
             <div>
               <label className="sal-label">Date de sortie</label>
               <input type="date" value={form.end_date} onChange={(e) => setForm({ ...form, end_date: e.target.value })} className="sal-input" />
+            </div>
+            <div>
+              <label className="sal-label">N° Mobile Money</label>
+              <input value={form.mobile_money} onChange={(e) => setForm({ ...form, mobile_money: e.target.value })} className="sal-input" placeholder="Ex: 97 00 00 00" />
+            </div>
+            <div>
+              <label className="sal-label">Situation familiale</label>
+              <select value={form.marital_status} onChange={(e) => setForm({ ...form, marital_status: e.target.value })} className="sal-input">
+                <option value="">—</option>
+                <option value="Célibataire">Célibataire</option>
+                <option value="Marié(e)">Marié(e)</option>
+                <option value="Divorcé(e)">Divorcé(e)</option>
+                <option value="Veuf(ve)">Veuf(ve)</option>
+              </select>
+            </div>
+            <div>
+              <label className="sal-label">Enfants à charge</label>
+              <input type="number" min="0" value={form.children_count} onChange={(e) => setForm({ ...form, children_count: e.target.value })} className="sal-input" />
             </div>
             <div className="col-span-2">
               <label className="sal-label">Notes</label>

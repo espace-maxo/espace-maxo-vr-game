@@ -34,17 +34,35 @@ def set_db(database):
     db = database
 
 
+# ══════════════════════════════════════════════════════════════════════
+#  Configuration entreprise (Espace Maxo SARL)
+# ══════════════════════════════════════════════════════════════════════
+COMPANY = {
+    "name": "ESPACE MAXO SARL",
+    "tagline": "Restaurant & Jeux VR",
+    "address": "Fifadji · Cotonou · Bénin",
+    "ifu": "3202214184317",
+    "rccm": "RB/COT/22 B 32037",
+    "phone": "01 41 47 00 00",
+    "email": "",
+}
+
+
 class SalaryCreate(BaseModel):
     name: str
     role_title: Optional[str] = ""
     monthly_amount: float
     notes: Optional[str] = ""
     active: Optional[bool] = True
-    start_date: Optional[str] = None
+    start_date: Optional[str] = None       # Date d'embauche
     end_date: Optional[str] = None
-    work_days_per_month: Optional[int] = 26      # base ÷ 26 (5j × 5.2 sem.)
-    leave_balance_days: Optional[float] = 0      # solde de congés cumulés
-    matricule: Optional[str] = ""                # matricule employé (facultatif)
+    work_days_per_month: Optional[int] = 26
+    leave_balance_days: Optional[float] = 0
+    matricule: Optional[str] = ""
+    # Champs pro
+    mobile_money: Optional[str] = ""
+    marital_status: Optional[str] = ""
+    children_count: Optional[int] = 0
 
 
 class SalaryUpdate(BaseModel):
@@ -58,6 +76,9 @@ class SalaryUpdate(BaseModel):
     work_days_per_month: Optional[int] = None
     leave_balance_days: Optional[float] = None
     matricule: Optional[str] = None
+    mobile_money: Optional[str] = None
+    marital_status: Optional[str] = None
+    children_count: Optional[int] = None
 
 
 class PayslipUpsert(BaseModel):
@@ -88,6 +109,12 @@ async def list_salaries(active_only: bool = False):
         q["active"] = True
     docs = await db.salaries.find(q).sort("name", 1).to_list(500)
     return [_serialize(d) for d in docs]
+
+
+@router.get("/salaries/company")
+async def get_company_info():
+    """Retourne les informations légales de l'entreprise (pour PDF/frontend)."""
+    return COMPANY
 
 
 @router.get("/salaries/total")
@@ -138,6 +165,9 @@ async def create_salary(payload: SalaryCreate):
         "active": bool(payload.active) if payload.active is not None else True,
         "start_date": payload.start_date,
         "end_date": payload.end_date,
+        "mobile_money": (payload.mobile_money or "").strip(),
+        "marital_status": (payload.marital_status or "").strip(),
+        "children_count": int(payload.children_count or 0),
         "created_at": datetime.now(timezone.utc).isoformat(),
         "updated_at": datetime.now(timezone.utc).isoformat(),
     }
@@ -307,8 +337,14 @@ async def get_payslip(salary_id: str, year: int, month: int):
             "name": emp.get("name"),
             "role_title": emp.get("role_title"),
             "matricule": emp.get("matricule"),
-            "start_date": emp.get("start_date"),
+            "start_date": emp.get("start_date"),   # date embauche
+            "mobile_money": emp.get("mobile_money"),
+            "marital_status": emp.get("marital_status"),
+            "children_count": emp.get("children_count") or 0,
         },
+        # N° bulletin MAXO-YYYY-MM-XXX (basé sur l'ordre alphabétique dans le mois)
+        "bulletin_number": f"MAXO-{year:04d}-{month:02d}-{(emp.get('matricule') or '').replace('EMP-', '').replace(f'{year}-', '') or emp.get('id', '')[:3].upper()}",
+        "company": COMPANY,
         # Base
         "base_monthly": base,
         "work_days_per_month": work_days,

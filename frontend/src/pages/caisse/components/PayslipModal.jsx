@@ -443,82 +443,132 @@ export default function PayslipModal({ open, onClose, salaryId, initialYear, ini
 
 function buildPrintHTML(d, extra) {
   const emp = d.employee || {};
-  const line = (lbl, val, color = '') => `<tr><td style="padding:4px 8px;border-bottom:1px solid #e5e7eb;">${lbl}</td><td style="padding:4px 8px;text-align:right;font-family:monospace;font-weight:700;border-bottom:1px solid #e5e7eb;color:${color}">${val}</td></tr>`;
-  const bonusRows = (extra.bonuses || []).map(b => line(`+ ${b.label || '(bonus)'}`, `${fmt(b.amount)} F`, '#059669')).join('');
-  const dedRows = (extra.deductions || []).map(x => line(`− ${x.label || '(retenue)'}`, `${fmt(x.amount)} F`, '#dc2626')).join('');
-  const creditRows = (d.credit_orders || []).map(c => `<tr><td style="padding:3px 8px;font-size:11px;">${c.date}</td><td style="padding:3px 8px;font-size:11px;">${c.description}</td><td style="padding:3px 8px;text-align:right;font-family:monospace;font-size:11px;">${fmt(c.total)} F</td></tr>`).join('') || '<tr><td colspan="3" style="padding:6px 8px;font-style:italic;color:#94a3b8;text-align:center;font-size:11px;">Aucun bon à crédit</td></tr>';
+  const co = d.company || {};
+  const bulletin_no = d.bulletin_number || `MAXO-${d.year}-${String(d.month).padStart(2,'0')}`;
+  const printed = new Date().toLocaleDateString('fr-FR');
+  const logoUrl = `${window.location.origin}/logo_espace_maxo.png`;
+
+  const kv = (label, value) => `<div style="display:flex;justify-content:space-between;padding:3px 0;font-size:11px;border-bottom:1px dotted #e2e8f0"><span style="color:#64748b">${label}</span><span style="font-weight:600;color:#1e293b">${value || '—'}</span></div>`;
+  const line = (lbl, val, color = '#1e293b') => `<tr><td style="padding:5px 10px;border-bottom:1px solid #f1f5f9;font-size:12px">${lbl}</td><td style="padding:5px 10px;text-align:right;font-family:'Courier New',monospace;font-weight:700;border-bottom:1px solid #f1f5f9;color:${color};font-size:12px">${val}</td></tr>`;
+  const bonusRows = (extra.bonuses || []).map(b => line(`+ ${b.label || '(prime)'}`, `${fmt(b.amount)} F`, '#065f46')).join('');
+  const dedRows = (extra.deductions || []).map(x => line(`− ${x.label || '(retenue)'}`, `${fmt(x.amount)} F`, '#991b1b')).join('');
+  const creditRows = (d.credit_orders || []).map(c => `<tr><td style="padding:4px 8px;font-size:11px">${c.date}</td><td style="padding:4px 8px;font-size:11px">${c.description}</td><td style="padding:4px 8px;text-align:right;font-family:monospace;font-size:11px">${fmt(c.total)} F</td></tr>`).join('') || '<tr><td colspan="3" style="padding:6px 8px;font-style:italic;color:#94a3b8;text-align:center;font-size:11px">Aucun bon à crédit ce mois</td></tr>';
 
   return `<!DOCTYPE html>
-<html><head><meta charset="utf-8"><title>Fiche de paie ${emp.name} — ${d.period}</title>
+<html><head><meta charset="utf-8"><title>Bulletin ${bulletin_no} — ${emp.name || ''}</title>
 <style>
-  @media print { @page { size: A4; margin: 12mm; } }
-  body { font-family: 'Helvetica Neue', Arial, sans-serif; color: #1e293b; padding: 20px; max-width: 780px; margin: auto; font-size: 13px; }
-  .hd { display: flex; align-items: center; gap: 16px; border-bottom: 3px solid #f59e0b; padding-bottom: 12px; margin-bottom: 20px; }
-  .logo { width: 60px; height: 60px; background: #f59e0b; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 26px; color: #0f172a; }
-  h1 { margin: 0; font-size: 22px; font-weight: 900; letter-spacing: -0.02em; }
-  .sub { color: #64748b; font-size: 12px; margin-top: 2px; }
-  h2 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.1em; color: #64748b; margin: 16px 0 6px; font-weight: 700; }
+  @media print { @page { size: A4; margin: 10mm; } }
+  * { box-sizing: border-box; }
+  body { font-family: 'Helvetica Neue', 'Segoe UI', Arial, sans-serif; color: #1e293b; padding: 8px 16px; max-width: 800px; margin: auto; font-size: 12.5px; }
+  .brand { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; margin-bottom: 14px; border-bottom: 3px solid #a92e2e; }
+  .brand-l { display: flex; align-items: center; gap: 14px; }
+  .brand-l img { height: 62px; width: auto; }
+  .co-name { font-size: 15px; font-weight: 900; letter-spacing: 0.02em; color: #1F3661; margin: 0; }
+  .co-meta { font-size: 10.5px; color: #64748b; line-height: 1.5; margin-top: 2px; }
+  .bulletin-box { text-align: right; }
+  .bulletin-box .lbl { font-size: 9.5px; letter-spacing: 0.15em; text-transform: uppercase; color: #a92e2e; font-weight: 700; }
+  .bulletin-box .num { font-family: 'Courier New', monospace; font-size: 15px; font-weight: 900; color: #1F3661; letter-spacing: 0.05em; margin-top: 1px; }
+  .bulletin-box .period { font-size: 11px; color: #64748b; margin-top: 4px; text-transform: uppercase; letter-spacing: 0.1em; }
+  h2 { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.13em; color: #a92e2e; margin: 14px 0 6px; font-weight: 800; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .card { padding: 10px 12px; border: 1px solid #e2e8f0; border-radius: 6px; background: #f8fafc; }
+  .card-title { font-size: 10px; font-weight: 800; letter-spacing: 0.15em; text-transform: uppercase; color: #1F3661; padding-bottom: 5px; margin-bottom: 6px; border-bottom: 1px solid #cbd5e1; }
   table { width: 100%; border-collapse: collapse; }
-  td { padding: 4px 8px; }
-  .net { background: #ecfdf5; padding: 12px 16px; border-radius: 8px; border: 2px solid #10b981; margin-top: 20px; }
-  .net .val { font-size: 22px; font-weight: 900; color: #059669; font-family: monospace; }
-  .foot { margin-top: 40px; display: flex; justify-content: space-between; gap: 30px; font-size: 11px; color: #64748b; }
-  .sig { border-top: 1px solid #cbd5e1; padding-top: 4px; width: 45%; }
+  .net-box { margin-top: 16px; background: #1F3661; color: white; border-radius: 8px; padding: 14px 18px; display: flex; justify-content: space-between; align-items: center; }
+  .net-box .lbl { font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; font-weight: 700; opacity: 0.85; }
+  .net-box .val { font-family: 'Courier New', monospace; font-size: 26px; font-weight: 900; letter-spacing: 0.02em; }
+  .sig-block { margin-top: 32px; display: flex; justify-content: space-between; gap: 40px; font-size: 11px; color: #475569; }
+  .sig { flex: 1; }
+  .sig .line { border-top: 1px solid #94a3b8; padding-top: 4px; margin-top: 60px; text-align: center; font-weight: 600; }
+  .legal { margin-top: 20px; padding-top: 10px; border-top: 1px dotted #cbd5e1; font-size: 9.5px; color: #94a3b8; text-align: center; line-height: 1.5; }
 </style></head><body>
 
-  <div class="hd">
-    <div class="logo">M</div>
-    <div style="flex:1">
-      <h1>Fiche de paie</h1>
-      <div class="sub">Maxo Vr Gaming · ${MONTHS[d.month - 1]} ${d.year}</div>
+  <!-- ENTÊTE -->
+  <div class="brand">
+    <div class="brand-l">
+      <img src="${logoUrl}" alt="Espace Maxo" />
+      <div>
+        <p class="co-name">${co.name || 'ESPACE MAXO SARL'}</p>
+        <div class="co-meta">
+          ${co.tagline || 'Restaurant & Jeux VR'}<br/>
+          ${co.address || ''}<br/>
+          IFU : ${co.ifu || '—'} · RCCM : ${co.rccm || '—'}${co.phone ? '<br/>Tél : ' + co.phone : ''}
+        </div>
+      </div>
     </div>
-    <div style="text-align:right">
-      <div style="font-weight:700;font-size:14px">${emp.name || ''}</div>
-      <div style="color:#64748b;font-size:11px">${emp.role_title || ''}${emp.matricule ? ' · ' + emp.matricule : ''}</div>
+    <div class="bulletin-box">
+      <div class="lbl">Bulletin de paie</div>
+      <div class="num">${bulletin_no}</div>
+      <div class="period">${MONTHS[d.month - 1]} ${d.year}</div>
     </div>
   </div>
 
-  <h2>Présence &amp; base</h2>
-  <table>
-    ${line('Salaire mensuel de base', `${fmt(d.base_monthly)} F`)}
-    ${line('Taux journalier', `${fmt(d.daily_rate)} F/j (${d.work_days_per_month}j ouvrés)`)}
-    ${(extra.periodStart || extra.periodEnd) ? line('Période travaillée', `du ${extra.periodStart || `01/${String(d.month).padStart(2,'0')}`} au ${extra.periodEnd || `${extra.daysInMonth}/${String(d.month).padStart(2,'0')}`} — ${extra.calendarDaysWorked} j cal. → ${extra.daysInPeriod} j ouvrés`) : ''}
-    ${line('Jours d\'absence', `${extra.daysAbsent} j`)}
-    ${line('Congés pris (payés)', `${extra.leaveTaken} j`)}
-    ${line('Jours payés', `${extra.daysPaid} / ${(extra.periodStart || extra.periodEnd) ? extra.daysInPeriod : d.work_days_per_month}`)}
-  </table>
+  <!-- IDENTITÉ EMPLOYÉ -->
+  <div class="grid2">
+    <div class="card">
+      <div class="card-title">Employé</div>
+      ${kv('Nom & Prénom', `<b>${emp.name || '—'}</b>`)}
+      ${kv('Matricule', emp.matricule)}
+      ${kv('Poste', emp.role_title)}
+      ${kv("Date d'embauche", emp.start_date)}
+      ${emp.marital_status ? kv('Situation familiale', `${emp.marital_status}${emp.children_count ? ' · ' + emp.children_count + ' enfant(s)' : ''}`) : ''}
+      ${emp.mobile_money ? kv('Mobile Money', emp.mobile_money) : ''}
+    </div>
+    <div class="card">
+      <div class="card-title">Période & base</div>
+      ${kv('Période travaillée', (extra.periodStart || extra.periodEnd) ? `du ${extra.periodStart || '—'} au ${extra.periodEnd || '—'}` : 'Mois complet')}
+      ${kv('Jours de travail effectifs', `${extra.daysPaid} jour(s)`)}
+      ${kv('Taux journalier', `${fmt(d.daily_rate)} F/j (÷ ${d.work_days_per_month})`)}
+      ${kv('Salaire mensuel de base', `${fmt(d.base_monthly)} F`)}
+      ${extra.daysAbsent > 0 ? kv("Jours d'absence", `${extra.daysAbsent} j`) : ''}
+      ${extra.leaveTaken > 0 ? kv('Congés pris (payés)', `${extra.leaveTaken} j`) : ''}
+    </div>
+  </div>
 
+  <!-- ÉLÉMENTS DE RÉMUNÉRATION -->
   <h2>Éléments de rémunération</h2>
-  <table>
-    ${line('Salaire brut', `${fmt(extra.gross)} F`)}
+  <table style="border:1px solid #e2e8f0;border-radius:6px;overflow:hidden">
+    ${line('Salaire brut (' + extra.daysPaid + ' j × ' + fmt(d.daily_rate) + ')', `<b>${fmt(extra.gross)} F</b>`)}
     ${bonusRows}
     ${dedRows}
-    ${(parseFloat(extra.advance) || 0) > 0 ? line('− Avance déjà versée', `${fmt(extra.advance)} F`, '#dc2626') : ''}
+    ${(parseFloat(extra.advance) || 0) > 0 ? line('− Avance déjà versée', `${fmt(extra.advance)} F`, '#991b1b') : ''}
   </table>
 
+  ${(d.credit_orders && d.credit_orders.length > 0) ? `
   <h2>Bons à crédit du mois</h2>
-  <table style="border:1px solid #e5e7eb;border-radius:6px;overflow:hidden">
-    <thead><tr style="background:#f3e8ff;color:#6b21a8;font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:0.08em"><td style="padding:6px 8px">Date</td><td style="padding:6px 8px">Description</td><td style="padding:6px 8px;text-align:right">Montant</td></tr></thead>
+  <table style="border:1px solid #e2e8f0;border-radius:6px;overflow:hidden">
+    <thead><tr style="background:#faf5ff;color:#6b21a8;font-weight:700;font-size:10.5px;text-transform:uppercase;letter-spacing:0.08em"><td style="padding:6px 8px">Date</td><td style="padding:6px 8px">Description</td><td style="padding:6px 8px;text-align:right">Montant</td></tr></thead>
     <tbody>${creditRows}</tbody>
-    <tfoot><tr style="background:#faf5ff"><td colspan="2" style="padding:6px 8px;font-weight:700;color:#6b21a8">Total bons à crédit à déduire</td><td style="padding:6px 8px;text-align:right;font-family:monospace;font-weight:900;color:#6b21a8">${fmt(d.credit_orders_total)} F</td></tr></tfoot>
+    <tfoot><tr style="background:#f3e8ff"><td colspan="2" style="padding:6px 8px;font-weight:700;color:#6b21a8;font-size:11px">Total bons à crédit</td><td style="padding:6px 8px;text-align:right;font-family:monospace;font-weight:900;color:#6b21a8;font-size:12px">− ${fmt(d.credit_orders_total)} F</td></tr></tfoot>
   </table>
+  ` : ''}
 
-  <div class="net">
-    <div style="display:flex;justify-content:space-between;align-items:center">
-      <div>
-        <div style="text-transform:uppercase;letter-spacing:0.1em;font-size:11px;color:#059669;font-weight:700">Net à payer</div>
-        ${extra.notes ? `<div style="font-size:11px;color:#64748b;margin-top:4px">${extra.notes}</div>` : ''}
-      </div>
-      <div class="val">${fmt(extra.net)} F</div>
+  <!-- NET À PAYER -->
+  <div class="net-box">
+    <div>
+      <div class="lbl">Net à payer</div>
+      ${extra.notes ? `<div style="font-size:10.5px;opacity:0.75;margin-top:4px">${extra.notes}</div>` : ''}
+    </div>
+    <div class="val">${fmt(extra.net)} F CFA</div>
+  </div>
+
+  <!-- SIGNATURES -->
+  <div class="sig-block">
+    <div class="sig">
+      <div style="font-weight:700;color:#a92e2e;font-size:10.5px;letter-spacing:0.1em;text-transform:uppercase">Employeur</div>
+      <div class="line">${co.name || 'ESPACE MAXO SARL'}</div>
+    </div>
+    <div class="sig">
+      <div style="font-weight:700;color:#a92e2e;font-size:10.5px;letter-spacing:0.1em;text-transform:uppercase;text-align:right">Employé — bon pour accord</div>
+      <div class="line">${emp.name || ''}</div>
     </div>
   </div>
 
-  <div class="foot">
-    <div class="sig">Signature Employeur</div>
-    <div class="sig" style="text-align:right">Signature ${emp.name || 'Employé'}</div>
+  <!-- FOOTER LÉGAL -->
+  <div class="legal">
+    Émis le ${printed} · Ce bulletin de paie est établi par ${co.name || 'ESPACE MAXO SARL'} conformément à la législation en vigueur au Bénin.<br/>
+    À conserver par l&apos;employé et l&apos;employeur — Toute contestation doit être signalée dans un délai de 30 jours.
   </div>
-
-  <div style="text-align:center;color:#94a3b8;font-size:10px;margin-top:30px">Émise le ${new Date().toLocaleDateString('fr-FR')} · Maxo Vr Gaming — Caisse Pro</div>
 
 </body></html>`;
 }
