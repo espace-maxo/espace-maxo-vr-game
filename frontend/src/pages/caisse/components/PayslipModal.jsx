@@ -11,7 +11,7 @@
 import React, { useEffect, useState, useRef } from "react";
 import axios from "axios";
 import { toast } from "sonner";
-import { X, Save, Printer, Plus, Trash2, Loader2, ChevronLeft, ChevronRight, FileText, Lock, Unlock, AlertTriangle } from "lucide-react";
+import { X, Save, Printer, Plus, Trash2, Loader2, ChevronLeft, ChevronRight, FileText, Lock, Unlock, AlertTriangle, Landmark, Bus } from "lucide-react";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 const fmt = (v) => (Math.round(v || 0)).toLocaleString('fr-FR');
@@ -24,6 +24,7 @@ export default function PayslipModal({ open, onClose, salaryId, initialYear, ini
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [config, setConfig] = useState(null);
 
   // Form fields (mirror of overrides)
   const [daysAbsent, setDaysAbsent] = useState(0);
@@ -34,10 +35,17 @@ export default function PayslipModal({ open, onClose, salaryId, initialYear, ini
   const [manualCredits, setManualCredits] = useState([]);
   const [availableSystemBons, setAvailableSystemBons] = useState([]);
   const [notes, setNotes] = useState("");
-  const [periodStart, setPeriodStart] = useState("");   // ISO YYYY-MM-DD
-  const [periodEnd, setPeriodEnd] = useState("");       // ISO YYYY-MM-DD
-  // Ref pour préserver la saisie utilisateur pendant l'auto-navigation
+  const [periodStart, setPeriodStart] = useState("");
+  const [periodEnd, setPeriodEnd] = useState("");
+  const [transportOverride, setTransportOverride] = useState("");
   const pendingDatesRef = useRef(null);
+
+  // Charge la config OHADA au premier ouvert
+  useEffect(() => {
+    if (!config) {
+      axios.get(`${API}/salaries/config`).then(r => setConfig(r.data)).catch(() => {});
+    }
+  }, [config]);
 
   // Handlers : quand l'utilisateur choisit une date HORS du mois affiché,
   // on bascule automatiquement la fiche sur ce mois-là (auto-navigation)
@@ -77,6 +85,7 @@ export default function PayslipModal({ open, onClose, salaryId, initialYear, ini
       setDeductions(d.deductions || []);
       setManualCredits(d.manual_credits || []);
       setNotes(d.notes || "");
+      setTransportOverride(""); // reset — la fiche recharge sa valeur d'origine (voir data.transport_allowance)
       // Charge les bons système disponibles pour ce mois (excluant ceux déjà auto-liés)
       try {
         const ordersRes = await axios.get(`${API}/employee-orders`, {
@@ -104,10 +113,15 @@ export default function PayslipModal({ open, onClose, salaryId, initialYear, ini
 
   useEffect(() => { if (open) load(); }, [open, salaryId, year, month]);
 
-  // Calcul temps réel — Formule : Net = jours ouvrés (hors dimanches) × (salaire mensuel / 26)
+  // ── Calcul temps réel (aligné backend) ─────────────────────────────
+  // Formule OHADA/Bénin :
+  //   Brut = (dailyRate × jours) + primes + partie taxable transport
+  //   CNSS employé (si soumis) = 3.6 % × min(brut, 500 000)
+  //   Assiette ITS = Brut − CNSS
+  //   ITS (si soumis) = barème progressif × (1 − abattements)
+  //   Net = Brut + transport exonéré − CNSS − ITS − retenues − bons − avance
   const workDays = data?.work_days_per_month || 26;
   const dailyRate = data?.daily_rate || 0;
-  // Si dates fournies → jours effectifs = jours calendaires HORS DIMANCHES entre start/end (clampé au mois)
   const daysInMonth = new Date(year, month, 0).getDate();
   const monthStart = `${year}-${String(month).padStart(2, '0')}-01`;
   const monthEnd = `${year}-${String(month).padStart(2, '0')}-${String(daysInMonth).padStart(2, '0')}`;
@@ -124,11 +138,10 @@ export default function PayslipModal({ open, onClose, salaryId, initialYear, ini
     const peC = pe > me ? me : pe;
     if (!isNaN(psC) && !isNaN(peC) && peC >= psC) {
       calendarDaysWorked = Math.round((peC - psC) / 86400000) + 1;
-      // Compte les jours ouvrés hors dimanches
       let working = 0;
       for (let i = 0; i < calendarDaysWorked; i++) {
         const d = new Date(psC.getTime() + i * 86400000);
-        if (d.getDay() !== 0) working += 1; // getDay() 0 = dimanche
+        if (d.getDay() !== 0) working += 1;
       }
       daysInPeriod = working;
     } else {
@@ -137,17 +150,59 @@ export default function PayslipModal({ open, onClose, salaryId, initialYear, ini
     }
   }
   const daysPaid = Math.max(0, Math.round((daysInPeriod - daysAbsent) * 100) / 100);
-  const gross = Math.round(dailyRate * daysPaid);
+  const salaryBase = Math.round(dailyRate * daysPaid);
   const bonusTot = bonuses.reduce((s, b) => s + (parseFloat(b.amount) || 0), 0);
   const deductTot = deductions.reduce((s, d) => s + (parseFloat(d.amount) || 0), 0);
   const creditTot = data?.credit_orders_total || 0;
   const manualCredTot = manualCredits.reduce((s, c) => s + (parseFloat(c.amount) || 0), 0);
-  const net = Math.round(gross + bonusTot - deductTot - creditTot - manualCredTot - (parseFloat(advance) || 0));
+
+  // Transport (défaut employé, prorata si dates saisies, override possible sur la fiche)
+  const baseTransport = transportOverride !== "" ? parseFloat(transportOverride) || 0 : (data?.transport_allowance || 0);
+  // Note: le backend applique la proration; côté client on affiche tel quel car load() retourne déjà la valeur proratée
+  const transportAmt = baseTransport;
+  const transportCap = config?.transport_exemption_ceiling || 25000;
+  const transportExempt = Math.min(transportAmt, transportCap);
+  const transportTaxable = Math.max(0, transportAmt - transportExempt);
+
+  const gross = Math.round(salaryBase + bonusTot + transportTaxable);
+  const gainsTotal = Math.round(gross + transportExempt);
+
+  // Cotisations OHADA (SI SOUMIS)
+  const isSubjectCNSS = !!data?.subject_to_cnss;
+  const isSubjectITS = !!data?.subject_to_its;
+  const computeCNSS = (base) => {
+    if (!isSubjectCNSS || base <= 0 || !config) return 0;
+    return Math.round(Math.min(base, config.cnss_ceiling) * config.cnss_rate_employee);
+  };
+  const computeITS = (taxable) => {
+    if (!isSubjectITS || taxable <= 0 || !config) return 0;
+    let tax = 0, remaining = taxable, prev = 0;
+    for (const b of config.its_brackets || []) {
+      if (remaining <= 0) break;
+      const ceiling = b.ceiling === null ? Infinity : b.ceiling;
+      const band = Math.min(remaining, ceiling - prev);
+      tax += band * b.rate;
+      remaining -= band;
+      prev = ceiling;
+    }
+    const idx = Math.min(Math.max(data?.employee?.children_count || 0, 0), 6);
+    let reduction = (config.its_child_abatements || [0])[idx] || 0;
+    const isMarried = String(data?.employee?.marital_status || "").toLowerCase().startsWith("mari");
+    if (isMarried) reduction += config.its_married_abatement || 0;
+    reduction = Math.min(reduction, config.its_abatement_cap || 0.35);
+    return Math.round(Math.max(tax * (1 - reduction), 0));
+  };
+  const cnssEmp = computeCNSS(gross);
+  const taxableNet = Math.max(0, gross - cnssEmp);
+  const itsAmt = computeITS(taxableNet);
+
+  const totalRetenues = cnssEmp + itsAmt + deductTot + creditTot + manualCredTot + (parseFloat(advance) || 0);
+  const net = Math.round(gainsTotal - totalRetenues);
 
   const save = async () => {
     setSaving(true);
     try {
-      const r = await axios.post(`${API}/salaries/${salaryId}/payslip/${year}/${month}`, {
+      const payload = {
         days_absent: daysAbsent,
         leave_days_taken: leaveTaken,
         bonuses,
@@ -157,7 +212,11 @@ export default function PayslipModal({ open, onClose, salaryId, initialYear, ini
         period_start_date: periodStart || null,
         period_end_date: periodEnd || null,
         manual_credits: manualCredits,
-      });
+      };
+      if (transportOverride !== "") {
+        payload.transport_allowance_override = parseFloat(transportOverride) || 0;
+      }
+      const r = await axios.post(`${API}/salaries/${salaryId}/payslip/${year}/${month}`, payload);
       setData(r.data);
       toast.success("Fiche de paie enregistrée");
     } catch (e) {
@@ -229,6 +288,10 @@ export default function PayslipModal({ open, onClose, salaryId, initialYear, ini
       gross, daysPaid, bonusTot, deductTot, net, notes, advance,
       bonuses, deductions, leaveTaken, daysAbsent,
       periodStart, periodEnd, daysInPeriod, calendarDaysWorked, daysInMonth,
+      // Nouveaux champs OHADA
+      salaryBase, transportAmt, transportExempt, transportTaxable,
+      cnssEmp, itsAmt, taxableNet, gainsTotal, totalRetenues,
+      isSubjectCNSS, isSubjectITS,
     }));
     win.document.close();
     win.focus();
@@ -448,6 +511,36 @@ export default function PayslipModal({ open, onClose, salaryId, initialYear, ini
                 ))}
               </div>
 
+              {/* Bloc 2 bis : Prime de transport */}
+              <div className="p-3 rounded-xl bg-sky-950/30 border border-sky-500/30 space-y-2" data-testid="payslip-transport-block">
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <p className="ps-lbl text-sky-300 flex items-center gap-1.5"><Bus className="w-3 h-3" strokeWidth={2.6} /> Prime de transport</p>
+                  <p className="text-slate-500 text-[10px]">Exonérée jusqu&apos;à {fmt(config?.transport_exemption_ceiling || 25000)} F</p>
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  <div>
+                    <label className="ps-lbl block mb-1">Montant</label>
+                    <input
+                      type="number"
+                      value={transportOverride === "" ? (data?.transport_allowance ?? 0) : transportOverride}
+                      onChange={(e) => setTransportOverride(e.target.value)}
+                      disabled={data?.signed}
+                      className="ps-inp"
+                      data-testid="payslip-transport-input"
+                      placeholder="0"
+                    />
+                  </div>
+                  <div>
+                    <label className="ps-lbl block mb-1">Exonéré (ITS/CNSS)</label>
+                    <p className="text-emerald-300 ps-mono text-[13px] pt-1.5">{fmt(transportExempt)} F</p>
+                  </div>
+                  <div>
+                    <label className="ps-lbl block mb-1">Taxable (dans brut)</label>
+                    <p className="text-amber-300 ps-mono text-[13px] pt-1.5">{fmt(transportTaxable)} F</p>
+                  </div>
+                </div>
+              </div>
+
               {/* Bloc 3 : Retenues manuelles */}
               <div className="p-3 rounded-xl bg-slate-800/40 border border-slate-700/50 space-y-2">
                 <div className="flex items-center justify-between">
@@ -472,6 +565,59 @@ export default function PayslipModal({ open, onClose, salaryId, initialYear, ini
                   <input type="number" value={advance} onChange={(e) => setAdvance(e.target.value)} className="ps-inp w-32 text-right" data-testid="payslip-advance" />
                   <span className="text-amber-400 text-[11px] font-bold">F</span>
                 </div>
+              </div>
+
+              {/* Bloc 3 bis : Cotisations OHADA (CNSS + ITS) — automatique si soumis */}
+              <div className="p-3 rounded-xl bg-indigo-950/30 border border-indigo-500/30 space-y-2" data-testid="payslip-ohada-block">
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <p className="ps-lbl text-indigo-300 flex items-center gap-1.5">
+                    <Landmark className="w-3 h-3" strokeWidth={2.6} /> Cotisations OHADA / Bénin
+                  </p>
+                  <div className="flex items-center gap-1.5">
+                    {isSubjectCNSS && (
+                      <span className="px-1.5 py-0.5 rounded text-[9px] font-black uppercase bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">CNSS</span>
+                    )}
+                    {isSubjectITS && (
+                      <span className="px-1.5 py-0.5 rounded text-[9px] font-black uppercase bg-amber-500/20 text-amber-300 border border-amber-500/30">ITS</span>
+                    )}
+                    {!isSubjectCNSS && !isSubjectITS && (
+                      <span className="text-slate-500 text-[10px] italic">Employé non soumis</span>
+                    )}
+                  </div>
+                </div>
+                {(isSubjectCNSS || isSubjectITS) && (
+                  <div className="space-y-1 text-[11.5px]">
+                    {isSubjectCNSS && (
+                      <div className="flex items-center justify-between">
+                        <span className="text-slate-300">CNSS employé (3.6 % × brut plafonné {fmt(config?.cnss_ceiling || 500000)} F)</span>
+                        <span className="text-rose-300 ps-mono" data-testid="payslip-cnss">− {fmt(cnssEmp)} F</span>
+                      </div>
+                    )}
+                    {isSubjectITS && (
+                      <>
+                        <div className="flex items-center justify-between">
+                          <span className="text-slate-500 text-[10.5px] italic">Assiette ITS (brut − CNSS)</span>
+                          <span className="text-slate-400 ps-mono text-[10.5px]">{fmt(taxableNet)} F</span>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-slate-300">ITS (barème progressif Bénin)</span>
+                          <span className="text-rose-300 ps-mono" data-testid="payslip-its">− {fmt(itsAmt)} F</span>
+                        </div>
+                      </>
+                    )}
+                    {isSubjectCNSS && (
+                      <div className="flex items-center justify-between pt-1 mt-1 border-t border-indigo-500/20">
+                        <span className="text-slate-500 text-[10.5px] italic">Charge patronale CNSS (info · non déduit)</span>
+                        <span className="text-slate-500 ps-mono text-[10.5px]">{fmt(Math.round(Math.min(gross, config?.cnss_ceiling || 500000) * (config?.cnss_rate_employer || 0.154)))} F</span>
+                      </div>
+                    )}
+                  </div>
+                )}
+                {!isSubjectCNSS && !isSubjectITS && (
+                  <p className="text-slate-500 text-[11px] italic text-center py-1">
+                    Activez « Soumis à la CNSS » ou « Soumis à l&apos;ITS » sur la fiche de l&apos;employé pour appliquer les cotisations.
+                  </p>
+                )}
               </div>
 
               {/* Bloc 4 : Bons à crédit — auto (employee-orders) + saisie manuelle */}
@@ -595,13 +741,20 @@ export default function PayslipModal({ open, onClose, salaryId, initialYear, ini
                 <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} className="ps-inp !font-sans" placeholder="Commentaire libre pour la fiche" />
               </div>
 
-              {/* Récap total */}
+              {/* Récap total OHADA — Structure : Gains → Retenues → Net */}
               <div className="p-4 rounded-xl bg-gradient-to-br from-emerald-950/70 to-teal-950/50 border-2 border-emerald-500/40 space-y-1">
-                <div className="flex justify-between text-slate-300 text-[12.5px]"><span>Salaire brut ({daysPaid}j)</span><span className="ps-mono">{fmt(gross)} F</span></div>
-                <div className="flex justify-between text-emerald-300 text-[12.5px]"><span>+ Primes</span><span className="ps-mono">{fmt(bonusTot)} F</span></div>
-                <div className="flex justify-between text-rose-300 text-[12.5px]"><span>− Retenues</span><span className="ps-mono">{fmt(deductTot)} F</span></div>
-                <div className="flex justify-between text-purple-300 text-[12.5px]"><span>− Bons crédit</span><span className="ps-mono">{fmt(creditTot + manualCredTot)} F</span></div>
-                <div className="flex justify-between text-amber-300 text-[12.5px]"><span>− Avance</span><span className="ps-mono">{fmt(parseFloat(advance) || 0)} F</span></div>
+                <p className="ps-lbl text-emerald-300/80 mb-1">Récapitulatif</p>
+                <div className="flex justify-between text-slate-300 text-[12px]"><span>Salaire base ({daysPaid} j × {fmt(dailyRate)})</span><span className="ps-mono">{fmt(salaryBase)} F</span></div>
+                {bonusTot > 0 && <div className="flex justify-between text-emerald-300 text-[12px]"><span>+ Primes</span><span className="ps-mono">{fmt(bonusTot)} F</span></div>}
+                {transportTaxable > 0 && <div className="flex justify-between text-sky-300 text-[12px]"><span>+ Transport (taxable)</span><span className="ps-mono">{fmt(transportTaxable)} F</span></div>}
+                <div className="flex justify-between text-white font-bold text-[12.5px] pt-1 mt-1 border-t border-emerald-500/20"><span>= Salaire brut imposable</span><span className="ps-mono">{fmt(gross)} F</span></div>
+                {transportExempt > 0 && <div className="flex justify-between text-sky-300 text-[12px]"><span>+ Transport (exonéré)</span><span className="ps-mono">{fmt(transportExempt)} F</span></div>}
+                <div className="flex justify-between text-white font-bold text-[13px]"><span>= Gains totaux</span><span className="ps-mono">{fmt(gainsTotal)} F</span></div>
+                {isSubjectCNSS && <div className="flex justify-between text-rose-300 text-[12px] pt-1"><span>− CNSS employé (3.6%)</span><span className="ps-mono">{fmt(cnssEmp)} F</span></div>}
+                {isSubjectITS && <div className="flex justify-between text-rose-300 text-[12px]"><span>− ITS (barème progressif)</span><span className="ps-mono">{fmt(itsAmt)} F</span></div>}
+                {deductTot > 0 && <div className="flex justify-between text-rose-300 text-[12px]"><span>− Retenues manuelles</span><span className="ps-mono">{fmt(deductTot)} F</span></div>}
+                {(creditTot + manualCredTot) > 0 && <div className="flex justify-between text-purple-300 text-[12px]"><span>− Bons crédit</span><span className="ps-mono">{fmt(creditTot + manualCredTot)} F</span></div>}
+                {(parseFloat(advance) || 0) > 0 && <div className="flex justify-between text-amber-300 text-[12px]"><span>− Avance</span><span className="ps-mono">{fmt(parseFloat(advance) || 0)} F</span></div>}
                 <div className="flex justify-between text-white font-black text-[16px] pt-2 mt-1 border-t border-emerald-500/40">
                   <span>NET À PAYER</span>
                   <span className="ps-mono text-emerald-300" data-testid="payslip-net">{fmt(net)} F</span>
@@ -698,9 +851,6 @@ function buildPrintHTML(d, extra) {
   })();
 
   const kv = (label, value) => `<div style="display:flex;justify-content:space-between;padding:3px 0;font-size:11px;border-bottom:1px dotted #e2e8f0"><span style="color:#64748b">${label}</span><span style="font-weight:600;color:#1e293b">${value || '—'}</span></div>`;
-  const line = (lbl, val, color = '#1e293b') => `<tr><td style="padding:5px 10px;border-bottom:1px solid #f1f5f9;font-size:12px">${lbl}</td><td style="padding:5px 10px;text-align:right;font-family:'Courier New',monospace;font-weight:700;border-bottom:1px solid #f1f5f9;color:${color};font-size:12px">${val}</td></tr>`;
-  const bonusRows = (extra.bonuses || []).map(b => line(`+ ${b.label || '(prime)'}`, `${fmtMoney(b.amount)} F`, '#065f46')).join('');
-  const dedRows = (extra.deductions || []).map(x => line(`− ${x.label || '(retenue)'}`, `${fmtMoney(x.amount)} F`, '#991b1b')).join('');
   const creditRows = (d.credit_orders || []).map(c => `<tr><td style="padding:4px 8px;font-size:11px">${fmtDate(c.date)}</td><td style="padding:4px 8px;font-size:11px">${c.description}</td><td style="padding:4px 8px;text-align:right;font-family:monospace;font-size:11px">${fmtMoney(c.total)} F</td></tr>`).join('');
   const manualCredRows = (d.manual_credits || []).map(c => `<tr><td style="padding:4px 8px;font-size:11px">${fmtDate(c.date)}</td><td style="padding:4px 8px;font-size:11px">${c.label || '(bon manuel)'}</td><td style="padding:4px 8px;text-align:right;font-family:monospace;font-size:11px">${fmtMoney(c.amount)} F</td></tr>`).join('');
   const allCredRows = creditRows + manualCredRows || '<tr><td colspan="3" style="padding:6px 8px;font-style:italic;color:#94a3b8;text-align:center;font-size:11px">Aucun bon à crédit ce mois</td></tr>';
@@ -762,8 +912,11 @@ function buildPrintHTML(d, extra) {
       ${kv('Nom & Prénom', `<b>${emp.name || '—'}</b>`)}
       ${kv('Matricule', emp.matricule)}
       ${kv('Poste', emp.role_title)}
+      ${emp.contract_type ? kv('Type de contrat', emp.contract_type) : ''}
       ${kv("Date d'embauche", fmtDate(emp.start_date))}
       ${emp.marital_status ? kv('Situation familiale', `${emp.marital_status}${emp.children_count ? ' · ' + emp.children_count + ' enfant(s)' : ''}`) : ''}
+      ${emp.phone ? kv('Téléphone', emp.phone) : ''}
+      ${emp.cnss_number ? kv('N° CNSS', emp.cnss_number) : ''}
       ${emp.mobile_money ? kv('Mobile Money', emp.mobile_money) : ''}
     </div>
     <div class="card">
@@ -777,14 +930,39 @@ function buildPrintHTML(d, extra) {
     </div>
   </div>
 
-  <!-- ÉLÉMENTS DE RÉMUNÉRATION -->
-  <h2>Éléments de rémunération</h2>
-  <table style="border:1px solid #e2e8f0;border-radius:6px;overflow:hidden">
-    ${line('Salaire brut (' + extra.daysPaid + ' j × ' + fmtMoney(d.daily_rate) + ')', `<b>${fmtMoney(extra.gross)} F</b>`)}
-    ${bonusRows}
-    ${dedRows}
-    ${(parseFloat(extra.advance) || 0) > 0 ? line('− Avance déjà versée', `${fmtMoney(extra.advance)} F`, '#991b1b') : ''}
+  <!-- BULLETIN OHADA — Tableau 4 colonnes GAINS / RETENUES -->
+  <h2>Bulletin de paie détaillé (OHADA)</h2>
+  <table style="border:1px solid #cbd5e1;border-radius:6px;overflow:hidden">
+    <thead>
+      <tr style="background:#1F3661;color:white;font-size:10px;text-transform:uppercase;letter-spacing:0.1em;font-weight:700">
+        <td style="padding:7px 10px;width:44%">Rubrique</td>
+        <td style="padding:7px 10px;text-align:right;width:20%">Base</td>
+        <td style="padding:7px 10px;text-align:right;width:12%">Taux</td>
+        <td style="padding:7px 10px;text-align:right;width:24%">Montant</td>
+      </tr>
+    </thead>
+    <tbody>
+      <tr style="background:#ecfdf5"><td colspan="4" style="padding:5px 10px;font-weight:800;color:#065f46;font-size:10.5px;text-transform:uppercase;letter-spacing:0.08em">Gains</td></tr>
+      <tr><td style="padding:5px 10px;font-size:11.5px">Salaire de base</td><td style="padding:5px 10px;text-align:right;font-family:monospace;font-size:11px">${extra.daysPaid} j × ${fmtMoney(d.daily_rate)}</td><td style="padding:5px 10px;text-align:right;font-size:10.5px;color:#64748b">—</td><td style="padding:5px 10px;text-align:right;font-family:monospace;font-weight:700;color:#065f46;font-size:11.5px">${fmtMoney(extra.salaryBase || extra.gross)} F</td></tr>
+      ${(extra.bonuses || []).map(b => `<tr><td style="padding:5px 10px;font-size:11.5px">+ ${b.label || '(prime)'}</td><td colspan="2" style="padding:5px 10px;text-align:right;color:#64748b;font-size:10.5px">Prime</td><td style="padding:5px 10px;text-align:right;font-family:monospace;font-weight:700;color:#065f46;font-size:11.5px">${fmtMoney(b.amount)} F</td></tr>`).join('')}
+      ${(extra.transportAmt || 0) > 0 ? `
+        ${(extra.transportTaxable || 0) > 0 ? `<tr><td style="padding:5px 10px;font-size:11.5px">Prime de transport (taxable)</td><td colspan="2" style="padding:5px 10px;text-align:right;color:#64748b;font-size:10.5px">Excédent > ${fmtMoney(25000)} F</td><td style="padding:5px 10px;text-align:right;font-family:monospace;font-weight:700;color:#065f46;font-size:11.5px">${fmtMoney(extra.transportTaxable)} F</td></tr>` : ''}
+        ${(extra.transportExempt || 0) > 0 ? `<tr style="background:#f0f9ff"><td style="padding:5px 10px;font-size:11.5px">Prime de transport (exonérée)</td><td colspan="2" style="padding:5px 10px;text-align:right;color:#0369a1;font-size:10.5px">Exonérée CNSS/ITS</td><td style="padding:5px 10px;text-align:right;font-family:monospace;font-weight:700;color:#0369a1;font-size:11.5px">${fmtMoney(extra.transportExempt)} F</td></tr>` : ''}
+      ` : ''}
+      <tr style="background:#f8fafc;border-top:2px solid #cbd5e1"><td style="padding:6px 10px;font-weight:800;font-size:11.5px">= Salaire brut imposable</td><td colspan="2"></td><td style="padding:6px 10px;text-align:right;font-family:monospace;font-weight:900;font-size:12.5px;color:#1F3661">${fmtMoney(extra.gross)} F</td></tr>
+      <tr style="background:#eef2ff"><td style="padding:6px 10px;font-weight:800;font-size:11.5px">= GAINS TOTAUX</td><td colspan="2"></td><td style="padding:6px 10px;text-align:right;font-family:monospace;font-weight:900;font-size:12.5px;color:#1F3661">${fmtMoney(extra.gainsTotal || extra.gross)} F</td></tr>
+
+      <tr style="background:#fef2f2"><td colspan="4" style="padding:5px 10px;font-weight:800;color:#991b1b;font-size:10.5px;text-transform:uppercase;letter-spacing:0.08em">Retenues</td></tr>
+      ${extra.isSubjectCNSS ? `<tr><td style="padding:5px 10px;font-size:11.5px">− CNSS employé</td><td style="padding:5px 10px;text-align:right;font-family:monospace;font-size:11px">${fmtMoney(Math.min(extra.gross, 500000))} F</td><td style="padding:5px 10px;text-align:right;font-family:monospace;font-size:11px">3.60 %</td><td style="padding:5px 10px;text-align:right;font-family:monospace;font-weight:700;color:#991b1b;font-size:11.5px">${fmtMoney(extra.cnssEmp)} F</td></tr>` : ''}
+      ${extra.isSubjectITS ? `<tr><td style="padding:5px 10px;font-size:11.5px">− ITS (impôt sur salaires)</td><td style="padding:5px 10px;text-align:right;font-family:monospace;font-size:11px">${fmtMoney(extra.taxableNet)} F</td><td style="padding:5px 10px;text-align:right;font-family:monospace;font-size:10.5px;color:#64748b">Progressif</td><td style="padding:5px 10px;text-align:right;font-family:monospace;font-weight:700;color:#991b1b;font-size:11.5px">${fmtMoney(extra.itsAmt)} F</td></tr>` : ''}
+      ${(extra.deductions || []).map(x => `<tr><td style="padding:5px 10px;font-size:11.5px">− ${x.label || '(retenue)'}</td><td colspan="2" style="padding:5px 10px;text-align:right;color:#64748b;font-size:10.5px">Manuelle</td><td style="padding:5px 10px;text-align:right;font-family:monospace;font-weight:700;color:#991b1b;font-size:11.5px">${fmtMoney(x.amount)} F</td></tr>`).join('')}
+      ${(parseFloat(extra.advance) || 0) > 0 ? `<tr><td style="padding:5px 10px;font-size:11.5px">− Avance déjà versée</td><td colspan="2" style="padding:5px 10px;text-align:right;color:#64748b;font-size:10.5px">—</td><td style="padding:5px 10px;text-align:right;font-family:monospace;font-weight:700;color:#991b1b;font-size:11.5px">${fmtMoney(extra.advance)} F</td></tr>` : ''}
+      ${(d.credit_orders_total || 0) + (d.manual_credits_total || 0) > 0 ? `<tr><td style="padding:5px 10px;font-size:11.5px">− Bons à crédit du mois</td><td colspan="2" style="padding:5px 10px;text-align:right;color:#64748b;font-size:10.5px">Voir détail ci-dessous</td><td style="padding:5px 10px;text-align:right;font-family:monospace;font-weight:700;color:#991b1b;font-size:11.5px">${fmtMoney((d.credit_orders_total || 0) + (d.manual_credits_total || 0))} F</td></tr>` : ''}
+      <tr style="background:#fee2e2;border-top:2px solid #fca5a5"><td style="padding:6px 10px;font-weight:800;font-size:11.5px">= Total retenues</td><td colspan="2"></td><td style="padding:6px 10px;text-align:right;font-family:monospace;font-weight:900;font-size:12.5px;color:#991b1b">${fmtMoney(extra.totalRetenues)} F</td></tr>
+    </tbody>
   </table>
+
+  ${extra.isSubjectCNSS ? `<div style="margin-top:6px;padding:6px 10px;background:#f1f5f9;border-radius:4px;font-size:10px;color:#475569;font-style:italic">Info : charge patronale CNSS (15.4 % × ${fmtMoney(Math.min(extra.gross, 500000))} F = ${fmtMoney(Math.round(Math.min(extra.gross, 500000) * 0.154))} F) — non déduite du net.</div>` : ''}
 
   ${((d.credit_orders && d.credit_orders.length > 0) || (d.manual_credits && d.manual_credits.length > 0)) ? `
   <h2>Bons à crédit du mois</h2>

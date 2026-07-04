@@ -1,20 +1,25 @@
 """
-Salaires — Liste des employés + gestion des salaires mensuels.
+Salaires — Gestion RH & Paie (Espace Maxo)
 
-Chaque employé possède :
-  - name : nom complet
-  - role_title : intitulé du poste (ex: Serveur, Cuisinier, Gérante)
-  - monthly_amount : salaire mensuel brut (CFA)
-  - notes : commentaire libre
-  - active : True si actif (compté dans les charges), False si archivé
-  - start_date / end_date : optionnels — permettent de ne compter le salaire
-    que sur les mois où l'employé était présent
+Modèle OHADA / Bénin (Février 2026) :
+  - Employés : identité, contact, contrat, paie, fiscal
+  - Bulletins mensuels avec calcul automatique CNSS (3.6%) & ITS (barème progressif)
+    APPLIQUÉS UNIQUEMENT SI l'employé est "subject_to_cnss" / "subject_to_its"
+  - Signature SHA-256 & vérification publique via QR code
 
-Route principale : GET /api/salaries → liste
-Total actif : GET /api/salaries/total → montant mensuel total des actifs
-
-Le rapport /reports/monthly-history intègre automatiquement ce total mensuel
-dans les dépenses du mois (catégorie "Salaires", payment_mode "other").
+Routes principales :
+  GET  /api/salaries              → liste des employés
+  GET  /api/salaries/total        → charge mensuelle totale (actifs)
+  GET  /api/salaries/dashboard    → KPI RH (moyenne, contrats, signés/mois...)
+  POST /api/salaries              → créer
+  PATCH /api/salaries/{id}        → modifier
+  DELETE /api/salaries/{id}       → supprimer
+  GET  /api/salaries/{id}/payslip/{year}/{month} → fiche calculée
+  POST /api/salaries/{id}/payslip/{year}/{month} → upsert overrides
+  POST /api/salaries/{id}/payslip/{y}/{m}/sign   → signer (SHA-256)
+  POST /api/salaries/{id}/payslip/{y}/{m}/unsign → dévouiller
+  POST /api/salaries/{id}/payslip/{y}/{m}/promote-manual/{i}
+  GET  /api/verify-bulletin/{no}  → vérification publique QR
 """
 from fastapi import APIRouter, HTTPException, Body
 from pydantic import BaseModel
@@ -48,20 +53,98 @@ COMPANY = {
     "email": "",
 }
 
+# ══════════════════════════════════════════════════════════════════════
+#  Paramètres OHADA / Bénin — cotisations & impôts
+# ══════════════════════════════════════════════════════════════════════
+# CNSS employé : 3.6 % du salaire brut, plafonné à 500 000 FCFA / mois
+CNSS_RATE_EMPLOYEE = 0.036
+CNSS_CEILING = 500_000.0
+# CNSS patronale (informatif uniquement — non déduit du net)
+CNSS_RATE_EMPLOYER = 0.154
 
+# ITS Bénin (Impôt sur Traitements & Salaires) — barème mensuel
+# Basé sur le Code Général des Impôts Bénin (article 30-nouveau)
+ITS_BRACKETS = [
+    (60_000, 0.00),
+    (150_000, 0.10),
+    (250_000, 0.15),
+    (500_000, 0.19),
+    (float("inf"), 0.30),
+]
+# Abattement pour charges de famille (enfants à charge)
+ITS_CHILD_ABATEMENTS = [0.00, 0.05, 0.10, 0.15, 0.20, 0.25, 0.30]  # 0..6+ enfants
+ITS_MARRIED_ABATEMENT = 0.05
+ITS_ABATEMENT_CAP = 0.35  # plafond total abattement
+
+# Prime de transport : exonérée d'ITS et CNSS jusqu'à ce plafond
+TRANSPORT_EXEMPTION_CEILING = 25_000.0
+
+
+def compute_cnss(taxable_base: float) -> float:
+    """CNSS employé = 3.6 % du salaire brut, plafonné à CNSS_CEILING."""
+    if taxable_base <= 0:
+        return 0.0
+    base = min(taxable_base, CNSS_CEILING)
+    return round(base * CNSS_RATE_EMPLOYEE, 2)
+
+
+def compute_its(taxable_net: float, children_count: int = 0, is_married: bool = False) -> float:
+    """ITS = barème progressif appliqué à l'assiette (net après CNSS).
+
+    Abattements : enfants (0-6+) + situation matrimoniale, plafonné à 35 %.
+    """
+    if taxable_net <= 0:
+        return 0.0
+    tax = 0.0
+    remaining = taxable_net
+    prev_ceiling = 0.0
+    for ceiling, rate in ITS_BRACKETS:
+        if remaining <= 0:
+            break
+        band = min(remaining, ceiling - prev_ceiling)
+        tax += band * rate
+        remaining -= band
+        prev_ceiling = ceiling
+    # Abattements
+    idx = min(max(children_count, 0), 6)
+    reduction = ITS_CHILD_ABATEMENTS[idx]
+    if is_married:
+        reduction += ITS_MARRIED_ABATEMENT
+    reduction = min(reduction, ITS_ABATEMENT_CAP)
+    tax = tax * (1 - reduction)
+    return round(max(tax, 0.0), 2)
+
+
+# ══════════════════════════════════════════════════════════════════════
+#  Modèles Pydantic
+# ══════════════════════════════════════════════════════════════════════
 class SalaryCreate(BaseModel):
     name: str
     role_title: Optional[str] = ""
     monthly_amount: float
     notes: Optional[str] = ""
     active: Optional[bool] = True
-    start_date: Optional[str] = None       # Date d'embauche
+    start_date: Optional[str] = None
     end_date: Optional[str] = None
     work_days_per_month: Optional[int] = 26
     leave_balance_days: Optional[float] = 0
     matricule: Optional[str] = ""
-    # Champs pro
+    # Contact
+    phone: Optional[str] = ""
+    email: Optional[str] = ""
+    address: Optional[str] = ""
+    date_of_birth: Optional[str] = None
+    cni: Optional[str] = ""            # N° pièce d'identité
+    # Contrat
+    contract_type: Optional[str] = "CDI"   # CDI / CDD / Stage / Journalier
+    contract_end_date: Optional[str] = None
+    # Paie
     mobile_money: Optional[str] = ""
+    transport_allowance: Optional[float] = 0
+    # Fiscal & social
+    cnss_number: Optional[str] = ""
+    subject_to_cnss: Optional[bool] = False   # OPTIONNEL par employé
+    subject_to_its: Optional[bool] = False    # OPTIONNEL par employé
     marital_status: Optional[str] = ""
     children_count: Optional[int] = 0
 
@@ -77,7 +160,18 @@ class SalaryUpdate(BaseModel):
     work_days_per_month: Optional[int] = None
     leave_balance_days: Optional[float] = None
     matricule: Optional[str] = None
+    phone: Optional[str] = None
+    email: Optional[str] = None
+    address: Optional[str] = None
+    date_of_birth: Optional[str] = None
+    cni: Optional[str] = None
+    contract_type: Optional[str] = None
+    contract_end_date: Optional[str] = None
     mobile_money: Optional[str] = None
+    transport_allowance: Optional[float] = None
+    cnss_number: Optional[str] = None
+    subject_to_cnss: Optional[bool] = None
+    subject_to_its: Optional[bool] = None
     marital_status: Optional[str] = None
     children_count: Optional[int] = None
 
@@ -86,15 +180,17 @@ class PayslipUpsert(BaseModel):
     """Fiche de paie mensuelle — overrides éditables au-dessus du calcul auto."""
     days_absent: Optional[int] = 0
     leave_days_taken: Optional[int] = 0
-    bonuses: Optional[list] = []      # [{label, amount}, ...]
-    deductions: Optional[list] = []   # [{label, amount}, ...] hors bons crédit
-    advance_paid: Optional[float] = 0 # avance déjà versée à déduire
+    bonuses: Optional[list] = []
+    deductions: Optional[list] = []
+    advance_paid: Optional[float] = 0
     notes: Optional[str] = ""
-    # Prorata sur période partielle du mois (embauche/départ mi-mois, congé sans solde…)
-    period_start_date: Optional[str] = None  # ISO YYYY-MM-DD
-    period_end_date: Optional[str] = None    # ISO YYYY-MM-DD
-    # Bons à crédit saisis manuellement (en plus des employee_orders auto-fetchés)
-    manual_credits: Optional[list] = []  # [{label, amount, date?}, ...]
+    period_start_date: Optional[str] = None
+    period_end_date: Optional[str] = None
+    manual_credits: Optional[list] = []
+    # Overrides fiscaux (pour cas exceptionnels — sinon calcul auto)
+    override_cnss: Optional[float] = None
+    override_its: Optional[float] = None
+    transport_allowance_override: Optional[float] = None
 
 
 def _serialize(doc):
@@ -105,6 +201,9 @@ def _serialize(doc):
     return d
 
 
+# ══════════════════════════════════════════════════════════════════════
+#  Endpoints Employés
+# ══════════════════════════════════════════════════════════════════════
 @router.get("/salaries")
 async def list_salaries(active_only: bool = False):
     q = {}
@@ -120,15 +219,95 @@ async def get_company_info():
     return COMPANY
 
 
+@router.get("/salaries/config")
+async def get_payroll_config():
+    """Paramètres OHADA / Bénin utilisés dans les calculs de paie."""
+    return {
+        "cnss_rate_employee": CNSS_RATE_EMPLOYEE,
+        "cnss_rate_employer": CNSS_RATE_EMPLOYER,
+        "cnss_ceiling": CNSS_CEILING,
+        "its_brackets": [
+            {"ceiling": None if c == float("inf") else c, "rate": r}
+            for c, r in ITS_BRACKETS
+        ],
+        "its_child_abatements": ITS_CHILD_ABATEMENTS,
+        "its_married_abatement": ITS_MARRIED_ABATEMENT,
+        "its_abatement_cap": ITS_ABATEMENT_CAP,
+        "transport_exemption_ceiling": TRANSPORT_EXEMPTION_CEILING,
+    }
+
+
+@router.get("/salaries/total")
+async def total_active_salaries():
+    docs = await db.salaries.find({"active": True}).to_list(500)
+    total = sum((d.get("monthly_amount") or 0) for d in docs)
+    return {"count": len(docs), "total_monthly": total}
+
+
+@router.get("/salaries/dashboard")
+async def salaries_dashboard(year: Optional[int] = None, month: Optional[int] = None):
+    """KPI RH pour l'onglet Salaires (dashboard)."""
+    now = datetime.now(timezone.utc)
+    y = year or now.year
+    m = month or now.month
+    period = f"{y:04d}-{m:02d}"
+    docs = await db.salaries.find({}).to_list(500)
+    active = [d for d in docs if d.get("active")]
+    archived = [d for d in docs if not d.get("active")]
+    total_monthly = sum((d.get("monthly_amount") or 0) for d in active)
+    avg = round(total_monthly / len(active), 2) if active else 0.0
+    # Contrats
+    contracts = {"CDI": 0, "CDD": 0, "Stage": 0, "Journalier": 0, "Autre": 0}
+    for d in active:
+        ct = (d.get("contract_type") or "CDI").strip()
+        if ct not in contracts:
+            ct = "Autre"
+        contracts[ct] += 1
+    # Nouvelles embauches du mois
+    new_hires = 0
+    for d in active:
+        sd = (d.get("start_date") or "")[:7]
+        if sd == period:
+            new_hires += 1
+    # Fiches signées / en attente pour ce mois
+    signed_slips = await db.payslips.count_documents({
+        "period": period,
+        "signature": {"$exists": True, "$ne": ""},
+    })
+    total_active = len(active)
+    to_sign = max(0, total_active - signed_slips)
+    # Bons crédit du mois
+    credit_orders_cursor = db.employee_orders.find({
+        "month_period": period,
+        "status": {"$in": ["authorized", "settled"]},
+    }, {"total": 1, "_id": 0})
+    credit_total = 0.0
+    async for co in credit_orders_cursor:
+        credit_total += float(co.get("total") or 0)
+    return {
+        "period": period,
+        "counts": {
+            "active": total_active,
+            "archived": len(archived),
+            "new_hires_month": new_hires,
+        },
+        "payroll": {
+            "total_monthly": total_monthly,
+            "average_monthly": avg,
+        },
+        "contracts": contracts,
+        "payslips": {
+            "signed": signed_slips,
+            "to_sign": to_sign,
+        },
+        "credits_total_month": credit_total,
+    }
+
+
 @router.get("/verify-bulletin/{bulletin_no}")
 async def verify_bulletin(bulletin_no: str):
-    """Vérification publique d'un bulletin de paie via son numéro MAXO-YYYY-MM-XXX.
-
-    Permet à quiconque scannant le QR code d'un bulletin de vérifier
-    son authenticité — retourne les infos non sensibles.
-    """
+    """Vérification publique d'un bulletin de paie via son numéro MAXO-YYYY-MM-XXX."""
     try:
-        # Format attendu : MAXO-{YYYY}-{MM}-{matricule_suffix}
         parts = (bulletin_no or "").split("-")
         if len(parts) < 4 or parts[0] != "MAXO":
             raise HTTPException(status_code=400, detail="Format de bulletin invalide")
@@ -138,7 +317,6 @@ async def verify_bulletin(bulletin_no: str):
     except (ValueError, IndexError):
         raise HTTPException(status_code=400, detail="Numéro de bulletin invalide")
 
-    # Cherche l'employé par matricule (suffix) et sa fiche mensuelle
     emp = await db.salaries.find_one(
         {"$or": [
             {"matricule": {"$regex": matricule_suffix + "$"}},
@@ -152,7 +330,6 @@ async def verify_bulletin(bulletin_no: str):
     period = f"{year:04d}-{month:02d}"
     slip = await db.payslips.find_one({"salary_id": emp.get("id"), "period": period}, {"_id": 0})
 
-    # Récupère aussi le statut de signature via get_payslip qui recalcule tout
     signed = False
     tampered = False
     net_to_pay = None
@@ -178,31 +355,19 @@ async def verify_bulletin(bulletin_no: str):
         "issued_at": slip.get("updated_at") if slip else None,
         "signed": signed,
         "tampered": tampered,
-        "net_to_pay": net_to_pay,  # affiché seulement si signé et non altéré
+        "net_to_pay": net_to_pay,
     }
 
 
-@router.get("/salaries/total")
-async def total_active_salaries():
-    docs = await db.salaries.find({"active": True}).to_list(500)
-    total = sum((d.get("monthly_amount") or 0) for d in docs)
-    return {"count": len(docs), "total_monthly": total}
-
-
 def _compute_signature(bulletin_no: str, salary_id: str, period: str, net: float, days_paid: float, gross: float) -> str:
-    """Empreinte SHA-256 des champs critiques du bulletin.
-
-    Utilisé pour détecter toute modification après signature ("verrouillage").
-    """
+    """Empreinte SHA-256 des champs critiques du bulletin."""
     raw = f"{bulletin_no}|{salary_id}|{period}|{round(net, 2)}|{round(days_paid, 2)}|{round(gross, 2)}"
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 
 async def _generate_matricule() -> str:
-    """Génère un matricule unique EMP-YYYY-XXXX (séquentiel sur l'année courante)."""
     year = datetime.now(timezone.utc).year
     prefix = f"EMP-{year}-"
-    # Cherche le plus grand suffixe déjà utilisé pour cette année
     cursor = db.salaries.find(
         {"matricule": {"$regex": f"^{prefix}\\d{{4}}$"}},
         {"matricule": 1, "_id": 0},
@@ -239,9 +404,25 @@ async def create_salary(payload: SalaryCreate):
         "active": bool(payload.active) if payload.active is not None else True,
         "start_date": payload.start_date,
         "end_date": payload.end_date,
+        # Contact
+        "phone": (payload.phone or "").strip(),
+        "email": (payload.email or "").strip(),
+        "address": (payload.address or "").strip(),
+        "date_of_birth": payload.date_of_birth,
+        "cni": (payload.cni or "").strip(),
+        # Contrat
+        "contract_type": (payload.contract_type or "CDI").strip(),
+        "contract_end_date": payload.contract_end_date,
+        # Paie
         "mobile_money": (payload.mobile_money or "").strip(),
+        "transport_allowance": float(payload.transport_allowance or 0),
+        # Fiscal & social
+        "cnss_number": (payload.cnss_number or "").strip(),
+        "subject_to_cnss": bool(payload.subject_to_cnss),
+        "subject_to_its": bool(payload.subject_to_its),
         "marital_status": (payload.marital_status or "").strip(),
         "children_count": int(payload.children_count or 0),
+        # Timestamps
         "created_at": datetime.now(timezone.utc).isoformat(),
         "updated_at": datetime.now(timezone.utc).isoformat(),
     }
@@ -254,13 +435,15 @@ async def update_salary(salary_id: str, payload: SalaryUpdate):
     doc = await db.salaries.find_one({"id": salary_id})
     if not doc:
         raise HTTPException(status_code=404, detail="Employé introuvable")
-    upd = {k: v for k, v in payload.dict(exclude_unset=True).items() if v is not None or k in ("end_date", "start_date")}
+    upd = {k: v for k, v in payload.dict(exclude_unset=True).items()}
     if "name" in upd and upd["name"] is not None:
         upd["name"] = upd["name"].strip()
     if "monthly_amount" in upd and upd["monthly_amount"] is not None:
         if upd["monthly_amount"] < 0:
             raise HTTPException(status_code=400, detail="Le montant doit être positif")
         upd["monthly_amount"] = float(upd["monthly_amount"])
+    if "transport_allowance" in upd and upd["transport_allowance"] is not None:
+        upd["transport_allowance"] = float(upd["transport_allowance"])
     upd["updated_at"] = datetime.now(timezone.utc).isoformat()
     await db.salaries.update_one({"id": salary_id}, {"$set": upd})
     new_doc = await db.salaries.find_one({"id": salary_id})
@@ -276,11 +459,6 @@ async def delete_salary(salary_id: str):
 
 
 async def compute_salaries_expense_for_month(db_ref, year: int, month: int) -> float:
-    """Calcule le montant total des salaires actifs pour un mois donné.
-
-    Prend en compte start_date / end_date si présents (l'employé n'est
-    compté que si le mois cible est dans son intervalle de présence).
-    """
     docs = await db_ref.salaries.find({"active": True}).to_list(500)
     total = 0.0
     month_key = f"{year:04d}-{month:02d}"
@@ -288,36 +466,24 @@ async def compute_salaries_expense_for_month(db_ref, year: int, month: int) -> f
         start = (d.get("start_date") or "").strip()
         end = (d.get("end_date") or "").strip()
         if start and start[:7] > month_key:
-            continue  # employé pas encore embauché
+            continue
         if end and end[:7] < month_key:
-            continue  # employé parti avant ce mois
+            continue
         total += float(d.get("monthly_amount") or 0)
     return total
 
 
-# ═════════════════════════════════════════════════════════════════════
+# ══════════════════════════════════════════════════════════════════════
 #  Fiches de paie (payslips)
-# ═════════════════════════════════════════════════════════════════════
-
+# ══════════════════════════════════════════════════════════════════════
 async def _fetch_employee_credit_total(name: str, month_key: str, employee_id: str = None) -> tuple[float, list]:
-    """Récupère les bons à crédit d'un employé pour un mois (status=authorized).
-
-    Priorité de matching :
-      1. `employee_id` (lien fort depuis salaries.id) — si fourni
-      2. Fallback sur `employee_name` (compatibilité rétro pour les bons créés
-         avant l'introduction du lien fort).
-
-    Retourne (total, liste_bons) où chaque bon = {id, date, total, description}.
-    """
     if not name and not employee_id:
         return 0.0, []
-    # OR entre lien fort et nom (couvre les 2 populations)
     or_clauses = []
     if employee_id:
         or_clauses.append({"employee_id": employee_id})
     if name:
         or_clauses.append({"employee_name": name, "employee_id": {"$in": [None, ""]}})
-        # Aussi : anciens bons sans employee_id du tout
         or_clauses.append({"employee_name": name, "employee_id": {"$exists": False}})
     q = {
         "$or": or_clauses,
@@ -346,7 +512,6 @@ async def get_payslip(salary_id: str, year: int, month: int):
         raise HTTPException(status_code=404, detail="Employé introuvable")
 
     month_key = f"{year:04d}-{month:02d}"
-    # Chargement de la fiche override si déjà éditée
     slip = await db.payslips.find_one({"salary_id": salary_id, "period": month_key}, {"_id": 0}) or {}
 
     base = float(emp.get("monthly_amount") or 0)
@@ -356,27 +521,21 @@ async def get_payslip(salary_id: str, year: int, month: int):
     days_absent = int(slip.get("days_absent") or 0)
     leave_days_taken = int(slip.get("leave_days_taken") or 0)
 
-    # ── Période effective de travail dans le mois ───────────────────────
-    # Formule utilisateur : Net = jours de travail effectif × (salaire mensuel / 26)
-    # → daily_rate = salaire / work_days_per_month (26 par défaut = jours ouvrés)
-    # → jours travaillés = jours calendaires entre start/end EXCLUANT les DIMANCHES
-    # → si dates non fournies : mois complet (work_days_per_month jours = 26)
+    # ── Période effective ─────────────────────────────────────────────
     period_start_date = slip.get("period_start_date") or ""
     period_end_date = slip.get("period_end_date") or ""
     _days_in_month = calendar.monthrange(year, month)[1]
     _month_start = date(year, month, 1)
     _month_end = date(year, month, _days_in_month)
-    days_in_period = work_days  # défaut : mois complet
+    days_in_period = work_days
     calendar_days_worked = _days_in_month
     if period_start_date or period_end_date:
         try:
             ps = date.fromisoformat(period_start_date) if period_start_date else _month_start
             pe = date.fromisoformat(period_end_date) if period_end_date else _month_end
-            # Clamp dans le mois
             ps = max(ps, _month_start)
             pe = min(pe, _month_end)
             if pe >= ps:
-                # Compte les jours ouvrés hors dimanches (Sunday = weekday 6)
                 calendar_days_worked = (pe - ps).days + 1
                 working_days = sum(
                     1 for i in range((pe - ps).days + 1)
@@ -387,10 +546,10 @@ async def get_payslip(salary_id: str, year: int, month: int):
                 calendar_days_worked = 0
                 days_in_period = 0
         except ValueError:
-            pass  # dates invalides → on ignore, on garde le mois complet
+            pass
 
     days_paid = max(0, round(days_in_period - days_absent, 2))
-    gross = round(daily_rate * days_paid, 2)
+    salary_base = round(daily_rate * days_paid, 2)
 
     bonuses = slip.get("bonuses") or []
     deductions = slip.get("deductions") or []
@@ -398,29 +557,81 @@ async def get_payslip(salary_id: str, year: int, month: int):
     deduction_total = sum(float(d.get("amount") or 0) for d in deductions)
     advance_paid = float(slip.get("advance_paid") or 0)
 
-    # Bons à crédit — récupérés depuis employee_orders (source de vérité)
+    # Prime de transport — mensuelle fixe (peut être override sur la fiche)
+    default_transport = float(emp.get("transport_allowance") or 0)
+    transport_override = slip.get("transport_allowance_override")
+    transport_allowance = float(transport_override) if transport_override is not None else default_transport
+    # Proration transport sur période effective si dates saisies
+    if (period_start_date or period_end_date) and work_days > 0:
+        transport_allowance = round(transport_allowance * (days_paid / work_days), 2)
+    # Part exonérée d'ITS/CNSS
+    transport_exempt = min(transport_allowance, TRANSPORT_EXEMPTION_CEILING)
+    transport_taxable = max(0.0, transport_allowance - transport_exempt)
+
+    # ── Brut = salaire base + primes + partie imposable transport ──────
+    gross = round(salary_base + bonus_total + transport_taxable, 2)
+    # Gains totaux (versés) = brut + transport exonéré
+    gains_total = round(gross + transport_exempt, 2)
+
+    # ── Cotisations sociales OHADA (SI SOUMIS) ─────────────────────────
+    subject_to_cnss = bool(emp.get("subject_to_cnss"))
+    subject_to_its = bool(emp.get("subject_to_its"))
+    override_cnss = slip.get("override_cnss")
+    override_its = slip.get("override_its")
+
+    cnss_employee = 0.0
+    cnss_employer = 0.0
+    if subject_to_cnss:
+        cnss_employee = compute_cnss(gross)
+        cnss_employer = round(min(gross, CNSS_CEILING) * CNSS_RATE_EMPLOYER, 2)
+    if override_cnss is not None:
+        cnss_employee = float(override_cnss)
+
+    # Assiette ITS = brut - CNSS employé (CNSS déductible)
+    taxable_net = round(gross - cnss_employee, 2)
+    its_amount = 0.0
+    if subject_to_its:
+        its_amount = compute_its(
+            taxable_net,
+            children_count=int(emp.get("children_count") or 0),
+            is_married=(str(emp.get("marital_status") or "").lower().startswith("mari")),
+        )
+    if override_its is not None:
+        its_amount = float(override_its)
+
+    # ── Bons à crédit ─────────────────────────────────────────────────
     credit_total, credit_bons = await _fetch_employee_credit_total(
         emp.get("name"), month_key, employee_id=emp.get("id"),
     )
-    # Bons à crédit saisis manuellement dans la fiche (en plus des auto)
     manual_credits = slip.get("manual_credits") or []
     manual_credits_total = sum(float(c.get("amount") or 0) for c in manual_credits)
 
-    net_to_pay = round(gross + bonus_total - deduction_total - credit_total - manual_credits_total - advance_paid, 2)
+    # ── Net à payer ────────────────────────────────────────────────────
+    total_retenues = round(
+        cnss_employee + its_amount + deduction_total + advance_paid + credit_total + manual_credits_total, 2
+    )
+    net_to_pay = round(gains_total - total_retenues, 2)
 
-    # N° bulletin : MAXO-YYYY-MM-XXX
-    # Priorité : matricule employé (ex EMP-2026-0001 → "0001"), sinon 3 premiers caractères ID upper
+    # ── N° bulletin & signature ────────────────────────────────────────
     mat_suffix = (emp.get("matricule") or "").replace("EMP-", "").replace(f"{year}-", "").replace("-", "")
     if not mat_suffix:
         mat_suffix = (emp.get("id", "")[:4] or "0001").upper()
     bulletin_no = f"MAXO-{year:04d}-{month:02d}-{mat_suffix}"
-    # ── Signature SHA-256 : intégrité du bulletin ────────────────────────
-    # Génère toujours le hash actuel. Si un hash est stocké (fiche signée),
-    # on compare pour détecter toute altération post-signature.
     current_signature = _compute_signature(bulletin_no, salary_id, month_key, net_to_pay, days_paid, gross)
     stored_signature = slip.get("signature")
     signed = bool(stored_signature)
     tampered = signed and (stored_signature != current_signature)
+
+    # ── Ancienneté (info) ──────────────────────────────────────────────
+    seniority_years = None
+    if emp.get("start_date"):
+        try:
+            sd = date.fromisoformat(str(emp["start_date"])[:10])
+            ref = date(year, month, min(_days_in_month, 28))
+            delta = ref - sd
+            seniority_years = round(delta.days / 365.25, 2)
+        except ValueError:
+            pass
 
     return {
         "salary_id": salary_id,
@@ -432,12 +643,20 @@ async def get_payslip(salary_id: str, year: int, month: int):
             "name": emp.get("name"),
             "role_title": emp.get("role_title"),
             "matricule": emp.get("matricule"),
-            "start_date": emp.get("start_date"),   # date embauche
+            "start_date": emp.get("start_date"),
+            "phone": emp.get("phone"),
+            "email": emp.get("email"),
+            "address": emp.get("address"),
+            "date_of_birth": emp.get("date_of_birth"),
+            "cni": emp.get("cni"),
+            "cnss_number": emp.get("cnss_number"),
+            "contract_type": emp.get("contract_type"),
+            "contract_end_date": emp.get("contract_end_date"),
             "mobile_money": emp.get("mobile_money"),
             "marital_status": emp.get("marital_status"),
             "children_count": emp.get("children_count") or 0,
+            "seniority_years": seniority_years,
         },
-        # N° bulletin MAXO-YYYY-MM-XXX (basé sur l'ordre alphabétique dans le mois)
         "bulletin_number": bulletin_no,
         "company": COMPANY,
         # Intégrité
@@ -451,7 +670,7 @@ async def get_payslip(salary_id: str, year: int, month: int):
         "base_monthly": base,
         "work_days_per_month": work_days,
         "daily_rate": daily_rate,
-        # Période effective (prorata)
+        # Période effective
         "period_start_date": period_start_date,
         "period_end_date": period_end_date,
         "days_in_month": _days_in_month,
@@ -463,10 +682,23 @@ async def get_payslip(salary_id: str, year: int, month: int):
         "leave_balance_days": float(emp.get("leave_balance_days") or 0),
         "days_worked": days_paid,
         "days_paid": days_paid,
-        # Montants
-        "gross": gross,
+        # ── GAINS ─────────────────────────────────────────────
+        "salary_base": salary_base,
         "bonuses": bonuses,
         "bonus_total": bonus_total,
+        "transport_allowance": transport_allowance,
+        "transport_exempt": transport_exempt,
+        "transport_taxable": transport_taxable,
+        "gross": gross,                    # brut imposable
+        "gains_total": gains_total,        # brut + transport exonéré
+        # ── RETENUES OBLIGATOIRES (OHADA) ─────────────────────
+        "subject_to_cnss": subject_to_cnss,
+        "subject_to_its": subject_to_its,
+        "cnss_employee": cnss_employee,
+        "cnss_employer": cnss_employer,   # info uniquement
+        "taxable_net": taxable_net,       # assiette ITS
+        "its_amount": its_amount,
+        # ── AUTRES RETENUES ───────────────────────────────────
         "deductions": deductions,
         "deduction_total": deduction_total,
         "advance_paid": advance_paid,
@@ -474,6 +706,8 @@ async def get_payslip(salary_id: str, year: int, month: int):
         "credit_orders": credit_bons,
         "manual_credits": manual_credits,
         "manual_credits_total": manual_credits_total,
+        "total_retenues": total_retenues,
+        # ── NET ───────────────────────────────────────────────
         "net_to_pay": net_to_pay,
         # Meta
         "notes": slip.get("notes") or "",
@@ -501,6 +735,12 @@ async def upsert_payslip(salary_id: str, year: int, month: int, payload: Payslip
         "manual_credits": payload.manual_credits or [],
         "updated_at": datetime.now(timezone.utc).isoformat(),
     }
+    if payload.override_cnss is not None:
+        doc["override_cnss"] = float(payload.override_cnss)
+    if payload.override_its is not None:
+        doc["override_its"] = float(payload.override_its)
+    if payload.transport_allowance_override is not None:
+        doc["transport_allowance_override"] = float(payload.transport_allowance_override)
     await db.payslips.update_one(
         {"salary_id": salary_id, "period": period},
         {"$set": doc},
@@ -511,11 +751,6 @@ async def upsert_payslip(salary_id: str, year: int, month: int, payload: Payslip
 
 @router.post("/salaries/{salary_id}/payslip/{year}/{month}/promote-manual/{index}")
 async def promote_manual_credit(salary_id: str, year: int, month: int, index: int):
-    """Convertit un bon manuel en bon officiel du système (`employee_orders`).
-
-    Crée un employee_order avec status='settled' (déjà réglé via déduction sur salaire),
-    puis retire le bon manuel de la fiche et enregistre le lien via employee_order_id.
-    """
     emp = await db.salaries.find_one({"id": salary_id}, {"_id": 0})
     if not emp:
         raise HTTPException(status_code=404, detail="Employé introuvable")
@@ -531,7 +766,6 @@ async def promote_manual_credit(salary_id: str, year: int, month: int, index: in
     label = (bon.get("label") or "Bon manuel de paie").strip()
     bon_date = (bon.get("date") or f"{period}-01") + "T00:00:00+00:00"
 
-    # Création du employee_order officiel
     new_order = {
         "id": str(uuid.uuid4()),
         "employee_id": salary_id,
@@ -549,7 +783,7 @@ async def promote_manual_credit(salary_id: str, year: int, month: int, index: in
         "created_by": "salaries-promotion",
         "created_at": bon_date,
         "month_period": period,
-        "status": "settled",  # déjà réglé via déduction sur salaire
+        "status": "settled",
         "manager_authorized_by": "auto (promu depuis paie)",
         "director_authorized_by": "auto (promu depuis paie)",
         "authorized_at": datetime.now(timezone.utc).isoformat(),
@@ -557,7 +791,6 @@ async def promote_manual_credit(salary_id: str, year: int, month: int, index: in
     }
     await db.employee_orders.insert_one(new_order)
 
-    # Retire le bon manuel de la fiche (il est maintenant tracé côté employee_orders)
     manuals.pop(index)
     await db.payslips.update_one(
         {"salary_id": salary_id, "period": period},
@@ -570,8 +803,6 @@ async def promote_manual_credit(salary_id: str, year: int, month: int, index: in
     }
 
 
-
-
 class PayslipSign(BaseModel):
     signed_by: Optional[str] = None
     notes: Optional[str] = None
@@ -579,11 +810,6 @@ class PayslipSign(BaseModel):
 
 @router.post("/salaries/{salary_id}/payslip/{year}/{month}/sign")
 async def sign_payslip(salary_id: str, year: int, month: int, payload: PayslipSign):
-    """Verrouille la fiche en calculant et stockant sa signature SHA-256.
-
-    Une fois signée, toute modification ultérieure des montants ou jours sera
-    détectée par recalcul du hash (`tampered=true`).
-    """
     payslip = await get_payslip(salary_id, year, month)
     if payslip.get("signed"):
         raise HTTPException(status_code=400, detail="Bulletin déjà signé")
@@ -604,11 +830,9 @@ async def sign_payslip(salary_id: str, year: int, month: int, payload: PayslipSi
 
 @router.post("/salaries/{salary_id}/payslip/{year}/{month}/unsign")
 async def unsign_payslip(salary_id: str, year: int, month: int):
-    """Retire le verrouillage (usage exceptionnel — admin only côté frontend)."""
     period = f"{year:04d}-{month:02d}"
     await db.payslips.update_one(
         {"salary_id": salary_id, "period": period},
         {"$unset": {"signature": "", "signed_at": "", "signed_by": ""}},
     )
     return await get_payslip(salary_id, year, month)
-

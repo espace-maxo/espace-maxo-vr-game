@@ -1,0 +1,34 @@
+{
+  "summary": "Backend tests for the Salaires (HR & Payroll) refactor — 13/13 tests passing. Validated OHADA/Benin config, dashboard KPI structure, employee CRUD with new contact/contract/fiscal fields (subject_to_cnss / subject_to_its optional flags), backward-compat with legacy employees, CNSS 3.6% + ITS progressive bracket formulas (verified with the exact spec example: base=200000 + transport=20000 + married + 1 child → cnss=7200, taxable_net≈192800, ITS≈13878, gains_total=220000, net≈198922), transport exemption capped at 25 000 F, transport_allowance_override, SHA-256 signature + tamper detection + public /api/verify-bulletin/{no} verification, unsign, and period proration excluding Sundays.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/salaries/{id}/payslip/{y}/{m}", "issue": "salary_base drift due to double rounding: daily_rate=round(base/work_days,2) then salary_base=round(daily_rate*days_paid,2). Ex: base=100000 → salary_base=99999.90 (loss of 0.10 F). base=120000 → 119999.88. Not material for payroll, but ideally round only at the end to avoid tiny discrepancies vs. the announced monthly gross."}
+    ]
+  },
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": [
+    "/app/backend/tests/test_salaries_refonte_iter125.py",
+    "/app/test_reports/pytest/salaries_refonte_iter125.xml"
+  ],
+  "action_items": [
+    "Optional: compute salary_base = round(base * days_paid / work_days, 2) instead of daily_rate * days_paid to remove the tiny rounding drift (99999.90 vs 100000).",
+    "Optional: /api/salaries/config exposes `its_brackets[-1].ceiling = null` — front-end must treat null as +∞ (already the case per code review of PayslipModal). Document this in the API contract."
+  ],
+  "critical_code_review_comments": [
+    "compute_signature includes gross + net + days_paid in the SHA-256 hash — good coverage of the key fields; however tamper on cosmetic fields (notes, matricule change) is not detected. Acceptable trade-off but worth documenting.",
+    "get_payslip is ~200 lines; consider extracting _compute_transport(), _compute_taxes(), _compute_period() helpers for readability and unit-testability.",
+    "verify_bulletin regex on matricule uses `matricule_suffix + '$'` which could accidentally match a longer matricule (e.g., 'EMP-2026-0001' also matches suffix '0001' as intended, but 'EMP-2026-10001' would also match). Low-risk with 4-digit padding, but pin with '^EMP-YYYY-<suffix>$' would be safer.",
+    "subject_to_cnss / subject_to_its default to False on legacy employees (via `bool(emp.get(...))`) → correct behaviour, backward-compat safe.",
+    "override_cnss / override_its take precedence even when subject_to_* is False — intentional escape hatch. Consider warning in UI so it isn't overlooked.",
+    "SalaryUpdate.patch does not strip empty strings for `phone/email/address/etc.` (kept for optional clearing). OK, but validate email format if not empty."
+  ],
+  "updated_files": ["/app/backend/tests/test_salaries_refonte_iter125.py"],
+  "success_rate": {"backend": "100% (13/13)", "frontend": "N/A (backend-only run)"},
+  "test_credentials": "Not required — endpoints are unauthenticated within /api namespace.",
+  "seed_data_creation": "Created ~10 TEST_-prefixed employees during the run; every one is deleted in the session-teardown fixture (verified via _CREATED_IDS list). No pollution.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Test file: /app/backend/tests/test_salaries_refonte_iter125.py (pytest, self-contained). BASE_URL is loaded from /app/frontend/.env fallback if REACT_APP_BACKEND_URL is not exported. Uses year=2026 months 2/3/4 to avoid clashes with existing seeded data. Cleanup via session-scope fixture. Formulas verified against spec: CNSS 3.6% capped @500k, ITS progressive [60k/150k/250k/500k/∞] with rates [0/10/15/19/30%], abatements enfants + marié capped @35%, transport exemption @25k. Signature is SHA-256(bulletin_no|salary_id|period|net|days_paid|gross).",
+  "rca of the issue": "No bugs found. Only observation: minor rounding drift in salary_base when base is not a multiple of work_days_per_month (e.g., 100000/26). Fix: change salary_base = round(base * days_paid / work_days_per_month, 2) instead of daily_rate*days_paid. Not blocking."
+}
