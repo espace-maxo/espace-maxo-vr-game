@@ -549,7 +549,8 @@ async def get_payslip(salary_id: str, year: int, month: int):
             pass
 
     days_paid = max(0, round(days_in_period - days_absent, 2))
-    salary_base = round(daily_rate * days_paid, 2)
+    # Calcul sans dérive d'arrondi : on divise directement le brut par le nombre de jours ouvrés
+    salary_base = round(base * days_paid / work_days, 2) if work_days > 0 else 0.0
 
     bonuses = slip.get("bonuses") or []
     deductions = slip.get("deductions") or []

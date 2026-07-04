@@ -150,7 +150,9 @@ export default function PayslipModal({ open, onClose, salaryId, initialYear, ini
     }
   }
   const daysPaid = Math.max(0, Math.round((daysInPeriod - daysAbsent) * 100) / 100);
-  const salaryBase = Math.round(dailyRate * daysPaid);
+  // Éviter la dérive d'arrondi : diviser directement le brut par les jours ouvrés
+  const baseMonthly = data?.base_monthly || 0;
+  const salaryBase = workDays > 0 ? Math.round(baseMonthly * daysPaid / workDays) : 0;
   const bonusTot = bonuses.reduce((s, b) => s + (parseFloat(b.amount) || 0), 0);
   const deductTot = deductions.reduce((s, d) => s + (parseFloat(d.amount) || 0), 0);
   const creditTot = data?.credit_orders_total || 0;

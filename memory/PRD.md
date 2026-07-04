@@ -11,6 +11,20 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 2026)
+- **🆕 REFONTE PRO Menu Salaires — OHADA/Bénin (Feb 2026)** :
+  - **Dashboard RH** : 6 KPI (Employés actifs · Charge mensuelle · Bons crédit du mois · Fiches signées/mois · À signer · Répartition contrats).
+  - **Toolbar** : recherche live (nom/matricule/poste) + tri (nom/salaire/ancienneté/contrat) + filtre statut (actifs/archivés/tous).
+  - **Cartes employé enrichies** : grille 2 colonnes, badges dynamiques (type contrat, CNSS, ITS), ancienneté auto, prime transport visible.
+  - **Formulaire multi-sections** : Identité (nom/matricule/poste/DDN/CNI/situation familiale) · Contrat (type CDI/CDD/Stage/Journalier + dates) · Contact (téléphone/email/adresse/mobile money) · Paie (salaire + transport) · Fiscal (N° CNSS + case "Soumis CNSS" + case "Soumis ITS").
+  - **CALCULS OHADA COMPLETS** dans `PayslipModal` :
+    - **CNSS employé** (si soumis) : 3.6 % du brut plafonné à 500 000 F (charge patronale 15.4 % en info).
+    - **ITS** (si soumis) : barème progressif Bénin (0/10/15/19/30%) sur assiette (brut − CNSS), abattements 5% marié + 5-30% par enfant, plafond 35%.
+    - **Prime de transport** : exonérée jusqu'à 25 000 F, partie taxable au-delà intégrée au brut.
+    - Formule sans dérive d'arrondi : `salary_base = base × days_paid / work_days_per_month`.
+  - **PDF Bulletin OHADA 4 colonnes** : Rubrique · Base · Taux · Montant, sections GAINS et RETENUES séparées, ligne CNSS employeur en note.
+  - **Endpoints ajoutés** : `GET /api/salaries/config` (paramètres OHADA), `GET /api/salaries/dashboard` (KPI temps réel).
+  - **Rétrocompatibilité** : anciens employés ont `subject_to_cnss=false` et `subject_to_its=false` par défaut → aucune régression.
+  - Tests backend : 13/13 ✅ (iter125 pytest, formules CNSS/ITS/transport vérifiées, signature SHA-256 tampering, proration hors dimanches).
 - **🆕 Bulletin de paie PRO amélioré (Feb 2026)** :
   - **Formatage des montants** avec espaces insécables : `30 000 F` au lieu de `30000 F` (via nouvelle fonction `fmtMoney` utilisant `\u00a0` explicite pour garantir le rendu dans la fenêtre d'impression).
   - **Mois de paie proéminent** dans le bloc Net à payer : "Net à payer — Juillet 2026".
