@@ -6147,6 +6147,13 @@ _Responsable Op. & Log - Espace Maxo_
                                 Validé par: {invoice.validated_by}
                               </p>
                             )}
+                            {invoice.modified_at && (
+                              <div className="mt-1.5 inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[10.5px] font-black uppercase tracking-wider" data-testid={`facture-modified-badge-${invoice.id}`} title={`Modifié le ${new Date(invoice.modified_at).toLocaleString('fr-FR')}`}>
+                                <Edit2 className="w-2.5 h-2.5" strokeWidth={3} />
+                                MODIFIÉ · {new Date(invoice.modified_at).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' })}
+                                {invoice.modified_by ? ` par ${invoice.modified_by}` : ""}
+                              </div>
+                            )}
                             {invoice.validation_status === 'cancelled' && (
                               <div className="mt-2 p-2 bg-red-900/30 rounded border border-red-500/30">
                                 <p className="text-red-400 text-xs">
@@ -6204,6 +6211,18 @@ _Responsable Op. & Log - Espace Maxo_
                                 data-testid={`open-regul-update-${invoice.id}`}
                               >
                                 <CalendarClock className="w-4 h-4" />
+                              </Button>
+                            )}
+                            {(currentUser?.role === 'admin' || currentUser?.role === 'manager') && (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => startEditingInvoice(invoice)}
+                                className="text-amber-400 hover:text-amber-300"
+                                title={invoice.modified_at ? `Modifié le ${new Date(invoice.modified_at).toLocaleString('fr-FR')} par ${invoice.modified_by || 'Admin'}` : "Modifier la facture (signalement automatique)"}
+                                data-testid={`facture-edit-${invoice.id}`}
+                              >
+                                <Edit2 className="w-4 h-4" />
                               </Button>
                             )}
                             {currentUser?.role === 'admin' && (
