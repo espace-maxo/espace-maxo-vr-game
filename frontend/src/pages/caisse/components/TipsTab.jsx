@@ -337,6 +337,7 @@ const TipsTab = ({ currentUser }) => {
                 <SelectContent className="bg-slate-800 border-slate-700">
                   <SelectItem value="cash">Espèces</SelectItem>
                   <SelectItem value="mobile_money">Mobile money</SelectItem>
+                  <SelectItem value="kkiapay">KKiapay</SelectItem>
                   <SelectItem value="card">Carte</SelectItem>
                   <SelectItem value="other">Autre</SelectItem>
                 </SelectContent>

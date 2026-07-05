@@ -257,6 +257,7 @@ const PAYMENT_METHODS = [
   { value: "cash", label: "Espèces", icon: Banknote },
   { value: "card", label: "Carte bancaire", icon: CreditCard },
   { value: "mobile", label: "Mobile Money", icon: Smartphone },
+  { value: "kkiapay", label: "KKiapay", icon: Wallet },
   { value: "wallet", label: "Porte-monnaie", icon: Wallet },
   { value: "check", label: "Chèque", icon: FileText },
 ];
@@ -4286,7 +4287,8 @@ _Responsable Op. & Log - Espace Maxo_
       toast.success(`Bon ${pendingValidationInvoice?.invoice_number || ''} transformé ! Date: ${dateFormatted}, Mode: ${
         selectedPaymentMethod === 'cash' ? 'Espèces' : 
         selectedPaymentMethod === 'mobile' ? 'Mobile Money' : 
-        selectedPaymentMethod === 'card' ? 'Carte Bancaire' : selectedPaymentMethod
+        selectedPaymentMethod === 'card' ? 'Carte Bancaire' :
+        selectedPaymentMethod === 'kkiapay' ? 'KKiapay' : selectedPaymentMethod
       }`);
       setShowPaymentMethodModal(false);
       setPendingValidationInvoice(null);
@@ -6118,7 +6120,7 @@ _Responsable Op. & Log - Espace Maxo_
                             <div className="flex items-center gap-3 mb-1 flex-wrap">
                               <span className="font-bold text-white">{invoice.invoice_number}</span>
                               <Badge className="bg-amber-500/20 text-amber-400">{formatPrice(invoice.total)} F</Badge>
-                              <Badge className={invoice.payment_method === 'cash' ? 'bg-green-500/20 text-green-400' : invoice.payment_method === 'card' ? 'bg-blue-500/20 text-blue-400' : invoice.payment_method === 'mobile' ? 'bg-purple-500/20 text-purple-400' : 'bg-slate-500/20 text-slate-400'}>
+                              <Badge className={invoice.payment_method === 'cash' ? 'bg-green-500/20 text-green-400' : invoice.payment_method === 'card' ? 'bg-blue-500/20 text-blue-400' : invoice.payment_method === 'mobile' ? 'bg-purple-500/20 text-purple-400' : invoice.payment_method === 'kkiapay' ? 'bg-pink-500/20 text-pink-400' : 'bg-slate-500/20 text-slate-400'}>
                                 {PAYMENT_METHODS.find(p => p.value === invoice.payment_method)?.label}
                               </Badge>
                               {invoice.validation_status === 'validated' ? (
@@ -6673,6 +6675,8 @@ _Responsable Op. & Log - Espace Maxo_
                                 {method === 'cash' ? '💵 Espèces' : 
                                  method === 'card' ? '💳 Carte' : 
                                  method === 'mobile_money' ? '📱 Mobile Money' : 
+                                 method === 'mobile' ? '📱 Mobile Money' :
+                                 method === 'kkiapay' ? '🅺 KKiapay' :
                                  method === 'cheque' ? '📝 Chèque' : method}
                               </p>
                               <p className="text-white text-lg font-bold">{formatPrice(data.total)} F</p>
@@ -7054,7 +7058,7 @@ _Responsable Op. & Log - Espace Maxo_
               {/* Payment Method Selection */}
               <div className="space-y-3">
                 <Label className="text-slate-300">Mode de paiement</Label>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   <Button
                     type="button"
                     variant={selectedPaymentMethod === 'cash' ? 'default' : 'outline'}
@@ -7064,6 +7068,7 @@ _Responsable Op. & Log - Espace Maxo_
                         ? 'bg-green-600 hover:bg-green-700 border-green-500' 
                         : 'border-slate-600 hover:bg-slate-700'
                     }`}
+                    data-testid="pay-method-cash"
                   >
                     <Banknote className="w-6 h-6 mb-1" />
                     <span className="text-xs">Espèces</span>
@@ -7077,6 +7082,7 @@ _Responsable Op. & Log - Espace Maxo_
                         ? 'bg-orange-600 hover:bg-orange-700 border-orange-500' 
                         : 'border-slate-600 hover:bg-slate-700'
                     }`}
+                    data-testid="pay-method-mobile"
                   >
                     <Smartphone className="w-6 h-6 mb-1" />
                     <span className="text-xs">Mobile Money</span>
@@ -7090,9 +7096,24 @@ _Responsable Op. & Log - Espace Maxo_
                         ? 'bg-blue-600 hover:bg-blue-700 border-blue-500' 
                         : 'border-slate-600 hover:bg-slate-700'
                     }`}
+                    data-testid="pay-method-card"
                   >
                     <CreditCard className="w-6 h-6 mb-1" />
                     <span className="text-xs">Carte</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    variant={selectedPaymentMethod === 'kkiapay' ? 'default' : 'outline'}
+                    onClick={() => setSelectedPaymentMethod('kkiapay')}
+                    className={`flex flex-col items-center py-4 h-auto ${
+                      selectedPaymentMethod === 'kkiapay' 
+                        ? 'bg-pink-600 hover:bg-pink-700 border-pink-500' 
+                        : 'border-slate-600 hover:bg-slate-700'
+                    }`}
+                    data-testid="pay-method-kkiapay"
+                  >
+                    <Wallet className="w-6 h-6 mb-1" />
+                    <span className="text-xs">KKiapay</span>
                   </Button>
                 </div>
               </div>
@@ -9109,6 +9130,8 @@ _Responsable Op. & Log - Espace Maxo_
                             {method === 'cash' || method === 'especes' ? 'Espèces' : 
                              method === 'card' || method === 'carte' ? 'Carte' : 
                              method === 'mobile_money' ? 'Mobile Money' : 
+                             method === 'mobile' ? 'Mobile Money' :
+                             method === 'kkiapay' ? 'KKiapay' :
                              method === 'cheque' ? 'Chèque' : method}
                           </p>
                           <p className="text-white text-lg font-bold">{formatPrice(data.total)} F</p>
@@ -9154,11 +9177,13 @@ _Responsable Op. & Log - Espace Maxo_
                                 invoice.payment_method === 'cash' ? 'bg-green-600/30 text-green-300' :
                                 invoice.payment_method === 'mobile' ? 'bg-orange-600/30 text-orange-300' :
                                 invoice.payment_method === 'card' ? 'bg-blue-600/30 text-blue-300' :
+                                invoice.payment_method === 'kkiapay' ? 'bg-pink-600/30 text-pink-300' :
                                 'bg-slate-600/30 text-slate-300'
                               }>
                                 {invoice.payment_method === 'cash' ? '💵 Espèces' : 
                                  invoice.payment_method === 'mobile' ? '📱 Mobile' : 
-                                 invoice.payment_method === 'card' ? '💳 Carte' : invoice.payment_method}
+                                 invoice.payment_method === 'card' ? '💳 Carte' :
+                                 invoice.payment_method === 'kkiapay' ? '🅺 KKiapay' : invoice.payment_method}
                               </Badge>
                             )}
                           </div>

@@ -804,6 +804,7 @@ const PurchaseOrdersTab = ({ currentUser }) => {
                   <SelectItem value="cash">Espèces</SelectItem>
                   <SelectItem value="bank_transfer">Virement bancaire</SelectItem>
                   <SelectItem value="mobile_money">Mobile money</SelectItem>
+                  <SelectItem value="kkiapay">KKiapay</SelectItem>
                   <SelectItem value="cheque">Chèque</SelectItem>
                   <SelectItem value="autre">Autre</SelectItem>
                 </SelectContent>

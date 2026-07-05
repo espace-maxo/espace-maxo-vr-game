@@ -374,6 +374,7 @@ const RegularizationModal = ({ open, onClose, mode, currentUser, existingInvoice
                       <SelectItem value="cash">Espèces</SelectItem>
                       <SelectItem value="card">Carte</SelectItem>
                       <SelectItem value="mobile_money">Mobile money</SelectItem>
+                      <SelectItem value="kkiapay">KKiapay</SelectItem>
                       <SelectItem value="credit">Crédit</SelectItem>
                     </SelectContent>
                   </Select>
