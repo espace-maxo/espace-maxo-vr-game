@@ -45,10 +45,22 @@ const fmt = (iso) => {
 export default function SiteNotificationsBell({ actorName = "Admin" }) {
   const [data, setData] = useState(null);
   const [open, setOpen] = useState(false);
+  const [flash, setFlash] = useState(false);
+  const prevUnreadRef = React.useRef(null);
+  const flashTimerRef = React.useRef(null);
 
   const fetchData = useCallback(async () => {
     try {
       const { data } = await axios.get(`${API}/admin/site-notifications?since_hours=168&limit_per_type=20`);
+      // Détection nouvelle notification → flash 2s
+      const newUnread = data?.summary?.unread_total || 0;
+      const prev = prevUnreadRef.current;
+      if (prev !== null && newUnread > prev) {
+        setFlash(true);
+        if (flashTimerRef.current) clearTimeout(flashTimerRef.current);
+        flashTimerRef.current = setTimeout(() => setFlash(false), 2000);
+      }
+      prevUnreadRef.current = newUnread;
       setData(data);
     } catch (_) {
       /* silent */
@@ -59,7 +71,10 @@ export default function SiteNotificationsBell({ actorName = "Admin" }) {
     fetchData();
     // Rafraîchissement automatique toutes les 30s (compromis réactivité/charge serveur)
     const t = setInterval(fetchData, 30000);
-    return () => clearInterval(t);
+    return () => {
+      clearInterval(t);
+      if (flashTimerRef.current) clearTimeout(flashTimerRef.current);
+    };
   }, [fetchData]);
 
   const unread = data?.summary?.unread_total || 0;
@@ -111,19 +126,31 @@ export default function SiteNotificationsBell({ actorName = "Admin" }) {
 
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
+      <style>{`
+        @keyframes snb-flash-btn {
+          0%, 100% { background: transparent; box-shadow: none; transform: scale(1); }
+          50% { background: rgba(239, 68, 68, 0.25); box-shadow: 0 0 0 6px rgba(239, 68, 68, 0.35); transform: scale(1.06); }
+        }
+        @keyframes snb-flash-badge {
+          0%, 100% { transform: scale(1); background: rgb(239, 68, 68); }
+          50% { transform: scale(1.4); background: rgb(250, 204, 21); box-shadow: 0 0 12px rgba(250, 204, 21, 0.9); }
+        }
+        .snb-flash-btn { animation: snb-flash-btn 0.5s ease-in-out 4; }
+        .snb-flash-badge { animation: snb-flash-badge 0.5s ease-in-out 4; }
+      `}</style>
       <DropdownMenuTrigger asChild>
         <Button
           variant="outline"
           size="sm"
-          className="relative border-emerald-500/40 text-emerald-200 hover:bg-emerald-500/10 hidden sm:inline-flex"
+          className={`relative border-emerald-500/40 text-emerald-200 hover:bg-emerald-500/10 hidden sm:inline-flex ${flash ? 'snb-flash-btn' : ''}`}
           data-testid="site-notifications-bell"
           title="Notifications du site public"
         >
           <Globe className="w-4 h-4 mr-1" />
-          {unread > 0 ? <BellRing className="w-4 h-4" /> : <Bell className="w-4 h-4" />}
+          {unread > 0 ? <BellRing className={`w-4 h-4 ${flash ? 'text-red-300' : ''}`} /> : <Bell className="w-4 h-4" />}
           {unread > 0 && (
             <Badge
-              className="absolute -top-2 -right-2 bg-red-500 text-white px-1.5 py-0 text-[10px] min-w-[18px] h-[18px] flex items-center justify-center rounded-full"
+              className={`absolute -top-2 -right-2 bg-red-500 text-white px-1.5 py-0 text-[10px] min-w-[18px] h-[18px] flex items-center justify-center rounded-full ${flash ? 'snb-flash-badge' : ''}`}
               data-testid="site-notifications-count"
             >
               {unread > 99 ? "99+" : unread}
