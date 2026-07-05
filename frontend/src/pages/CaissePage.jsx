@@ -486,7 +486,7 @@ const CaissePage = () => {
   
   // Achats communs - multi-items
   const [commonItems, setCommonItems] = useState([]);
-  const [commonNewItem, setCommonNewItem] = useState({ category: "cuisine", description: "", quantity: 1, unit_price: 0, expense_type: "achat", destination: "cuisine", passer_en_stock: null });
+  const [commonNewItem, setCommonNewItem] = useState({ category: "cuisine", description: "", quantity: 0, unit_price: 0, expense_type: "achat", destination: "cuisine", passer_en_stock: null });
 
   // Admin revision modal (modify expense before sending back to manager)
   const [showReviseModal, setShowReviseModal] = useState(false);
@@ -1698,7 +1698,7 @@ const CaissePage = () => {
         toast.success(`Achats communs créés avec ${commonItems.length} article(s) !`);
         setShowExpenseModal(false);
         setCommonItems([]);
-        setCommonNewItem({ category: "cuisine", description: "", quantity: 1, unit_price: 0, passer_en_stock: null });
+        setCommonNewItem({ category: "cuisine", description: "", quantity: 0, unit_price: 0, passer_en_stock: null });
         setExpenseForm({
           category: "cuisine",
           description: "",
@@ -1763,7 +1763,7 @@ const CaissePage = () => {
     setCommonNewItem({
       category: commonNewItem.category,
       description: "",
-      quantity: 1,
+      quantity: 0,
       unit_price: 0,
       expense_type: commonNewItem.expense_type,
       destination: commonNewItem.destination,
@@ -7830,7 +7830,7 @@ _Responsable Op. & Log - Espace Maxo_
           setShowExpenseModal(false);
           setEditingExpense(null);
           setCommonItems([]);
-          setCommonNewItem({ category: "cuisine", description: "", quantity: 1, unit_price: 0 });
+          setCommonNewItem({ category: "cuisine", description: "", quantity: 0, unit_price: 0 });
           setExpenseForm({
             category: "cuisine",
             description: "",
@@ -8134,8 +8134,11 @@ _Responsable Op. & Log - Espace Maxo_
                           />
                           <Input
                             type="number" min="0" step="any"
-                            value={commonNewItem.quantity || ""}
-                            onChange={(e) => setCommonNewItem({...commonNewItem, quantity: parseFloat(e.target.value.replace(',', '.')) || 1})}
+                            value={commonNewItem.quantity === 0 || commonNewItem.quantity === null || commonNewItem.quantity === undefined ? "" : commonNewItem.quantity}
+                            onChange={(e) => {
+                              const v = e.target.value;
+                              setCommonNewItem({...commonNewItem, quantity: v === "" ? 0 : (parseFloat(v.replace(',', '.')) || 0)});
+                            }}
                             placeholder="Qté"
                             className="w-full sm:w-[70px] bg-slate-700/50 border-slate-600 text-white"
                           />
@@ -8147,7 +8150,7 @@ _Responsable Op. & Log - Espace Maxo_
                             className="w-full sm:w-[100px] bg-slate-700/50 border-slate-600 text-white"
                           />
                           <div className="flex items-center bg-purple-900/30 rounded px-2 text-purple-300 text-sm">
-                            = {formatPrice((commonNewItem.quantity || 1) * (commonNewItem.unit_price || 0))} F
+                            = {formatPrice((commonNewItem.quantity || 0) * (commonNewItem.unit_price || 0))} F
                           </div>
                           <Button onClick={addCommonItem} className="bg-purple-600 hover:bg-purple-700" data-testid="common-add-item-btn">
                             <Plus className="w-4 h-4" />
