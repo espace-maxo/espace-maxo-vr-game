@@ -29,7 +29,7 @@ export default function DrinkPurchaseDialog({ open, onClose, currentUser, onCrea
   const [supplier, setSupplier] = useState("");
   const [notes, setNotes] = useState("");
   const [lines, setLines] = useState([
-    { stock_product_id: "", quantity: 1, unit_price: 0 },
+    { stock_product_id: "", quantity: 0, unit_price: 0 },
   ]);
 
   // === Sous-modale : créer une nouvelle boisson à la volée ===
@@ -129,7 +129,7 @@ export default function DrinkPurchaseDialog({ open, onClose, currentUser, onCrea
     [lines]
   );
 
-  const addLine = () => setLines([...lines, { stock_product_id: "", quantity: 1, unit_price: 0, case_qty: 24, case_total: 0, show_case: false }]);
+  const addLine = () => setLines([...lines, { stock_product_id: "", quantity: 0, unit_price: 0, case_qty: 24, case_total: 0, show_case: false }]);
   const removeLine = (idx) => setLines(lines.filter((_, i) => i !== idx));
   const updateLine = (idx, patch) => {
     setLines(prev => {
@@ -204,7 +204,7 @@ export default function DrinkPurchaseDialog({ open, onClose, currentUser, onCrea
         toast.success(`Achat boissons créé : ${formatPrice(res.data.expense.amount)} F`);
         if (onCreated) onCreated(res.data.expense);
         // Reset
-        setLines([{ stock_product_id: "", quantity: 1, unit_price: 0 }]);
+        setLines([{ stock_product_id: "", quantity: 0, unit_price: 0 }]);
         setSupplier("");
         setNotes("");
         onClose();

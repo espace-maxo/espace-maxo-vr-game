@@ -66,7 +66,7 @@ const EditExpenseModal = ({ open, expense, onClose, onSaved }) => {
     } else {
       setDraft({
         is_group: false,
-        quantity: Number(expense.quantity || 1),
+        quantity: Number(expense.quantity || 0),
         unit_price: Number(expense.unit_price || expense.amount || 0),
       });
     }

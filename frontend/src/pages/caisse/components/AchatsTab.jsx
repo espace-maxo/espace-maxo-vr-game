@@ -407,7 +407,7 @@ const AchatsTab = ({ ctx }) => {
       current.push({
         category: expense.category || "autres",
         description: "",
-        quantity: 1,
+        quantity: 0,
         unit_price: 0,
         amount: 0,
         struck: false,
