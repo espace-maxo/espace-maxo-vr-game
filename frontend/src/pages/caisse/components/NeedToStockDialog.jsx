@@ -43,25 +43,81 @@ export default function NeedToStockDialog({ open, onClose, need, actorName = "ad
       .finally(() => setLoadingProducts(false));
   }, [open]);
 
+  // Fonction de matching intelligent : cherche le meilleur produit stock pour une description
+  const autoMatch = (description, products) => {
+    if (!description || !products || products.length === 0) return null;
+    const desc = description.trim().toLowerCase();
+    if (!desc) return null;
+
+    // Normalisation : retire accents, ponctuation, articles courants
+    const normalize = (s) => (s || "")
+      .toLowerCase()
+      .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+      .replace(/[.,;:!?()"']/g, " ")
+      .replace(/\b(de|du|des|le|la|les|un|une|d|l|au|aux)\b/g, " ")
+      .replace(/\s+/g, " ").trim();
+
+    const descN = normalize(desc);
+    if (!descN) return null;
+
+    // 1) Match exact (nom identique)
+    let best = products.find(p => normalize(p.name) === descN);
+    if (best) return best;
+
+    // 2) Le nom du produit est contenu dans la description (ex: "5kg de tomates" → "tomates")
+    //    ou inversement (description courte incluse dans nom produit)
+    const candidates = [];
+    for (const p of products) {
+      const pn = normalize(p.name);
+      if (!pn) continue;
+      if (descN.includes(pn) || pn.includes(descN)) {
+        // Score = longueur commune / longueur max (plus c'est proche, mieux c'est)
+        const score = Math.min(pn.length, descN.length) / Math.max(pn.length, descN.length);
+        candidates.push({ p, score });
+      }
+    }
+    if (candidates.length > 0) {
+      candidates.sort((a, b) => b.score - a.score);
+      return candidates[0].p;
+    }
+
+    // 3) Match par mots-clés (au moins un mot significatif > 3 chars en commun)
+    const descWords = descN.split(" ").filter(w => w.length > 3);
+    if (descWords.length === 0) return null;
+    let bestKw = null, bestScore = 0;
+    for (const p of products) {
+      const pn = normalize(p.name);
+      const pWords = pn.split(" ").filter(w => w.length > 3);
+      const common = descWords.filter(w => pWords.includes(w)).length;
+      if (common > bestScore) { bestScore = common; bestKw = p; }
+    }
+    return bestKw;
+  };
+
   // Initialiser les lignes à partir des items du besoin
   useEffect(() => {
     if (!open || !need) return;
     const src = need.items && need.items.length > 0
       ? need.items
       : [{ description: need.description, quantity: need.quantity || 1, unit_price: need.unit_price || 0 }];
-    setRows(src.map((it, idx) => ({
-      key: `${need.id}-${idx}`,
-      description_source: it.description || "",
-      quantity: Number(it.quantity || 1),
-      unit_price: Number(it.unit_price || 0),
-      stock_product_id: "",
-      _query: it.description || "",
-      _openList: false,
-    })));
+    setRows(src.map((it, idx) => {
+      const desc = it.description || "";
+      const matched = autoMatch(desc, stockProducts);
+      return {
+        key: `${need.id}-${idx}`,
+        description_source: desc,
+        quantity: Number(it.quantity || 1),
+        unit_price: Number(it.unit_price || 0),
+        stock_product_id: matched ? matched.id : "",
+        _query: matched ? matched.name : desc,
+        _openList: false,
+        _autoMatched: !!matched,
+      };
+    }));
     setSupplierName((need.supplier || "").trim());
     setPurchaseDate(todayISO());
     setNotes("");
-  }, [open, need]);
+  }, [open, need, stockProducts]);
 
   const totalAmount = useMemo(
     () => rows.reduce((s, r) => s + (r.quantity || 0) * (r.unit_price || 0), 0),
@@ -184,6 +240,15 @@ export default function NeedToStockDialog({ open, onClose, need, actorName = "ad
 
             {/* Table articles */}
             <div className="rounded-lg border border-slate-700 overflow-hidden">
+              {rows.length > 0 && (() => {
+                const autoCount = rows.filter(r => r._autoMatched && r.stock_product_id).length;
+                if (autoCount === 0) return null;
+                return (
+                  <div className="px-3 py-1.5 bg-emerald-950/30 text-emerald-300 text-[11px] font-semibold border-b border-emerald-500/20">
+                    ⚡ Matching auto : {autoCount}/{rows.length} article(s) pré-remplis. Vérifiez et ajustez si besoin.
+                  </div>
+                );
+              })()}
               <div className="grid grid-cols-12 gap-2 px-3 py-2 bg-slate-800/80 text-slate-300 text-[10.5px] uppercase tracking-wider font-bold">
                 <div className="col-span-5">Article du besoin → Produit stock</div>
                 <div className="col-span-2 text-right">Qté</div>
@@ -223,6 +288,7 @@ export default function NeedToStockDialog({ open, onClose, need, actorName = "ad
                                   stock_product_id: p.id,
                                   _query: p.name,
                                   _openList: false,
+                                  _autoMatched: false,
                                 })}
                                 className="w-full text-left px-3 py-2 hover:bg-emerald-500/15 border-b border-slate-800 last:border-0"
                                 data-testid={`need-to-stock-pick-${idx}-${p.id}`}
@@ -237,8 +303,13 @@ export default function NeedToStockDialog({ open, onClose, need, actorName = "ad
                         )}
                       </div>
                       {matched && (
-                        <p className="text-emerald-400 text-[10.5px] mt-1">
-                          → {matched.name} <span className="text-slate-500">(stock : {matched.quantity || 0} {matched.unit || ""})</span>
+                        <p className="text-emerald-400 text-[10.5px] mt-1 flex items-center gap-1.5">
+                          <span>→ {matched.name} <span className="text-slate-500">(stock : {matched.quantity || 0} {matched.unit || ""})</span></span>
+                          {r._autoMatched && (
+                            <span className="px-1.5 py-0.5 rounded text-[9px] font-black uppercase bg-emerald-500/20 text-emerald-300 border border-emerald-500/30" title="Correspondance automatique">
+                              Auto
+                            </span>
+                          )}
                         </p>
                       )}
                     </div>
