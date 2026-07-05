@@ -5467,11 +5467,11 @@ _Responsable Op. & Log - Espace Maxo_
                   />
                 )}
               </div>
-              {/* Cloche unifiée — notifications du site public (Admin only) — masquée mobile (la cloche bell de droite suffit) */}
-              {currentUser?.role === "admin" && (
+              {/* Cloche unifiée — notifications du site public www.espacemaxo.com (Admin + Manager Ops) — masquée mobile */}
+              {(currentUser?.role === "admin" || currentUser?.role === "manager") && (
                 <div className="hidden sm:block">
                   <SiteNotificationsBell
-                    actorName={currentUser?.full_name || currentUser?.username || "Admin"}
+                    actorName={currentUser?.full_name || currentUser?.username || currentUser?.role || "Utilisateur"}
                   />
                 </div>
               )}

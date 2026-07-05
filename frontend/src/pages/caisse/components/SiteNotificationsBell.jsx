@@ -57,7 +57,8 @@ export default function SiteNotificationsBell({ actorName = "Admin" }) {
 
   useEffect(() => {
     fetchData();
-    const t = setInterval(fetchData, 60000);
+    // Rafraîchissement automatique toutes les 30s (compromis réactivité/charge serveur)
+    const t = setInterval(fetchData, 30000);
     return () => clearInterval(t);
   }, [fetchData]);
 
