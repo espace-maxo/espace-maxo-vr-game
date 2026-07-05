@@ -1594,3 +1594,204 @@ async def get_expenses_by_product(
         "total_amount": grand_total_amount,
         "products": out,
     }
+
+
+
+# ==================== 🆕 DASHBOARD & PRO ENDPOINTS (Feb 2026) ====================
+
+@router.get("/expenses/dashboard")
+async def expenses_dashboard(year: Optional[int] = None, month: Optional[int] = None):
+    """KPI Achats pour le dashboard : total mois, à payer, à réceptionner, top catégorie/fournisseur.
+
+    - Si year/month omis → mois courant.
+    - Filtre uniquement les expense_type == 'achat' (exclut les 'paiement' pour éviter le double-comptage).
+    """
+    now = datetime.now(timezone.utc)
+    y = year or now.year
+    m = month or now.month
+    period = f"{y:04d}-{m:02d}"
+
+    docs = await db.expenses.find(
+        {"archived": {"$ne": True}, "created_at": {"$regex": f"^{period}"}},
+        {"_id": 0},
+    ).to_list(2000)
+
+    achats = [d for d in docs if (d.get("expense_type") or "achat") == "achat"]
+    total_month = sum(float(d.get("amount") or 0) for d in achats)
+    count_month = len(achats)
+
+    # À traiter (pending, admin_review, revision_requested)
+    to_process = [d for d in docs if d.get("status") in ("pending", "admin_review", "revision_requested")]
+    to_process_total = sum(float(d.get("amount") or 0) for d in to_process)
+
+    # À payer (approved & non payée) — pour dépenses payantes
+    to_pay = [d for d in docs if d.get("status") == "approved" and not d.get("is_paid")]
+    to_pay_total = sum(float(d.get("amount") or 0) for d in to_pay)
+
+    # À réceptionner : approved + to_stock True mais pas encore reçu
+    to_receive = [
+        d for d in docs
+        if d.get("status") in ("approved", "completed")
+        and d.get("to_stock")
+        and not d.get("stock_received_at")
+    ]
+    to_receive_total = sum(float(d.get("amount") or 0) for d in to_receive)
+
+    # Top catégorie
+    cat_totals: dict = {}
+    for d in achats:
+        c = (d.get("category") or "autres").lower()
+        cat_totals[c] = cat_totals.get(c, 0) + float(d.get("amount") or 0)
+    top_cat = max(cat_totals.items(), key=lambda x: x[1]) if cat_totals else ("—", 0.0)
+
+    # Top fournisseur
+    supp_totals: dict = {}
+    for d in achats:
+        s = (d.get("supplier") or "").strip()
+        if not s:
+            continue
+        supp_totals[s] = supp_totals.get(s, 0) + float(d.get("amount") or 0)
+    top_supp = max(supp_totals.items(), key=lambda x: x[1]) if supp_totals else ("—", 0.0)
+
+    # Moyenne journalière (jours écoulés dans le mois)
+    days_elapsed = min(now.day, 31) if (y == now.year and m == now.month) else 30
+    avg_daily = total_month / days_elapsed if days_elapsed > 0 else 0
+
+    return {
+        "period": period,
+        "total_month": round(total_month, 2),
+        "count_month": count_month,
+        "avg_daily": round(avg_daily, 2),
+        "to_process": {"count": len(to_process), "total": round(to_process_total, 2)},
+        "to_pay": {"count": len(to_pay), "total": round(to_pay_total, 2)},
+        "to_receive": {"count": len(to_receive), "total": round(to_receive_total, 2)},
+        "top_category": {"name": top_cat[0], "total": round(top_cat[1], 2)},
+        "top_supplier": {"name": top_supp[0], "total": round(top_supp[1], 2)},
+        "categories_breakdown": [
+            {"category": k, "total": round(v, 2)}
+            for k, v in sorted(cat_totals.items(), key=lambda x: -x[1])
+        ],
+    }
+
+
+@router.get("/expenses/suppliers")
+async def list_suppliers():
+    """Liste distincte des fournisseurs déjà utilisés (pour auto-complétion), avec compteur."""
+    pipeline = [
+        {"$match": {"supplier": {"$exists": True, "$nin": ["", None]}}},
+        {"$group": {"_id": "$supplier", "count": {"$sum": 1}, "last_used": {"$max": "$created_at"}, "total": {"$sum": {"$ifNull": ["$amount", 0]}}}},
+        {"$sort": {"last_used": -1}},
+        {"$limit": 200},
+    ]
+    out = []
+    async for row in db.expenses.aggregate(pipeline):
+        out.append({
+            "name": row.get("_id"),
+            "count": row.get("count", 0),
+            "last_used": row.get("last_used"),
+            "total": round(float(row.get("total") or 0), 2),
+        })
+    return {"suppliers": out}
+
+
+@router.get("/expenses/price-check")
+async def price_check(description: str, supplier: Optional[str] = None):
+    """Vérifie si le prix unitaire pour un article donné est cohérent avec l'historique.
+
+    Retourne : { last_price, avg_price, min_price, max_price, count, occurrences[] }
+    Le frontend décide de déclencher l'alerte au-delà d'un seuil (par défaut +20 %).
+    """
+    desc = (description or "").strip().lower()
+    if not desc:
+        return {"count": 0}
+
+    # Normalise
+    def _norm(s: str) -> str:
+        import unicodedata
+        s = unicodedata.normalize("NFD", (s or "").lower())
+        s = "".join(c for c in s if not unicodedata.combining(c))
+        return re.sub(r"[^a-z0-9\s]", " ", s).strip()
+
+    norm_desc = _norm(desc)
+    if not norm_desc:
+        return {"count": 0}
+
+    # Charge les dernières N dépenses non archivées, cherche des items correspondants
+    docs = await db.expenses.find(
+        {"items": {"$exists": True, "$ne": None}, "archived": {"$ne": True}},
+        {"_id": 0, "items": 1, "supplier": 1, "created_at": 1},
+    ).sort("created_at", -1).to_list(1500)
+
+    occurrences = []
+    for d in docs:
+        items = d.get("items") or []
+        for it in items:
+            item_desc = _norm(it.get("description", ""))
+            if not item_desc:
+                continue
+            # Match si norm_desc est inclus ou l'inverse (mots communs)
+            if norm_desc in item_desc or item_desc in norm_desc:
+                up = float(it.get("unit_price") or 0)
+                if up <= 0:
+                    continue
+                if supplier and (d.get("supplier") or "").lower() != supplier.lower():
+                    # Note : on garde quand même, mais on marque
+                    pass
+                occurrences.append({
+                    "date": d.get("created_at", "")[:10],
+                    "unit_price": up,
+                    "quantity": float(it.get("quantity") or 0),
+                    "supplier": d.get("supplier") or "",
+                    "description": it.get("description", ""),
+                })
+                if len(occurrences) >= 20:
+                    break
+        if len(occurrences) >= 20:
+            break
+
+    if not occurrences:
+        return {"count": 0}
+
+    prices = [o["unit_price"] for o in occurrences]
+    last = occurrences[0]["unit_price"]
+    return {
+        "count": len(occurrences),
+        "last_price": last,
+        "avg_price": round(sum(prices) / len(prices), 2),
+        "min_price": min(prices),
+        "max_price": max(prices),
+        "occurrences": occurrences[:8],
+    }
+
+
+@router.get("/expenses/descriptions-hint")
+async def descriptions_hint(q: str = ""):
+    """Suggère jusqu'à 10 descriptions d'articles fréquentes (auto-complétion saisie)."""
+    q = (q or "").strip().lower()
+    pipeline = [
+        {"$match": {"items": {"$exists": True, "$ne": None}, "archived": {"$ne": True}}},
+        {"$unwind": "$items"},
+        {"$match": {"items.description": {"$exists": True, "$ne": ""}}},
+    ]
+    if q:
+        pipeline.append({"$match": {"items.description": {"$regex": q, "$options": "i"}}})
+    pipeline += [
+        {"$group": {
+            "_id": {"$toLower": "$items.description"},
+            "count": {"$sum": 1},
+            "display": {"$first": "$items.description"},
+            "last_price": {"$last": "$items.unit_price"},
+            "last_supplier": {"$last": "$supplier"},
+        }},
+        {"$sort": {"count": -1}},
+        {"$limit": 10},
+    ]
+    out = []
+    async for row in db.expenses.aggregate(pipeline):
+        out.append({
+            "description": row.get("display"),
+            "count": row.get("count", 0),
+            "last_price": row.get("last_price"),
+            "last_supplier": row.get("last_supplier") or "",
+        })
+    return {"suggestions": out}

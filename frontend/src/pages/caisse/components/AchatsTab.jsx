@@ -30,6 +30,8 @@ import ArchiveAllPurchasesButton from "./ArchiveAllPurchasesButton";
 import AssignDateDialog from "./AssignDateDialog";
 import ArchivedExpensesView from "./ArchivedExpensesView";
 import ExpenseCompactList from "./ExpenseCompactList";
+import AchatsDashboard from "./AchatsDashboard";
+import AchatsToolbar from "./AchatsToolbar";
 
 const STRIKE_REASONS = [
   { value: "pas_opportun", label: "Pas opportun" },
@@ -139,7 +141,7 @@ const AchatsTab = ({ ctx }) => {
   const [showDrinksPurchase, setShowDrinksPurchase] = React.useState(false);
   const {
     currentUser,
-    expenses,
+    expenses: _rawExpenses,
     shoppingList,
     achatsSubView, setAchatsSubView,
     showAllExpenses, setShowAllExpenses,
@@ -168,6 +170,14 @@ const AchatsTab = ({ ctx }) => {
     fetchExpenses,
     receiveExpenseStock,
   } = ctx;
+
+  // 🆕 Toolbar filter — si l'utilisateur active recherche/filtres, on limite la liste
+  const [filteredIds, setFilteredIds] = React.useState(null);
+  const expenses = React.useMemo(() => {
+    if (!filteredIds) return _rawExpenses || [];
+    const set = new Set(filteredIds);
+    return (_rawExpenses || []).filter(e => set.has(e.id));
+  }, [_rawExpenses, filteredIds]);
 
   // Local state for "rayer une ligne" edits per pending grouped expense.
   // Shape: { [expenseId]: [ { ...item, struck, strike_reason, strike_note } ] }
@@ -609,6 +619,21 @@ const AchatsTab = ({ ctx }) => {
                   </>
                 )}
               </div>
+
+              {/* 🆕 Dashboard KPI Achats (Feb 2026) — admin & manager */}
+              {(currentUser?.role === 'admin' || currentUser?.role === 'manager') && (
+                <AchatsDashboard />
+              )}
+
+              {/* 🆕 Toolbar recherche + filtres (Feb 2026) */}
+              <AchatsToolbar
+                expenses={_rawExpenses || []}
+                onFilter={(list) => {
+                  const total = (_rawExpenses || []).length;
+                  if (list.length === total) setFilteredIds(null);
+                  else setFilteredIds(list.map(e => e.id));
+                }}
+              />
 
               {/* ═══ ONGLETS PRINCIPAUX en pills ═══ */}
               <div className="flex items-center gap-1.5 overflow-x-auto pb-1" style={{ scrollbarWidth: 'none' }}>

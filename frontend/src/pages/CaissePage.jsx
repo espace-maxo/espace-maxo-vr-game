@@ -32,6 +32,7 @@ import { refillIfLow as refillInvoiceNumbers } from "../lib/offlineInvoiceNumber
 import OfflinePreallocBadge from "./caisse/components/OfflinePreallocBadge";
 import SiteNotificationsBell from "./caisse/components/SiteNotificationsBell";
 import SiteNotificationsPanel from "./caisse/components/SiteNotificationsPanel";
+import InlinePriceHint from "./caisse/components/InlinePriceHint";
 
 // Extracted components
 import TablesTab from "./caisse/components/TablesTab";
@@ -8155,6 +8156,14 @@ _Responsable Op. & Log - Espace Maxo_
                           <Button onClick={addCommonItem} className="bg-purple-600 hover:bg-purple-700" data-testid="common-add-item-btn">
                             <Plus className="w-4 h-4" />
                           </Button>
+                        </div>
+                        {/* 🆕 Alerte prix anormal (Feb 2026) — PU > moyenne historique + 20% */}
+                        <div className="mt-1">
+                          <InlinePriceHint
+                            description={commonNewItem.description}
+                            unitPrice={commonNewItem.unit_price}
+                            supplier={expenseForm.supplier}
+                          />
                         </div>
                         {/* Conditioning suggestions (persisted + static presets + custom creator) */}
                         <ConditioningSuggester
