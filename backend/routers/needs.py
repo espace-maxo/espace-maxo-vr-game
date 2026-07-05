@@ -314,6 +314,176 @@ async def convert_need_to_expense(need_id: str, body: dict = Body(default={})):
         raise HTTPException(status_code=500, detail=str(e))
 
 
+@router.post("/needs/{need_id}/convert-to-stock")
+async def convert_need_to_stock(need_id: str, body: dict = Body(default={})):
+    """Admin : bascule directement un besoin en entrée de stock (sans passer par une dépense).
+
+    Body attendu :
+      - mappings: [{ stock_product_id, quantity, unit_price, description_source }]
+      - supplier_name (str)
+      - purchase_date (str, YYYY-MM-DD, défaut = aujourd'hui)
+      - user_name (str, opérateur admin)
+      - notes (str, optionnel)
+    """
+    try:
+        need = await db.needs.find_one({"id": need_id}, {"_id": 0})
+        if not need:
+            raise HTTPException(status_code=404, detail="Besoin non trouvé")
+        if need.get("status") == "traite":
+            raise HTTPException(status_code=400, detail="Besoin déjà traité")
+
+        mappings = (body or {}).get("mappings") or []
+        if not mappings:
+            raise HTTPException(status_code=400, detail="Aucun article à passer en stock")
+
+        supplier_name = ((body or {}).get("supplier_name") or "").strip() or "Besoin interne"
+        supplier_id = (body or {}).get("supplier_id") or ""
+        purchase_date = (body or {}).get("purchase_date") or datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        user_name = ((body or {}).get("user_name") or "").strip() or "admin"
+        notes = ((body or {}).get("notes") or "").strip()
+
+        # Validation : chaque mapping doit avoir un stock_product_id et une qty > 0
+        valid_items = []
+        for m in mappings:
+            pid = (m.get("stock_product_id") or "").strip()
+            qty = float(m.get("quantity") or 0)
+            if not pid or qty <= 0:
+                continue
+            up = float(m.get("unit_price") or 0)
+            valid_items.append({
+                "stock_product_id": pid,
+                "quantity": qty,
+                "unit_price": up,
+                "description_source": m.get("description_source") or "",
+            })
+        if not valid_items:
+            raise HTTPException(status_code=400, detail="Aucun article valide (produit stock + quantité > 0 requis)")
+
+        # Prépare le document purchase (identique à create_purchase de stock.py)
+        purchase_items = []
+        total_amount = 0.0
+        for it in valid_items:
+            product = await db.stock_products.find_one({"id": it["stock_product_id"]}, {"_id": 0})
+            if not product:
+                raise HTTPException(status_code=400, detail=f"Produit stock introuvable : {it['stock_product_id']}")
+            line_total = it["quantity"] * it["unit_price"]
+            total_amount += line_total
+            purchase_items.append({
+                "product_id": it["stock_product_id"],
+                "product_name": product.get("name", ""),
+                "product_code": product.get("code", ""),
+                "quantity": it["quantity"],
+                "unit_price": it["unit_price"],
+                "unit": product.get("unit", ""),
+                "description_source": it["description_source"],
+            })
+
+        purchase_id = str(uuid.uuid4())
+        purchase = {
+            "id": purchase_id,
+            "supplier_id": supplier_id,
+            "supplier_name": supplier_name,
+            "purchase_date": purchase_date,
+            "items": purchase_items,
+            "total_amount": total_amount,
+            "notes": notes or f"Passage direct depuis besoin #{need_id}",
+            "user_name": user_name,
+            "status": "validated",
+            "source_need_id": need_id,
+            "source": "need_direct_to_stock",
+            "created_at": datetime.now(timezone.utc).isoformat(),
+        }
+        await db.stock_purchases.insert_one(purchase)
+
+        # Mettre à jour le stock pour chaque produit
+        now_iso = datetime.now(timezone.utc).isoformat()
+        for it in valid_items:
+            product = await db.stock_products.find_one({"id": it["stock_product_id"]})
+            if not product:
+                continue
+            old_qty = float(product.get("quantity", 0) or 0)
+            qty = it["quantity"]
+            price = it["unit_price"]
+            provisional_qty = old_qty + qty
+            # Apurement backlog (identique à create_purchase)
+            pending_backlog = float(product.get("pending_destock_quantity", 0) or 0)
+            backlog_to_apply = min(pending_backlog, provisional_qty) if pending_backlog > 0 else 0.0
+            new_qty = max(0.0, provisional_qty - backlog_to_apply)
+            update_set = {"quantity": new_qty, "updated_at": now_iso}
+            if price > 0:
+                update_set["purchase_price"] = price
+            if backlog_to_apply > 0:
+                update_set["pending_destock_quantity"] = max(0.0, pending_backlog - backlog_to_apply)
+            await db.stock_products.update_one(
+                {"id": it["stock_product_id"]},
+                {"$set": update_set},
+            )
+            # Mouvement d'entrée
+            mov = {
+                "id": str(uuid.uuid4()),
+                "product_id": it["stock_product_id"],
+                "product_name": product.get("name", ""),
+                "product_code": product.get("code", ""),
+                "movement_type": "entree",
+                "quantity": qty,
+                "previous_quantity": old_qty,
+                "new_quantity": provisional_qty,
+                "unit": product.get("unit", ""),
+                "unit_price": price,
+                "total_value": qty * price,
+                "reason": f"Besoin direct → Stock ({supplier_name})",
+                "user_name": user_name,
+                "purchase_id": purchase_id,
+                "source_need_id": need_id,
+                "created_at": now_iso,
+            }
+            await db.stock_movements.insert_one(mov)
+            # Régularisation backlog
+            if backlog_to_apply > 0:
+                backlog_mov = {
+                    "id": str(uuid.uuid4()),
+                    "product_id": it["stock_product_id"],
+                    "product_name": product.get("name", ""),
+                    "product_code": product.get("code", ""),
+                    "movement_type": "sortie",
+                    "quantity": backlog_to_apply,
+                    "previous_quantity": provisional_qty,
+                    "new_quantity": new_qty,
+                    "unit": product.get("unit", ""),
+                    "unit_price": price,
+                    "total_value": backlog_to_apply * price,
+                    "reason": "Régularisation backlog sur besoin direct",
+                    "user_name": user_name,
+                    "purchase_id": purchase_id,
+                    "source": "backlog_apply_on_need_direct_to_stock",
+                    "created_at": now_iso,
+                }
+                await db.stock_movements.insert_one(backlog_mov)
+
+        # Marquer le besoin comme traité
+        await db.needs.update_one(
+            {"id": need_id},
+            {"$set": {
+                "status": "traite",
+                "converted_to_stock_purchase_id": purchase_id,
+                "converted_at": now_iso,
+                "conversion_mode": "direct_to_stock",
+            }},
+        )
+        purchase.pop("_id", None)
+        return {
+            "success": True,
+            "purchase_id": purchase_id,
+            "purchase": purchase,
+            "items_added": len(valid_items),
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error converting need to stock: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
 # ==================== ANALYSIS ====================
 
 @router.get("/needs/analysis")

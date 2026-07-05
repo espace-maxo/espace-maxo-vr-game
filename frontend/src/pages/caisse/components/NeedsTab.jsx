@@ -18,9 +18,10 @@ import { toast } from "sonner";
 import {
   Plus, Trash2, Send, ClipboardList, Flame, CheckCircle, X, Edit2,
   Home, Gamepad2, TreePine, UtensilsCrossed, Droplets, Package, ArrowRightCircle,
-  FileText, FileSpreadsheet,
+  FileText, FileSpreadsheet, Warehouse,
 } from "lucide-react";
 import ExpenseAnalysisBadges from "./ExpenseAnalysisBadges";
+import NeedToStockDialog from "./NeedToStockDialog";
 
 const API = (process.env.REACT_APP_BACKEND_URL || "") + "/api";
 const formatPrice = (p) => new Intl.NumberFormat("fr-FR").format(Math.round(p || 0));
@@ -60,6 +61,8 @@ const NeedsTab = ({ currentUser }) => {
   const [listSupplier, setListSupplier] = useState("");
   const [listNotes, setListNotes] = useState("");
   const [newItem, setNewItem] = useState(emptyNewItem);
+  // Modale "Passer en stock" (Admin uniquement)
+  const [stockDialogNeed, setStockDialogNeed] = useState(null);
 
   const isAdmin = currentUser?.role === "admin";
   const isManager = currentUser?.role === "manager";
@@ -424,6 +427,9 @@ const NeedsTab = ({ currentUser }) => {
                         <Button size="sm" className="bg-emerald-600 hover:bg-emerald-700" onClick={() => convertToExpense(n.id)} data-testid={`convert-need-${n.id}`}>
                           <ArrowRightCircle className="w-3 h-3 mr-1" /> Convertir en achats
                         </Button>
+                        <Button size="sm" className="bg-sky-600 hover:bg-sky-700 text-white" onClick={() => setStockDialogNeed(n)} data-testid={`need-to-stock-${n.id}`} title="Ajouter directement les articles au stock">
+                          <Warehouse className="w-3 h-3 mr-1" /> Passer en stock
+                        </Button>
                         <Button size="sm" variant="outline" className="border-rose-600/60 text-rose-300 hover:bg-rose-500/20" onClick={() => cancelNeed(n.id)} data-testid={`cancel-need-${n.id}`}>
                           <X className="w-3 h-3 mr-1" /> Annuler
                         </Button>
@@ -632,6 +638,15 @@ const NeedsTab = ({ currentUser }) => {
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* Modale Admin : passer directement en stock */}
+      <NeedToStockDialog
+        open={!!stockDialogNeed}
+        need={stockDialogNeed}
+        onClose={() => setStockDialogNeed(null)}
+        onSuccess={() => { setStockDialogNeed(null); fetchNeeds(); }}
+        actorName={requesterName}
+      />
     </div>
   );
 };
