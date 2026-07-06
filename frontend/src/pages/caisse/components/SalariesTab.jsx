@@ -15,14 +15,134 @@ import {
   Plus, Edit2, Trash2, X, Check, Users, TrendingUp, Loader2, RefreshCw,
   FileText, Search, ShieldCheck, ShieldAlert, ArrowUpDown, UserPlus,
   Wallet, ClipboardCheck, ClipboardList, Briefcase, Phone, Mail, MapPin,
-  Calendar as CalIcon, IdCard, Landmark,
+  Calendar as CalIcon, IdCard, Landmark, FileDown, Printer,
 } from "lucide-react";
 import PayslipModal from "./PayslipModal";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 const fmt = (v) => (Math.round(v || 0)).toLocaleString('fr-FR');
+const MONTHS = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"];
 
 const CONTRACT_TYPES = ["CDI", "CDD", "Stage", "Journalier"];
+
+/**
+ * Génère un PDF annuel pour UN employé (ou pour tous si multiple = true).
+ * Interroge /api/salaries/{id}/payslip/{year}/{month} pour les 12 mois de l'année.
+ */
+async function generateAnnualPayslipsPDF({ employees = [], year, title }) {
+  if (!employees || employees.length === 0) return;
+  const rows = [];
+  for (const emp of employees) {
+    const monthlyData = [];
+    for (let m = 1; m <= 12; m++) {
+      try {
+        const r = await axios.get(`${API}/salaries/${emp.id}/payslip/${year}/${m}`);
+        monthlyData.push(r.data);
+      } catch (_) {
+        monthlyData.push(null);
+      }
+    }
+    rows.push({ employee: emp, monthly: monthlyData });
+  }
+
+  const employeesHTML = rows.map(({ employee: e, monthly }) => {
+    const totalAnnual = monthly.reduce((s, p) => s + (p?.net_to_pay || 0), 0);
+    const totalGross = monthly.reduce((s, p) => s + (p?.gains_total || p?.gross || 0), 0);
+    const totalCNSS = monthly.reduce((s, p) => s + (p?.cnss_employee || 0), 0);
+    const totalITS = monthly.reduce((s, p) => s + (p?.its_amount || 0), 0);
+    const monthsPaid = monthly.filter(p => p && p.net_to_pay > 0).length;
+
+    const monthRows = monthly.map((p, i) => {
+      if (!p) return `<tr><td style="padding:4px 6px;font-size:10px">${MONTHS[i]}</td><td colspan="6" style="padding:4px 6px;font-size:10px;color:#94a3b8;font-style:italic;text-align:center">— aucune fiche —</td></tr>`;
+      const signed = p.signed && !p.tampered ? "✓" : (p.tampered ? "⚠" : "—");
+      return `
+        <tr style="border-bottom:1px solid #e2e8f0">
+          <td style="padding:4px 6px;font-size:10.5px;font-weight:600">${MONTHS[i]}</td>
+          <td style="padding:4px 6px;font-size:10.5px;text-align:center">${p.days_paid ?? 0}</td>
+          <td style="padding:4px 6px;font-size:10.5px;text-align:right;font-family:monospace">${fmt(p.gains_total || p.gross || 0)}</td>
+          <td style="padding:4px 6px;font-size:10.5px;text-align:right;font-family:monospace;color:#991b1b">${fmt(p.cnss_employee || 0)}</td>
+          <td style="padding:4px 6px;font-size:10.5px;text-align:right;font-family:monospace;color:#991b1b">${fmt(p.its_amount || 0)}</td>
+          <td style="padding:4px 6px;font-size:10.5px;text-align:right;font-family:monospace;color:#065f46;font-weight:700">${fmt(p.net_to_pay || 0)}</td>
+          <td style="padding:4px 6px;font-size:10.5px;text-align:center;color:${p.tampered ? '#dc2626' : (p.signed ? '#059669' : '#94a3b8')}">${signed}</td>
+        </tr>`;
+    }).join("");
+
+    return `
+      <section style="page-break-inside:avoid;margin-bottom:24px;border:1px solid #cbd5e1;border-radius:6px;overflow:hidden">
+        <header style="background:#1F3661;color:white;padding:10px 12px">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div>
+              <h2 style="margin:0;font-size:15px;letter-spacing:-0.01em">${e.name || "—"}</h2>
+              <p style="margin:2px 0 0;font-size:10.5px;opacity:0.85">
+                ${e.role_title || "—"} · ${e.matricule || "—"} · ${e.contract_type || "CDI"}
+              </p>
+            </div>
+            <div style="text-align:right;font-size:10.5px">
+              <p style="margin:0">Base : <b>${fmt(e.monthly_amount || 0)} F</b></p>
+              <p style="margin:0;opacity:0.85">Année ${year}</p>
+            </div>
+          </div>
+        </header>
+        <table style="width:100%;border-collapse:collapse">
+          <thead>
+            <tr style="background:#f1f5f9">
+              <td style="padding:6px;font-size:9.5px;text-transform:uppercase;letter-spacing:0.08em;font-weight:700;color:#475569;width:70px">Mois</td>
+              <td style="padding:6px;font-size:9.5px;text-transform:uppercase;letter-spacing:0.08em;font-weight:700;color:#475569;text-align:center;width:40px">Jours</td>
+              <td style="padding:6px;font-size:9.5px;text-transform:uppercase;letter-spacing:0.08em;font-weight:700;color:#475569;text-align:right">Brut (F)</td>
+              <td style="padding:6px;font-size:9.5px;text-transform:uppercase;letter-spacing:0.08em;font-weight:700;color:#475569;text-align:right">CNSS</td>
+              <td style="padding:6px;font-size:9.5px;text-transform:uppercase;letter-spacing:0.08em;font-weight:700;color:#475569;text-align:right">ITS</td>
+              <td style="padding:6px;font-size:9.5px;text-transform:uppercase;letter-spacing:0.08em;font-weight:700;color:#475569;text-align:right">Net payé</td>
+              <td style="padding:6px;font-size:9.5px;text-transform:uppercase;letter-spacing:0.08em;font-weight:700;color:#475569;text-align:center;width:40px">Signé</td>
+            </tr>
+          </thead>
+          <tbody>${monthRows}</tbody>
+          <tfoot>
+            <tr style="background:#ecfdf5;border-top:2px solid #065f46">
+              <td style="padding:7px;font-size:11px;font-weight:800;color:#065f46">TOTAL ${year}</td>
+              <td style="padding:7px;font-size:10px;text-align:center;color:#64748b">${monthsPaid} mois</td>
+              <td style="padding:7px;font-size:11px;text-align:right;font-family:monospace;font-weight:700">${fmt(totalGross)}</td>
+              <td style="padding:7px;font-size:11px;text-align:right;font-family:monospace;font-weight:700;color:#991b1b">${fmt(totalCNSS)}</td>
+              <td style="padding:7px;font-size:11px;text-align:right;font-family:monospace;font-weight:700;color:#991b1b">${fmt(totalITS)}</td>
+              <td style="padding:7px;font-size:12px;text-align:right;font-family:monospace;font-weight:900;color:#065f46">${fmt(totalAnnual)}</td>
+              <td></td>
+            </tr>
+          </tfoot>
+        </table>
+      </section>`;
+  }).join("");
+
+  const grandTotal = rows.reduce((s, r) => s + r.monthly.reduce((sm, p) => sm + (p?.net_to_pay || 0), 0), 0);
+  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${title || `Salaires ${year}`}</title>
+<style>
+  @page { size: A4; margin: 12mm; }
+  body { font-family: 'Segoe UI', Arial, sans-serif; color:#0f172a; margin:0; }
+  header.main { padding:6px 0 12px; border-bottom:2px solid #0f172a; margin-bottom:12px; display:flex;justify-content:space-between;align-items:center }
+  header.main h1 { margin:0;font-size:20px;letter-spacing:-0.02em }
+  header.main .sub { color:#64748b;font-size:11px;margin-top:2px }
+</style></head><body>
+  <header class="main">
+    <div>
+      <h1>ESPACE MAXO — ${title || "État salarial annuel"}</h1>
+      <div class="sub">Année ${year} · ${rows.length} employé(s) · Édité le ${new Date().toLocaleString("fr-FR")}</div>
+    </div>
+    <div style="text-align:right;font-size:11px;color:#64748b">
+      Total net payé<br/>
+      <b style="color:#065f46;font-size:16px;font-family:monospace">${fmt(grandTotal)} F CFA</b>
+    </div>
+  </header>
+  ${employeesHTML}
+  <p style="margin-top:16px;font-size:9px;color:#94a3b8;text-align:center">
+    Espace Maxo SARL · Fijrosse, Cotonou · IFU 3202214184317 · RCCM RB/COT/22 B 32037<br/>
+    Document confidentiel généré depuis Caisse Pro
+  </p>
+</body></html>`;
+
+  const w = window.open("", "_blank");
+  if (!w) { toast.error("Le navigateur a bloqué l'ouverture — autorisez les pop-ups"); return; }
+  w.document.write(html);
+  w.document.close();
+  setTimeout(() => { w.focus(); w.print(); }, 500);
+}
 
 const emptyForm = () => ({
   // Identité
@@ -80,6 +200,9 @@ export default function SalariesTab({ currentUser }) {
   const [search, setSearch] = useState("");
   const [sortBy, setSortBy] = useState("name");   // name | salary | seniority | contract
   const [statusFilter, setStatusFilter] = useState("active"); // active | archived | all
+  // 🆕 Export annuel PDF
+  const [pdfYear, setPdfYear] = useState(new Date().getFullYear());
+  const [generatingPDF, setGeneratingPDF] = useState(false);
 
   const load = async () => {
     setLoading(true);
@@ -190,6 +313,40 @@ export default function SalariesTab({ currentUser }) {
       load();
     } catch (e) {
       toast.error("Erreur : " + (e?.response?.data?.detail || e.message));
+    }
+  };
+
+  // 🆕 Export PDF annuel d'un employé (12 mois en un doc)
+  const printAnnualPerEmployee = async (row) => {
+    setGeneratingPDF(true);
+    try {
+      await generateAnnualPayslipsPDF({
+        employees: [row],
+        year: pdfYear,
+        title: `Récapitulatif Salaires ${pdfYear} — ${row.name}`,
+      });
+    } finally {
+      setGeneratingPDF(false);
+    }
+  };
+
+  // 🆕 Export PDF annuel global (tous les employés actifs, année complète)
+  const printAnnualGlobal = async () => {
+    const targets = filtered;
+    if (targets.length === 0) { toast.error("Aucun employé à exporter"); return; }
+    if (!window.confirm(
+      `Générer le PDF annuel pour ${targets.length} employé(s) sur l'année ${pdfYear} ?\n` +
+      `Cela peut prendre quelques secondes (chargement des 12 fiches × ${targets.length} employés).`
+    )) return;
+    setGeneratingPDF(true);
+    try {
+      await generateAnnualPayslipsPDF({
+        employees: targets,
+        year: pdfYear,
+        title: `État salarial annuel ${pdfYear}`,
+      });
+    } finally {
+      setGeneratingPDF(false);
     }
   };
 
@@ -408,6 +565,31 @@ export default function SalariesTab({ currentUser }) {
           <option value="archived">Archivés</option>
           <option value="all">Tous</option>
         </select>
+        {/* 🆕 PDF Annuel global */}
+        <div className="h-9 flex items-center gap-1.5 pl-2 pr-1 rounded-lg bg-emerald-950/40 border border-emerald-500/30">
+          <span className="text-emerald-300 text-[10.5px] font-black uppercase tracking-wider">PDF année</span>
+          <select
+            value={pdfYear}
+            onChange={(e) => setPdfYear(parseInt(e.target.value))}
+            className="h-7 px-1.5 rounded bg-slate-900/70 border border-slate-700 text-slate-200 text-[12px] font-mono"
+            data-testid="salaries-pdf-year"
+          >
+            {Array.from({ length: 6 }, (_, i) => new Date().getFullYear() - i).map(y => (
+              <option key={y} value={y}>{y}</option>
+            ))}
+          </select>
+          <button
+            type="button"
+            onClick={printAnnualGlobal}
+            disabled={generatingPDF || filtered.length === 0}
+            className="h-7 px-2.5 rounded bg-emerald-500 hover:bg-emerald-600 text-slate-900 font-black text-[11.5px] flex items-center gap-1 disabled:opacity-50"
+            title={`PDF annuel de ${filtered.length} employé(s)`}
+            data-testid="salaries-pdf-global"
+          >
+            {generatingPDF ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FileDown className="w-3.5 h-3.5" strokeWidth={2.8} />}
+            Global
+          </button>
+        </div>
       </div>
 
       {/* FORM Add/Edit */}
@@ -636,8 +818,11 @@ export default function SalariesTab({ currentUser }) {
                 </div>
               </div>
               <div className="flex items-center gap-1 mt-2 pt-2 border-t border-slate-800/50">
-                <button type="button" onClick={() => setPayslipFor(row.id)} className="sal-icon-btn hover:!bg-emerald-500/20 hover:!text-emerald-300" title="Fiche de paie" data-testid={`salary-payslip-${row.id}`}>
+                <button type="button" onClick={() => setPayslipFor(row.id)} className="sal-icon-btn hover:!bg-emerald-500/20 hover:!text-emerald-300" title="Fiche de paie du mois" data-testid={`salary-payslip-${row.id}`}>
                   <FileText className="w-3.5 h-3.5" strokeWidth={2.4} />
+                </button>
+                <button type="button" onClick={() => printAnnualPerEmployee(row)} disabled={generatingPDF} className="sal-icon-btn hover:!bg-sky-500/20 hover:!text-sky-300 disabled:opacity-50" title={`PDF annuel ${pdfYear}`} data-testid={`salary-annual-pdf-${row.id}`}>
+                  {generatingPDF ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FileDown className="w-3.5 h-3.5" strokeWidth={2.4} />}
                 </button>
                 <button type="button" onClick={() => startEdit(row)} className="sal-icon-btn" title="Modifier" data-testid={`salary-edit-${row.id}`}>
                   <Edit2 className="w-3.5 h-3.5" strokeWidth={2.4} />
