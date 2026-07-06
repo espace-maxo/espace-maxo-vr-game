@@ -11,7 +11,7 @@
 import React, { useEffect, useState, useRef } from "react";
 import axios from "axios";
 import { toast } from "sonner";
-import { X, Save, Printer, Plus, Trash2, Loader2, ChevronLeft, ChevronRight, FileText, Lock, Unlock, AlertTriangle, Landmark, Bus } from "lucide-react";
+import { X, Save, Printer, Plus, Trash2, Loader2, ChevronLeft, ChevronRight, FileText, Lock, Unlock, AlertTriangle, Landmark, Bus, Link as LinkIcon, ShieldCheck } from "lucide-react";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 const fmt = (v) => (Math.round(v || 0)).toLocaleString('fr-FR');
@@ -34,6 +34,7 @@ export default function PayslipModal({ open, onClose, salaryId, initialYear, ini
   const [deductions, setDeductions] = useState([]);
   const [manualCredits, setManualCredits] = useState([]);
   const [availableSystemBons, setAvailableSystemBons] = useState([]);
+  const [showBonPicker, setShowBonPicker] = useState(false);
   const [notes, setNotes] = useState("");
   const [periodStart, setPeriodStart] = useState("");
   const [periodEnd, setPeriodEnd] = useState("");
@@ -86,13 +87,21 @@ export default function PayslipModal({ open, onClose, salaryId, initialYear, ini
       setManualCredits(d.manual_credits || []);
       setNotes(d.notes || "");
       setTransportOverride(""); // reset — la fiche recharge sa valeur d'origine (voir data.transport_allowance)
-      // Charge les bons système disponibles pour ce mois (excluant ceux déjà auto-liés)
+      // 🔄 (Feb 2026) Charge TOUS les bons authorisés/en attente de l'employé (tous mois confondus)
+      // pour permettre de LIER un bon existant dans la fiche de paie
       try {
         const ordersRes = await axios.get(`${API}/employee-orders`, {
-          params: { employee_id: salaryId, month: `${year}-${String(month).padStart(2, '0')}` },
+          params: { employee_id: salaryId, limit: 200 },
         });
         const linkedIds = new Set((d.credit_orders || []).map(c => c.id));
-        setAvailableSystemBons((ordersRes.data?.orders || []).filter(o => !linkedIds.has(o.id) && o.status !== 'rejected'));
+        const alreadyManualLinked = new Set((d.manual_credits || []).filter(m => m.employee_order_id).map(m => m.employee_order_id));
+        const available = (ordersRes.data?.orders || []).filter(o =>
+          !linkedIds.has(o.id) &&
+          !alreadyManualLinked.has(o.id) &&
+          o.status !== 'rejected' &&
+          o.status !== 'settled'
+        );
+        setAvailableSystemBons(available);
       } catch (e) {
         setAvailableSystemBons([]);
       }
@@ -627,30 +636,32 @@ export default function PayslipModal({ open, onClose, salaryId, initialYear, ini
                 <div className="flex items-center justify-between flex-wrap gap-2">
                   <p className="ps-lbl text-purple-300">Bons à crédit du mois</p>
                   <div className="flex items-center gap-2">
-                    {availableSystemBons.length > 0 && !data?.signed && (
-                      <select
-                        value=""
-                        onChange={(e) => { if (e.target.value) attachSystemBon(e.target.value); }}
-                        className="ps-inp !py-1 !text-[11px] !bg-purple-950 !border-purple-500/40 max-w-[220px]"
-                        data-testid="payslip-attach-system-bon"
-                      >
-                        <option value="">+ Rattacher un bon système…</option>
-                        {availableSystemBons.map(b => (
-                          <option key={b.id} value={b.id}>
-                            {(b.items || []).map(i => i.name).join(', ').slice(0, 30) || 'Bon'} — {fmt(b.total)} F ({b.status})
-                          </option>
-                        ))}
-                      </select>
-                    )}
+                    {/* 🆕 (Feb 2026) Bouton primaire "Lier un bon" — ouvre picker */}
+                    <button
+                      type="button"
+                      onClick={() => setShowBonPicker(true)}
+                      disabled={data?.signed}
+                      className="px-2.5 py-1 rounded-md bg-purple-600 hover:bg-purple-500 text-white text-[11px] font-bold flex items-center gap-1 disabled:opacity-40"
+                      data-testid="payslip-open-bon-picker"
+                      title={`${availableSystemBons.length} bon(s) disponible(s) pour cet employé`}
+                    >
+                      <LinkIcon className="w-3 h-3" strokeWidth={2.6} />
+                      Lier un bon {availableSystemBons.length > 0 && (
+                        <span className="ml-0.5 px-1 rounded-full bg-white/25 text-white text-[9px] font-black">
+                          {availableSystemBons.length}
+                        </span>
+                      )}
+                    </button>
                     <button
                       type="button"
                       onClick={() => setManualCredits([...manualCredits, { label: "", amount: 0, date: `${year}-${String(month).padStart(2,'0')}-${String(new Date().getDate()).padStart(2,'0')}` }])}
                       disabled={data?.signed}
                       className="text-purple-300 hover:text-purple-200 text-[11px] font-bold flex items-center gap-1 disabled:opacity-40"
                       data-testid="payslip-add-manual-credit"
+                      title="Créer un bon manuel (non lié à l'existant)"
                     >
                       <Plus className="w-3 h-3" strokeWidth={2.6} />
-                      Nouveau bon
+                      Nouveau
                     </button>
                   </div>
                 </div>
@@ -790,6 +801,99 @@ export default function PayslipModal({ open, onClose, salaryId, initialYear, ini
           </button>
         </div>
       </div>
+
+      {/* 🆕 (Feb 2026) Modale picker : Lier un bon à crédit existant */}
+      {showBonPicker && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/70"
+          onClick={() => setShowBonPicker(false)}
+        >
+          <div
+            className="w-full max-w-2xl max-h-[85vh] bg-slate-900 rounded-xl border border-purple-500/40 shadow-2xl flex flex-col"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between p-4 border-b border-purple-500/20">
+              <div>
+                <p className="text-purple-300 text-[15px] font-black flex items-center gap-2">
+                  <LinkIcon className="w-4 h-4" strokeWidth={2.6} />
+                  Lier un bon à crédit
+                </p>
+                <p className="text-slate-500 text-[11.5px] mt-0.5">
+                  Sélectionnez un bon existant à retenir sur cette paie
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowBonPicker(false)}
+                className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-white hover:bg-slate-800"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-3 space-y-1.5">
+              {availableSystemBons.length === 0 ? (
+                <div className="p-8 text-center text-slate-500 text-[12.5px]">
+                  <ShieldCheck className="w-8 h-8 mx-auto mb-2 text-slate-700" />
+                  Aucun bon à crédit disponible pour {data?.employee?.name || "cet employé"}.
+                  <p className="text-slate-600 text-[11px] mt-1">
+                    Les bons doivent être « autorisés » ou « en attente » et non déjà réglés.
+                  </p>
+                </div>
+              ) : (
+                availableSystemBons.map(b => {
+                  const items = (b.items || []).map(i => i.name).join(', ');
+                  const period = b.month_period || (b.created_at || '').slice(0, 7);
+                  const badgeColor = b.status === 'authorized'
+                    ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
+                    : 'bg-amber-500/20 text-amber-300 border-amber-500/30';
+                  return (
+                    <button
+                      key={b.id}
+                      type="button"
+                      onClick={() => {
+                        attachSystemBon(b.id);
+                        setShowBonPicker(false);
+                      }}
+                      className="w-full text-left p-2.5 rounded-lg bg-slate-800/50 hover:bg-purple-500/15 border border-slate-700 hover:border-purple-500/50 transition-colors"
+                      data-testid={`payslip-pick-bon-${b.id}`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="text-white font-bold text-[13px] truncate">
+                              {items || "Bon à crédit"}
+                            </span>
+                            <span className={`px-1.5 py-0.5 rounded text-[9px] font-black uppercase border ${badgeColor}`}>
+                              {b.status === 'authorized' ? 'Autorisé' : b.status}
+                            </span>
+                          </div>
+                          <p className="text-slate-500 text-[10.5px] mt-0.5">
+                            {period} · {(b.created_at || '').slice(0, 10)}
+                            {b.notes && <span className="ml-1 italic">· {b.notes.slice(0, 40)}</span>}
+                          </p>
+                        </div>
+                        <span className="text-purple-300 font-mono font-black text-[14px] whitespace-nowrap">
+                          {fmt(b.total)} F
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })
+              )}
+            </div>
+            <div className="p-3 border-t border-purple-500/20 flex items-center justify-between text-[11px] text-slate-500">
+              <span>{availableSystemBons.length} bon(s) disponible(s)</span>
+              <button
+                type="button"
+                onClick={() => setShowBonPicker(false)}
+                className="px-3 h-8 rounded-md bg-slate-700 hover:bg-slate-600 text-slate-200 text-[12px] font-semibold"
+              >
+                Fermer
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
