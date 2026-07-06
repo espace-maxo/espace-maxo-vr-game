@@ -35,6 +35,7 @@ export default function PayslipModal({ open, onClose, salaryId, initialYear, ini
   const [manualCredits, setManualCredits] = useState([]);
   const [availableSystemBons, setAvailableSystemBons] = useState([]);
   const [showBonPicker, setShowBonPicker] = useState(false);
+  const [bonPickerSearch, setBonPickerSearch] = useState("");
   const [notes, setNotes] = useState("");
   const [periodStart, setPeriodStart] = useState("");
   const [periodEnd, setPeriodEnd] = useState("");
@@ -87,19 +88,18 @@ export default function PayslipModal({ open, onClose, salaryId, initialYear, ini
       setManualCredits(d.manual_credits || []);
       setNotes(d.notes || "");
       setTransportOverride(""); // reset — la fiche recharge sa valeur d'origine (voir data.transport_allowance)
-      // 🔄 (Feb 2026) Charge TOUS les bons authorisés/en attente de l'employé (tous mois confondus)
-      // pour permettre de LIER un bon existant dans la fiche de paie
+      // 🔄 (Feb 2026) Charge TOUS les bons authorisés/en attente (tous employés, tous mois)
+      // → l'utilisateur cherche & sélectionne manuellement dans le picker
       try {
-        const ordersRes = await axios.get(`${API}/employee-orders`, {
-          params: { employee_id: salaryId, limit: 200 },
-        });
+        const ordersRes = await axios.get(`${API}/employee-orders`, { params: { limit: 1000 } });
         const linkedIds = new Set((d.credit_orders || []).map(c => c.id));
         const alreadyManualLinked = new Set((d.manual_credits || []).filter(m => m.employee_order_id).map(m => m.employee_order_id));
         const available = (ordersRes.data?.orders || []).filter(o =>
           !linkedIds.has(o.id) &&
           !alreadyManualLinked.has(o.id) &&
           o.status !== 'rejected' &&
-          o.status !== 'settled'
+          o.status !== 'settled' &&
+          o.status !== 'cancelled'
         );
         setAvailableSystemBons(available);
       } catch (e) {
@@ -803,49 +803,85 @@ export default function PayslipModal({ open, onClose, salaryId, initialYear, ini
       </div>
 
       {/* 🆕 (Feb 2026) Modale picker : Lier un bon à crédit existant */}
-      {showBonPicker && (
+      {showBonPicker && (() => {
+        const empName = (data?.employee?.name || "").toLowerCase();
+        const q = bonPickerSearch.trim().toLowerCase();
+        // Normalisation pour matching approximatif du nom employé
+        const norm = (s) => (s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9\s]/g, " ").trim();
+        const empNorm = norm(empName);
+        // Tri : bons de l'employé courant d'abord, puis les autres
+        const sortedBons = [...availableSystemBons].sort((a, b) => {
+          const aMatches = empNorm && norm(a.employee_name || "").includes(empNorm.split(" ")[0]);
+          const bMatches = empNorm && norm(b.employee_name || "").includes(empNorm.split(" ")[0]);
+          if (aMatches !== bMatches) return aMatches ? -1 : 1;
+          return (b.created_at || "").localeCompare(a.created_at || "");
+        });
+        const filtered = sortedBons.filter(b => {
+          if (!q) return true;
+          const hay = [
+            b.employee_name, b.notes, b.month_period, b.status,
+            ...(b.items || []).map(i => i.name),
+          ].join(" ").toLowerCase();
+          return hay.includes(q);
+        });
+        return (
         <div
           className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/70"
           onClick={() => setShowBonPicker(false)}
         >
           <div
-            className="w-full max-w-2xl max-h-[85vh] bg-slate-900 rounded-xl border border-purple-500/40 shadow-2xl flex flex-col"
+            className="w-full max-w-3xl max-h-[85vh] bg-slate-900 rounded-xl border border-purple-500/40 shadow-2xl flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between p-4 border-b border-purple-500/20">
-              <div>
+              <div className="min-w-0 flex-1">
                 <p className="text-purple-300 text-[15px] font-black flex items-center gap-2">
                   <LinkIcon className="w-4 h-4" strokeWidth={2.6} />
                   Lier un bon à crédit
                 </p>
                 <p className="text-slate-500 text-[11.5px] mt-0.5">
-                  Sélectionnez un bon existant à retenir sur cette paie
+                  Tous les bons du système — les bons pour <b className="text-slate-300">{data?.employee?.name || "cet employé"}</b> apparaissent en premier
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setShowBonPicker(false)}
-                className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-white hover:bg-slate-800"
+                className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-white hover:bg-slate-800 flex-shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
+            {/* Recherche */}
+            <div className="px-4 pt-3">
+              <div className="relative">
+                <Landmark className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+                <input
+                  autoFocus
+                  value={bonPickerSearch}
+                  onChange={(e) => setBonPickerSearch(e.target.value)}
+                  placeholder="Rechercher par nom d'employé, article, mois…"
+                  className="w-full h-9 pl-9 pr-3 rounded-lg bg-slate-800/70 border border-slate-700 text-slate-200 text-[13px] placeholder:text-slate-500 focus:outline-none focus:border-purple-500/60"
+                  data-testid="payslip-bon-picker-search"
+                />
+              </div>
+            </div>
             <div className="flex-1 overflow-y-auto p-3 space-y-1.5">
-              {availableSystemBons.length === 0 ? (
+              {filtered.length === 0 ? (
                 <div className="p-8 text-center text-slate-500 text-[12.5px]">
                   <ShieldCheck className="w-8 h-8 mx-auto mb-2 text-slate-700" />
-                  Aucun bon à crédit disponible pour {data?.employee?.name || "cet employé"}.
+                  {q ? `Aucun bon trouvé pour « ${bonPickerSearch} »` : "Aucun bon à crédit disponible dans le système."}
                   <p className="text-slate-600 text-[11px] mt-1">
                     Les bons doivent être « autorisés » ou « en attente » et non déjà réglés.
                   </p>
                 </div>
               ) : (
-                availableSystemBons.map(b => {
+                filtered.map(b => {
                   const items = (b.items || []).map(i => i.name).join(', ');
                   const period = b.month_period || (b.created_at || '').slice(0, 7);
                   const badgeColor = b.status === 'authorized'
                     ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
                     : 'bg-amber-500/20 text-amber-300 border-amber-500/30';
+                  const matchesEmp = empNorm && norm(b.employee_name || "").includes(empNorm.split(" ")[0]);
                   return (
                     <button
                       key={b.id}
@@ -853,24 +889,40 @@ export default function PayslipModal({ open, onClose, salaryId, initialYear, ini
                       onClick={() => {
                         attachSystemBon(b.id);
                         setShowBonPicker(false);
+                        setBonPickerSearch("");
                       }}
-                      className="w-full text-left p-2.5 rounded-lg bg-slate-800/50 hover:bg-purple-500/15 border border-slate-700 hover:border-purple-500/50 transition-colors"
+                      className={`w-full text-left p-2.5 rounded-lg border transition-colors ${
+                        matchesEmp
+                          ? 'bg-purple-500/10 border-purple-500/40 hover:bg-purple-500/20'
+                          : 'bg-slate-800/50 border-slate-700 hover:bg-purple-500/15 hover:border-purple-500/50'
+                      }`}
                       data-testid={`payslip-pick-bon-${b.id}`}
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="text-white font-bold text-[13px] truncate">
-                              {items || "Bon à crédit"}
+                            <span className={`font-black text-[12.5px] truncate ${matchesEmp ? 'text-purple-200' : 'text-slate-200'}`}>
+                              {b.employee_name || "(sans nom)"}
+                              {b.employee_position && <span className="text-slate-500 font-normal text-[10.5px] ml-1">· {b.employee_position}</span>}
                             </span>
+                            {matchesEmp && (
+                              <span className="px-1.5 py-0.5 rounded text-[9px] font-black uppercase bg-purple-500/30 text-purple-200 border border-purple-500/40">
+                                Cet employé
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-slate-300 text-[12px] mt-0.5 truncate">
+                            {items || "Bon à crédit"}
+                          </p>
+                          <div className="flex items-center gap-1.5 mt-1 flex-wrap">
                             <span className={`px-1.5 py-0.5 rounded text-[9px] font-black uppercase border ${badgeColor}`}>
                               {b.status === 'authorized' ? 'Autorisé' : b.status}
                             </span>
+                            <span className="text-slate-500 text-[10.5px]">
+                              {period} · {(b.created_at || '').slice(0, 10)}
+                            </span>
+                            {b.notes && <span className="text-slate-500 text-[10.5px] italic">· {b.notes.slice(0, 40)}</span>}
                           </div>
-                          <p className="text-slate-500 text-[10.5px] mt-0.5">
-                            {period} · {(b.created_at || '').slice(0, 10)}
-                            {b.notes && <span className="ml-1 italic">· {b.notes.slice(0, 40)}</span>}
-                          </p>
                         </div>
                         <span className="text-purple-300 font-mono font-black text-[14px] whitespace-nowrap">
                           {fmt(b.total)} F
@@ -882,7 +934,7 @@ export default function PayslipModal({ open, onClose, salaryId, initialYear, ini
               )}
             </div>
             <div className="p-3 border-t border-purple-500/20 flex items-center justify-between text-[11px] text-slate-500">
-              <span>{availableSystemBons.length} bon(s) disponible(s)</span>
+              <span>{filtered.length} / {availableSystemBons.length} bon(s) affiché(s)</span>
               <button
                 type="button"
                 onClick={() => setShowBonPicker(false)}
@@ -893,7 +945,8 @@ export default function PayslipModal({ open, onClose, salaryId, initialYear, ini
             </div>
           </div>
         </div>
-      )}
+        );
+      })()}
     </div>
   );
 }
