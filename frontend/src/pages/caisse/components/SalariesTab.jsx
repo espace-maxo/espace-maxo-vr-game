@@ -31,17 +31,28 @@ const CONTRACT_TYPES = ["CDI", "CDD", "Stage", "Journalier"];
  */
 async function generateAnnualPayslipsPDF({ employees = [], year, title }) {
   if (!employees || employees.length === 0) return;
+  // 🔑 IMPORTANT : ouvrir la fenêtre AVANT les await (sinon les navigateurs bloquent
+  // comme pop-up non sollicité). On y met un splash pendant le chargement.
+  const w = window.open("", "_blank");
+  if (!w) { toast.error("Le navigateur a bloqué l'ouverture — autorisez les pop-ups pour ce site"); return; }
+  w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${title || `Salaires ${year}`}</title>
+<style>body{font-family:system-ui,sans-serif;background:#0f172a;color:white;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;text-align:center}
+.sp{width:44px;height:44px;border:4px solid #334155;border-top-color:#10b981;border-radius:50%;animation:s 1s linear infinite;margin:0 auto 16px}
+@keyframes s{to{transform:rotate(360deg)}}</style></head>
+<body><div><div class="sp"></div><p>Génération du PDF…</p><p style="opacity:0.5;font-size:12px">Chargement des fiches de paie de ${employees.length} employé(s) × 12 mois</p></div></body></html>`);
+  w.document.close();
+
   const rows = [];
   for (const emp of employees) {
     const monthlyData = [];
-    for (let m = 1; m <= 12; m++) {
-      try {
-        const r = await axios.get(`${API}/salaries/${emp.id}/payslip/${year}/${m}`);
-        monthlyData.push(r.data);
-      } catch (_) {
-        monthlyData.push(null);
-      }
-    }
+    // Charge les 12 mois en parallèle pour être plus rapide
+    const promises = Array.from({ length: 12 }, (_, i) =>
+      axios.get(`${API}/salaries/${emp.id}/payslip/${year}/${i + 1}`)
+        .then(r => r.data)
+        .catch(() => null)
+    );
+    const results = await Promise.all(promises);
+    monthlyData.push(...results);
     rows.push({ employee: emp, monthly: monthlyData });
   }
 
@@ -137,11 +148,15 @@ async function generateAnnualPayslipsPDF({ employees = [], year, title }) {
   </p>
 </body></html>`;
 
-  const w = window.open("", "_blank");
-  if (!w) { toast.error("Le navigateur a bloqué l'ouverture — autorisez les pop-ups"); return; }
-  w.document.write(html);
-  w.document.close();
-  setTimeout(() => { w.focus(); w.print(); }, 500);
+  // Utilise la fenêtre déjà ouverte (avant les await) — évite le blocage pop-up
+  try {
+    w.document.open();
+    w.document.write(html);
+    w.document.close();
+    setTimeout(() => { w.focus(); w.print(); }, 500);
+  } catch (e) {
+    toast.error("Impossible de générer le PDF : " + e.message);
+  }
 }
 
 const emptyForm = () => ({
