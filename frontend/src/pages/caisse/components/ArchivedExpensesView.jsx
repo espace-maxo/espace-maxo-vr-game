@@ -18,11 +18,94 @@ import { fr } from "date-fns/locale";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Archive, RotateCcw, RefreshCw, Loader2, FileText, ShieldAlert } from "lucide-react";
+import { Archive, RotateCcw, RefreshCw, Loader2, FileText, ShieldAlert, Printer, Download } from "lucide-react";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
 const formatPrice = (p) => new Intl.NumberFormat("fr-FR").format(p || 0);
+const fmtDate = (iso) => { try { return format(parseISO(iso), "dd/MM/yyyy", { locale: fr }); } catch { return iso || "—"; } };
+const fmtDateTime = (iso) => { try { return format(parseISO(iso), "dd/MM/yyyy HH:mm", { locale: fr }); } catch { return iso || "—"; } };
+
+// Ouvre un onglet imprimable avec un ensemble d'achats archivés (PDF via l'impression navigateur)
+function printArchivedExpenses(list, { title = "Achats archivés", subtitle = "" } = {}) {
+  if (!list || list.length === 0) return;
+  const total = list.reduce((s, e) => s + (e.amount || 0), 0);
+  const rows = list.map((e, idx) => {
+    const items = (e.items || []).length > 0
+      ? `<ul style="margin:4px 0 0 12px;padding:0;font-size:10.5px;color:#475569">${
+          e.items.map(it => `<li>${it.description || "—"} — ${it.quantity || 1} × ${formatPrice(it.unit_price || 0)} F = <b>${formatPrice(it.amount || (it.quantity || 1) * (it.unit_price || 0))} F</b></li>`).join("")
+        }</ul>`
+      : "";
+    return `
+      <tr style="border-bottom:1px solid #e2e8f0">
+        <td style="padding:6px 8px;font-size:11px;vertical-align:top">${idx + 1}</td>
+        <td style="padding:6px 8px;font-size:11px;vertical-align:top">${fmtDate(e.created_at)}</td>
+        <td style="padding:6px 8px;font-size:11px;vertical-align:top">
+          <b>${e.description || "—"}</b>
+          <div style="color:#64748b;font-size:10px">
+            ${e.category || ""}${e.supplier ? " · " + e.supplier : ""}${e.status ? " · " + e.status : ""}
+          </div>
+          ${items}
+        </td>
+        <td style="padding:6px 8px;font-size:11px;vertical-align:top;text-align:right;font-family:monospace;color:#065f46;font-weight:700">
+          ${formatPrice(e.amount || 0)} F
+        </td>
+        <td style="padding:6px 8px;font-size:10px;vertical-align:top;color:#64748b">
+          ${e.archived_at ? fmtDateTime(e.archived_at) : "—"}<br/>
+          ${e.archived_by ? "par " + e.archived_by : ""}
+        </td>
+      </tr>`;
+  }).join("");
+  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${title}</title>
+<style>
+  @page { size: A4; margin: 12mm; }
+  body { font-family: 'Segoe UI', Arial, sans-serif; color:#0f172a; margin:0; }
+  h1 { font-size:20px; margin:0 0 4px; letter-spacing:-0.02em; }
+  .sub { color:#64748b; font-size:11px; margin-bottom:8px; }
+  .meta { display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-bottom:2px solid #0f172a; margin-bottom:8px; }
+  table { width:100%; border-collapse:collapse; margin-top:6px; }
+  thead td { background:#1e293b; color:white; font-size:10px; text-transform:uppercase; letter-spacing:0.1em; padding:6px 8px; font-weight:700; }
+  tfoot td { background:#f1f5f9; font-size:13px; font-weight:800; padding:8px; border-top:2px solid #0f172a; }
+</style></head><body>
+  <div class="meta">
+    <div>
+      <h1>ESPACE MAXO — ${title}</h1>
+      <div class="sub">${subtitle} · Édité le ${new Date().toLocaleString("fr-FR")}</div>
+    </div>
+    <div style="text-align:right;font-size:11px;color:#64748b">
+      ${list.length} achat${list.length > 1 ? "s" : ""}<br/>
+      <b style="color:#0f172a;font-size:14px;font-family:monospace">${formatPrice(total)} F CFA</b>
+    </div>
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <td style="width:30px">#</td>
+        <td style="width:80px">Date</td>
+        <td>Description / Articles</td>
+        <td style="width:100px;text-align:right">Montant</td>
+        <td style="width:120px">Archivé</td>
+      </tr>
+    </thead>
+    <tbody>${rows}</tbody>
+    <tfoot>
+      <tr>
+        <td colspan="3" style="text-align:right">TOTAL</td>
+        <td style="text-align:right;font-family:monospace">${formatPrice(total)} F</td>
+        <td></td>
+      </tr>
+    </tfoot>
+  </table>
+  <p style="margin-top:16px;font-size:9px;color:#94a3b8;text-align:center">
+    Document généré depuis Caisse Pro · Archives Achats · Espace Maxo — Fijrosse, Cotonou
+  </p>
+</body></html>`;
+  const w = window.open("", "_blank");
+  if (!w) { toast.error("Le navigateur a bloqué l'ouverture — autorisez les pop-ups"); return; }
+  w.document.write(html);
+  w.document.close();
+  setTimeout(() => { w.focus(); w.print(); }, 400);
+}
 
 const ArchivedExpensesView = ({ currentUser }) => {
   const isAdmin = currentUser?.role === "admin";
@@ -148,6 +231,31 @@ const ArchivedExpensesView = ({ currentUser }) => {
               >
                 {selected.size === items.length && items.length > 0 ? "Tout décocher" : "Tout cocher"}
               </Button>
+              {/* 🆕 PDF Global (tous les archives) */}
+              <Button
+                size="sm"
+                onClick={() => printArchivedExpenses(items, { title: "Achats archivés — Ensemble", subtitle: `${items.length} achat(s) · ${formatPrice(grandTotal)} F` })}
+                disabled={items.length === 0}
+                className="bg-sky-600 hover:bg-sky-700"
+                data-testid="archived-print-all-btn"
+                title="Exporter TOUT en PDF"
+              >
+                <Download className="w-4 h-4 mr-1" /> PDF Global
+              </Button>
+              {/* 🆕 PDF Sélection */}
+              <Button
+                size="sm"
+                onClick={() => {
+                  const list = items.filter(e => selected.has(e.id));
+                  printArchivedExpenses(list, { title: "Achats archivés — Sélection", subtitle: `${list.length} achat(s) sélectionné(s)` });
+                }}
+                disabled={selected.size === 0}
+                className="bg-violet-600 hover:bg-violet-700"
+                data-testid="archived-print-selection-btn"
+                title="Exporter la sélection en PDF"
+              >
+                <Printer className="w-4 h-4 mr-1" /> PDF Sélection ({selected.size})
+              </Button>
               <Button
                 size="sm"
                 onClick={restoreSelected}
@@ -202,8 +310,30 @@ const ArchivedExpensesView = ({ currentUser }) => {
                       {g.items.length}
                     </Badge>
                   </span>
-                  <span className="text-amber-300 text-xs font-bold">
-                    {formatPrice(g.total)} F
+                  <span className="flex items-center gap-2">
+                    <span className="text-amber-300 text-xs font-bold">
+                      {formatPrice(g.total)} F
+                    </span>
+                    {/* 🆕 PDF du mois */}
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        const label = key === "—" ? "période inconnue" : (() => {
+                          try { return format(parseISO(key + "-01"), "MMMM yyyy", { locale: fr }); }
+                          catch { return key; }
+                        })();
+                        printArchivedExpenses(g.items, {
+                          title: `Achats archivés — ${label}`,
+                          subtitle: `${g.items.length} achat(s) · ${formatPrice(g.total)} F`,
+                        });
+                      }}
+                      className="h-7 px-2 border-sky-500/50 text-sky-300 hover:bg-sky-500/20"
+                      title="Exporter ce mois en PDF"
+                      data-testid={`archived-print-month-${key}`}
+                    >
+                      <Printer className="w-3 h-3 mr-1" /> PDF du mois
+                    </Button>
                   </span>
                 </CardTitle>
               </CardHeader>
@@ -261,6 +391,20 @@ const ArchivedExpensesView = ({ currentUser }) => {
                     <span className="text-amber-300 font-bold text-sm whitespace-nowrap">
                       {formatPrice(e.amount)} F
                     </span>
+                    {/* 🆕 PDF individuel */}
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => printArchivedExpenses([e], {
+                        title: `Achat archivé — ${e.description || "—"}`,
+                        subtitle: fmtDate(e.created_at),
+                      })}
+                      className="h-7 w-7 p-0 text-sky-400 hover:bg-sky-500/20 flex-shrink-0"
+                      title="Exporter cet achat en PDF"
+                      data-testid={`archived-print-single-${e.id}`}
+                    >
+                      <Printer className="w-3.5 h-3.5" />
+                    </Button>
                   </div>
                 ))}
               </CardContent>
