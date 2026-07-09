@@ -103,6 +103,10 @@ import NewTableModal from "./caisse/components/modals/NewTableModal";
 import ClientModal from "./caisse/components/modals/ClientModal";
 import UserModal from "./caisse/components/modals/UserModal";
 import LabelsEditorModal from "./caisse/components/modals/LabelsEditorModal";
+import PaymentMethodModal from "./caisse/components/modals/PaymentMethodModal";
+import ViewInvoiceModal from "./caisse/components/modals/ViewInvoiceModal";
+import MobilePaymentModal from "./caisse/components/modals/MobilePaymentModal";
+import FreeAccompModal from "./caisse/components/modals/FreeAccompModal";
 
 // Taxonomy (type achat/paiement, destinations, libellés prédéfinis paiements)
 import {
@@ -6987,210 +6991,37 @@ _Responsable Op. & Log - Espace Maxo_
       {/* ==================== MODALS ==================== */}
 
       {/* Payment Method Selection Modal for Bon-Client validation */}
-      <Dialog open={showPaymentMethodModal} onOpenChange={(open) => {
-        if (!open) {
+      <PaymentMethodModal
+        open={showPaymentMethodModal}
+        onOpenChange={(open) => {
+          if (!open) {
+            setShowPaymentMethodModal(false);
+            setPendingValidationInvoice(null);
+          }
+        }}
+        pendingValidationInvoice={pendingValidationInvoice}
+        invoiceDate={invoiceDate}
+        setInvoiceDate={setInvoiceDate}
+        selectedPaymentMethod={selectedPaymentMethod}
+        setSelectedPaymentMethod={setSelectedPaymentMethod}
+        onCancel={() => {
           setShowPaymentMethodModal(false);
           setPendingValidationInvoice(null);
-        }
-      }}>
-        <DialogContent className="bg-slate-800 border-slate-700 text-white max-w-md">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-amber-400">
-              <CreditCard className="w-5 h-5" />
-              Transformer en Bon-Client
-            </DialogTitle>
-            <DialogDescription className="text-slate-400">
-              Sélectionnez le mode de paiement pour la facture {pendingValidationInvoice?.invoice_number}
-            </DialogDescription>
-          </DialogHeader>
-          
-          {pendingValidationInvoice && (
-            <div className="space-y-4">
-              {/* Invoice Summary */}
-              <div className="bg-slate-900/50 rounded-lg p-3 space-y-2">
-                <div className="flex justify-between text-sm">
-                  <span className="text-slate-400">Client:</span>
-                  <span className="text-white">{pendingValidationInvoice.customer_name}</span>
-                </div>
-                <div className="flex justify-between text-sm">
-                  <span className="text-slate-400">Agent:</span>
-                  <span className="text-white">{pendingValidationInvoice.created_by}</span>
-                </div>
-                <div className="flex justify-between text-sm">
-                  <span className="text-slate-400">Articles:</span>
-                  <span className="text-white">{pendingValidationInvoice.items?.length || 0}</span>
-                </div>
-                <div className="flex justify-between font-bold text-lg border-t border-slate-700 pt-2 mt-2">
-                  <span className="text-slate-300">Total:</span>
-                  <span className="text-green-400">{formatPrice(pendingValidationInvoice.total)} F</span>
-                </div>
-              </div>
-
-              {/* Invoice Date Selection */}
-              <div className="space-y-2">
-                <Label className="text-slate-300 flex items-center gap-2">
-                  <Calendar className="w-4 h-4" />
-                  Date de facturation
-                </Label>
-                <Input
-                  type="date"
-                  value={invoiceDate}
-                  onChange={(e) => setInvoiceDate(e.target.value)}
-                  className="bg-slate-900 border-slate-600 text-white"
-                />
-              </div>
-              
-              {/* Payment Method Selection */}
-              <div className="space-y-3">
-                <Label className="text-slate-300">Mode de paiement</Label>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                  <Button
-                    type="button"
-                    variant={selectedPaymentMethod === 'cash' ? 'default' : 'outline'}
-                    onClick={() => setSelectedPaymentMethod('cash')}
-                    className={`flex flex-col items-center py-4 h-auto ${
-                      selectedPaymentMethod === 'cash' 
-                        ? 'bg-green-600 hover:bg-green-700 border-green-500' 
-                        : 'border-slate-600 hover:bg-slate-700'
-                    }`}
-                    data-testid="pay-method-cash"
-                  >
-                    <Banknote className="w-6 h-6 mb-1" />
-                    <span className="text-xs">Espèces</span>
-                  </Button>
-                  <Button
-                    type="button"
-                    variant={selectedPaymentMethod === 'mobile' ? 'default' : 'outline'}
-                    onClick={() => setSelectedPaymentMethod('mobile')}
-                    className={`flex flex-col items-center py-4 h-auto ${
-                      selectedPaymentMethod === 'mobile' 
-                        ? 'bg-orange-600 hover:bg-orange-700 border-orange-500' 
-                        : 'border-slate-600 hover:bg-slate-700'
-                    }`}
-                    data-testid="pay-method-mobile"
-                  >
-                    <Smartphone className="w-6 h-6 mb-1" />
-                    <span className="text-xs">Mobile Money</span>
-                  </Button>
-                  <Button
-                    type="button"
-                    variant={selectedPaymentMethod === 'card' ? 'default' : 'outline'}
-                    onClick={() => setSelectedPaymentMethod('card')}
-                    className={`flex flex-col items-center py-4 h-auto ${
-                      selectedPaymentMethod === 'card' 
-                        ? 'bg-blue-600 hover:bg-blue-700 border-blue-500' 
-                        : 'border-slate-600 hover:bg-slate-700'
-                    }`}
-                    data-testid="pay-method-card"
-                  >
-                    <CreditCard className="w-6 h-6 mb-1" />
-                    <span className="text-xs">Carte</span>
-                  </Button>
-                  <Button
-                    type="button"
-                    variant={selectedPaymentMethod === 'kkiapay' ? 'default' : 'outline'}
-                    onClick={() => setSelectedPaymentMethod('kkiapay')}
-                    className={`flex flex-col items-center py-4 h-auto ${
-                      selectedPaymentMethod === 'kkiapay' 
-                        ? 'bg-pink-600 hover:bg-pink-700 border-pink-500' 
-                        : 'border-slate-600 hover:bg-slate-700'
-                    }`}
-                    data-testid="pay-method-kkiapay"
-                  >
-                    <Wallet className="w-6 h-6 mb-1" />
-                    <span className="text-xs">KKiapay</span>
-                  </Button>
-                </div>
-              </div>
-              
-              {/* Action Buttons */}
-              <div className="flex gap-3 pt-2">
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    setShowPaymentMethodModal(false);
-                    setPendingValidationInvoice(null);
-                  }}
-                  className="flex-1 border-slate-600"
-                >
-                  Annuler
-                </Button>
-                <Button
-                  onClick={confirmValidateInvoice}
-                  className="flex-1 bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700"
-                >
-                  <CheckCircle className="w-4 h-4 mr-2" />
-                  Valider
-                </Button>
-              </div>
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
+        }}
+        onConfirm={confirmValidateInvoice}
+        formatPrice={formatPrice}
+      />
       
       {/* View Invoice Modal */}
-      <Dialog open={!!viewInvoice} onOpenChange={() => setViewInvoice(null)}>
-        <DialogContent className="bg-slate-800 border-slate-700 text-white max-w-lg">
-          <DialogHeader>
-            <DialogTitle>Facture {viewInvoice?.invoice_number}</DialogTitle>
-          </DialogHeader>
-          {viewInvoice && (
-            <div className="space-y-4">
-              <div className="grid grid-cols-2 gap-4 text-sm">
-                <div><span className="text-slate-400">Client:</span> {viewInvoice.customer_name}</div>
-                <div><span className="text-slate-400">Date:</span> {format(new Date(viewInvoice.created_at), "dd/MM/yyyy HH:mm")}</div>
-                <div><span className="text-slate-400">Agent:</span> {viewInvoice.created_by || '-'}</div>
-                <div className="flex items-center gap-2">
-                  <span className="text-slate-400">Statut:</span>
-                  {viewInvoice.validation_status === 'validated' ? (
-                    <Badge className="bg-green-500/20 text-green-400">✓ Validée par {viewInvoice.validated_by}</Badge>
-                  ) : (
-                    <Badge className="bg-yellow-500/20 text-yellow-400">⏳ En attente de validation</Badge>
-                  )}
-                </div>
-              </div>
-              <div className="border-t border-slate-700 pt-4">
-                {viewInvoice.items?.map((item, idx) => (
-                  <div key={idx} className="flex justify-between py-1 text-sm">
-                    <span>{item.name} x{item.quantity}</span>
-                    <span className="text-amber-400">{formatPrice(item.price * item.quantity)} F</span>
-                  </div>
-                ))}
-              </div>
-              <div className="border-t border-slate-700 pt-4 space-y-1">
-                <div className="flex justify-between"><span className="text-slate-400">Sous-total</span><span>{formatPrice(viewInvoice.subtotal)} F</span></div>
-                {viewInvoice.discount > 0 && <div className="flex justify-between"><span className="text-slate-400">Remise ({viewInvoice.discount}%)</span><span className="text-green-400">-{formatPrice(viewInvoice.discount_amount)} F</span></div>}
-                <div className="flex justify-between text-lg font-bold pt-2 border-t border-slate-700"><span>TOTAL</span><span className="text-amber-500">{formatPrice(viewInvoice.total)} FCFA</span></div>
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                {/* Print/Download buttons - Manager/Admin only */}
-                {(currentUser?.role === 'manager' || currentUser?.role === 'admin') ? (
-                  <>
-                    <Button onClick={() => printTicket(viewInvoice)} variant="outline" className="border-amber-500 text-amber-500 hover:bg-amber-500/10">
-                      <Printer className="w-4 h-4 mr-2" />
-                      Ticket 80mm
-                    </Button>
-                    <Button onClick={() => downloadPDF(viewInvoice)} className="bg-amber-500 hover:bg-amber-600">
-                      <Download className="w-4 h-4 mr-2" />
-                      PDF A4
-                    </Button>
-                  </>
-                ) : (
-                  <div className="col-span-2 text-center py-2">
-                    <p className="text-slate-500 text-sm">Contactez la responsable op. & log pour imprimer</p>
-                  </div>
-                )}
-              </div>
-              {viewInvoice.validation_status !== 'validated' && currentUser?.role === 'admin' && (
-                <Button onClick={() => { validateInvoice(viewInvoice.id); setViewInvoice(null); }} className="w-full bg-green-600 hover:bg-green-700">
-                  <CheckCircle className="w-4 h-4 mr-2" />
-                  Valider ce facture
-                </Button>
-              )}
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
+      <ViewInvoiceModal
+        invoice={viewInvoice}
+        onClose={() => setViewInvoice(null)}
+        currentUser={currentUser}
+        formatPrice={formatPrice}
+        onPrint={printTicket}
+        onDownloadPDF={downloadPDF}
+        onValidate={validateInvoice}
+      />
 
       {/* Product Modal */}
       <Dialog open={showProductModal} onOpenChange={setShowProductModal}>
@@ -7384,70 +7215,16 @@ _Responsable Op. & Log - Espace Maxo_
       />
 
       {/* Mobile Payment Options Modal */}
-      <Dialog open={showMobilePaymentModal} onOpenChange={setShowMobilePaymentModal}>
-        <DialogContent className="bg-slate-800 border-slate-700 text-white max-w-md">
-          <DialogHeader>
-            <DialogTitle className="text-amber-500 text-xl">Paiement Mobile Money</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4 py-4">
-            <div className="text-center mb-4">
-              <p className="text-slate-400">Montant à payer</p>
-              <p className="text-3xl font-bold text-amber-500">{formatPrice(pendingInvoiceData?.total || 0)} FCFA</p>
-            </div>
-            
-            <div className="space-y-3">
-              {/* Kkiapay Option */}
-              <Button 
-                onClick={handleKkiapayPayment}
-                className="w-full h-16 bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 text-white"
-              >
-                <div className="flex items-center justify-center gap-3">
-                  <Smartphone className="w-6 h-6" />
-                  <div className="text-left">
-                    <p className="font-bold">Payer avec Kkiapay</p>
-                    <p className="text-xs opacity-80">MTN, Moov, Wave, Carte</p>
-                  </div>
-                </div>
-              </Button>
-
-              {/* Wallet Option */}
-              <Button 
-                onClick={handleWalletPayment}
-                disabled={!selectedClient?.phone}
-                className="w-full h-16 bg-gradient-to-r from-purple-500 to-purple-600 hover:from-purple-600 hover:to-purple-700 text-white disabled:opacity-50"
-              >
-                <div className="flex items-center justify-center gap-3">
-                  <Wallet className="w-6 h-6" />
-                  <div className="text-left">
-                    <p className="font-bold">Porte-monnaie Client</p>
-                    <p className="text-xs opacity-80">
-                      {selectedClient?.phone ? `Client: ${selectedClient.name}` : "Sélectionnez un client"}
-                    </p>
-                  </div>
-                </div>
-              </Button>
-
-              {/* Pay Later Option */}
-              <Button 
-                onClick={handlePayLater}
-                variant="outline"
-                className="w-full h-12 border-slate-600 text-slate-300 hover:bg-slate-700"
-              >
-                <Clock className="w-4 h-4 mr-2" />
-                Paiement différé (créer la facture)
-              </Button>
-            </div>
-
-            <Button 
-              onClick={() => setShowMobilePaymentModal(false)}
-              variant="ghost"
-              className="w-full text-slate-400 hover:text-white"
-            >
-              Annuler
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
+      <MobilePaymentModal
+        open={showMobilePaymentModal}
+        onOpenChange={setShowMobilePaymentModal}
+        pendingInvoiceData={pendingInvoiceData}
+        selectedClient={selectedClient}
+        formatPrice={formatPrice}
+        onKkiapay={handleKkiapayPayment}
+        onWallet={handleWalletPayment}
+        onPayLater={handlePayLater}
+      />
 
       {/* New Table Modal */}
       <NewTableModal
@@ -8693,38 +8470,13 @@ _Responsable Op. & Log - Espace Maxo_
       </Dialog>
 
       {/* Free Accompaniment Modal */}
-      <Dialog open={showFreeAccompModal} onOpenChange={setShowFreeAccompModal}>
-        <DialogContent className="bg-slate-800 border-slate-700 text-white max-w-md">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-xl text-yellow-400">
-              <Package className="w-6 h-6" />
-              Ajouter un Accompagnement Gratuit
-            </DialogTitle>
-          </DialogHeader>
-          <div className="grid grid-cols-2 gap-2 py-4">
-            {DEFAULT_CATALOG.accompagnements.map(accomp => (
-              <Button
-                key={accomp.id}
-                onClick={() => addFreeAccompaniment(accomp.name)}
-                variant="outline"
-                className="h-auto py-3 border-yellow-500/30 hover:bg-yellow-500/20 text-left justify-start"
-              >
-                <div>
-                  <p className="text-white font-medium text-sm">{accomp.name}</p>
-                  <p className="text-yellow-400 text-xs">GRATUIT (au lieu de {formatPrice(accomp.price)} F)</p>
-                </div>
-              </Button>
-            ))}
-          </div>
-          <Button
-            variant="ghost"
-            onClick={() => setShowFreeAccompModal(false)}
-            className="w-full text-slate-400 hover:text-white"
-          >
-            Annuler
-          </Button>
-        </DialogContent>
-      </Dialog>
+      <FreeAccompModal
+        open={showFreeAccompModal}
+        onOpenChange={setShowFreeAccompModal}
+        accompagnements={DEFAULT_CATALOG.accompagnements}
+        formatPrice={formatPrice}
+        onAdd={addFreeAccompaniment}
+      />
 
       {/* Server Report Detail Modal (for Manager viewing server's point) */}
       <Dialog open={!!viewingServerReport} onOpenChange={(open) => { if (!open) { setViewingServerReport(null); setViewingServerDetailedReport(null); setReportComparison(null); setValidationComment(""); } }}>
