@@ -1,10 +1,13 @@
 /**
- * NeedsTab — Liste de besoins (tous espaces).
- * Responsable Op. & Log : crée, édite, supprime ses besoins (brouillon).
- * Admin : voit tout, peut annuler, ou convertir en demande d'achats.
- * Réutilise l'analyse intelligente (doublons, stock, trésorerie) via /needs/analysis.
+ * NeedsTab — Design compact PRO (refonte fév. 2026).
+ *
+ * Principes UX :
+ *  - Barre du haut fine et unifiée (titre + KPI + CTA principal + menu d'actions secondaires).
+ *  - Tabs de statuts (avec compteurs) — remplace filtre statut + badges en double.
+ *  - Filtre "Espace" en pills scrollables (rapide, visible).
+ *  - Cartes denses en 2 lignes utiles avec actions dans un menu contextuel.
  */
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useMemo } from "react";
 import axios from "axios";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,11 +17,19 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { toast } from "sonner";
 import {
-  Plus, Trash2, Send, ClipboardList, Flame, CheckCircle, X, Edit2,
+  Plus, Trash2, Send, ClipboardList, Flame, CheckCircle, X, Edit2, MoreVertical,
   Home, Gamepad2, TreePine, UtensilsCrossed, Droplets, Package, ArrowRightCircle,
-  FileText, FileSpreadsheet, Warehouse,
+  FileText, FileSpreadsheet, Warehouse, Filter,
 } from "lucide-react";
 import ExpenseAnalysisBadges from "./ExpenseAnalysisBadges";
 import NeedToStockDialog from "./NeedToStockDialog";
@@ -27,20 +38,21 @@ const API = (process.env.REACT_APP_BACKEND_URL || "") + "/api";
 const formatPrice = (p) => new Intl.NumberFormat("fr-FR").format(Math.round(p || 0));
 
 const LOCATIONS = [
-  { value: "salle", label: "Salle", icon: Home, color: "bg-blue-500/20 text-blue-300" },
-  { value: "salle_jeux", label: "Salle de jeux", icon: Gamepad2, color: "bg-fuchsia-500/20 text-fuchsia-300" },
-  { value: "jardin", label: "Jardin", icon: TreePine, color: "bg-emerald-500/20 text-emerald-300" },
-  { value: "cuisine", label: "Cuisine", icon: UtensilsCrossed, color: "bg-orange-500/20 text-orange-300" },
-  { value: "toilettes", label: "Toilettes", icon: Droplets, color: "bg-cyan-500/20 text-cyan-300" },
-  { value: "autres", label: "Autres", icon: Package, color: "bg-slate-500/20 text-slate-300" },
+  { value: "salle", label: "Salle", icon: Home, dot: "bg-blue-400" },
+  { value: "salle_jeux", label: "Jeux", icon: Gamepad2, dot: "bg-fuchsia-400" },
+  { value: "jardin", label: "Jardin", icon: TreePine, dot: "bg-emerald-400" },
+  { value: "cuisine", label: "Cuisine", icon: UtensilsCrossed, dot: "bg-orange-400" },
+  { value: "toilettes", label: "Toilettes", icon: Droplets, dot: "bg-cyan-400" },
+  { value: "autres", label: "Autres", icon: Package, dot: "bg-slate-400" },
 ];
 const LOC_MAP = Object.fromEntries(LOCATIONS.map((l) => [l.value, l]));
 
-const STATUS_LABEL = {
-  en_attente: { label: "En attente", class: "bg-amber-500/20 text-amber-300" },
-  traite: { label: "Traité", class: "bg-emerald-500/20 text-emerald-300" },
-  annule: { label: "Annulé", class: "bg-rose-500/20 text-rose-300" },
-};
+const STATUS_TABS = [
+  { value: "en_attente", label: "En attente", accent: "text-amber-300", ring: "ring-amber-400/60", bg: "bg-amber-500/15" },
+  { value: "traite", label: "Traités", accent: "text-emerald-300", ring: "ring-emerald-400/60", bg: "bg-emerald-500/15" },
+  { value: "annule", label: "Annulés", accent: "text-rose-300", ring: "ring-rose-400/60", bg: "bg-rose-500/15" },
+  { value: "all", label: "Tous", accent: "text-slate-200", ring: "ring-slate-400/60", bg: "bg-slate-500/15" },
+];
 
 const emptyNewItem = { location: "cuisine", description: "", quantity: 1, unit_price: 0, notes: "" };
 
@@ -48,10 +60,10 @@ const NeedsTab = ({ currentUser }) => {
   const [needs, setNeeds] = useState([]);
   const [analyses, setAnalyses] = useState({});
   const [loading, setLoading] = useState(false);
-  const [statusFilter, setStatusFilter] = useState("all");
+  const [statusTab, setStatusTab] = useState("en_attente");
   const [locationFilter, setLocationFilter] = useState("all");
 
-  // Creation modal (list of items like shopping list)
+  // Creation modal
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [editingNeed, setEditingNeed] = useState(null);
   const [listItems, setListItems] = useState([]);
@@ -61,7 +73,6 @@ const NeedsTab = ({ currentUser }) => {
   const [listSupplier, setListSupplier] = useState("");
   const [listNotes, setListNotes] = useState("");
   const [newItem, setNewItem] = useState(emptyNewItem);
-  // Modale "Passer en stock" (Admin uniquement)
   const [stockDialogNeed, setStockDialogNeed] = useState(null);
 
   const isAdmin = currentUser?.role === "admin";
@@ -72,7 +83,7 @@ const NeedsTab = ({ currentUser }) => {
     setLoading(true);
     try {
       const params = {};
-      if (statusFilter !== "all") params.status = statusFilter;
+      if (statusTab !== "all") params.status = statusTab;
       if (locationFilter !== "all") params.location = locationFilter;
       const res = await axios.get(`${API}/needs`, { params });
       setNeeds(res.data.needs || []);
@@ -81,7 +92,7 @@ const NeedsTab = ({ currentUser }) => {
     } finally {
       setLoading(false);
     }
-  }, [statusFilter, locationFilter]);
+  }, [statusTab, locationFilter]);
 
   const fetchAnalysis = useCallback(async () => {
     try {
@@ -96,6 +107,30 @@ const NeedsTab = ({ currentUser }) => {
 
   useEffect(() => { fetchNeeds(); }, [fetchNeeds]);
   useEffect(() => { if (isAdmin) fetchAnalysis(); }, [isAdmin, needs, fetchAnalysis]);
+
+  // Compteurs globaux (indépendants du filtre affiché)
+  const [globalCounts, setGlobalCounts] = useState({ en_attente: 0, traite: 0, annule: 0 });
+  useEffect(() => {
+    const loadCounts = async () => {
+      try {
+        const res = await axios.get(`${API}/needs`, { params: {} });
+        const all = res.data.needs || [];
+        setGlobalCounts({
+          en_attente: all.filter((n) => n.status === "en_attente").length,
+          traite: all.filter((n) => n.status === "traite").length,
+          annule: all.filter((n) => n.status === "annule").length,
+        });
+      } catch (e) { /* silent */ }
+    };
+    loadCounts();
+  }, [needs.length]);
+
+  const totalPending = globalCounts.en_attente;
+  const totalPendingAmount = useMemo(() => {
+    return needs
+      .filter((n) => n.status === "en_attente")
+      .reduce((s, n) => s + (n.amount || 0), 0);
+  }, [needs]);
 
   const resetListForm = () => {
     setListItems([]);
@@ -172,10 +207,7 @@ const NeedsTab = ({ currentUser }) => {
     };
     try {
       if (editingNeed) {
-        await axios.put(`${API}/needs/${editingNeed.id}`, {
-          ...payload,
-          status: "en_attente",
-        });
+        await axios.put(`${API}/needs/${editingNeed.id}`, { ...payload, status: "en_attente" });
         toast.success("Besoin mis à jour");
       } else {
         await axios.post(`${API}/needs`, payload);
@@ -224,16 +256,10 @@ const NeedsTab = ({ currentUser }) => {
     }
   };
 
-  const countByStatus = {
-    en_attente: needs.filter((n) => n.status === "en_attente").length,
-    traite: needs.filter((n) => n.status === "traite").length,
-    annule: needs.filter((n) => n.status === "annule").length,
-  };
-
   const exportNeeds = async (kind) => {
     try {
       const params = new URLSearchParams();
-      if (statusFilter !== "all") params.append("status", statusFilter);
+      if (statusTab !== "all") params.append("status", statusTab);
       if (locationFilter !== "all") params.append("location", locationFilter);
       const url = `${API}/needs/export/${kind}${params.toString() ? `?${params.toString()}` : ""}`;
       const res = await axios.get(url, { responseType: "blob" });
@@ -254,209 +280,324 @@ const NeedsTab = ({ currentUser }) => {
     }
   };
 
+  const currentTab = STATUS_TABS.find((t) => t.value === statusTab) || STATUS_TABS[0];
+
   return (
-    <div className="space-y-4" data-testid="needs-tab">
-      {/* Header */}
-      <div className="flex items-center justify-between flex-wrap gap-3">
-        <h2 className="text-xl font-bold text-indigo-300 flex items-center gap-2">
-          <ClipboardList className="w-6 h-6" />
-          Liste de besoins
-          {countByStatus.en_attente > 0 && (
-            <Badge className="bg-amber-500/30 text-amber-200 ml-2">{countByStatus.en_attente} en attente</Badge>
-          )}
-        </h2>
+    <div className="space-y-3" data-testid="needs-tab">
+      {/* ===== TOP BAR compacte ===== */}
+      <div className="flex items-center gap-3 flex-wrap">
+        <div className="flex items-center gap-2 min-w-0 flex-1">
+          <div className="w-9 h-9 rounded-lg bg-indigo-500/20 flex items-center justify-center flex-shrink-0">
+            <ClipboardList className="w-5 h-5 text-indigo-300" />
+          </div>
+          <div className="min-w-0">
+            <h2 className="text-lg font-bold text-white leading-tight truncate">Besoins</h2>
+            <p className="text-xs text-slate-400 leading-tight">
+              {totalPending > 0
+                ? <>
+                    <span className="text-amber-300 font-semibold">{totalPending}</span> en attente
+                    {totalPendingAmount > 0 && <> · <span className="text-indigo-300 font-semibold">{formatPrice(totalPendingAmount)} F</span></>}
+                  </>
+                : "Aucun besoin en attente"}
+            </p>
+          </div>
+        </div>
+
         {(isManager || isAdmin) && (
-          <div className="flex gap-2 flex-wrap">
-            <Button
-              variant="outline"
-              onClick={() => exportNeeds("pdf")}
-              disabled={needs.length === 0}
-              className="border-rose-500/50 text-rose-300 hover:bg-rose-500/20"
-              data-testid="export-needs-pdf"
-            >
-              <FileText className="w-4 h-4 mr-2" /> PDF
-            </Button>
-            <Button
-              variant="outline"
-              onClick={() => exportNeeds("excel")}
-              disabled={needs.length === 0}
-              className="border-emerald-500/50 text-emerald-300 hover:bg-emerald-500/20"
-              data-testid="export-needs-excel"
-            >
-              <FileSpreadsheet className="w-4 h-4 mr-2" /> Excel
-            </Button>
+          <div className="flex items-center gap-1.5 flex-shrink-0">
             <Button
               onClick={openCreate}
-              className="bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700"
+              className="bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 h-9"
               data-testid="new-need-btn"
             >
-              <Plus className="w-4 h-4 mr-2" /> Nouveau besoin
+              <Plus className="w-4 h-4 mr-1.5" /> Nouveau besoin
             </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="border-slate-700 bg-slate-800/50 text-slate-300 hover:bg-slate-700 h-9 w-9"
+                  data-testid="needs-more-menu-btn"
+                  title="Actions"
+                >
+                  <MoreVertical className="w-4 h-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="bg-slate-800 border-slate-700 text-white">
+                <DropdownMenuLabel className="text-xs text-slate-400">Exports</DropdownMenuLabel>
+                <DropdownMenuItem
+                  onClick={() => exportNeeds("pdf")}
+                  disabled={needs.length === 0}
+                  className="cursor-pointer focus:bg-slate-700"
+                  data-testid="export-needs-pdf"
+                >
+                  <FileText className="w-4 h-4 mr-2 text-rose-400" /> Exporter en PDF
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={() => exportNeeds("excel")}
+                  disabled={needs.length === 0}
+                  className="cursor-pointer focus:bg-slate-700"
+                  data-testid="export-needs-excel"
+                >
+                  <FileSpreadsheet className="w-4 h-4 mr-2 text-emerald-400" /> Exporter en Excel
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         )}
       </div>
 
-      {/* Filters */}
-      <div className="flex gap-2 flex-wrap items-center">
-        <Select value={statusFilter} onValueChange={setStatusFilter}>
-          <SelectTrigger className="w-44 bg-slate-800/50 border-slate-700 text-white" data-testid="needs-status-filter">
-            <SelectValue placeholder="Statut" />
-          </SelectTrigger>
-          <SelectContent className="bg-slate-800 border-slate-700">
-            <SelectItem value="all">Tous les statuts</SelectItem>
-            <SelectItem value="en_attente">En attente</SelectItem>
-            <SelectItem value="traite">Traités</SelectItem>
-            <SelectItem value="annule">Annulés</SelectItem>
-          </SelectContent>
-        </Select>
-        <Select value={locationFilter} onValueChange={setLocationFilter}>
-          <SelectTrigger className="w-44 bg-slate-800/50 border-slate-700 text-white" data-testid="needs-location-filter">
-            <SelectValue placeholder="Espace" />
-          </SelectTrigger>
-          <SelectContent className="bg-slate-800 border-slate-700">
-            <SelectItem value="all">Tous les espaces</SelectItem>
-            {LOCATIONS.map((l) => (
-              <SelectItem key={l.value} value={l.value}>{l.label}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <div className="flex gap-2 ml-auto">
-          <Badge className="bg-amber-500/20 text-amber-300">{countByStatus.en_attente} en attente</Badge>
-          <Badge className="bg-emerald-500/20 text-emerald-300">{countByStatus.traite} traités</Badge>
-          <Badge className="bg-rose-500/20 text-rose-300">{countByStatus.annule} annulés</Badge>
-        </div>
+      {/* ===== TABS de statut ===== */}
+      <div className="flex gap-1.5 overflow-x-auto pb-1 -mx-1 px-1">
+        {STATUS_TABS.map((tab) => {
+          const active = statusTab === tab.value;
+          const count = tab.value === "all"
+            ? globalCounts.en_attente + globalCounts.traite + globalCounts.annule
+            : globalCounts[tab.value] || 0;
+          return (
+            <button
+              key={tab.value}
+              onClick={() => setStatusTab(tab.value)}
+              data-testid={`needs-tab-${tab.value}`}
+              className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all ${
+                active
+                  ? `${tab.bg} ${tab.accent} ring-1 ${tab.ring}`
+                  : "bg-slate-800/50 text-slate-400 hover:text-white hover:bg-slate-800"
+              }`}
+            >
+              {tab.label}
+              <span
+                className={`rounded-full px-1.5 min-w-[20px] text-center text-[10px] leading-4 ${
+                  active ? "bg-white/10" : "bg-slate-700/50"
+                }`}
+              >
+                {count}
+              </span>
+            </button>
+          );
+        })}
       </div>
 
-      {/* Needs grid */}
+      {/* ===== Filtre Espaces (pills fines) ===== */}
+      <div className="flex items-center gap-1.5 overflow-x-auto pb-1 -mx-1 px-1" data-testid="needs-location-pills">
+        <Filter className="w-3.5 h-3.5 text-slate-500 flex-shrink-0" />
+        <button
+          onClick={() => setLocationFilter("all")}
+          className={`px-2.5 py-1 rounded-full text-[11px] font-medium whitespace-nowrap transition-all ${
+            locationFilter === "all"
+              ? "bg-white/10 text-white ring-1 ring-white/20"
+              : "bg-slate-800/40 text-slate-400 hover:text-white"
+          }`}
+        >
+          Tous espaces
+        </button>
+        {LOCATIONS.map((l) => {
+          const Icon = l.icon;
+          const active = locationFilter === l.value;
+          return (
+            <button
+              key={l.value}
+              onClick={() => setLocationFilter(l.value)}
+              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium whitespace-nowrap transition-all ${
+                active
+                  ? "bg-white/10 text-white ring-1 ring-white/20"
+                  : "bg-slate-800/40 text-slate-400 hover:text-white"
+              }`}
+            >
+              <span className={`w-1.5 h-1.5 rounded-full ${l.dot}`} />
+              <Icon className="w-3 h-3" />
+              {l.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* ===== Liste des besoins (cartes compactes) ===== */}
       {loading ? (
         <div className="text-center text-slate-400 py-10">Chargement…</div>
       ) : needs.length === 0 ? (
-        <Card className="bg-slate-800/30 border-slate-700">
-          <CardContent className="py-10 text-center text-slate-400">
-            <ClipboardList className="w-12 h-12 mx-auto mb-2 opacity-40" />
-            <p>Aucun besoin pour le moment</p>
-            {(isManager || isAdmin) && (
-              <Button variant="outline" size="sm" className="mt-3 border-slate-600 text-slate-300" onClick={openCreate}>
+        <Card className={`${currentTab.bg} border-slate-700`}>
+          <CardContent className="py-8 text-center">
+            <ClipboardList className="w-10 h-10 mx-auto mb-2 opacity-40 text-slate-300" />
+            <p className="text-slate-300 text-sm">
+              Aucun besoin {statusTab !== "all" && `« ${currentTab.label.toLowerCase()} »`}
+            </p>
+            {(isManager || isAdmin) && statusTab === "en_attente" && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="mt-3 border-slate-600 text-slate-200"
+                onClick={openCreate}
+              >
                 <Plus className="w-4 h-4 mr-1" /> Créer le premier
               </Button>
             )}
           </CardContent>
         </Card>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5">
           {needs.map((n) => {
             const loc = LOC_MAP[n.location] || LOC_MAP.autres;
             const Icon = loc.icon;
-            const st = STATUS_LABEL[n.status] || STATUS_LABEL.en_attente;
             const analysis = isAdmin ? analyses[n.id] : null;
             const isPending = n.status === "en_attente";
+            const isTraite = n.status === "traite";
+            const isCancelled = n.status === "annule";
+            const nbItems = (n.items || []).length;
+
             return (
-              <Card key={n.id} className="bg-slate-800/50 border-slate-700" data-testid={`need-card-${n.id}`}>
-                <CardHeader className="pb-2">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 mb-1">
-                        <Badge className={loc.color}>
-                          <Icon className="w-3 h-3 mr-1" /> {loc.label}
-                        </Badge>
-                        <Badge className={st.class}>{st.label}</Badge>
-                        {n.urgency === "urgente" && (
-                          <Badge className="bg-rose-500/30 text-rose-200"><Flame className="w-3 h-3 mr-1" /> Urgent</Badge>
-                        )}
-                      </div>
-                      <CardTitle className="text-white text-base">{n.description}</CardTitle>
-                      <div className="text-xs text-slate-400 mt-1">
-                        Par {n.requested_by} • {(n.created_at || "").slice(0, 10)}
-                      </div>
+              <div
+                key={n.id}
+                className={`rounded-lg border ${
+                  isPending
+                    ? "bg-slate-800/60 border-slate-700 hover:border-indigo-500/40"
+                    : isTraite
+                    ? "bg-emerald-900/10 border-emerald-500/20"
+                    : "bg-slate-800/30 border-slate-700 opacity-70"
+                } transition-all`}
+                data-testid={`need-card-${n.id}`}
+              >
+                {/* Ligne 1 : icône espace + titre + amount + menu */}
+                <div className="flex items-start gap-2.5 p-3">
+                  <div className={`w-9 h-9 rounded-md ${loc.dot.replace("bg-", "bg-").replace("-400", "-500/20")} flex items-center justify-center flex-shrink-0 ring-1 ring-white/5`}>
+                    <Icon className="w-4 h-4 text-white/90" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <h3 className="text-white font-semibold text-sm truncate">{n.description}</h3>
+                      {n.urgency === "urgente" && isPending && (
+                        <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-rose-300 bg-rose-500/20 px-1.5 py-0.5 rounded">
+                          <Flame className="w-2.5 h-2.5" /> URGENT
+                        </span>
+                      )}
+                      {isTraite && <span className="text-[10px] text-emerald-300">✓ Traité</span>}
+                      {isCancelled && <span className="text-[10px] text-rose-300">✕ Annulé</span>}
                     </div>
-                    <div className="text-right shrink-0">
-                      <div className="text-indigo-300 font-bold">{formatPrice(n.amount)} F</div>
-                      <div className="text-xs text-slate-500">{(n.items || []).length} article(s)</div>
+                    <div className="flex items-center gap-2 text-[11px] text-slate-500 mt-0.5">
+                      <span>{loc.label}</span>
+                      <span>·</span>
+                      <span>{nbItems} article{nbItems > 1 ? "s" : ""}</span>
+                      <span>·</span>
+                      <span>{(n.created_at || "").slice(0, 10)}</span>
+                      <span>·</span>
+                      <span className="text-slate-400">{n.requested_by}</span>
                     </div>
                   </div>
-                </CardHeader>
-                <CardContent className="space-y-2">
-                  {(n.items || []).length > 0 && (
-                    <div className="bg-slate-900/40 rounded p-2 max-h-32 overflow-y-auto">
-                      <ul className="space-y-0.5 text-xs">
-                        {(n.items || []).slice(0, 10).map((it, i) => (
-                          <li key={i} className="flex justify-between gap-2">
-                            <span className="text-slate-200 truncate">{it.description}</span>
-                            <span className="text-slate-400 shrink-0">
-                              {it.quantity || 1} × {formatPrice(it.unit_price || 0)} F
-                            </span>
-                          </li>
-                        ))}
-                        {(n.items || []).length > 10 && (
-                          <li className="text-slate-500 italic text-center">
-                            + {(n.items || []).length - 10} autre(s)
-                          </li>
-                        )}
-                      </ul>
+                  <div className="flex items-start gap-1 flex-shrink-0">
+                    <div className="text-right">
+                      <div className={`font-bold text-sm ${isPending ? "text-indigo-300" : "text-slate-400"}`}>
+                        {formatPrice(n.amount)} F
+                      </div>
+                      {n.converted_to_expense_id && (
+                        <div className="text-[10px] text-emerald-400 flex items-center gap-0.5 justify-end mt-0.5">
+                          <CheckCircle className="w-2.5 h-2.5" /> converti
+                        </div>
+                      )}
                     </div>
-                  )}
 
-                  {n.notes && (
-                    <div className="text-xs text-slate-400 italic">« {n.notes} »</div>
-                  )}
-                  {n.converted_to_expense_id && (
-                    <div className="text-xs text-emerald-400 flex items-center gap-1">
-                      <CheckCircle className="w-3 h-3" /> Converti en demande d'achats
-                    </div>
-                  )}
-
-                  {analysis && isPending && (
-                    <div className="pt-1 border-t border-slate-700/50">
-                      <ExpenseAnalysisBadges analysis={analysis} />
-                    </div>
-                  )}
-
-                  <div className="flex gap-2 pt-2 flex-wrap">
-                    {isPending && (isManager || isAdmin) && (
-                      <>
-                        <Button size="sm" variant="outline" className="border-slate-600 text-slate-300 hover:bg-slate-700" onClick={() => openEdit(n)} data-testid={`edit-need-${n.id}`}>
-                          <Edit2 className="w-3 h-3 mr-1" /> Modifier
-                        </Button>
-                        <Button size="sm" variant="outline" className="border-rose-600/60 text-rose-300 hover:bg-rose-500/20" onClick={() => deleteNeed(n.id)} data-testid={`delete-need-${n.id}`}>
-                          <Trash2 className="w-3 h-3 mr-1" /> Supprimer
-                        </Button>
-                      </>
-                    )}
-                    {isPending && isAdmin && (
-                      <>
-                        <Button size="sm" className="bg-emerald-600 hover:bg-emerald-700" onClick={() => convertToExpense(n.id)} data-testid={`convert-need-${n.id}`}>
-                          <ArrowRightCircle className="w-3 h-3 mr-1" /> Convertir en achats
-                        </Button>
-                        <Button size="sm" className="bg-sky-600 hover:bg-sky-700 text-white" onClick={() => setStockDialogNeed(n)} data-testid={`need-to-stock-${n.id}`} title="Ajouter directement les articles au stock">
-                          <Warehouse className="w-3 h-3 mr-1" /> Passer en stock
-                        </Button>
-                        <Button size="sm" variant="outline" className="border-rose-600/60 text-rose-300 hover:bg-rose-500/20" onClick={() => cancelNeed(n.id)} data-testid={`cancel-need-${n.id}`}>
-                          <X className="w-3 h-3 mr-1" /> Annuler
-                        </Button>
-                      </>
-                    )}
-                    {/* Admin: bouton Supprimer disponible pour tous les statuts (traité, annulé) */}
-                    {!isPending && isAdmin && (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="border-rose-600/60 text-rose-300 hover:bg-rose-500/20"
-                        onClick={() => deleteNeed(n.id)}
-                        data-testid={`admin-delete-need-${n.id}`}
-                        title="Supprimer définitivement ce besoin"
-                      >
-                        <Trash2 className="w-3 h-3 mr-1" /> Supprimer
-                      </Button>
+                    {/* Menu contextuel */}
+                    {((isPending && (isManager || isAdmin)) || (isAdmin && !isPending)) && (
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-7 w-7 text-slate-400 hover:text-white hover:bg-slate-700"
+                            data-testid={`need-menu-${n.id}`}
+                          >
+                            <MoreVertical className="w-4 h-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="bg-slate-800 border-slate-700 text-white">
+                          {isPending && (isManager || isAdmin) && (
+                            <>
+                              <DropdownMenuItem
+                                onClick={() => openEdit(n)}
+                                className="cursor-pointer focus:bg-slate-700"
+                                data-testid={`edit-need-${n.id}`}
+                              >
+                                <Edit2 className="w-4 h-4 mr-2 text-slate-300" /> Modifier
+                              </DropdownMenuItem>
+                              <DropdownMenuItem
+                                onClick={() => deleteNeed(n.id)}
+                                className="cursor-pointer focus:bg-slate-700 text-rose-300"
+                                data-testid={`delete-need-${n.id}`}
+                              >
+                                <Trash2 className="w-4 h-4 mr-2" /> Supprimer
+                              </DropdownMenuItem>
+                            </>
+                          )}
+                          {isPending && isAdmin && (
+                            <>
+                              <DropdownMenuSeparator className="bg-slate-700" />
+                              <DropdownMenuItem
+                                onClick={() => cancelNeed(n.id)}
+                                className="cursor-pointer focus:bg-slate-700 text-slate-300"
+                                data-testid={`cancel-need-${n.id}`}
+                              >
+                                <X className="w-4 h-4 mr-2" /> Annuler
+                              </DropdownMenuItem>
+                            </>
+                          )}
+                          {!isPending && isAdmin && (
+                            <DropdownMenuItem
+                              onClick={() => deleteNeed(n.id)}
+                              className="cursor-pointer focus:bg-slate-700 text-rose-300"
+                              data-testid={`admin-delete-need-${n.id}`}
+                            >
+                              <Trash2 className="w-4 h-4 mr-2" /> Supprimer définitivement
+                            </DropdownMenuItem>
+                          )}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
                     )}
                   </div>
-                </CardContent>
-              </Card>
+                </div>
+
+                {/* Notes (optionnelles, discrètes) */}
+                {n.notes && (
+                  <div className="px-3 pb-1.5 text-[11px] text-slate-400 italic border-t border-slate-700/40 pt-1.5">
+                    « {n.notes} »
+                  </div>
+                )}
+
+                {/* Analyses admin (badges compacts) */}
+                {analysis && isPending && (
+                  <div className="px-3 pb-1.5 pt-1 border-t border-slate-700/40">
+                    <ExpenseAnalysisBadges analysis={analysis} />
+                  </div>
+                )}
+
+                {/* Actions PRIMAIRES admin (uniquement pour En attente) */}
+                {isPending && isAdmin && (
+                  <div className="flex gap-1.5 px-3 pb-3 pt-1.5 border-t border-slate-700/40">
+                    <Button
+                      size="sm"
+                      onClick={() => convertToExpense(n.id)}
+                      className="flex-1 h-8 bg-emerald-600 hover:bg-emerald-700 text-white text-xs"
+                      data-testid={`convert-need-${n.id}`}
+                    >
+                      <ArrowRightCircle className="w-3.5 h-3.5 mr-1" /> Convertir en achats
+                    </Button>
+                    <Button
+                      size="sm"
+                      onClick={() => setStockDialogNeed(n)}
+                      className="flex-1 h-8 bg-sky-600 hover:bg-sky-700 text-white text-xs"
+                      data-testid={`need-to-stock-${n.id}`}
+                      title="Ajouter directement les articles au stock"
+                    >
+                      <Warehouse className="w-3.5 h-3.5 mr-1" /> Passer en stock
+                    </Button>
+                  </div>
+                )}
+              </div>
             );
           })}
         </div>
       )}
 
-      {/* Create/Edit modal (mirrors Shopping List) */}
+      {/* ===== Modale Création / Edition (inchangée fonctionnellement, style resserré) ===== */}
       <Dialog open={showCreateModal} onOpenChange={(open) => {
         if (!open && listItems.length > 0 && !editingNeed) {
           if (!confirm("Articles non enregistrés. Fermer quand même ?")) return;
@@ -471,22 +612,22 @@ const NeedsTab = ({ currentUser }) => {
               {editingNeed ? "Modifier le besoin" : "Nouveau besoin"}
               {listItems.length > 0 && (
                 <Badge className="bg-indigo-500/30 text-indigo-200 ml-2">
-                  {listItems.length} article(s) • {formatPrice(getListTotal())} F
+                  {listItems.length} article(s) · {formatPrice(getListTotal())} F
                 </Badge>
               )}
             </DialogTitle>
             <DialogDescription className="text-slate-400 text-xs">
-              Renseignez les articles dont vous avez besoin, avec ou sans prix. L'admin pourra les convertir en demande d'achats.
+              Ajoutez les articles nécessaires. Le prix est optionnel — l'admin pourra convertir en demande d'achats.
             </DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-4">
-            {/* Global list settings */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-700/30 rounded-lg p-3">
+          <div className="space-y-3">
+            {/* Réglages globaux */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 bg-slate-700/30 rounded-lg p-3">
               <div>
-                <Label className="text-slate-300 text-sm">Espace principal</Label>
+                <Label className="text-slate-300 text-xs">Espace</Label>
                 <Select value={listLocation} onValueChange={setListLocation}>
-                  <SelectTrigger className="bg-slate-700/50 border-slate-600 text-white" data-testid="need-location-select">
+                  <SelectTrigger className="bg-slate-700/50 border-slate-600 text-white h-9" data-testid="need-location-select">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent className="bg-slate-800 border-slate-700">
@@ -497,48 +638,48 @@ const NeedsTab = ({ currentUser }) => {
                 </Select>
               </div>
               <div>
-                <Label className="text-slate-300 text-sm">Urgence</Label>
+                <Label className="text-slate-300 text-xs">Urgence</Label>
                 <Select value={listUrgency} onValueChange={setListUrgency}>
-                  <SelectTrigger className="bg-slate-700/50 border-slate-600 text-white">
+                  <SelectTrigger className="bg-slate-700/50 border-slate-600 text-white h-9">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent className="bg-slate-800 border-slate-700">
                     <SelectItem value="normale">Normale</SelectItem>
-                    <SelectItem value="urgente">Urgente</SelectItem>
+                    <SelectItem value="urgente">🔥 Urgente</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
               <div className="sm:col-span-2">
-                <Label className="text-slate-300 text-sm">Libellé du besoin (optionnel)</Label>
+                <Label className="text-slate-300 text-xs">Libellé (optionnel)</Label>
                 <Input
                   value={listDescription}
                   onChange={(e) => setListDescription(e.target.value)}
                   placeholder="Ex : Besoins cuisine semaine 18"
-                  className="bg-slate-700/50 border-slate-600 text-white"
+                  className="bg-slate-700/50 border-slate-600 text-white h-9"
                   data-testid="need-description-input"
                 />
               </div>
               <div className="sm:col-span-2">
-                <Label className="text-slate-300 text-sm">Fournisseur ou fournisseur pressenti (optionnel)</Label>
+                <Label className="text-slate-300 text-xs">Fournisseur pressenti (optionnel)</Label>
                 <Input
                   value={listSupplier}
                   onChange={(e) => setListSupplier(e.target.value)}
-                  className="bg-slate-700/50 border-slate-600 text-white"
+                  className="bg-slate-700/50 border-slate-600 text-white h-9"
                 />
               </div>
             </div>
 
-            {/* Add new article */}
+            {/* Ajouter un article */}
             <Card className="bg-indigo-900/20 border-indigo-500/30">
-              <CardHeader className="pb-2">
-                <CardTitle className="text-indigo-300 text-sm flex items-center gap-2">
-                  <Plus className="w-4 h-4" /> Ajouter un article
+              <CardHeader className="pb-2 pt-3 px-3">
+                <CardTitle className="text-indigo-300 text-xs flex items-center gap-1.5">
+                  <Plus className="w-3.5 h-3.5" /> Ajouter un article
                 </CardTitle>
               </CardHeader>
-              <CardContent>
-                <div className="flex flex-col sm:flex-row gap-2 flex-wrap">
+              <CardContent className="pt-0 px-3 pb-3">
+                <div className="flex flex-col sm:flex-row gap-1.5 flex-wrap">
                   <Select value={newItem.location} onValueChange={(v) => setNewItem({ ...newItem, location: v })}>
-                    <SelectTrigger className="w-full sm:w-[140px] bg-slate-700/50 border-slate-600 text-white">
+                    <SelectTrigger className="w-full sm:w-[120px] bg-slate-700/50 border-slate-600 text-white h-9">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent className="bg-slate-800 border-slate-700">
@@ -551,7 +692,7 @@ const NeedsTab = ({ currentUser }) => {
                     value={newItem.description}
                     onChange={(e) => setNewItem({ ...newItem, description: e.target.value })}
                     placeholder="Article / besoin"
-                    className="flex-1 min-w-[150px] bg-slate-700/50 border-slate-600 text-white"
+                    className="flex-1 min-w-[140px] bg-slate-700/50 border-slate-600 text-white h-9"
                     data-testid="new-item-desc"
                   />
                   <Input
@@ -559,49 +700,53 @@ const NeedsTab = ({ currentUser }) => {
                     value={newItem.quantity || ""}
                     onChange={(e) => setNewItem({ ...newItem, quantity: parseFloat(e.target.value.replace(',', '.')) || 1 })}
                     placeholder="Qté"
-                    className="w-full sm:w-[70px] bg-slate-700/50 border-slate-600 text-white"
+                    className="w-full sm:w-[70px] bg-slate-700/50 border-slate-600 text-white h-9"
                   />
                   <Input
                     type="number"
                     value={newItem.unit_price || ""}
                     onChange={(e) => setNewItem({ ...newItem, unit_price: parseFloat(e.target.value) || 0 })}
-                    placeholder="Prix (opt.)"
-                    className="w-full sm:w-[110px] bg-slate-700/50 border-slate-600 text-white"
+                    placeholder="Prix opt."
+                    className="w-full sm:w-[100px] bg-slate-700/50 border-slate-600 text-white h-9"
                   />
-                  <div className="flex items-center bg-indigo-900/30 rounded px-2 text-indigo-300 text-sm">
-                    = {formatPrice((newItem.quantity || 1) * (newItem.unit_price || 0))} F
-                  </div>
-                  <Button onClick={addItemToList} className="bg-indigo-600 hover:bg-indigo-700" data-testid="add-item-btn">
+                  <Button onClick={addItemToList} className="bg-indigo-600 hover:bg-indigo-700 h-9" data-testid="add-item-btn">
                     <Plus className="w-4 h-4" />
                   </Button>
                 </div>
-                <p className="text-xs text-slate-500 mt-2">💡 Le prix est optionnel — laissez vide si vous ne le connaissez pas.</p>
               </CardContent>
             </Card>
 
-            {/* Items list */}
+            {/* Liste des articles ajoutés */}
             {listItems.length > 0 && (
               <Card className="bg-slate-700/30 border-slate-600">
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-slate-300 text-sm">Articles du besoin</CardTitle>
+                <CardHeader className="pb-1.5 pt-2.5 px-3">
+                  <CardTitle className="text-slate-300 text-xs flex items-center justify-between">
+                    <span>Articles ({listItems.length})</span>
+                    <span className="text-indigo-300 font-semibold">{formatPrice(getListTotal())} F</span>
+                  </CardTitle>
                 </CardHeader>
-                <CardContent className="space-y-2 max-h-[220px] overflow-y-auto">
+                <CardContent className="pt-0 px-3 pb-3 space-y-1 max-h-[220px] overflow-y-auto">
                   {listItems.map((it, idx) => {
                     const locItem = LOC_MAP[it.location] || LOC_MAP.autres;
                     return (
-                      <div key={it.id} className="flex items-center justify-between gap-2 bg-slate-600/30 rounded-lg p-2">
-                        <div className="flex items-center gap-2 flex-1 min-w-0">
-                          <span className="text-slate-400 text-sm font-mono">{idx + 1}.</span>
-                          <Badge className={`text-xs shrink-0 ${locItem.color}`}>{locItem.label}</Badge>
+                      <div key={it.id} className="flex items-center justify-between gap-2 bg-slate-600/30 rounded p-1.5 text-xs">
+                        <div className="flex items-center gap-1.5 flex-1 min-w-0">
+                          <span className="text-slate-500 font-mono text-[10px]">{idx + 1}.</span>
+                          <span className={`w-1.5 h-1.5 rounded-full ${locItem.dot} flex-shrink-0`} />
                           <span className="text-white truncate">{it.description}</span>
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
-                          <span className="text-slate-400 text-xs">
-                            {it.quantity} × {formatPrice(it.unit_price)} = {formatPrice(it.amount)} F
+                          <span className="text-slate-400">
+                            {it.quantity} × {formatPrice(it.unit_price)}{" "}
+                            <span className="text-slate-500">= {formatPrice(it.amount)} F</span>
                           </span>
-                          <Button size="sm" variant="ghost" onClick={() => removeFromList(it.id)}
-                            className="text-red-400 hover:text-red-300 hover:bg-red-500/20 h-7 w-7 p-0">
-                            <Trash2 className="w-4 h-4" />
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => removeFromList(it.id)}
+                            className="text-red-400 hover:text-red-300 hover:bg-red-500/20 h-6 w-6 p-0"
+                          >
+                            <Trash2 className="w-3 h-3" />
                           </Button>
                         </div>
                       </div>
@@ -611,27 +756,26 @@ const NeedsTab = ({ currentUser }) => {
               </Card>
             )}
 
-            {/* Notes */}
             <div>
-              <Label className="text-slate-300 text-sm">Notes complémentaires (optionnel)</Label>
+              <Label className="text-slate-300 text-xs">Notes (optionnel)</Label>
               <Textarea
                 value={listNotes}
                 onChange={(e) => setListNotes(e.target.value)}
-                className="bg-slate-700/50 border-slate-600 text-white min-h-[60px]"
-                placeholder="Ex : besoin avant samedi, remplacement de l'ancien, etc."
+                className="bg-slate-700/50 border-slate-600 text-white min-h-[50px] text-sm"
+                placeholder="Précisions, contexte, deadline…"
               />
             </div>
 
-            <div className="flex gap-2 pt-2">
+            <div className="flex gap-2 pt-1">
               <Button
                 onClick={saveNeed}
-                className="flex-1 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700"
+                className="flex-1 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 h-10"
                 data-testid="save-need-btn"
               >
                 <Send className="w-4 h-4 mr-2" />
                 {editingNeed ? "Enregistrer" : `Soumettre ${listItems.length} article(s)`}
               </Button>
-              <Button variant="outline" onClick={() => setShowCreateModal(false)} className="border-slate-600 text-slate-300">
+              <Button variant="outline" onClick={() => setShowCreateModal(false)} className="border-slate-600 text-slate-300 h-10">
                 Annuler
               </Button>
             </div>
