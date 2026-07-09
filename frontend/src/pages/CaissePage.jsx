@@ -5690,15 +5690,22 @@ _Responsable Op. & Log - Espace Maxo_
               {/* JEUX BONS — Resp. Op. & Admin only */}
               {(currentUser?.role === 'manager' || currentUser?.role === 'admin') && (
                 <Button
-                  variant="ghost"
+                  variant={jeuxPendingCount > 0 ? "default" : "ghost"}
                   onClick={() => setShowJeuxBonsModal(true)}
-                  className="text-purple-300 hover:text-purple-200 hover:bg-purple-500/10 relative"
-                  title="Bons Jeux du Coach"
+                  className={`relative h-9 flex items-center gap-1.5 ${
+                    jeuxPendingCount > 0
+                      ? 'bg-purple-600 hover:bg-purple-700 text-white shadow-lg shadow-purple-500/30 animate-pulse'
+                      : 'text-purple-300 hover:text-purple-200 hover:bg-purple-500/10'
+                  }`}
+                  title={`${jeuxPendingCount} bon(s) Coach en attente`}
                   data-testid="open-jeux-bons-btn"
                 >
-                  <Gamepad2 className="w-5 h-5" />
+                  <Gamepad2 className="w-4 h-4" strokeWidth={2.4} />
+                  <span className="hidden sm:inline text-[12px] font-bold">Bons Coach</span>
                   {jeuxPendingCount > 0 && (
-                    <span className="absolute -top-1 -right-1 bg-rose-500 text-white text-[10px] min-w-[18px] h-[18px] px-1 rounded-full flex items-center justify-center font-bold animate-pulse">
+                    <span className={`min-w-[18px] h-[18px] px-1 rounded-full flex items-center justify-center font-black text-[10px] ${
+                      jeuxPendingCount > 0 ? 'bg-white text-purple-700' : 'bg-rose-500 text-white'
+                    }`}>
                       {jeuxPendingCount}
                     </span>
                   )}
