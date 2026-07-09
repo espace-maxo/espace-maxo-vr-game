@@ -28,7 +28,8 @@ export default function ValidDemandsTab({ currentUser }) {
   const [data, setData] = useState({ needs: [], purchases: [], credit_orders: [], counts: {} });
   const [loading, setLoading] = useState(false);
   const [busyId, setBusyId] = useState(null);
-  const [hideProcessed, setHideProcessed] = useState(false);
+  const [statusFilter, setStatusFilter] = useState("pending"); // 'pending' | 'processed' | 'all'
+  const [categoryFilter, setCategoryFilter] = useState("all"); // 'all' | 'needs' | 'purchases' | 'credit_orders'
   const [open, setOpen] = useState({ needs: true, purchases: true, credit_orders: true });
 
   const load = async () => {
@@ -37,7 +38,7 @@ export default function ValidDemandsTab({ currentUser }) {
       // Le Manager ne voit QUE ses propres demandes ; l'Admin voit tout.
       const isManager = currentUser?.role === "manager";
       const myName = currentUser?.name || currentUser?.username || "";
-      const params = new URLSearchParams({ include_processed: String(!hideProcessed) });
+      const params = new URLSearchParams({ include_processed: String(statusFilter !== "pending") });
       if (isManager && myName) params.set("requested_by", myName);
       const r = await axios.get(`${API}/ops-requests/valid?${params.toString()}`);
       setData(r.data);
@@ -46,7 +47,7 @@ export default function ValidDemandsTab({ currentUser }) {
     } finally { setLoading(false); }
   };
 
-  useEffect(() => { load(); }, [hideProcessed]);
+  useEffect(() => { load(); }, [statusFilter]);
 
   const toggleProcess = async (kind, item) => {
     const wasProcessed = item.processed;
@@ -63,64 +64,127 @@ export default function ValidDemandsTab({ currentUser }) {
 
   const counts = data.counts || {};
 
-  const sections = [
+  // Apply status + category filters to sections
+  const filterItems = (items) => {
+    if (statusFilter === "pending") return items.filter((x) => !x.processed);
+    if (statusFilter === "processed") return items.filter((x) => x.processed);
+    return items;
+  };
+
+  const allSections = [
     {
       key: "needs", label: "Besoins", icon: ClipboardList, accent: "#6366f1",
-      items: data.needs || [], render: NeedCard,
+      items: filterItems(data.needs || []), render: NeedCard,
     },
     {
       key: "purchases", label: "Achats validés", icon: ShoppingCart, accent: "#a855f7",
-      items: data.purchases || [], render: PurchaseCard,
+      items: filterItems(data.purchases || []), render: PurchaseCard,
     },
     {
       key: "credit_orders", label: "Bons à crédit autorisés", icon: Wallet, accent: "#f59e0b",
-      items: data.credit_orders || [], render: CreditCard,
+      items: filterItems(data.credit_orders || []), render: CreditCard,
     },
   ];
 
+  const sections = categoryFilter === "all" ? allSections : allSections.filter((s) => s.key === categoryFilter);
+
+  // KPI counts (from server counts + local for tabs)
+  const pendingCount = counts.pending || 0;
+  const totalCount = counts.total || 0;
+  const processedCount = Math.max(0, totalCount - pendingCount);
+
   return (
-    <div className="space-y-4" data-testid="valid-demands-tab">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4 p-4 rounded-xl bg-slate-800/40 border border-slate-700/60">
-        <div className="flex items-center gap-3 flex-1 min-w-0">
-          <div className="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center">
+    <div className="space-y-3" data-testid="valid-demands-tab">
+      {/* ===== Top-bar compacte ===== */}
+      <div className="flex items-center gap-3 flex-wrap">
+        <div className="flex items-center gap-2 flex-1 min-w-0">
+          <div className="w-9 h-9 rounded-lg bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center flex-shrink-0">
             <ClipboardList className="w-5 h-5 text-emerald-400" strokeWidth={2.4} />
           </div>
           <div className="min-w-0">
-            <p className="text-white font-black text-[15px] tracking-tight">Demandes valides</p>
-            <p className="text-slate-500 text-[11.5px]">
+            <p className="text-white font-bold text-[15px] leading-tight truncate">Demandes valides</p>
+            <p className="text-slate-500 text-[11.5px] leading-tight">
               {currentUser?.role === "manager"
-                ? `Mes demandes uniquement — ${counts.pending || 0} en attente sur ${counts.total || 0}`
-                : `À suivre par le Responsable Op. — ${counts.pending || 0} en attente sur ${counts.total || 0}`}
+                ? <>Mes demandes · <span className="text-amber-300 font-semibold">{pendingCount}</span> en attente / {totalCount}</>
+                : <>À suivre Op. · <span className="text-amber-300 font-semibold">{pendingCount}</span> en attente / {totalCount}</>}
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-2 flex-wrap">
-          <button
-            onClick={() => setHideProcessed(!hideProcessed)}
-            className={`flex items-center gap-1.5 h-9 px-3 rounded-lg text-[12px] font-bold border transition-colors ${
-              hideProcessed
-                ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-300"
-                : "bg-slate-800 border-slate-700 text-slate-300 hover:bg-slate-700"
-            }`}
-            data-testid="valid-demands-toggle-processed"
-          >
-            <Filter className="w-3.5 h-3.5" strokeWidth={2.4} />
-            {hideProcessed ? "Non traités uniquement" : "Tout afficher"}
-          </button>
-          <button
-            onClick={load}
-            disabled={loading}
-            className="flex items-center gap-1.5 h-9 px-3 rounded-lg bg-slate-800 border border-slate-700 text-slate-300 hover:bg-slate-700 text-[12px] font-bold disabled:opacity-50"
-            data-testid="valid-demands-refresh"
-          >
-            {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" strokeWidth={2.4} />}
-            Rafraîchir
-          </button>
-        </div>
+        <button
+          onClick={load}
+          disabled={loading}
+          className="flex items-center gap-1.5 h-9 px-3 rounded-lg bg-slate-800 border border-slate-700 text-slate-300 hover:bg-slate-700 text-[12px] font-bold disabled:opacity-50 flex-shrink-0"
+          data-testid="valid-demands-refresh"
+        >
+          {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" strokeWidth={2.4} />}
+          Rafraîchir
+        </button>
+      </div>
+
+      {/* ===== Tabs statut (pending / processed / all) ===== */}
+      <div className="flex gap-1.5 overflow-x-auto pb-1 -mx-1 px-1">
+        {[
+          { value: "pending", label: "En attente", count: pendingCount, accent: "text-amber-300", ring: "ring-amber-400/60", bg: "bg-amber-500/15" },
+          { value: "processed", label: "Traités", count: processedCount, accent: "text-emerald-300", ring: "ring-emerald-400/60", bg: "bg-emerald-500/15" },
+          { value: "all", label: "Tous", count: totalCount, accent: "text-slate-200", ring: "ring-slate-400/60", bg: "bg-slate-500/15" },
+        ].map((tab) => {
+          const active = statusFilter === tab.value;
+          return (
+            <button
+              key={tab.value}
+              onClick={() => setStatusFilter(tab.value)}
+              data-testid={`valid-demands-status-${tab.value}`}
+              className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all ${
+                active
+                  ? `${tab.bg} ${tab.accent} ring-1 ${tab.ring}`
+                  : "bg-slate-800/50 text-slate-400 hover:text-white hover:bg-slate-800"
+              }`}
+            >
+              {tab.label}
+              <span className={`rounded-full px-1.5 min-w-[20px] text-center text-[10px] leading-4 ${active ? "bg-white/10" : "bg-slate-700/50"}`}>
+                {tab.count}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* ===== Pills catégorie ===== */}
+      <div className="flex items-center gap-1.5 overflow-x-auto pb-1 -mx-1 px-1">
+        <Filter className="w-3.5 h-3.5 text-slate-500 flex-shrink-0" />
+        {[
+          { value: "all", label: "Toutes les demandes", icon: null },
+          { value: "needs", label: "Besoins", icon: ClipboardList, color: "text-indigo-300" },
+          { value: "purchases", label: "Achats", icon: ShoppingCart, color: "text-purple-300" },
+          { value: "credit_orders", label: "Bons à crédit", icon: Wallet, color: "text-amber-300" },
+        ].map((cat) => {
+          const active = categoryFilter === cat.value;
+          const Icon = cat.icon;
+          return (
+            <button
+              key={cat.value}
+              onClick={() => setCategoryFilter(cat.value)}
+              data-testid={`valid-demands-cat-${cat.value}`}
+              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium whitespace-nowrap transition-all ${
+                active
+                  ? "bg-white/10 text-white ring-1 ring-white/20"
+                  : "bg-slate-800/40 text-slate-400 hover:text-white"
+              }`}
+            >
+              {Icon && <Icon className={`w-3 h-3 ${cat.color || ""}`} />}
+              {cat.label}
+            </button>
+          );
+        })}
       </div>
 
       {/* Sections */}
+      {sections.length === 0 && (
+        <div className="rounded-lg border border-slate-700 bg-slate-800/30 py-10 text-center">
+          <ClipboardList className="w-10 h-10 mx-auto mb-2 opacity-40 text-slate-300" />
+          <p className="text-slate-300 text-sm">Aucune demande dans cette catégorie.</p>
+        </div>
+      )}
       {sections.map((s) => {
         const Icon = s.icon;
         const isOpen = open[s.key];

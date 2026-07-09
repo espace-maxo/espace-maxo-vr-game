@@ -1,0 +1,30 @@
+{
+  "summary": "Frontend-only non-regression test of the ValidDemandsTab compact PRO redesign. Validated both Manager (PIN 2468 / Mères AHOUANDJINOU) and Admin (Nikeland2026) flows on https://caisse-mon-point.preview.emergentagent.com/caisse → Stock & Appro → Demandes valides. All 6 requested checkpoints PASS: (1) top-bar 1 ligne avec icône + titre + KPI + Rafraîchir, (2) 3 tabs statut avec compteurs et sélection visuelle, (3) 4 pills catégorie qui masquent/affichent les 3 sections, (4) sections collapsibles toujours fonctionnelles, (5) aucune erreur console, aucun crash. KPI affiche bien 'X en attente / Y' (Manager: 'Mes demandes · 0 en attente / 0' ; Admin: 'À suivre Op. · 6 en attente / 6').",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "None. ValidDemandsTab refactor validated on both Manager and Admin roles."
+  ],
+  "critical_code_review_comments": [
+    "ValidDemandsTab.jsx (~375 lines) — clean split between top-bar / status tabs / category pills / sections. JSDoc header present. Follows the same pattern as the previously validated NeedsTab refactor.",
+    "L41 useEffect dep list is `[statusFilter]` only — a change of currentUser.name (e.g. switch role in same session) would NOT re-fetch. Low priority since role switch triggers a full logout in this app, but adding `currentUser?.name` and `currentUser?.role` to the deps would be more defensive.",
+    "L94: `processedCount = Math.max(0, totalCount - pendingCount)` — derived from server counts. Verified live: pending=6, processed=0, total=6, matches. Note that when statusFilter='processed', the server returns processed items only but `counts.total` is still returned to power the KPI/tab labels — OK.",
+    "L69-72 filterItems() is applied client-side on top of the server include_processed flag. When statusFilter='pending' the server already excludes processed (include_processed=false), so client filter is redundant but harmless. Slight optimisation possible.",
+    "L92 pendingCount from server (`counts.pending`) is used for both the KPI and the 'En attente' tab counter — no risk of divergence with local filtering. Good.",
+    "L211-213 empty-state message ('Aucune donnée dans cette catégorie.') vs. L184-186 outer empty-state ('Aucune demande dans cette catégorie.') — the outer branch is unreachable because `sections.length` is always >=1 (categories are hard-coded and filter returns at least one entry for cat=='all' + one for any specific cat). Dead code, cosmetic.",
+    "Toast (sonner) used for errors and confirmations — consistent with the rest of the app."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (frontend-only requested)", "frontend": "100% — 6/6 checkpoints PASS"},
+  "test_credentials": "Manager PIN: 2468 (Mères AHOUANDJINOU) — validated. Admin password: Nikeland2026 — validated.",
+  "seed_data_creation": "None. Read-only navigation + filter interaction. Existing dataset used as fixtures (Admin view: 6 en attente / 6 total across 5 besoins + 1 achat validé + 0 bons à crédit autorisés).",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "ValidDemandsTab compact PRO redesign is live and stable. All data-testids present and working:\n- valid-demands-tab (root)\n- valid-demands-refresh (Rafraîchir button)\n- valid-demands-status-pending / -processed / -all (3 status tabs, default = pending, active state = ring + accent bg)\n- valid-demands-cat-all / -needs / -purchases / -credit_orders (4 category pills, default = all)\n- valid-demands-section-needs / -purchases / -credit_orders (3 collapsible sections)\n- toggle-processed-mark / -undo (Traité / Non traité button on each card)\n\nManager (PIN 2468) view: KPI 'Mes demandes · X en attente / Y' — scoped to requested_by=name via ?requested_by param. Admin view: KPI 'À suivre Op. · X en attente / Y' — global scope.\n\nStatus tab click triggers reload with include_processed=false (pending) / true (processed|all) via useEffect on statusFilter. Category pill click is pure client-side filter — no reload. Section collapse is local state (`open`) preserved between tab/pill switches.\n\nAdmin fixtures live in DB (viewed 2026-07-09):\n- Besoins (5): Test matching auto (Cuisine), TEST_NOTIF_Need to delete, TEST_NOTIF_Need for testing, DEBUG SMS test (URGENT, Toilettes), Non urgent test (Cuisine)\n- Achats validés (1)\n- Bons à crédit autorisés (0)\n\nAll cards render with correct 'Traité' primary buttons (green). No overlay/z-index issues. No console errors, no page errors, no hydration warnings on either role.",
+  "rca of the issue": "No issue found. The refactor mirrors the NeedsTab compact PRO pattern validated in iteration 129: 1-row top-bar with condensed KPI, dedicated row of status tabs with counters, dedicated row of category pills for scope filtering, sections below unchanged. Backend endpoint /api/ops-requests/valid?include_processed=... continues to serve the same payload; the new statusFilter state simply drives the include_processed flag and the client-side items filter — no API contract change."
+}
