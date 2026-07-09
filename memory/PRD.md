@@ -11,6 +11,15 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 2026)
+- **🆕 Fix : carte MANQUE/Excédent maintenant cliquable (Feb 2026)** :
+  - **Problème utilisateur** : "Je n'arrive toujours pas à cliquer sur l'écart pour avoir le détail". La carte KPI 'MANQUE / -9 500 F' dans Reversement des Recettes n'avait aucun `onClick` — seule la bannière jaune 'bons non transformés' pouvait ouvrir la modale (mais celle-ci n'apparaît que si `pendingBons.count > 0`).
+  - **Fix** :
+    - `PointFinancierTab.jsx` L1146-1200 : la Card MANQUE/Excédent devient interactive (`role='button'` + `onClick` + `tabIndex=0` + Enter/Space handlers + `cursor-pointer`) quand `!isMatched`.
+    - Texte enrichi : "Écart à expliquer · cliquer pour détail" avec `underline decoration-dotted`.
+    - Modale `showGapModal` refactorée (IIFE) : n'est plus gated par `pendingBons.count > 0`. Affiche : résumé 3 cases Attendu/Compté/Écart, puis SOIT tableau des bons non transformés (si présents), SOIT panneau pédagogique "Pistes à vérifier" (comptage physique, encaissements manquants, remises, fonds de caisse initial).
+    - Bouton "Exporter PDF" conditionnel sur bons présents ; "Signaler au Responsable" toujours visible.
+  - **Validation** : `testing_agent_v3_fork` iter131 → **7/7 PASS**, testé sur excédent +5 000 F (sans bons) + cas équilibré (carte non cliquable comme attendu).
+
 - **🆕 Fix Deploy Production — CI warnings (Feb 2026)** :
   - Le build production échouait car `CI=true` traitait tous les warnings ESLint `react-hooks/exhaustive-deps` comme erreurs.
   - Fix : créé `/app/frontend/.env.production` avec `DISABLE_ESLINT_PLUGIN=true` + `CI=false`.
