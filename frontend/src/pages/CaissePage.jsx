@@ -98,6 +98,11 @@ import CommandeTab from "./caisse/components/CommandeTab";
 import { NotifBadge, NotificationBell, CrossRoleBanner } from "./caisse/components/NotificationCenter";
 import { useNotifications } from "./caisse/hooks/useNotifications";
 import ExpenseAnalysisBadges from "./caisse/components/ExpenseAnalysisBadges";
+import ForgotCodeModal from "./caisse/components/modals/ForgotCodeModal";
+import NewTableModal from "./caisse/components/modals/NewTableModal";
+import ClientModal from "./caisse/components/modals/ClientModal";
+import UserModal from "./caisse/components/modals/UserModal";
+import LabelsEditorModal from "./caisse/components/modals/LabelsEditorModal";
 
 // Taxonomy (type achat/paiement, destinations, libellés prédéfinis paiements)
 import {
@@ -5321,37 +5326,10 @@ _Responsable Op. & Log - Espace Maxo_
         />
         
         {/* Modal Code Oublié */}
-        <Dialog open={showForgotCodeModal} onOpenChange={setShowForgotCodeModal}>
-          <DialogContent className="bg-slate-800 border-slate-700 text-white max-w-md">
-            <DialogHeader>
-              <DialogTitle className="flex items-center gap-2 text-amber-400">
-                <AlertCircle className="w-5 h-5" />
-                Code et identifiant oublié
-              </DialogTitle>
-            </DialogHeader>
-            <div className="space-y-4 py-4">
-              <p className="text-slate-300">
-                Si vous avez oublié votre code PIN ou votre identifiant, veuillez contacter :
-              </p>
-              <div className="bg-slate-900/50 p-4 rounded-lg space-y-2">
-                <p className="text-white font-medium">L'Administrateur ou la Responsable Op. & Log</p>
-                <p className="text-amber-400 flex items-center gap-2">
-                  <Smartphone className="w-4 h-4" />
-                  +229 01 4147 0000
-                </p>
-              </div>
-              <p className="text-slate-400 text-sm">
-                Ils pourront vous communiquer vos identifiants ou réinitialiser votre code PIN.
-              </p>
-            </div>
-            <Button 
-              onClick={() => setShowForgotCodeModal(false)} 
-              className="w-full bg-amber-500 hover:bg-amber-600"
-            >
-              Compris
-            </Button>
-          </DialogContent>
-        </Dialog>
+        <ForgotCodeModal
+          open={showForgotCodeModal}
+          onOpenChange={setShowForgotCodeModal}
+        />
       </div>
     );
   }
@@ -7344,101 +7322,16 @@ _Responsable Op. & Log - Espace Maxo_
       </Dialog>
 
       {/* Modal d'édition des libellés du modal "Ajouter un produit" (Admin uniquement) */}
-      <Dialog open={showLabelsEditor} onOpenChange={setShowLabelsEditor}>
-        <DialogContent className="bg-slate-800 border-slate-700 text-white max-w-lg">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Pencil className="w-4 h-4 text-amber-400" />
-              Modifier les libellés du modal "Ajouter un produit"
-            </DialogTitle>
-            <p className="text-xs text-slate-400 mt-1">
-              Personnalise le titre et la description vus par toutes les caissières lorsqu'elles ouvrent ce formulaire.
-              {productLabels.is_custom && (
-                <span className="ml-2 text-emerald-300">· Libellés personnalisés actifs</span>
-              )}
-            </p>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div className="space-y-2">
-              <Label className="text-slate-300">Titre — mode création</Label>
-              <Input
-                value={labelsForm.title_create}
-                onChange={(e) => setLabelsForm({ ...labelsForm, title_create: e.target.value })}
-                placeholder="Ex: Ajouter un article au menu"
-                maxLength={80}
-                className="bg-slate-900 border-slate-700"
-                data-testid="labels-title-create"
-              />
-              <p className="text-[10px] text-slate-500">{labelsForm.title_create.length}/80 caractères</p>
-            </div>
-            <div className="space-y-2">
-              <Label className="text-slate-300">Titre — mode modification</Label>
-              <Input
-                value={labelsForm.title_edit}
-                onChange={(e) => setLabelsForm({ ...labelsForm, title_edit: e.target.value })}
-                placeholder="Ex: Modifier larticle"
-                maxLength={80}
-                className="bg-slate-900 border-slate-700"
-                data-testid="labels-title-edit"
-              />
-              <p className="text-[10px] text-slate-500">{labelsForm.title_edit.length}/80 caractères</p>
-            </div>
-            <div className="space-y-2">
-              <Label className="text-slate-300">Description (optionnelle)</Label>
-              <Input
-                value={labelsForm.description}
-                onChange={(e) => setLabelsForm({ ...labelsForm, description: e.target.value })}
-                placeholder="Ex: Renseignez nom, catégorie et prix de vente"
-                maxLength={160}
-                className="bg-slate-900 border-slate-700"
-                data-testid="labels-description"
-              />
-              <p className="text-[10px] text-slate-500">{labelsForm.description.length}/160 caractères</p>
-            </div>
-
-            {/* Aperçu temps réel */}
-            <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3">
-              <p className="text-[10px] uppercase tracking-wider text-amber-300 mb-1">Aperçu</p>
-              <p className="text-white font-semibold">
-                {labelsForm.title_create || "Ajouter un produit"}
-              </p>
-              {labelsForm.description ? (
-                <p className="text-xs text-slate-400 mt-1">{labelsForm.description}</p>
-              ) : null}
-            </div>
-
-            <div className="flex gap-2 justify-end pt-2 flex-wrap">
-              {productLabels.is_custom && (
-                <Button
-                  variant="outline"
-                  onClick={resetLabels}
-                  disabled={savingLabels}
-                  className="border-slate-600 text-slate-300 hover:bg-slate-700"
-                  data-testid="labels-reset-btn"
-                >
-                  Restaurer les défauts
-                </Button>
-              )}
-              <Button
-                variant="ghost"
-                onClick={() => setShowLabelsEditor(false)}
-                disabled={savingLabels}
-                className="text-slate-300"
-              >
-                Annuler
-              </Button>
-              <Button
-                onClick={saveLabels}
-                disabled={savingLabels || !labelsForm.title_create.trim() || !labelsForm.title_edit.trim()}
-                className="bg-amber-500 hover:bg-amber-600 text-white"
-                data-testid="labels-save-btn"
-              >
-                {savingLabels ? "Enregistrement…" : "Enregistrer"}
-              </Button>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
+      <LabelsEditorModal
+        open={showLabelsEditor}
+        onOpenChange={setShowLabelsEditor}
+        productLabels={productLabels}
+        labelsForm={labelsForm}
+        setLabelsForm={setLabelsForm}
+        savingLabels={savingLabels}
+        onSave={saveLabels}
+        onReset={resetLabels}
+      />
 
       {/* Link Stock Modal */}
       <LinkStockModal
@@ -7471,88 +7364,24 @@ _Responsable Op. & Log - Espace Maxo_
       />
 
       {/* Client Modal */}
-      <Dialog open={showClientModal} onOpenChange={setShowClientModal}>
-        <DialogContent className="bg-slate-800 border-slate-700 text-white">
-          <DialogHeader>
-            <DialogTitle>{editClient ? "Modifier le client" : "Ajouter un client"}</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div className="space-y-2">
-              <Label>Nom *</Label>
-              <Input value={clientForm.name} onChange={(e) => setClientForm({ ...clientForm, name: e.target.value })} className="bg-slate-700 border-slate-600" />
-            </div>
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label>Téléphone</Label>
-                <Input value={clientForm.phone} onChange={(e) => setClientForm({ ...clientForm, phone: e.target.value })} className="bg-slate-700 border-slate-600" />
-              </div>
-              <div className="space-y-2">
-                <Label>Email</Label>
-                <Input value={clientForm.email} onChange={(e) => setClientForm({ ...clientForm, email: e.target.value })} className="bg-slate-700 border-slate-600" />
-              </div>
-            </div>
-            <div className="space-y-2">
-              <Label>Notes</Label>
-              <Input value={clientForm.notes} onChange={(e) => setClientForm({ ...clientForm, notes: e.target.value })} className="bg-slate-700 border-slate-600" />
-            </div>
-            <Button onClick={saveClient} className="w-full bg-pink-500 hover:bg-pink-600">Enregistrer</Button>
-          </div>
-        </DialogContent>
-      </Dialog>
+      <ClientModal
+        open={showClientModal}
+        onOpenChange={setShowClientModal}
+        editClient={editClient}
+        clientForm={clientForm}
+        setClientForm={setClientForm}
+        onSave={saveClient}
+      />
 
       {/* User Modal */}
-      <Dialog open={showUserModal} onOpenChange={setShowUserModal}>
-        <DialogContent className="bg-slate-800 border-slate-700 text-white">
-          <DialogHeader>
-            <DialogTitle>{editUser ? "Modifier l'utilisateur" : "Ajouter un utilisateur"}</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div className="space-y-2">
-              <Label>Nom complet</Label>
-              <Input value={userForm.full_name} onChange={(e) => setUserForm({ ...userForm, full_name: e.target.value })} className="bg-slate-700 border-slate-600" />
-            </div>
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label>Nom d'utilisateur *</Label>
-                <Input value={userForm.username} onChange={(e) => setUserForm({ ...userForm, username: e.target.value })} className="bg-slate-700 border-slate-600" />
-              </div>
-              <div className="space-y-2">
-                <Label>Code PIN (4-6 chiffres) *</Label>
-                <Input 
-                  type="text" 
-                  inputMode="numeric"
-                  pattern="[0-9]*"
-                  maxLength={6}
-                  value={userForm.pin} 
-                  onChange={(e) => setUserForm({ ...userForm, pin: e.target.value.replace(/\D/g, '') })} 
-                  className="bg-slate-700 border-slate-600 font-mono tracking-widest" 
-                  placeholder="Ex: 1234"
-                />
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label>Email (optionnel)</Label>
-                <Input value={userForm.email} onChange={(e) => setUserForm({ ...userForm, email: e.target.value })} className="bg-slate-700 border-slate-600" />
-              </div>
-              <div className="space-y-2">
-                <Label>Rôle</Label>
-                <Select value={userForm.role} onValueChange={(v) => setUserForm({ ...userForm, role: v })}>
-                  <SelectTrigger className="bg-slate-700 border-slate-600"><SelectValue /></SelectTrigger>
-                  <SelectContent className="bg-slate-800 border-slate-700">
-                    <SelectItem value="server">Agent</SelectItem>
-                    <SelectItem value="cuisinier">Cuisinier</SelectItem>
-                    <SelectItem value="coach_jeux">Coach Jeux</SelectItem>
-                    <SelectItem value="manager">Responsable des Opérations & Logistique</SelectItem>
-                    <SelectItem value="admin">Administrateur</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-            <Button onClick={saveUser} className="w-full bg-red-500 hover:bg-red-600">Enregistrer</Button>
-          </div>
-        </DialogContent>
-      </Dialog>
+      <UserModal
+        open={showUserModal}
+        onOpenChange={setShowUserModal}
+        editUser={editUser}
+        userForm={userForm}
+        setUserForm={setUserForm}
+        onSave={saveUser}
+      />
 
       {/* Mobile Payment Options Modal */}
       <Dialog open={showMobilePaymentModal} onOpenChange={setShowMobilePaymentModal}>
@@ -7621,59 +7450,12 @@ _Responsable Op. & Log - Espace Maxo_
       </Dialog>
 
       {/* New Table Modal */}
-      <Dialog open={showNewTableModal} onOpenChange={setShowNewTableModal}>
-        <DialogContent className="bg-slate-800 border-slate-700 text-white max-w-md">
-          <DialogHeader>
-            <DialogTitle className="text-amber-500 flex items-center gap-2">
-              <Plus className="w-5 h-5" />
-              Ouvrir une Nouvelle Table
-            </DialogTitle>
-          </DialogHeader>
-          <div className="py-4">
-            <p className="text-slate-400 text-sm mb-4">
-              Sélectionnez un numéro de table (1-20) :
-            </p>
-            <div className="grid grid-cols-5 gap-2">
-              {Array.from({ length: 20 }, (_, i) => i + 1).map(num => {
-                const isAvailable = availableTableNumbers.includes(num);
-                const isUsed = !isAvailable;
-                return (
-                  <Button
-                    key={num}
-                    variant={isUsed ? "secondary" : "outline"}
-                    size="sm"
-                    onClick={() => isAvailable && createNewTable(num)}
-                    disabled={isUsed}
-                    className={isUsed 
-                      ? "bg-slate-700/50 text-slate-500 cursor-not-allowed" 
-                      : "border-amber-500/50 text-amber-400 hover:bg-amber-500 hover:text-white"
-                    }
-                  >
-                    T{num}
-                  </Button>
-                );
-              })}
-            </div>
-            <div className="flex items-center gap-4 mt-4 pt-4 border-t border-slate-700">
-              <div className="flex items-center gap-2">
-                <div className="w-3 h-3 rounded bg-amber-500/30 border border-amber-500/50" />
-                <span className="text-slate-400 text-xs">Disponible</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <div className="w-3 h-3 rounded bg-slate-700/50" />
-                <span className="text-slate-400 text-xs">Occupée</span>
-              </div>
-            </div>
-          </div>
-          <Button 
-            variant="outline" 
-            onClick={() => setShowNewTableModal(false)}
-            className="w-full border-slate-600 text-slate-400"
-          >
-            Annuler
-          </Button>
-        </DialogContent>
-      </Dialog>
+      <NewTableModal
+        open={showNewTableModal}
+        onOpenChange={setShowNewTableModal}
+        availableTableNumbers={availableTableNumbers}
+        onCreate={createNewTable}
+      />
 
       {/* Invoice Edit Modal */}
       <Dialog open={!!editingInvoice} onOpenChange={(open) => !open && setEditingInvoice(null)}>
