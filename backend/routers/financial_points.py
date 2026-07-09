@@ -1050,11 +1050,31 @@ async def reversement_auto_fill(date: str, period_type: str = "daily", end_date:
             result["locations"][pm] += amt
             result["locations"]["total"] += amt
 
+        # 🆕 Détection : bons créés dans la période mais NON encore transformés en factures validées
+        # (bons "pending" au moment du reversement) → à signaler comme écart potentiel
+        pending_bons = []
+        for inv in invoices:
+            status = inv.get("validation_status") or ""
+            if status == "pending":
+                total = float(inv.get("total_amount") or inv.get("total") or 0)
+                pending_bons.append({
+                    "id": inv.get("id"),
+                    "invoice_number": inv.get("invoice_number") or inv.get("id", "")[:8],
+                    "created_at": inv.get("created_at", "")[:19],
+                    "created_by": inv.get("created_by") or "—",
+                    "customer_name": inv.get("customer_name") or "—",
+                    "total": total,
+                })
+        pending_bons_total = sum(b["total"] for b in pending_bons)
+
         return {
             "date": date,
             "end_date": end_date,
             "period_type": period_type,
             "categories": result,
+            "pending_bons": pending_bons,             # 🆕 liste détaillée
+            "pending_bons_count": len(pending_bons),  # 🆕 compteur
+            "pending_bons_total": pending_bons_total, # 🆕 montant total non transformé
         }
     except Exception as e:
         logger.error(f"Error computing reversement auto-fill: {e}")

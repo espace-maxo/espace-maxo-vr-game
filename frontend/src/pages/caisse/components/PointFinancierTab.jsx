@@ -77,6 +77,8 @@ export default function PointFinancierTab({ currentUser, onGotoHebdo, fixedCateg
   const [pointsByCategory, setPointsByCategory] = useState({});
   // Snapshot des montants pré-remplis automatiquement (pour afficher l'écart si éditée)
   const [autoFillSnapshot, setAutoFillSnapshot] = useState(null);
+  // 🆕 Bons créés dans la période mais NON encore transformés en factures validées
+  const [pendingBons, setPendingBons] = useState({ count: 0, total: 0, items: [] });
 
   const [currentPoint, setCurrentPoint] = useState(null);
   const [allPoints, setAllPoints] = useState([]);
@@ -192,6 +194,12 @@ export default function PointFinancierTab({ currentUser, onGotoHebdo, fixedCateg
             }
           });
           const buckets = autoRes.data?.categories?.[activeCategory] || { cash: 0, mobile: 0, cheque: 0, wallet: 0 };
+          // 🆕 Stocke les bons non transformés (à afficher comme écart potentiel)
+          setPendingBons({
+            count: autoRes.data?.pending_bons_count || 0,
+            total: autoRes.data?.pending_bons_total || 0,
+            items: autoRes.data?.pending_bons || [],
+          });
           const prefilled = {
             cash_amount: buckets.cash || 0,
             mobile_amount: buckets.mobile || 0,
@@ -207,6 +215,7 @@ export default function PointFinancierTab({ currentUser, onGotoHebdo, fixedCateg
         } catch {
           setForm({ cash_amount: 0, mobile_amount: 0, cheque_amount: 0, wallet_amount: 0, momo_number: "", destination: "admin", notes: "" });
           setAutoFillSnapshot(null);
+          setPendingBons({ count: 0, total: 0, items: [] });
         }
         setBillettage({});
       }
@@ -912,6 +921,49 @@ export default function PointFinancierTab({ currentUser, onGotoHebdo, fixedCateg
       <PeriodSelector {...{ periodType, weekStart, weekEnd, selectedDate, setSelectedDate, handleWeekChange, periodLabel, fetchPoints }} />
 
       {CategorySelector}
+
+      {/* 🆕 (Feb 2026) Alerte : bons créés dans la période non encore transformés en factures validées */}
+      {pendingBons.count > 0 && (
+        <div className="p-3 rounded-xl bg-amber-950/40 border border-amber-500/40 space-y-2" data-testid="pending-bons-warning">
+          <div className="flex items-start gap-2">
+            <div className="w-8 h-8 rounded-lg bg-amber-500/20 border border-amber-500/40 flex items-center justify-center flex-shrink-0">
+              <span className="text-amber-300 text-lg font-black">!</span>
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-amber-200 font-black text-[13px] leading-tight">
+                {pendingBons.count} bon{pendingBons.count > 1 ? "s" : ""} non transformé{pendingBons.count > 1 ? "s" : ""} en facture — écart potentiel
+              </p>
+              <p className="text-amber-100/80 text-[11.5px] leading-tight mt-0.5">
+                Total : <b className="font-mono">{new Intl.NumberFormat("fr-FR").format(Math.round(pendingBons.total))} F</b> — ces bons créés dans la période sont encore en « pending ». Ils fausseront le reversement s'ils sont validés à posteriori.
+              </p>
+            </div>
+          </div>
+          {pendingBons.items.length > 0 && (
+            <details className="text-[11.5px]">
+              <summary className="cursor-pointer text-amber-300 font-semibold hover:text-amber-200">
+                Voir la liste ({pendingBons.items.length})
+              </summary>
+              <div className="mt-2 space-y-1 pl-2 border-l-2 border-amber-500/30">
+                {pendingBons.items.map(b => (
+                  <div key={b.id} className="flex items-center justify-between gap-2 py-0.5 text-amber-100/90" data-testid={`pending-bon-${b.id}`}>
+                    <span className="truncate">
+                      <b className="font-mono text-[10.5px]">{b.invoice_number}</b>
+                      <span className="text-amber-100/60 mx-1">·</span>
+                      {b.customer_name}
+                      <span className="text-amber-100/50 text-[10.5px] ml-1">
+                        {b.created_at?.replace('T', ' ')?.slice(0, 16)} par {b.created_by}
+                      </span>
+                    </span>
+                    <span className="font-mono font-bold whitespace-nowrap">
+                      {new Intl.NumberFormat("fr-FR").format(Math.round(b.total))} F
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </details>
+          )}
+        </div>
+      )}
 
       {/* ════════════════════════════════════════════════════════════════════════
           MÉTRIQUES — Vue pro en 3 cards : Attendu (théorique) · Compté (saisie) · Écart
