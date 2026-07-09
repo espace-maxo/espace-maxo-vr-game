@@ -1012,26 +1012,26 @@ export default function PointFinancierTab({ currentUser, onGotoHebdo, fixedCateg
 
       {/* 🆕 (Feb 2026) Alerte : bons créés dans la période non encore transformés en factures validées */}
       {pendingBons.count > 0 && (
-        <div className="p-3 rounded-xl bg-amber-950/40 border border-amber-500/40 space-y-2" data-testid="pending-bons-warning">
-          <div className="flex items-start gap-2">
-            <button
-              type="button"
-              onClick={() => setShowGapModal(true)}
-              className="flex items-start gap-2 flex-1 min-w-0 text-left hover:bg-amber-500/10 rounded-lg p-1 -m-1 transition-colors"
-              data-testid="open-gap-modal-btn"
-            >
-              <div className="w-8 h-8 rounded-lg bg-amber-500/20 border border-amber-500/40 flex items-center justify-center flex-shrink-0">
-                <span className="text-amber-300 text-lg font-black">!</span>
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-amber-200 font-black text-[13px] leading-tight">
-                  {pendingBons.count} bon{pendingBons.count > 1 ? "s" : ""} non transformé{pendingBons.count > 1 ? "s" : ""} en facture — écart potentiel
-                </p>
-                <p className="text-amber-100/80 text-[11.5px] leading-tight mt-0.5">
-                  Total : <b className="font-mono">{new Intl.NumberFormat("fr-FR").format(Math.round(pendingBons.total))} F</b> — <u className="text-amber-300">Cliquer pour voir le détail, exporter PDF ou signaler au Responsable</u>
-                </p>
-              </div>
-            </button>
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={() => setShowGapModal(true)}
+          onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setShowGapModal(true); } }}
+          className="p-3 rounded-xl bg-amber-950/40 border border-amber-500/40 space-y-2 cursor-pointer hover:bg-amber-950/60 hover:border-amber-400/60 transition-colors select-none"
+          data-testid="pending-bons-warning"
+        >
+          <div className="flex items-start gap-2" data-testid="open-gap-modal-btn">
+            <div className="w-8 h-8 rounded-lg bg-amber-500/20 border border-amber-500/40 flex items-center justify-center flex-shrink-0">
+              <span className="text-amber-300 text-lg font-black">!</span>
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-amber-200 font-black text-[13px] leading-tight">
+                {pendingBons.count} bon{pendingBons.count > 1 ? "s" : ""} non transformé{pendingBons.count > 1 ? "s" : ""} en facture — écart potentiel
+              </p>
+              <p className="text-amber-100/80 text-[11.5px] leading-tight mt-0.5">
+                Total : <b className="font-mono">{new Intl.NumberFormat("fr-FR").format(Math.round(pendingBons.total))} F</b> — <u className="text-amber-300">Cliquer pour voir le détail, exporter PDF ou signaler au Responsable</u>
+              </p>
+            </div>
           </div>
         </div>
       )}
