@@ -11,6 +11,19 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 2026)
+- **🆕 Menu Besoins — Traité & Archiver + Cartes ultra-compactes (Feb 2026)** :
+  - **Demande utilisateur** : "donner la possibilité à l'admin de mettre une demande comme traité et terminer et l'archiver. Améliore la vue qui est trop chargée".
+  - **Backend (`needs.py`)** : 3 nouveaux endpoints :
+    - `POST /api/needs/{id}/mark-processed` body `{archive:bool, actor, note?}` — passe le besoin en `status='traite'` avec option d'archivage en 1 clic.
+    - `POST /api/needs/{id}/archive` — flag `archived=true` (masque le besoin de la liste active).
+    - `POST /api/needs/{id}/unarchive` — restaure un besoin archivé.
+    - Filtre `include_archived` sur `GET /api/needs` : par défaut masque les archivés.
+  - **Frontend (`NeedsTab.jsx`)** :
+    - Nouveau tab **"Archives"** (5ᵉ pill) avec compteur global.
+    - Menu 3-points contextuel : Marquer traité / Traité & archiver / Archiver / Restaurer selon l'état.
+    - Cartes **densifiées** ~180-220 px → **~130 px** : ligne unique icône + titre + méta + montant + menu, aperçu inline des articles.
+  - **Validation** : `testing_agent_v3_fork` iter132 → **9/9 frontend + 5/5 backend pytest PASS** (`/app/backend/tests/test_needs_archive.py`).
+
 - **🆕 Fix : carte MANQUE/Excédent maintenant cliquable (Feb 2026)** :
   - **Problème utilisateur** : "Je n'arrive toujours pas à cliquer sur l'écart pour avoir le détail". La carte KPI 'MANQUE / -9 500 F' dans Reversement des Recettes n'avait aucun `onClick` — seule la bannière jaune 'bons non transformés' pouvait ouvrir la modale (mais celle-ci n'apparaît que si `pendingBons.count > 0`).
   - **Fix** :
