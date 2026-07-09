@@ -80,19 +80,19 @@ export default function CaisseTopNav({
         /* Carte flat pro — même langage visuel que CaisseVerticalHub */
         .ctn-card {
           position: relative;
-          width: 72px;
-          height: 80px;
+          width: 60px;
+          height: 62px;
           flex-shrink: 0;
-          border-radius: 12px;
-          padding: 8px 4px 6px;
+          border-radius: 10px;
+          padding: 5px 3px 4px;
           display: flex;
           flex-direction: column;
           align-items: center;
           justify-content: flex-start;
-          gap: 6px;
+          gap: 3px;
           background: rgba(30, 41, 59, 0.6); /* slate-800/60 uni */
           border: 1px solid rgba(51, 65, 85, 0.4);
-          border-top-width: 3px;
+          border-top-width: 2px;
           border-top-color: transparent;
           transition: background-color 160ms ease, border-color 160ms ease, transform 160ms ease;
         }
@@ -107,18 +107,18 @@ export default function CaisseTopNav({
         }
 
         .ctn-icon-box {
-          width: 34px; height: 34px;
-          border-radius: 10px;
+          width: 26px; height: 26px;
+          border-radius: 7px;
           display: flex; align-items: center; justify-content: center;
           flex-shrink: 0;
         }
 
         .ctn-label {
-          font-size: 10.5px;
+          font-size: 9px;
           font-weight: 700;
           color: rgb(226, 232, 240);
-          letter-spacing: 0.01em;
-          line-height: 1.1;
+          letter-spacing: 0.005em;
+          line-height: 1.05;
           text-align: center;
           max-width: 100%;
           overflow: hidden;
@@ -129,16 +129,16 @@ export default function CaisseTopNav({
 
         .ctn-badge {
           position: absolute;
-          top: 4px; right: 4px;
-          min-width: 18px; height: 18px;
-          padding: 0 5px;
-          border-radius: 6px;
+          top: 2px; right: 2px;
+          min-width: 15px; height: 15px;
+          padding: 0 4px;
+          border-radius: 5px;
           background: rgb(239, 68, 68);
           color: white;
           font-family: 'JetBrains Mono', monospace;
-          font-size: 10px;
+          font-size: 9px;
           font-weight: 700;
-          line-height: 18px;
+          line-height: 15px;
           text-align: center;
         }
 
@@ -147,7 +147,7 @@ export default function CaisseTopNav({
         }
       `}</style>
 
-      <div className="ctn-scroll flex items-center gap-2 px-2.5 py-2.5">
+      <div className="ctn-scroll flex items-center gap-1.5 px-2 py-1.5">
         {visibleModules.map((m) => {
           const Icon = m.icon;
           const active = isActive(m);
@@ -166,7 +166,7 @@ export default function CaisseTopNav({
                 <span className="ctn-badge">{bVal > 99 ? "99+" : bVal}</span>
               )}
               <div className="ctn-icon-box" style={{ background: `${m.hex}22` }}>
-                <Icon className="w-4.5 h-4.5 w-5 h-5" strokeWidth={2.4} style={{ color: m.hex }} />
+                <Icon className="w-3.5 h-3.5" strokeWidth={2.4} style={{ color: m.hex }} />
               </div>
               <span className="ctn-label">{m.label}</span>
             </button>
@@ -181,7 +181,7 @@ export default function CaisseTopNav({
           data-testid="caisse-topnav-menu"
         >
           <div className="ctn-icon-box" style={{ background: "rgba(251, 191, 36, 0.15)" }}>
-            <MenuIcon className="w-5 h-5" strokeWidth={2.4} style={{ color: "#fbbf24" }} />
+            <MenuIcon className="w-3.5 h-3.5" strokeWidth={2.4} style={{ color: "#fbbf24" }} />
           </div>
           <span className="ctn-label" style={{ color: "#fcd34d" }}>Plus</span>
         </button>

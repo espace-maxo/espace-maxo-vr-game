@@ -9,7 +9,7 @@ import {
   DollarSign, Banknote, Smartphone, ChevronsUpDown, UserPlus, RefreshCw,
   MessageCircle, Send, PieChart as PieChartIcon, UtensilsCrossed,
   ShoppingCart, AlertCircle, AlertTriangle, Image, ArrowUpDown, Activity, LayoutGrid, Timer,
-  Building2, MessageSquare, Bell, BellOff, ClipboardList, ClipboardCheck, QrCode, Share2, Truck, Coins, History, BookOpen, Sunrise, CalendarClock, Sparkles, ChefHat, Globe, Pencil, Lock, KeyRound, Menu
+  Building2, MessageSquare, Bell, BellOff, ClipboardList, ClipboardCheck, QrCode, Share2, Truck, Coins, History, BookOpen, Sunrise, CalendarClock, Sparkles, ChefHat, Globe, Pencil, Lock, KeyRound, Menu, MoreVertical
 } from "lucide-react";
 import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend } from "recharts";
 import { Button } from "@/components/ui/button";
@@ -21,6 +21,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { toast } from "sonner";
 import { format, subDays, startOfMonth, endOfMonth, startOfWeek } from "date-fns";
 import { fr } from "date-fns/locale";
@@ -5501,9 +5502,9 @@ _Responsable Op. & Log - Espace Maxo_
             </div>
             
             <div className="flex items-center gap-1 sm:gap-4">
-              {/* Notification Bell for Admin (Menu modifications) */}
+              {/* Notification Bell for Admin (Menu modifications) — caché sur mobile, dans le menu overflow */}
               {currentUser?.role === 'admin' && (
-                <div className="relative">
+                <div className="relative hidden md:block">
                   <Button 
                     variant="ghost" 
                     onClick={() => setShowNotificationsPanel(!showNotificationsPanel)}
@@ -5650,12 +5651,12 @@ _Responsable Op. & Log - Espace Maxo_
                 onMarkAllRead={markAllNotifsRead}
               />
 
-              {/* KITCHEN TRACKER — Resp. Op. & Admin only */}
+              {/* KITCHEN TRACKER — Resp. Op. & Admin only — mobile: uniquement si urgent, sinon dans overflow */}
               {(currentUser?.role === 'manager' || currentUser?.role === 'admin') && (
                 <Button
                   variant="ghost"
                   onClick={() => setShowKitchenTracker(true)}
-                  className="text-amber-300 hover:text-amber-200 hover:bg-amber-500/10 relative"
+                  className={`text-amber-300 hover:text-amber-200 hover:bg-amber-500/10 relative ${kitchenUnreadCount > 0 ? "" : "hidden md:inline-flex"}`}
                   title="Suivi Cuisine — Temps réel"
                   data-testid="open-kitchen-tracker-btn"
                 >
@@ -5716,15 +5717,73 @@ _Responsable Op. & Log - Espace Maxo_
                 </Button>
               )}
 
+              {/* Verrouiller — caché sur mobile (dans overflow) */}
               <Button
                 variant="ghost"
                 onClick={() => lockCaisse()}
-                className="text-amber-300 hover:text-amber-200 hover:bg-amber-500/10"
+                className="hidden md:inline-flex text-amber-300 hover:text-amber-200 hover:bg-amber-500/10"
                 title="Verrouiller la Caisse (auto après 5 min d'inactivité)"
                 data-testid="caisse-lock-btn"
               >
                 <Lock className="w-5 h-5" />
               </Button>
+
+              {/* Menu overflow MOBILE — regroupe Notifs admin, Cuisine, Verrouiller pour libérer la barre */}
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    className="md:hidden text-slate-300 hover:text-white hover:bg-slate-700/50 h-9 w-9 p-0 relative"
+                    title="Plus d'actions"
+                    data-testid="caisse-header-overflow"
+                  >
+                    <MoreVertical className="w-5 h-5" />
+                    {(currentUser?.role === 'admin' && unreadNotificationCount > 0) && (
+                      <span className="absolute -top-0.5 -right-0.5 bg-red-500 w-2 h-2 rounded-full" />
+                    )}
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="bg-slate-800 border-slate-700 text-white min-w-[220px]">
+                  {currentUser?.role === 'admin' && (
+                    <DropdownMenuItem
+                      onClick={() => setShowNotificationsPanel(true)}
+                      className="cursor-pointer focus:bg-slate-700"
+                      data-testid="overflow-admin-notif"
+                    >
+                      <Bell className="w-4 h-4 mr-2 text-slate-300" />
+                      <span>Modifications menu</span>
+                      {unreadNotificationCount > 0 && (
+                        <span className="ml-auto bg-red-500 text-white text-[10px] px-1.5 rounded-full font-bold">
+                          {unreadNotificationCount > 9 ? '9+' : unreadNotificationCount}
+                        </span>
+                      )}
+                    </DropdownMenuItem>
+                  )}
+                  {(currentUser?.role === 'manager' || currentUser?.role === 'admin') && (
+                    <DropdownMenuItem
+                      onClick={() => setShowKitchenTracker(true)}
+                      className="cursor-pointer focus:bg-slate-700"
+                      data-testid="overflow-kitchen-tracker"
+                    >
+                      <ChefHat className="w-4 h-4 mr-2 text-amber-300" />
+                      <span>Suivi cuisine</span>
+                      {kitchenPendingCount > 0 && (
+                        <span className="ml-auto bg-amber-500 text-white text-[10px] px-1.5 rounded-full font-bold">
+                          {kitchenPendingCount}
+                        </span>
+                      )}
+                    </DropdownMenuItem>
+                  )}
+                  <DropdownMenuItem
+                    onClick={() => lockCaisse()}
+                    className="cursor-pointer focus:bg-slate-700"
+                    data-testid="overflow-lock"
+                  >
+                    <Lock className="w-4 h-4 mr-2 text-amber-300" />
+                    <span>Verrouiller la caisse</span>
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
 
               <Button variant="ghost" onClick={handleLogout} className="text-red-400 hover:text-red-300 hover:bg-red-500/10">
                 <LogOut className="w-5 h-5" />
