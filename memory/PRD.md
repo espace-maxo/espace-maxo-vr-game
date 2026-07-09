@@ -11,7 +11,7 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 2026)
-- **🆕 P1 Refactoring CaissePage.jsx — Vagues 1 & 2 (Feb 2026)** :
+- **🆕 P1 Refactoring CaissePage.jsx — Vagues 1, 2 & 3 (Feb 2026)** :
   - **Objectif** : réduire le fichier monolithique `CaissePage.jsx` (9397 lignes) devenu difficile à maintenir.
   - **Approche progressive** : extraction domaine par domaine, testée entre chaque vague.
   - **Vague 1 (5 modales)** — nouveaux fichiers dans `/app/frontend/src/pages/caisse/components/modals/` :
@@ -25,9 +25,16 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
     - `ViewInvoiceModal.jsx` (affichage détail facture + PDF/Print)
     - `MobilePaymentModal.jsx` (paiement Kkiapay / Wallet / différé)
     - `FreeAccompModal.jsx` (accompagnement gratuit)
-  - **Impact** : CaissePage.jsx passe de **9397 → 8931 lignes** (~470 lignes retirées, 9 composants créés).
-  - **Régression** : 0 (validé par `testing_agent_v3_fork` iter126 & iter127 — 100% success sur login, ouverture modales, navigation onglets).
-  - **Reste à extraire** (P4) : ExpenseModal (~540 lignes), ProductModal (~210 l), ShoppingListModal (~250 l), Invoice edit modal (~175 l), ReviseModal, WeekAssignModal, EndOfServiceModal, ServerReportModal, et sections tabs inline.
+  - **Vague 3 (4 modales majeures)** :
+    - `ProductModal.jsx` (~200 l — CRUD produit avec suggestions Stock debounced)
+    - `EditingInvoiceModal.jsx` (~200 l — édition facture, catalog par département)
+    - `ExpenseModal.jsx` (~540 l — création achat multi-articles + type Achat/Paiement + source financement)
+    - `ShoppingListModal.jsx` (~250 l — liste d'achats groupée par fournisseur)
+  - **Impact cumulé** : CaissePage.jsx passe de **9397 → 7922 lignes** (~**1475 lignes retirées / ≈15% de réduction**, 13 composants créés).
+  - **Régression** : 0 (validé par `testing_agent_v3_fork` iter126, iter127, iter128 — 100% success sur tous les flows accessibles).
+  - **Reste à extraire** (P4) : sections d'onglets inline (Bons, Factures, Clients, Reports panels), ReviseModal, WeekAssignModal, EndOfServiceModal, ServerReportModal.
+
+- **🆕 REFONTE PRO Menu Salaires — OHADA/Bénin (Feb 2026)** :
 
 - **🆕 REFONTE PRO Menu Salaires — OHADA/Bénin (Feb 2026)** :
   - **Dashboard RH** : 6 KPI (Employés actifs · Charge mensuelle · Bons crédit du mois · Fiches signées/mois · À signer · Répartition contrats).
