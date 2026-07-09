@@ -1,0 +1,30 @@
+{
+  "summary": "Frontend-only validation of the fix making the 'MANQUE/Excédent' metric card clickable on the Reversement des Recettes page (Point Financier > Journalier). Reproduced on https://caisse-mon-point.preview.emergentagent.com/caisse as Admin (Nikeland2026) → tab 'Finances' → sub-tab 'Faire le point' → section 'Reversement des Recettes' (Journalier). All 7 acceptance checkpoints from the request PASS: (A) gap=0 → card not clickable (role=null, no cursor-pointer, click has no effect); (B) after entering Espèces=5 000 while Attendu=0 → card becomes clickable (role='button', cursor-pointer, text shows 'Écart supplémentaire · cliquer pour détail' with dotted underline); (C) clicking opens modal 'Détail de l'écart — Excédent' with Attendu/Compté/Excédent summary (0 F / 5 000 F / +5 000 F); (D) 'Aucun bon non transformé détecté' panel + 'Pistes à vérifier' list rendered (since no pending bons); (E) button 'Signaler au Responsable' [data-testid=gap-signal-btn] always visible; (F) 'Exporter PDF' [data-testid=gap-print-pdf-btn] correctly HIDDEN when no pending bons; (G) 'Fermer' closes the modal; keyboard-accessible (focus+Enter reopens the modal).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "None. The reported user-facing issue ('Je n'arrive toujours pas à cliquer sur l'écart pour avoir le détail') is fixed. Ship it."
+  ],
+  "critical_code_review_comments": [
+    "PointFinancierTab.jsx L1236-L1244: the `clickable = !isMatched` guard uses `absGap < 1` as the equality threshold — this correctly treats 0.5 FCFA rounding drift as 'balanced'. Good.",
+    "PointFinancierTab.jsx L1075-L1078: the summary block in the modal switches border/text color between rose (isShort) and amber (excedent). Rendered correctly as amber for +5 000 F Excédent in this test — visible in screenshot 12.",
+    "PointFinancierTab.jsx L1160-L1168: the 'Exporter PDF' button is conditionally rendered on `hasPendingBons` — verified hidden when count=0, so the layout guideline in the request is respected.",
+    "PointFinancierTab.jsx L1170-L1176: 'Signaler au Responsable' is always rendered inside the footer of the modal regardless of pending bons — verified visible in the no-bons scenario.",
+    "PointFinancierTab.jsx L1041: overlay click closes modal via `onClick={() => setShowGapModal(false)}` with `e.stopPropagation()` on the inner card. Works as expected.",
+    "Minor a11y polish (not blocking): the yellow banner at L1032 says 'Cliquer pour voir le détail…' — the phrasing on the MANQUE/Excédent card ('Écart à expliquer · cliquer pour détail' / 'Écart supplémentaire · cliquer pour détail') is consistent and now discoverable. Consider adding an `aria-label` on the Card for screen readers, e.g. `aria-label='Ouvrir le détail de l'écart'`.",
+    "The IIFE at L1043-L1181 has grown large (~140 lines). Consider extracting it into a separate `<GapDetailModal>` component to keep PointFinancierTab.jsx (1842 lines) more maintainable — file exceeds the 700-line guideline."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (frontend-only requested)", "frontend": "100% — 7/7 checkpoints PASS"},
+  "test_credentials": "Admin / Nikeland2026 (login tab 'Admin') on /caisse — validated.",
+  "seed_data_creation": "Ephemeral, in-memory only: entered Espèces=5000 in the Journalier form of category Bar for date 2026-07-09 to create a +5 000 F Excédent (Attendu=0 F, Compté=5 000 F). Not saved/signed — no persisted DB mutation.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Fix confirmed live on preview URL. Data-testids to reuse:\n- fp-metric-cards (grid wrapping the 3 metric cards)\n- fp-metric-expected (Attendu value)\n- fp-metric-gap-card (root of gap card — has role='button' + cursor-pointer only when |gap|>=1)\n- fp-metric-gap (gap value text)\n- gap-signal-btn (always visible when modal open)\n- gap-print-pdf-btn (visible only when pendingBons.count > 0)\n\nNav path to reach the page as Admin: Top nav 'Finances' → sub-tab 'Faire le point' → section 'Reversement des Recettes' (mode Journalier by default, date picker allows changing).\n\nThe modal displays 2 different bodies depending on `pendingBons.count`:\n- >0 : table of bons non transformés + PDF export button\n- =0 : 'Aucun bon non transformé détecté' panel + 'Pistes à vérifier' bullet list (short vs excédent variants) + a sky-blue tip. Verified in screenshot 12.\n\nModal a11y: focusable via Tab, opens with Enter/Space, closes with click on backdrop, 'Fermer', or the X icon (Escape not wired but overlay click works).",
+  "rca of the issue": "Root cause of the original bug: the MANQUE/Excédent Card in PointFinancierTab.jsx was previously a purely visual/informational component with no onClick handler. The only entry point to the 'Détail de l'écart' modal was the yellow banner rendered above it (L1015-L1037), and that banner is gated by `pendingBons.count > 0`. As a result, whenever the écart came from a physical counting mismatch (no pending bons), users saw the red 'MANQUE / -9 500 FCFA' card but had no way to open the detail modal → their reported UX complaint. Mitigation (already applied in code): (1) added `onClick={() => setShowGapModal(true)}`, `role='button'`, `tabIndex=0`, and Enter/Space key handlers on the Card when `!isMatched`; (2) added a `cursor-pointer` visual cue and 'cliquer pour détail' hint text with dotted underline; (3) refactored the modal body so that when `pendingBons.count === 0` it renders an explanatory panel + list of common causes instead of a mandatory bons table. Verified end-to-end during this run."
+}

@@ -1036,74 +1036,149 @@ export default function PointFinancierTab({ currentUser, onGotoHebdo, fixedCateg
         </div>
       )}
 
-      {/* Modale détail de l'écart (Feb 2026) */}
-      {showGapModal && pendingBons.count > 0 && (
+      {/* Modale détail de l'écart (Feb 2026) — s'ouvre depuis la bannière jaune OU depuis la carte MANQUE/Excédent */}
+      {showGapModal && (
         <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/70" onClick={() => setShowGapModal(false)}>
           <div className="w-full max-w-3xl max-h-[85vh] bg-slate-900 rounded-xl border border-amber-500/40 shadow-2xl flex flex-col" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between p-4 border-b border-amber-500/20">
-              <div className="min-w-0 flex-1">
-                <p className="text-amber-300 text-[15px] font-black">⚠ Écart de Reversement — Bons non transformés</p>
-                <p className="text-slate-500 text-[11.5px] mt-0.5">
-                  Période : <b className="text-slate-300">{periodType === "weekly" ? `${weekStart} → ${weekEnd}` : selectedDate}</b>
-                  <span className="mx-1.5">·</span>
-                  <b className="text-amber-300 font-mono">{new Intl.NumberFormat("fr-FR").format(Math.round(pendingBons.total))} F</b> à régulariser
-                </p>
-              </div>
-              <button type="button" onClick={() => setShowGapModal(false)} className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-white hover:bg-slate-800 flex-shrink-0">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="flex-1 overflow-y-auto p-3">
-              <table className="w-full text-[12px]">
-                <thead>
-                  <tr className="bg-slate-800/70 text-slate-300 text-[10px] uppercase tracking-wider">
-                    <th className="text-left px-2 py-2 font-bold">N° Facture</th>
-                    <th className="text-left px-2 py-2 font-bold">Client</th>
-                    <th className="text-left px-2 py-2 font-bold">Créé par</th>
-                    <th className="text-left px-2 py-2 font-bold">Date/Heure</th>
-                    <th className="text-right px-2 py-2 font-bold">Montant</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {pendingBons.items.map((b) => (
-                    <tr key={b.id} className="border-b border-slate-800 hover:bg-amber-500/5">
-                      <td className="px-2 py-1.5 font-mono text-amber-200 text-[11px]">{b.invoice_number}</td>
-                      <td className="px-2 py-1.5 text-slate-200">{b.customer_name || "—"}</td>
-                      <td className="px-2 py-1.5 text-slate-300">{b.created_by}</td>
-                      <td className="px-2 py-1.5 text-slate-400 text-[11px] font-mono">{b.created_at?.replace('T', ' ').slice(0, 16)}</td>
-                      <td className="px-2 py-1.5 text-right font-mono font-bold text-amber-300">{new Intl.NumberFormat("fr-FR").format(Math.round(b.total))} F</td>
-                    </tr>
-                  ))}
-                  <tr className="bg-amber-950/40 border-t-2 border-amber-500/40">
-                    <td colSpan={4} className="px-2 py-2 font-black text-amber-200 uppercase tracking-wider text-[11px]">Total</td>
-                    <td className="px-2 py-2 text-right font-mono font-black text-amber-300 text-[13px]">{new Intl.NumberFormat("fr-FR").format(Math.round(pendingBons.total))} F</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-            <div className="p-3 border-t border-amber-500/20 flex items-center justify-between flex-wrap gap-2">
-              <span className="text-slate-500 text-[11px]">{pendingBons.count} bon(s) en attente</span>
-              <div className="flex items-center gap-2 flex-wrap">
-                <Button variant="outline" onClick={() => setShowGapModal(false)} className="border-slate-600 text-slate-300 h-8">
-                  Fermer
-                </Button>
-                <Button
-                  onClick={printGapReport}
-                  className="bg-sky-600 hover:bg-sky-700 text-white h-8"
-                  data-testid="gap-print-pdf-btn"
-                >
-                  🖨️ Exporter PDF
-                </Button>
-                <Button
-                  onClick={signalGapToResponsable}
-                  disabled={signalingGap}
-                  className="bg-rose-600 hover:bg-rose-700 text-white h-8"
-                  data-testid="gap-signal-btn"
-                >
-                  {signalingGap ? "Envoi…" : "🔔 Signaler au Responsable"}
-                </Button>
-              </div>
-            </div>
+            {(() => {
+              const gap = computedTotal - totalRecorded;
+              const isShort = gap < 0;
+              const hasPendingBons = pendingBons.count > 0;
+              return (
+                <>
+                  <div className="flex items-center justify-between p-4 border-b border-amber-500/20">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-amber-300 text-[15px] font-black">
+                        {hasPendingBons ? "⚠ Écart de Reversement — Bons non transformés" : `⚠ Détail de l'écart — ${isShort ? "Manque" : "Excédent"}`}
+                      </p>
+                      <p className="text-slate-500 text-[11.5px] mt-0.5">
+                        Période : <b className="text-slate-300">{periodType === "weekly" ? `${weekStart} → ${weekEnd}` : selectedDate}</b>
+                        <span className="mx-1.5">·</span>
+                        Catégorie : <b className="text-slate-300">{CATEGORY_LABEL[activeCategory]}</b>
+                      </p>
+                    </div>
+                    <button type="button" onClick={() => setShowGapModal(false)} className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-white hover:bg-slate-800 flex-shrink-0">
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  {/* Résumé Attendu / Compté / Écart */}
+                  <div className="grid grid-cols-3 gap-2 p-3 border-b border-slate-800 bg-slate-950/40">
+                    <div className="rounded-lg bg-slate-800/60 border border-slate-700 p-2.5">
+                      <p className="text-[9px] uppercase tracking-wider text-slate-400 font-bold">Attendu</p>
+                      <p className="text-slate-200 font-black text-[15px] tabular-nums mt-0.5">{formatPrice(totalRecorded)} F</p>
+                    </div>
+                    <div className="rounded-lg bg-cyan-900/30 border border-cyan-500/40 p-2.5">
+                      <p className="text-[9px] uppercase tracking-wider text-cyan-300 font-bold">Compté</p>
+                      <p className="text-cyan-200 font-black text-[15px] tabular-nums mt-0.5">{formatPrice(computedTotal)} F</p>
+                    </div>
+                    <div className={`rounded-lg border p-2.5 ${isShort ? "bg-rose-900/30 border-rose-500/40" : "bg-amber-900/30 border-amber-500/40"}`}>
+                      <p className={`text-[9px] uppercase tracking-wider font-bold ${isShort ? "text-rose-300" : "text-amber-300"}`}>{isShort ? "Manque" : "Excédent"}</p>
+                      <p className={`font-black text-[15px] tabular-nums mt-0.5 ${isShort ? "text-rose-200" : "text-amber-200"}`}>{gap > 0 ? "+" : ""}{formatPrice(gap)} F</p>
+                    </div>
+                  </div>
+
+                  <div className="flex-1 overflow-y-auto p-3">
+                    {hasPendingBons ? (
+                      <>
+                        <p className="text-slate-300 text-[12px] mb-2">
+                          <b className="text-amber-300">{pendingBons.count} bon{pendingBons.count > 1 ? "s" : ""}</b> créé{pendingBons.count > 1 ? "s" : ""} pendant la période mais <b>non transformé{pendingBons.count > 1 ? "s" : ""}</b> en facture validée.
+                          Total : <b className="font-mono text-amber-300">{new Intl.NumberFormat("fr-FR").format(Math.round(pendingBons.total))} F</b>.
+                        </p>
+                        <table className="w-full text-[12px]">
+                          <thead>
+                            <tr className="bg-slate-800/70 text-slate-300 text-[10px] uppercase tracking-wider">
+                              <th className="text-left px-2 py-2 font-bold">N° Facture</th>
+                              <th className="text-left px-2 py-2 font-bold">Client</th>
+                              <th className="text-left px-2 py-2 font-bold">Créé par</th>
+                              <th className="text-left px-2 py-2 font-bold">Date/Heure</th>
+                              <th className="text-right px-2 py-2 font-bold">Montant</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {pendingBons.items.map((b) => (
+                              <tr key={b.id} className="border-b border-slate-800 hover:bg-amber-500/5">
+                                <td className="px-2 py-1.5 font-mono text-amber-200 text-[11px]">{b.invoice_number}</td>
+                                <td className="px-2 py-1.5 text-slate-200">{b.customer_name || "—"}</td>
+                                <td className="px-2 py-1.5 text-slate-300">{b.created_by}</td>
+                                <td className="px-2 py-1.5 text-slate-400 text-[11px] font-mono">{b.created_at?.replace('T', ' ').slice(0, 16)}</td>
+                                <td className="px-2 py-1.5 text-right font-mono font-bold text-amber-300">{new Intl.NumberFormat("fr-FR").format(Math.round(b.total))} F</td>
+                              </tr>
+                            ))}
+                            <tr className="bg-amber-950/40 border-t-2 border-amber-500/40">
+                              <td colSpan={4} className="px-2 py-2 font-black text-amber-200 uppercase tracking-wider text-[11px]">Total</td>
+                              <td className="px-2 py-2 text-right font-mono font-black text-amber-300 text-[13px]">{new Intl.NumberFormat("fr-FR").format(Math.round(pendingBons.total))} F</td>
+                            </tr>
+                          </tbody>
+                        </table>
+                      </>
+                    ) : (
+                      <div className="space-y-3">
+                        <div className="rounded-lg border border-slate-700 bg-slate-800/40 p-3">
+                          <p className="text-slate-200 text-[13px] font-bold mb-1.5">Aucun bon non transformé détecté</p>
+                          <p className="text-slate-400 text-[12px] leading-relaxed">
+                            L'écart de <b className={isShort ? "text-rose-300" : "text-amber-300"}>{gap > 0 ? "+" : ""}{formatPrice(gap)} F</b> ne provient <b>pas</b> de bons oubliés. Toutes les factures validées de la période ont bien été comptabilisées dans "Attendu".
+                          </p>
+                        </div>
+                        <div className="rounded-lg border border-slate-700 bg-slate-800/40 p-3">
+                          <p className="text-slate-200 text-[13px] font-bold mb-1.5">Pistes à vérifier</p>
+                          <ul className="text-slate-400 text-[12px] leading-relaxed list-disc list-inside space-y-1">
+                            {isShort ? (
+                              <>
+                                <li><b>Comptage physique</b> : recomptez le fond de caisse (espèces, Momo, chèques).</li>
+                                <li><b>Encaissements manquants</b> : vérifiez si un paiement Mobile Money / Chèque a bien été saisi dans le "Compté".</li>
+                                <li><b>Remises ou avoirs</b> non enregistrés dans les factures.</li>
+                                <li><b>Fonds de caisse initial</b> : assurez-vous d'avoir bien retiré le fond initial du compté.</li>
+                              </>
+                            ) : (
+                              <>
+                                <li><b>Fonds de caisse initial</b> : vérifiez que le fond initial n'a pas été compté en double.</li>
+                                <li><b>Encaissements en avance</b> : un paiement pour une facture d'une autre journée ?</li>
+                                <li><b>Erreur de comptage</b> : recomptez pour confirmer l'excédent.</li>
+                                <li><b>Facture non enregistrée</b> : le client a payé pour quelque chose qui n'a pas de facture ?</li>
+                              </>
+                            )}
+                          </ul>
+                        </div>
+                        <div className="rounded-lg border border-sky-500/30 bg-sky-500/5 p-3">
+                          <p className="text-sky-200 text-[12px]">
+                            💡 Si vous ne pouvez pas expliquer cet écart, cliquez sur <b>Signaler au Responsable</b> pour transmettre le rapport et obtenir une régularisation.
+                          </p>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="p-3 border-t border-amber-500/20 flex items-center justify-between flex-wrap gap-2">
+                    <span className="text-slate-500 text-[11px]">
+                      {hasPendingBons ? `${pendingBons.count} bon(s) en attente` : "Écart sans bons non transformés"}
+                    </span>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <Button variant="outline" onClick={() => setShowGapModal(false)} className="border-slate-600 text-slate-300 h-8">
+                        Fermer
+                      </Button>
+                      {hasPendingBons && (
+                        <Button
+                          onClick={printGapReport}
+                          className="bg-sky-600 hover:bg-sky-700 text-white h-8"
+                          data-testid="gap-print-pdf-btn"
+                        >
+                          🖨️ Exporter PDF
+                        </Button>
+                      )}
+                      <Button
+                        onClick={signalGapToResponsable}
+                        disabled={signalingGap}
+                        className="bg-rose-600 hover:bg-rose-700 text-white h-8"
+                        data-testid="gap-signal-btn"
+                      >
+                        {signalingGap ? "Envoi…" : "🔔 Signaler au Responsable"}
+                      </Button>
+                    </div>
+                  </div>
+                </>
+              );
+            })()}
           </div>
         </div>
       )}
@@ -1143,7 +1218,7 @@ export default function PointFinancierTab({ currentUser, onGotoHebdo, fixedCateg
           </CardContent>
         </Card>
 
-        {/* Écart (coloré selon signe) */}
+        {/* Écart (coloré selon signe) — cliquable si écart != 0 pour voir le détail */}
         {(() => {
           const gap = computedTotal - totalRecorded;
           const absGap = Math.abs(gap);
@@ -1158,8 +1233,16 @@ export default function PointFinancierTab({ currentUser, onGotoHebdo, fixedCateg
           const textCol = isMatched ? "text-emerald-200" : isShort ? "text-rose-200" : "text-amber-200";
           const label = isMatched ? "Équilibré" : isShort ? "Manque" : "Excédent";
           const Icon = isMatched ? CheckCircle : isShort ? TrendingDown : TrendingUp;
+          const clickable = !isMatched;
           return (
-            <Card className={`bg-gradient-to-br ${gradient} border ${border}`}>
+            <Card
+              className={`bg-gradient-to-br ${gradient} border ${border} ${clickable ? "cursor-pointer hover:brightness-110 transition-all select-none" : ""}`}
+              onClick={clickable ? () => setShowGapModal(true) : undefined}
+              role={clickable ? "button" : undefined}
+              tabIndex={clickable ? 0 : undefined}
+              onKeyDown={clickable ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setShowGapModal(true); } } : undefined}
+              data-testid="fp-metric-gap-card"
+            >
               <CardContent className="p-4">
                 <div className="flex items-center justify-between mb-2">
                   <span className={`text-[10px] uppercase tracking-wider font-bold ${textCol}`}>{label}</span>
@@ -1169,8 +1252,8 @@ export default function PointFinancierTab({ currentUser, onGotoHebdo, fixedCateg
                   {isMatched ? "0" : `${gap > 0 ? "+" : ""}${formatPrice(gap)}`}
                   <span className="text-sm font-normal opacity-70 ml-1">FCFA</span>
                 </p>
-                <p className="text-[10px] opacity-70 mt-1">
-                  {isMatched ? "Compté = Attendu" : `Écart ${isShort ? "à expliquer" : "supplémentaire"}`}
+                <p className={`text-[10px] opacity-70 mt-1 ${clickable ? "underline decoration-dotted" : ""}`}>
+                  {isMatched ? "Compté = Attendu" : `Écart ${isShort ? "à expliquer" : "supplémentaire"}${clickable ? " · cliquer pour détail" : ""}`}
                 </p>
               </CardContent>
             </Card>
