@@ -343,3 +343,39 @@ async def restore_site_notification(body: DeleteBody = Body(...)):
     except Exception as e:
         logger.error(f"restore_site_notification failed: {e}")
         raise HTTPException(status_code=500, detail=str(e))
+
+
+
+# 🆕 (Feb 2026) Signalement d'écart de reversement (bons non transformés en factures)
+class GapReport(BaseModel):
+    date: str
+    count: int
+    total: float
+    items: list = []
+    reporter: str = ""
+
+
+@router.post("/admin/site-notifications/report-gap")
+async def report_reversement_gap(body: GapReport = Body(...)):
+    """Reçoit un signalement d'écart de reversement (bons pending non transformés).
+
+    Enregistre dans `reversement_gap_alerts` pour audit + apparaît dans la cloche Admin.
+    """
+    import uuid
+    try:
+        doc = {
+            "id": str(uuid.uuid4()),
+            "date": body.date,
+            "count": body.count,
+            "total": body.total,
+            "items": body.items[:20],  # limite pour taille du doc
+            "reporter": body.reporter,
+            "created_at": datetime.now(timezone.utc).isoformat(),
+            "status": "open",
+        }
+        await db.reversement_gap_alerts.insert_one(doc)
+        logger.info(f"Reversement gap signaled: {body.count} bons, {body.total} F by {body.reporter}")
+        return {"success": True, "alert_id": doc["id"]}
+    except Exception as e:
+        logger.error(f"report_reversement_gap failed: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
