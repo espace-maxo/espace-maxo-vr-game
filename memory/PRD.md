@@ -11,6 +11,24 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 2026)
+- **🆕 P1 Refactoring CaissePage.jsx — Vagues 1 & 2 (Feb 2026)** :
+  - **Objectif** : réduire le fichier monolithique `CaissePage.jsx` (9397 lignes) devenu difficile à maintenir.
+  - **Approche progressive** : extraction domaine par domaine, testée entre chaque vague.
+  - **Vague 1 (5 modales)** — nouveaux fichiers dans `/app/frontend/src/pages/caisse/components/modals/` :
+    - `ForgotCodeModal.jsx` (login)
+    - `NewTableModal.jsx` (grille 20 tables)
+    - `ClientModal.jsx` (CRUD client)
+    - `UserModal.jsx` (CRUD utilisateur)
+    - `LabelsEditorModal.jsx` (éditeur libellés produit — Admin)
+  - **Vague 2 (4 modales)** :
+    - `PaymentMethodModal.jsx` (choix mode paiement facture — cash/mobile/card/kkiapay)
+    - `ViewInvoiceModal.jsx` (affichage détail facture + PDF/Print)
+    - `MobilePaymentModal.jsx` (paiement Kkiapay / Wallet / différé)
+    - `FreeAccompModal.jsx` (accompagnement gratuit)
+  - **Impact** : CaissePage.jsx passe de **9397 → 8931 lignes** (~470 lignes retirées, 9 composants créés).
+  - **Régression** : 0 (validé par `testing_agent_v3_fork` iter126 & iter127 — 100% success sur login, ouverture modales, navigation onglets).
+  - **Reste à extraire** (P4) : ExpenseModal (~540 lignes), ProductModal (~210 l), ShoppingListModal (~250 l), Invoice edit modal (~175 l), ReviseModal, WeekAssignModal, EndOfServiceModal, ServerReportModal, et sections tabs inline.
+
 - **🆕 REFONTE PRO Menu Salaires — OHADA/Bénin (Feb 2026)** :
   - **Dashboard RH** : 6 KPI (Employés actifs · Charge mensuelle · Bons crédit du mois · Fiches signées/mois · À signer · Répartition contrats).
   - **Toolbar** : recherche live (nom/matricule/poste) + tri (nom/salaire/ancienneté/contrat) + filtre statut (actifs/archivés/tous).
@@ -189,7 +207,8 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 ## Roadmap
 - **P2** : Export PDF/Excel du "Compte courant"
 - **P3** : Email "Mot de passe oublié" via Resend
-- **P4** : Refactoring fichiers monolithiques (CaissePage, StockPage, BookingPage, DeliveryPage)
+- **P4** : Poursuivre le refactoring de `CaissePage.jsx` (vagues 3-N — actuellement 8931 lignes)
+- **P4** : Refactoring des autres fichiers monolithiques (StockPage, BookingPage, DeliveryPage)
 
 ## Credentials
 Voir `/app/memory/test_credentials.md`
