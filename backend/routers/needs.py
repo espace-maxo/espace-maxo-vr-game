@@ -85,14 +85,23 @@ class NeedUpdate(BaseModel):
 # ==================== CRUD ====================
 
 @router.get("/needs")
-async def list_needs(status: Optional[str] = None, location: Optional[str] = None):
-    """List needs. Optional filters: status, location."""
+async def list_needs(
+    status: Optional[str] = None,
+    location: Optional[str] = None,
+    include_archived: bool = False,
+):
+    """List needs. Optional filters: status, location.
+
+    By default, hides needs where `archived=True`. Pass `include_archived=True` to see them.
+    """
     try:
         query = {}
         if status:
             query["status"] = status
         if location:
             query["location"] = location
+        if not include_archived:
+            query["archived"] = {"$ne": True}
         items = await db.needs.find(query, {"_id": 0}).sort("created_at", -1).to_list(2000)
         return {"needs": items}
     except Exception as e:
@@ -206,6 +215,79 @@ async def delete_need(need_id: str):
 
 
 # ==================== ADMIN ACTIONS ====================
+
+@router.post("/needs/{need_id}/mark-processed")
+async def mark_need_processed(need_id: str, body: dict = Body(default={})):
+    """Admin marks a need as 'traité et terminé' (done, without going through a purchase).
+
+    Optionally archives it in one shot via body { "archive": true }.
+    Useful when the need was resolved manually (e.g. already in stock, cancelled by requester in person).
+    """
+    try:
+        need = await db.needs.find_one({"id": need_id}, {"_id": 0})
+        if not need:
+            raise HTTPException(status_code=404, detail="Besoin non trouvé")
+        note = (body or {}).get("note") or ""
+        archive = bool((body or {}).get("archive"))
+        now_iso = datetime.now(timezone.utc).isoformat()
+        update = {
+            "status": "traite",
+            "processed_at": now_iso,
+            "processed_by": (body or {}).get("actor") or "Administrateur",
+        }
+        if note:
+            update["admin_notes"] = note
+        if archive:
+            update["archived"] = True
+            update["archived_at"] = now_iso
+        await db.needs.update_one({"id": need_id}, {"$set": update})
+        return {"success": True, "archived": archive}
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error marking need processed: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/needs/{need_id}/archive")
+async def archive_need(need_id: str, body: dict = Body(default={})):
+    """Admin archives a need (moves it out of the active list without deleting)."""
+    try:
+        res = await db.needs.update_one(
+            {"id": need_id},
+            {"$set": {
+                "archived": True,
+                "archived_at": datetime.now(timezone.utc).isoformat(),
+                "archived_by": (body or {}).get("actor") or "Administrateur",
+            }}
+        )
+        if res.matched_count == 0:
+            raise HTTPException(status_code=404, detail="Besoin non trouvé")
+        return {"success": True}
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error archiving need: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/needs/{need_id}/unarchive")
+async def unarchive_need(need_id: str):
+    """Admin restores an archived need back to the active list."""
+    try:
+        res = await db.needs.update_one(
+            {"id": need_id},
+            {"$set": {"archived": False, "unarchived_at": datetime.now(timezone.utc).isoformat()}}
+        )
+        if res.matched_count == 0:
+            raise HTTPException(status_code=404, detail="Besoin non trouvé")
+        return {"success": True}
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error unarchiving need: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
 
 @router.post("/needs/{need_id}/cancel")
 async def cancel_need(need_id: str, body: dict = Body(default={})):

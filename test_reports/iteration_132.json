@@ -1,0 +1,43 @@
+{
+  "summary": "Full validation (backend + frontend) of the 'Besoins' Admin archive workflow + card densification (iteration 132). Backend: 5/5 pytest tests PASS on /api/needs (mark-processed w/ & w/o archive, archive, unarchive, include_archived filter, 404 handling). Frontend: All 9 acceptance checkpoints from the request PASS on https://caisse-mon-point.preview.emergentagent.com/caisse as Admin (Nikeland2026). Confirmed: (3) 5 status pills En attente / Traités / Annulés / Tous / Archives with data-testid='needs-tab-archived'; (4) Pending menu shows Modifier, Supprimer, Marquer traité, Traité & archiver, Annuler (all 5 data-testids present); (5) Traité menu shows Archiver + Supprimer définitivement; (6) Archives menu shows Restaurer + Supprimer définitivement; (7) Mark-processed → card moves from En attente (0) to Traités (+1) with toast 'Besoin marqué traité'; (8) Traité & archiver → card disappears from En attente AND Traités, reappears in Archives (+1); (9) Restaurer from Archives → card moves back to Traités. Densification confirmed visually: cards are now 130px tall, single row (icon 32px + title + meta line 'demandeur · date · N art.' + amount right-aligned + 3-dots menu), with italic gray preview '› Description1 · …' below when items exist, and thinner action buttons h-7. Screenshots stored in .screenshots/ for comparison.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_needs_archive.py",
+    "/app/test_reports/pytest/iter132_needs_archive.xml"
+  ],
+  "action_items": [
+    "None. The archive/mark-processed workflow is functional and the densification meets the requested UX. Ship it."
+  ],
+  "critical_code_review_comments": [
+    "backend/routers/needs.py L87-L109: `include_archived` correctly defaults to False and adds `archived: {$ne: True}` to the query — non-archived pre-existing docs (that never had the field) are still returned. Good backwards compatibility.",
+    "backend/routers/needs.py L219-L249 (mark_need_processed): idempotency check missing — calling mark-processed twice on the same need silently overrides processed_at/processed_by/archived. Not a bug per se, but consider returning 409 or the current state if already 'traite' to avoid accidental re-archiving.",
+    "backend/routers/needs.py L274-L289 (unarchive_need): sets archived=False (not $unset) — correct choice for the current frontend filter n.archived===true. Also stamps unarchived_at. OK.",
+    "frontend NeedsTab.jsx L83-L103 (fetchNeeds): fine, but note L94-L96 double-filter for 'archived' tab is defensive — the backend already returns everything when include_archived=true. Not harmful.",
+    "frontend NeedsTab.jsx L119-L140 (globalCounts loader): fires 2x GET /api/needs on every needs.length change — mild overhead. Consider deriving counts from a single include_archived=true fetch to halve the network calls.",
+    "frontend NeedsTab.jsx L493-L505: `itemsPreview` truncated to 3 items with '+X' — good compromise between density and readability. Currently rendered in italic 10.5px slate-500 (verified in .screenshots/09_mark_only_traite.png).",
+    "frontend NeedsTab.jsx L273-L288 (markProcessed): uses browser confirm() — acceptable for internal admin flow, but a shadcn ConfirmDialog would match the rest of the app.",
+    "frontend NeedsTab.jsx L879 file size = 880 lines, above the 700-line guideline. Consider extracting the DropdownMenu logic and the card into <NeedCard> + <NeedActionsMenu> components.",
+    "frontend NeedsTab.jsx L311-L333 (exportNeeds): the exported PDF/Excel query does NOT pass include_archived, so exports never contain archived needs — desired behaviour but should be documented in a code comment."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_needs_archive.py"
+  ],
+  "success_rate": {
+    "backend": "100% — 5/5 pytest PASS",
+    "frontend": "100% — 9/9 acceptance checkpoints PASS"
+  },
+  "test_credentials": "Admin / Nikeland2026 on /caisse (validated).",
+  "seed_data_creation": "Created 5 TEST_ prefixed needs during pytest (cleaned up in module fixture). Created 2 TEST_UX_FLOW / TEST_MARK_ONLY needs via UI test (both DELETEd via API at end of scripts). Existing production needs untouched.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Data-testids to reuse on Needs tab:\n- needs-tab (root)\n- needs-tab-en_attente | needs-tab-traite | needs-tab-annule | needs-tab-all | needs-tab-archived (5 status pills)\n- needs-location-pills (espace filter row)\n- need-card-{id} (each card)\n- need-menu-{id} (3-dot trigger)\n- edit-need-{id}, delete-need-{id}, cancel-need-{id}\n- mark-processed-{id}, mark-processed-archive-{id} (pending only)\n- archive-need-{id}, admin-delete-need-{id} (traite/annule)\n- unarchive-need-{id}, admin-delete-need-{id} (archived)\n- new-need-btn, needs-more-menu-btn, export-needs-pdf, export-needs-excel\n\nBackend endpoints validated:\n- POST /api/needs/{id}/mark-processed  body {archive:bool, actor, note?}\n- POST /api/needs/{id}/archive         body {actor}\n- POST /api/needs/{id}/unarchive       body {}\n- GET  /api/needs                      hides archived\n- GET  /api/needs?include_archived=true  returns all\n\nAll dialogs use browser confirm() — Playwright must attach `page.on('dialog', lambda d: asyncio.create_task(d.accept()))` before triggering markProcessed / archiveNeed / deleteNeed.\n\nNote: Fetching /api/needs twice on every render causes globalCounts to update slowly — 1.5s wait is enough after each mutation.",
+  "rca of the issue": "N/A — this iteration is a feature addition, not a bug fix. Full RCA of density decision: previous cards had 2 rows of badges + 2-line title + action buttons row, making 4-5 needs already fill the viewport. New layout collapses everything to 1 header row + 1 preview row + optional action buttons row (still present for Convertir/Stock on pending items), reducing card height from ~180-220px to 130px. Verified via bounding_box() during E2E test."
+}

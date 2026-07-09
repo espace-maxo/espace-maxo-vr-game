@@ -52,6 +52,7 @@ const STATUS_TABS = [
   { value: "traite", label: "Traités", accent: "text-emerald-300", ring: "ring-emerald-400/60", bg: "bg-emerald-500/15" },
   { value: "annule", label: "Annulés", accent: "text-rose-300", ring: "ring-rose-400/60", bg: "bg-rose-500/15" },
   { value: "all", label: "Tous", accent: "text-slate-200", ring: "ring-slate-400/60", bg: "bg-slate-500/15" },
+  { value: "archived", label: "Archives", accent: "text-slate-300", ring: "ring-slate-500/60", bg: "bg-slate-700/40" },
 ];
 
 const emptyNewItem = { location: "cuisine", description: "", quantity: 1, unit_price: 0, notes: "" };
@@ -83,10 +84,17 @@ const NeedsTab = ({ currentUser }) => {
     setLoading(true);
     try {
       const params = {};
-      if (statusTab !== "all") params.status = statusTab;
+      if (statusTab === "archived") {
+        params.include_archived = true;
+      } else if (statusTab !== "all") {
+        params.status = statusTab;
+      }
       if (locationFilter !== "all") params.location = locationFilter;
       const res = await axios.get(`${API}/needs`, { params });
-      setNeeds(res.data.needs || []);
+      let list = res.data.needs || [];
+      // For the "archived" tab, keep only archived ones
+      if (statusTab === "archived") list = list.filter((n) => n.archived === true);
+      setNeeds(list);
     } catch (e) {
       console.error(e);
     } finally {
@@ -109,16 +117,22 @@ const NeedsTab = ({ currentUser }) => {
   useEffect(() => { if (isAdmin) fetchAnalysis(); }, [isAdmin, needs, fetchAnalysis]);
 
   // Compteurs globaux (indépendants du filtre affiché)
-  const [globalCounts, setGlobalCounts] = useState({ en_attente: 0, traite: 0, annule: 0 });
+  const [globalCounts, setGlobalCounts] = useState({ en_attente: 0, traite: 0, annule: 0, archived: 0 });
   useEffect(() => {
     const loadCounts = async () => {
       try {
-        const res = await axios.get(`${API}/needs`, { params: {} });
-        const all = res.data.needs || [];
+        // Fetch active (non-archived) + archived separately to have both counts
+        const [activeRes, archivedRes] = await Promise.all([
+          axios.get(`${API}/needs`, { params: {} }),
+          axios.get(`${API}/needs`, { params: { include_archived: true } }),
+        ]);
+        const active = activeRes.data.needs || [];
+        const all = archivedRes.data.needs || [];
         setGlobalCounts({
-          en_attente: all.filter((n) => n.status === "en_attente").length,
-          traite: all.filter((n) => n.status === "traite").length,
-          annule: all.filter((n) => n.status === "annule").length,
+          en_attente: active.filter((n) => n.status === "en_attente").length,
+          traite: active.filter((n) => n.status === "traite").length,
+          annule: active.filter((n) => n.status === "annule").length,
+          archived: all.filter((n) => n.archived === true).length,
         });
       } catch (e) { /* silent */ }
     };
@@ -256,6 +270,44 @@ const NeedsTab = ({ currentUser }) => {
     }
   };
 
+  const markProcessed = async (id, andArchive = false) => {
+    const label = andArchive ? "Marquer comme traité et archiver ?" : "Marquer comme traité ?";
+    if (!confirm(label)) return;
+    try {
+      const res = await axios.post(`${API}/needs/${id}/mark-processed`, {
+        archive: andArchive,
+        actor: requesterName,
+      });
+      if (res.data?.success) {
+        toast.success(andArchive ? "Besoin traité et archivé" : "Besoin marqué traité");
+        fetchNeeds();
+      }
+    } catch (e) {
+      toast.error(e.response?.data?.detail || "Erreur");
+    }
+  };
+
+  const archiveNeed = async (id) => {
+    if (!confirm("Archiver ce besoin ? Il sera masqué de la liste active.")) return;
+    try {
+      await axios.post(`${API}/needs/${id}/archive`, { actor: requesterName });
+      toast.success("Besoin archivé");
+      fetchNeeds();
+    } catch (e) {
+      toast.error(e.response?.data?.detail || "Erreur");
+    }
+  };
+
+  const unarchiveNeed = async (id) => {
+    try {
+      await axios.post(`${API}/needs/${id}/unarchive`);
+      toast.success("Besoin restauré");
+      fetchNeeds();
+    } catch (e) {
+      toast.error(e.response?.data?.detail || "Erreur");
+    }
+  };
+
   const exportNeeds = async (kind) => {
     try {
       const params = new URLSearchParams();
@@ -352,9 +404,10 @@ const NeedsTab = ({ currentUser }) => {
       <div className="flex gap-1.5 overflow-x-auto pb-1 -mx-1 px-1">
         {STATUS_TABS.map((tab) => {
           const active = statusTab === tab.value;
-          const count = tab.value === "all"
-            ? globalCounts.en_attente + globalCounts.traite + globalCounts.annule
-            : globalCounts[tab.value] || 0;
+          let count;
+          if (tab.value === "all") count = globalCounts.en_attente + globalCounts.traite + globalCounts.annule;
+          else if (tab.value === "archived") count = globalCounts.archived || 0;
+          else count = globalCounts[tab.value] || 0;
           return (
             <button
               key={tab.value}
@@ -436,7 +489,7 @@ const NeedsTab = ({ currentUser }) => {
           </CardContent>
         </Card>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-2">
           {needs.map((n) => {
             const loc = LOC_MAP[n.location] || LOC_MAP.autres;
             const Icon = loc.icon;
@@ -444,150 +497,178 @@ const NeedsTab = ({ currentUser }) => {
             const isPending = n.status === "en_attente";
             const isTraite = n.status === "traite";
             const isCancelled = n.status === "annule";
+            const isArchived = n.archived === true;
             const nbItems = (n.items || []).length;
+
+            // Aperçu articles (les 3 premiers max) pour lecture rapide
+            const itemsPreview = (n.items || []).slice(0, 3).map((it) => it.description).join(" · ");
+            const hasMore = nbItems > 3;
 
             return (
               <div
                 key={n.id}
-                className={`rounded-lg border ${
-                  isPending
-                    ? "bg-slate-800/60 border-slate-700 hover:border-indigo-500/40"
+                className={`group rounded-lg border transition-all ${
+                  isArchived
+                    ? "bg-slate-900/60 border-slate-800 opacity-60"
+                    : isPending
+                    ? "bg-slate-800/60 border-slate-700 hover:border-indigo-500/50"
                     : isTraite
                     ? "bg-emerald-900/10 border-emerald-500/20"
                     : "bg-slate-800/30 border-slate-700 opacity-70"
-                } transition-all`}
+                }`}
                 data-testid={`need-card-${n.id}`}
               >
-                {/* Ligne 1 : icône espace + titre + amount + menu */}
-                <div className="flex items-start gap-2.5 p-3">
-                  <div className={`w-9 h-9 rounded-md ${loc.dot.replace("bg-", "bg-").replace("-400", "-500/20")} flex items-center justify-center flex-shrink-0 ring-1 ring-white/5`}>
+                {/* Ligne unique : icône + titre + méta compact + montant + menu */}
+                <div className="flex items-center gap-2.5 px-3 py-2">
+                  <div className={`w-8 h-8 rounded-md flex items-center justify-center flex-shrink-0 ring-1 ring-white/5 ${
+                    loc.value === "cuisine" ? "bg-orange-500/20" :
+                    loc.value === "salle_jeux" ? "bg-fuchsia-500/20" :
+                    loc.value === "salle" ? "bg-blue-500/20" :
+                    loc.value === "jardin" ? "bg-emerald-500/20" :
+                    loc.value === "toilettes" ? "bg-cyan-500/20" : "bg-slate-500/20"
+                  }`}>
                     <Icon className="w-4 h-4 text-white/90" />
                   </div>
+
                   <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <h3 className="text-white font-semibold text-sm truncate">{n.description}</h3>
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <h3 className="text-white font-semibold text-[13px] truncate flex-1">{n.description}</h3>
                       {n.urgency === "urgente" && isPending && (
-                        <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-rose-300 bg-rose-500/20 px-1.5 py-0.5 rounded">
-                          <Flame className="w-2.5 h-2.5" /> URGENT
+                        <span className="inline-flex items-center gap-0.5 text-[9px] font-bold text-rose-300 bg-rose-500/20 px-1.5 py-0.5 rounded flex-shrink-0">
+                          <Flame className="w-2.5 h-2.5" />
                         </span>
                       )}
-                      {isTraite && <span className="text-[10px] text-emerald-300">✓ Traité</span>}
-                      {isCancelled && <span className="text-[10px] text-rose-300">✕ Annulé</span>}
+                      {isTraite && !isArchived && <CheckCircle className="w-3.5 h-3.5 text-emerald-400 flex-shrink-0" />}
+                      {isCancelled && <X className="w-3.5 h-3.5 text-rose-400 flex-shrink-0" />}
+                      {isArchived && <Package className="w-3.5 h-3.5 text-slate-500 flex-shrink-0" />}
                     </div>
-                    <div className="flex items-center gap-2 text-[11px] text-slate-500 mt-0.5">
-                      <span>{loc.label}</span>
-                      <span>·</span>
-                      <span>{nbItems} article{nbItems > 1 ? "s" : ""}</span>
+                    <div className="flex items-center gap-1.5 text-[10.5px] text-slate-500 leading-none mt-0.5">
+                      <span className="truncate">{n.requested_by || "—"}</span>
                       <span>·</span>
                       <span>{(n.created_at || "").slice(0, 10)}</span>
                       <span>·</span>
-                      <span className="text-slate-400">{n.requested_by}</span>
-                    </div>
-                  </div>
-                  <div className="flex items-start gap-1 flex-shrink-0">
-                    <div className="text-right">
-                      <div className={`font-bold text-sm ${isPending ? "text-indigo-300" : "text-slate-400"}`}>
-                        {formatPrice(n.amount)} F
-                      </div>
+                      <span>{nbItems} art.</span>
                       {n.converted_to_expense_id && (
-                        <div className="text-[10px] text-emerald-400 flex items-center gap-0.5 justify-end mt-0.5">
-                          <CheckCircle className="w-2.5 h-2.5" /> converti
-                        </div>
+                        <>
+                          <span>·</span>
+                          <span className="text-emerald-400 font-semibold">converti</span>
+                        </>
                       )}
                     </div>
+                  </div>
 
-                    {/* Menu contextuel */}
-                    {((isPending && (isManager || isAdmin)) || (isAdmin && !isPending)) && (
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-7 w-7 text-slate-400 hover:text-white hover:bg-slate-700"
-                            data-testid={`need-menu-${n.id}`}
-                          >
-                            <MoreVertical className="w-4 h-4" />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="bg-slate-800 border-slate-700 text-white">
-                          {isPending && (isManager || isAdmin) && (
-                            <>
-                              <DropdownMenuItem
-                                onClick={() => openEdit(n)}
-                                className="cursor-pointer focus:bg-slate-700"
-                                data-testid={`edit-need-${n.id}`}
-                              >
-                                <Edit2 className="w-4 h-4 mr-2 text-slate-300" /> Modifier
-                              </DropdownMenuItem>
-                              <DropdownMenuItem
-                                onClick={() => deleteNeed(n.id)}
-                                className="cursor-pointer focus:bg-slate-700 text-rose-300"
-                                data-testid={`delete-need-${n.id}`}
-                              >
-                                <Trash2 className="w-4 h-4 mr-2" /> Supprimer
-                              </DropdownMenuItem>
-                            </>
-                          )}
-                          {isPending && isAdmin && (
-                            <>
-                              <DropdownMenuSeparator className="bg-slate-700" />
-                              <DropdownMenuItem
-                                onClick={() => cancelNeed(n.id)}
-                                className="cursor-pointer focus:bg-slate-700 text-slate-300"
-                                data-testid={`cancel-need-${n.id}`}
-                              >
-                                <X className="w-4 h-4 mr-2" /> Annuler
-                              </DropdownMenuItem>
-                            </>
-                          )}
-                          {!isPending && isAdmin && (
-                            <DropdownMenuItem
-                              onClick={() => deleteNeed(n.id)}
-                              className="cursor-pointer focus:bg-slate-700 text-rose-300"
-                              data-testid={`admin-delete-need-${n.id}`}
-                            >
+                  <div className="text-right flex-shrink-0">
+                    <div className={`font-bold text-[13px] tabular-nums leading-none ${isPending ? "text-indigo-300" : "text-slate-400"}`}>
+                      {formatPrice(n.amount)}
+                      <span className="text-[9px] text-slate-500 ml-0.5">F</span>
+                    </div>
+                  </div>
+
+                  {/* Menu contextuel */}
+                  {(isManager || isAdmin) && (
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-7 w-7 text-slate-400 hover:text-white hover:bg-slate-700 flex-shrink-0"
+                          data-testid={`need-menu-${n.id}`}
+                        >
+                          <MoreVertical className="w-4 h-4" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" className="bg-slate-800 border-slate-700 text-white min-w-[200px]">
+                        {isPending && (isManager || isAdmin) && (
+                          <>
+                            <DropdownMenuItem onClick={() => openEdit(n)} className="cursor-pointer focus:bg-slate-700" data-testid={`edit-need-${n.id}`}>
+                              <Edit2 className="w-4 h-4 mr-2 text-slate-300" /> Modifier
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => deleteNeed(n.id)} className="cursor-pointer focus:bg-slate-700 text-rose-300" data-testid={`delete-need-${n.id}`}>
+                              <Trash2 className="w-4 h-4 mr-2" /> Supprimer
+                            </DropdownMenuItem>
+                          </>
+                        )}
+                        {isPending && isAdmin && (
+                          <>
+                            <DropdownMenuSeparator className="bg-slate-700" />
+                            <DropdownMenuItem onClick={() => markProcessed(n.id, false)} className="cursor-pointer focus:bg-slate-700 text-emerald-300" data-testid={`mark-processed-${n.id}`}>
+                              <CheckCircle className="w-4 h-4 mr-2" /> Marquer traité
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => markProcessed(n.id, true)} className="cursor-pointer focus:bg-slate-700 text-emerald-200" data-testid={`mark-processed-archive-${n.id}`}>
+                              <CheckCircle className="w-4 h-4 mr-2" /> Traité & archiver
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => cancelNeed(n.id)} className="cursor-pointer focus:bg-slate-700 text-slate-300" data-testid={`cancel-need-${n.id}`}>
+                              <X className="w-4 h-4 mr-2" /> Annuler
+                            </DropdownMenuItem>
+                          </>
+                        )}
+                        {!isPending && isAdmin && !isArchived && (
+                          <>
+                            <DropdownMenuItem onClick={() => archiveNeed(n.id)} className="cursor-pointer focus:bg-slate-700 text-slate-200" data-testid={`archive-need-${n.id}`}>
+                              <Package className="w-4 h-4 mr-2" /> Archiver
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => deleteNeed(n.id)} className="cursor-pointer focus:bg-slate-700 text-rose-300" data-testid={`admin-delete-need-${n.id}`}>
                               <Trash2 className="w-4 h-4 mr-2" /> Supprimer définitivement
                             </DropdownMenuItem>
-                          )}
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    )}
-                  </div>
+                          </>
+                        )}
+                        {isArchived && isAdmin && (
+                          <>
+                            <DropdownMenuItem onClick={() => unarchiveNeed(n.id)} className="cursor-pointer focus:bg-slate-700 text-emerald-300" data-testid={`unarchive-need-${n.id}`}>
+                              <ArrowRightCircle className="w-4 h-4 mr-2" /> Restaurer
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => deleteNeed(n.id)} className="cursor-pointer focus:bg-slate-700 text-rose-300" data-testid={`admin-delete-need-${n.id}`}>
+                              <Trash2 className="w-4 h-4 mr-2" /> Supprimer définitivement
+                            </DropdownMenuItem>
+                          </>
+                        )}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  )}
                 </div>
 
-                {/* Notes (optionnelles, discrètes) */}
+                {/* Aperçu articles (ultra-compact, 1 ligne max, cliquable pour développer) */}
+                {itemsPreview && (
+                  <div className="px-3 pb-2 -mt-0.5">
+                    <p className="text-[10.5px] text-slate-500 truncate italic">
+                      <span className="text-slate-400">›</span> {itemsPreview}{hasMore && <span className="text-slate-600"> · +{nbItems - 3}</span>}
+                    </p>
+                  </div>
+                )}
+
+                {/* Notes (uniquement si présentes) */}
                 {n.notes && (
-                  <div className="px-3 pb-1.5 text-[11px] text-slate-400 italic border-t border-slate-700/40 pt-1.5">
+                  <div className="px-3 pb-1.5 text-[10.5px] text-amber-200/70 italic">
                     « {n.notes} »
                   </div>
                 )}
 
                 {/* Analyses admin (badges compacts) */}
                 {analysis && isPending && (
-                  <div className="px-3 pb-1.5 pt-1 border-t border-slate-700/40">
+                  <div className="px-3 pb-1.5 border-t border-slate-700/40 pt-1.5">
                     <ExpenseAnalysisBadges analysis={analysis} />
                   </div>
                 )}
 
-                {/* Actions PRIMAIRES admin (uniquement pour En attente) */}
+                {/* Actions PRIMAIRES admin — uniquement pour En attente */}
                 {isPending && isAdmin && (
-                  <div className="flex gap-1.5 px-3 pb-3 pt-1.5 border-t border-slate-700/40">
+                  <div className="flex gap-1 px-3 pb-2.5 pt-1 border-t border-slate-700/40">
                     <Button
                       size="sm"
                       onClick={() => convertToExpense(n.id)}
-                      className="flex-1 h-8 bg-emerald-600 hover:bg-emerald-700 text-white text-xs"
+                      className="flex-1 h-7 bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] px-2"
                       data-testid={`convert-need-${n.id}`}
                     >
-                      <ArrowRightCircle className="w-3.5 h-3.5 mr-1" /> Convertir en achats
+                      <ArrowRightCircle className="w-3 h-3 mr-1" /> Convertir
                     </Button>
                     <Button
                       size="sm"
                       onClick={() => setStockDialogNeed(n)}
-                      className="flex-1 h-8 bg-sky-600 hover:bg-sky-700 text-white text-xs"
+                      className="flex-1 h-7 bg-sky-600 hover:bg-sky-700 text-white text-[11px] px-2"
                       data-testid={`need-to-stock-${n.id}`}
                       title="Ajouter directement les articles au stock"
                     >
-                      <Warehouse className="w-3.5 h-3.5 mr-1" /> Passer en stock
+                      <Warehouse className="w-3 h-3 mr-1" /> Stock
                     </Button>
                   </div>
                 )}
