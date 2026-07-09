@@ -5759,7 +5759,7 @@ _Responsable Op. & Log - Espace Maxo_
                       )}
                     </DropdownMenuItem>
                   )}
-                  {(currentUser?.role === 'manager' || currentUser?.role === 'admin') && (
+                  {(currentUser?.role === 'manager' || currentUser?.role === 'admin') && kitchenUnreadCount === 0 && (
                     <DropdownMenuItem
                       onClick={() => setShowKitchenTracker(true)}
                       className="cursor-pointer focus:bg-slate-700"

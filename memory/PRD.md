@@ -11,6 +11,19 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 2026)
+- **🆕 Refonte header mobile — Simplification icônes (Feb 2026)** :
+  - **Demande utilisateur (screenshot Android)** : "Améliore la vue des icônes des menus sur la version android. C'est surchargé."
+  - **Diagnostic** : 8 icônes cramées dans le header mobile (hamburger + 2 bells + chef + gamepad + notif toggle + lock + logout) + une seconde ligne de 5 cartes modules à 72×80 px.
+  - **Fix header** (`CaissePage.jsx`) :
+    - Ajout d'un **menu overflow `MoreVertical`** (data-testid `caisse-header-overflow`) visible uniquement sur mobile (`md:hidden`).
+    - Icônes secondaires (Bell admin, ChefHat, Lock) masquées sur mobile via `hidden md:inline-flex` et regroupées dans le dropdown : "Modifications menu" (badge rouge), "Suivi cuisine" (badge ambre si pending), "Verrouiller la caisse".
+    - Anti-doublon : ChefHat n'apparaît dans l'overflow que si `kitchenUnread === 0` (sinon l'icône directe est déjà visible).
+    - Résultat mobile : **8 icônes → 5** (hamburger + NotifBell + Gamepad + Overflow + LogOut).
+  - **Fix cartes modules** (`CaisseTopNav.jsx`) :
+    - Cartes 72×80 → **60×62 px** ; icônes 20 → **14 px** ; labels 10.5 → **9 px** ; gap réduit.
+    - Header top-nav prend ~20 % moins de hauteur sur mobile.
+  - **Validation** : `testing_agent_v3_fork` iter133 → **6/6 PASS** (mobile 360×800 + tablet 768×1024 breakpoint md respecté).
+
 - **🆕 Menu Besoins — Traité & Archiver + Cartes ultra-compactes (Feb 2026)** :
   - **Demande utilisateur** : "donner la possibilité à l'admin de mettre une demande comme traité et terminer et l'archiver. Améliore la vue qui est trop chargée".
   - **Backend (`needs.py`)** : 3 nouveaux endpoints :
