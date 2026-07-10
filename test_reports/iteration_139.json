@@ -1,0 +1,24 @@
+{
+  "summary": "Iter 139 - Full validation (backend + frontend) of the new payment scheduling rule (salaires du mois M payés le 10 du M+1) for both Salaries and Interns modules. BACKEND: 12/12 pytest PASS (test_salary_payments_iter139.py). Confirmed: /api/salaries/payment-schedule (July 2026 -> work_period=2026-06, payment_planned_date=2026-07-10, 4 entries, is_paid=false; Jan 2027 -> work_period=2026-12, payment_planned_date=2027-01-10), mark-paid defaults (paid_at=2026-07-10, paid_by=admin, paid_amount=net), mark-paid custom (payment_date/amount/paid_by/notes stored), unmark-paid (paid_at=null), get_payslip includes payment_planned_date, /salaries/dashboard exposes payment_planned_date at top-level and payslips.paid counter, /salaries/history each month has payment_planned_date + nb_payslips_payes (December 2026 -> 2027-01-10 confirmed), /interns/mark-paid defaults to 10 M+1 and accepts custom payment_date, /interns/summary returns payment_planned_date at top-level and per intern. FRONTEND (Admin/Nikeland2026 -> Finances -> Salaires) all 5 UI flows PASS: (13) Sub-tab Paiements & echeances renders PaymentSchedulePanel with 'Regle de decalage' blue banner + 3 KPIs (A payer 310 769 F/4 emp, Deja payes 0 F, Total planifie 310 769 F) + table of 4 employees for July 2026 payment period (June 2026 work); (14) 'Marquer paye' opens MarkPaidDialog with date pre-filled to 2026-07-10 (10 juil.), changed to 2026-07-15 + confirm -> row displays 'Paye' badge + '15 juil. 2026' + KPI updates (Deja payes 100 000 F/1 emp); (15) Personnel permanent tab displays 'Echeance de paie : 10 aout 2026' pill (data-testid=salaries-kpi-planned-payment) and 'Gerer ->' link (data-testid=salaries-kpi-goto-payments) navigates back to Paiements panel; (16) Historique mensuel table shows 'Payable le' column with values 10 fevr., 10 mars, ..., 10 juil. (for June row), 10 aout (July), ..., 10 janv. (for December -> confirms 2027 wrap-around); (17) Stagiaires & Non permanents shows blue banner 'Mois de travail : Juillet 2026 . Payable le 10 aout 2026 (le 10 du mois suivant - modifiable)', 'Payer' button opens MarkPaidDialog (NO more prompt() native), date pre-fill=2026-08-10, confirm -> 'Paye' badge displayed. Note: Pre-existing hydration warnings from ve-dynamic instrumentation (<span> under <select>, <span> under <tbody>) persist but are unrelated to this iteration.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": [
+    "/app/backend/tests/test_salary_payments_iter139.py",
+    "/app/test_reports/pytest/payments_rule_iter139.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "salaries.py L1245-L1329 payment_schedule() loops over all employees and calls get_payslip() inside the loop (N+1 pattern) - fine for <100 employees but could become slow. Consider batching if the DB grows.",
+    "salaries.py default_payment_date() and interns.py default_payment_date() are duplicated identically - could be centralised in a shared utility module (DRY).",
+    "Backend endpoint POST /api/interns/{id}/mark-paid returns {success: true, payment_date: ...} but does not return the updated payments list; frontend must re-fetch summary. Minor UX (one extra roundtrip).",
+    "InternsTable.jsx: markPaid() opens the dialog with suggestedAmount=allowance_amount which is correct for monthly type; if allowance_type=lumpsum but already paid partially, this could allow double-marking - covered by backend logic that de-dups the (year,month) tuple, so no data corruption."
+  ],
+  "updated_files": ["/app/backend/tests/test_salary_payments_iter139.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "test_credentials": "Admin / Nikeland2026 (from /app/memory/test_credentials.md)",
+  "seed_data_creation": "Created 1 test intern (TEST_intern_iter139) via POST /api/interns to guarantee an unpaid intern is present for the flow. Marked DEMO SIGN's payslip for June 2026 as paid (2026-07-15, 100 000 F, Direction) during the mark-paid flow; can be unmarked via the UI 'Annuler' button.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "New payment-scheduling rule (M -> 10th of M+1) is fully wired end-to-end for both /salaries and /interns modules. UI feature complete: 4 sub-tabs in SalariesTab (Personnel permanent / Stagiaires / Paiements & echeances / Historique mensuel). MarkPaidDialog is reused by both PaymentSchedulePanel and InternsTable (no more native prompt()). December -> January wrap tested (2026-12 -> 2027-01-10). The TEST_intern_iter139 seed can be removed by DELETE /api/interns/{id} if a clean slate is needed.",
+  "rca of the issue": "N/A - new feature, no defects observed. Both backend endpoints and frontend components behave per spec."
+}

@@ -25,6 +25,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
+import MarkPaidDialog from "./MarkPaidDialog";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 const fmt = (v) => (Math.round(v || 0)).toLocaleString("fr-FR");
@@ -60,6 +61,9 @@ const InternsTable = ({ currentUser }) => {
   const [showModal, setShowModal] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(emptyForm());
+
+  // Mark-paid dialog
+  const [markPaidTarget, setMarkPaidTarget] = useState(null);
 
   const isAdmin = currentUser?.role === "admin";
   const isManager = currentUser?.role === "manager";
@@ -134,19 +138,18 @@ const InternsTable = ({ currentUser }) => {
     }
   };
 
-  const markPaid = async (i) => {
-    const amtStr = prompt(
-      `Montant du paiement pour ${MONTHS[month - 1]} ${year} (FCFA) :`,
-      String(i.allowance_amount || 0)
-    );
-    if (amtStr === null) return;
-    const amount = parseFloat(String(amtStr).replace(",", ".")) || 0;
+  const markPaid = (i) => {
+    setMarkPaidTarget(i);
+  };
+
+  const confirmMarkPaid = async ({ payment_date, amount, paid_by, notes }) => {
+    if (!markPaidTarget) return;
     try {
-      await axios.post(`${API}/interns/${i.id}/mark-paid`, {
-        year, month, amount,
-        paid_by: currentUser?.name || currentUser?.username || "Administrateur",
+      await axios.post(`${API}/interns/${markPaidTarget.id}/mark-paid`, {
+        year, month, amount, payment_date, paid_by, note: notes,
       });
-      toast.success(`Paiement enregistré : ${fmt(amount)} F`);
+      toast.success(`Paiement enregistré : ${fmt(amount)} F le ${new Date(payment_date).toLocaleDateString("fr-FR")}`);
+      setMarkPaidTarget(null);
       load();
     } catch (e) {
       toast.error(e?.response?.data?.detail || "Erreur");
@@ -223,6 +226,23 @@ const InternsTable = ({ currentUser }) => {
         ))}
       </div>
 
+      {/* Info règle métier — décalage de paiement */}
+      {summary.payment_planned_date && (
+        <div
+          className="rounded-lg bg-blue-500/10 border border-blue-500/30 px-3 py-2 flex items-start gap-2"
+          data-testid="interns-payment-rule-banner"
+        >
+          <CalendarDays className="w-4 h-4 text-blue-300 flex-shrink-0 mt-0.5" />
+          <div className="text-[11.5px] text-blue-200 leading-tight">
+            <b>Mois de travail :</b> {MONTHS[month - 1]} {year} · <b>Payable le</b>{" "}
+            <b className="text-emerald-300 font-mono">
+              {new Date(summary.payment_planned_date).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}
+            </b>
+            <span className="text-slate-400 ml-2">(le 10 du mois suivant — modifiable)</span>
+          </div>
+        </div>
+      )}
+
       {/* Table */}
       {loading ? (
         <div className="py-10 text-center text-slate-400">Chargement…</div>
@@ -294,9 +314,16 @@ const InternsTable = ({ currentUser }) => {
                       {inactiveThisMonth ? (
                         <span className="text-slate-500 text-[10.5px] italic">Hors période</span>
                       ) : paid ? (
-                        <div className="flex items-center gap-1 text-emerald-300 text-[11px] font-bold">
-                          <CheckCircle2 className="w-3.5 h-3.5" />
-                          <span>Payé · {fmt(i.paid_amount)} F</span>
+                        <div className="flex flex-col gap-0.5">
+                          <div className="flex items-center gap-1 text-emerald-300 text-[11px] font-bold">
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            <span>Payé · {fmt(i.paid_amount)} F</span>
+                          </div>
+                          {i.payment_date && (
+                            <span className="text-emerald-400 text-[10px] font-mono ml-4">
+                              le {new Date(i.payment_date).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}
+                            </span>
+                          )}
                         </div>
                       ) : (
                         <div className="flex items-center gap-1 text-amber-300 text-[11px] font-bold">
@@ -510,6 +537,18 @@ const InternsTable = ({ currentUser }) => {
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* Mark-paid dialog with configurable payment date */}
+      <MarkPaidDialog
+        open={!!markPaidTarget}
+        onClose={() => setMarkPaidTarget(null)}
+        onConfirm={confirmMarkPaid}
+        year={year}
+        month={month}
+        employeeName={markPaidTarget?.name || "—"}
+        suggestedAmount={markPaidTarget?.allowance_amount || 0}
+        paidBy={currentUser?.name || currentUser?.username || "Administrateur"}
+      />
     </div>
   );
 };

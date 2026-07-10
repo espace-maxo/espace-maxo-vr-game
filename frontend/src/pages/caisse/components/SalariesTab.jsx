@@ -21,6 +21,7 @@ import PayslipModal from "./PayslipModal";
 import InternsTable from "./InternsTable";
 import SalaryHistoryPanel from "./SalaryHistoryPanel";
 import SalaryBreakdownTable from "./SalaryBreakdownTable";
+import PaymentSchedulePanel from "./PaymentSchedulePanel";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 const fmt = (v) => (Math.round(v || 0)).toLocaleString('fr-FR');
@@ -497,6 +498,17 @@ export default function SalariesTab({ currentUser }) {
           <ClipboardList className="w-3.5 h-3.5" /> Stagiaires & Non permanents
         </button>
         <button
+          onClick={() => setSubTab("payments")}
+          data-testid="salaries-subtab-payments"
+          className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all ${
+            subTab === "payments"
+              ? "bg-amber-500/15 text-amber-300 ring-1 ring-amber-400/60"
+              : "bg-slate-800/50 text-slate-400 hover:text-white hover:bg-slate-800"
+          }`}
+        >
+          <Wallet className="w-3.5 h-3.5" /> Paiements & échéances
+        </button>
+        <button
           onClick={() => setSubTab("history")}
           data-testid="salaries-subtab-history"
           className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all ${
@@ -510,6 +522,7 @@ export default function SalariesTab({ currentUser }) {
       </div>
 
       {subTab === "interns" && <InternsTable currentUser={currentUser} />}
+      {subTab === "payments" && <PaymentSchedulePanel currentUser={currentUser} />}
       {subTab === "history" && <SalaryHistoryPanel />}
 
       {subTab === "permanent" && (<>
@@ -564,6 +577,27 @@ export default function SalariesTab({ currentUser }) {
         >
           Retour au mois en cours
         </button>
+        {dashboard?.payment_planned_date && (
+          <div
+            className="ml-auto flex items-center gap-1.5 text-[11px] px-2.5 py-1 rounded-full bg-blue-500/10 border border-blue-500/30 text-blue-200"
+            data-testid="salaries-kpi-planned-payment"
+            title="Règle : les nets du mois travaillé sont payés le 10 du mois suivant"
+          >
+            <CalIcon className="w-3.5 h-3.5" />
+            <span className="text-slate-400">Échéance de paie :</span>
+            <b className="text-emerald-300 font-mono">
+              {new Date(dashboard.payment_planned_date).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" })}
+            </b>
+            <button
+              type="button"
+              onClick={() => setSubTab("payments")}
+              className="ml-1 text-amber-300 hover:text-amber-200 underline decoration-dotted text-[10.5px]"
+              data-testid="salaries-kpi-goto-payments"
+            >
+              Gérer →
+            </button>
+          </div>
+        )}
       </div>
 
       {/* KPI DASHBOARD */}
@@ -608,8 +642,16 @@ export default function SalariesTab({ currentUser }) {
           <div className="sal-kpi" style={{ borderLeftColor: '#22c55e' }}>
             <ClipboardCheck className="w-5 h-5 text-emerald-400 flex-shrink-0" strokeWidth={2.2} />
             <div className="min-w-0 flex-1">
-              <p className="sal-kpi-label">Fiches signées</p>
-              <p className="sal-kpi-value text-emerald-300">{dashboard.payslips.signed}<span className="text-[11px] text-slate-500 ml-1">/ {dashboard.counts.active}</span></p>
+              <p className="sal-kpi-label">Fiches signées / payées</p>
+              <p className="sal-kpi-value text-emerald-300">
+                {dashboard.payslips.signed}
+                <span className="text-[11px] text-slate-500 ml-1">/ {dashboard.counts.active}</span>
+                {typeof dashboard.payslips.paid === "number" && (
+                  <span className="text-[11px] text-amber-300 ml-2" title="Nets déjà payés">
+                    · {dashboard.payslips.paid} <Wallet className="w-3 h-3 inline -mt-0.5" />
+                  </span>
+                )}
+              </p>
               <p className="sal-kpi-sub">Mois {dashboard.period}</p>
             </div>
           </div>

@@ -41,6 +41,29 @@ def set_db(database):
 
 
 # ══════════════════════════════════════════════════════════════════════
+#  Règle métier : décalage de paiement des salaires
+# ══════════════════════════════════════════════════════════════════════
+# Les salaires d'un mois M sont payés le 10 du mois M+1 (règle par défaut).
+# La date peut être modifiée manuellement lors du marquage "payé".
+DEFAULT_PAY_DAY = 10
+
+
+def default_payment_date(year: int, month: int, day: int = DEFAULT_PAY_DAY) -> str:
+    """Retourne la date de paiement par défaut (le 10 du mois M+1) au format ISO YYYY-MM-DD.
+
+    Ex : year=2026, month=6 → "2026-07-10"
+    """
+    if month == 12:
+        y, m = year + 1, 1
+    else:
+        y, m = year, month + 1
+    # Clamp day to end of target month if needed (ex: le 31 du mois suivant en février)
+    last_day = calendar.monthrange(y, m)[1]
+    d = min(max(1, day), last_day)
+    return f"{y:04d}-{m:02d}-{d:02d}"
+
+
+# ══════════════════════════════════════════════════════════════════════
 #  Configuration entreprise (Espace Maxo SARL)
 # ══════════════════════════════════════════════════════════════════════
 COMPANY = {
@@ -360,6 +383,18 @@ async def salaries_history(year: Optional[int] = None):
             "period": month_key,
             "signature": {"$exists": True, "$ne": ""},
         })
+        # Nombre de bulletins effectivement payés pour ce mois
+        nb_paid = await db.payslips.count_documents({
+            "period": month_key,
+            "paid_at": {"$exists": True, "$ne": ""},
+        })
+        # Agrégation des dates de paiement effectives + planifiées
+        paid_at_dates = []
+        async for pslip in db.payslips.find(
+            {"period": month_key, "paid_at": {"$exists": True, "$ne": ""}},
+            {"paid_at": 1, "_id": 0},
+        ):
+            paid_at_dates.append(pslip.get("paid_at"))
         # Bons crédit auto du mois (aligne le net avec les bulletins individuels)
         credit_auto_month = 0.0
         async for co in db.employee_orders.find({
@@ -381,6 +416,12 @@ async def salaries_history(year: Optional[int] = None):
             "total_deductions": round(m_deductions, 2),
             "nb_employes": nb_active,
             "nb_payslips_signes": nb_signed,
+            "nb_payslips_payes": nb_paid,
+            # Date de paiement planifiée (règle : le 10 du mois suivant)
+            "payment_planned_date": default_payment_date(y, m),
+            # Statut agrégé du paiement pour ce mois
+            "is_fully_paid": nb_paid >= nb_active if nb_active > 0 else False,
+            "paid_at_dates": paid_at_dates,
         })
         year_gross += m_gross
         year_net += m_net
@@ -535,6 +576,10 @@ async def salaries_dashboard(year: Optional[int] = None, month: Optional[int] = 
             "net": net,
             "has_payslip": bool(slip),
             "signed": bool(slip.get("signature")),
+            # Statut de paiement (net du mois travaillé)
+            "paid_at": slip.get("paid_at") or None,
+            "paid_amount": float(slip.get("paid_amount") or 0) if slip.get("paid_at") else None,
+            "paid_by": slip.get("paid_by") or None,
         })
 
     # Total agrégé des bons auto (déjà soustraits ligne par ligne du net)
@@ -551,6 +596,8 @@ async def salaries_dashboard(year: Optional[int] = None, month: Optional[int] = 
             "archived": len(archived),
             "new_hires_month": new_hires,
         },
+        # Règle de décalage : la paie du mois {period} est planifiée pour cette date
+        "payment_planned_date": default_payment_date(y, m),
         "payroll": {
             "total_monthly": total_monthly,   # brut théorique (rétrocompat)
             "average_monthly": avg,
@@ -564,6 +611,10 @@ async def salaries_dashboard(year: Optional[int] = None, month: Optional[int] = 
         "payslips": {
             "signed": signed_slips,
             "to_sign": to_sign,
+            "paid": await db.payslips.count_documents({
+                "period": period,
+                "paid_at": {"$exists": True, "$ne": ""},
+            }),
         },
         # Rétrocompat
         "credits_total_month": credit_auto_total,
@@ -986,6 +1037,12 @@ async def get_payslip(salary_id: str, year: int, month: int):
         "total_retenues": total_retenues,
         # ── NET ───────────────────────────────────────────────
         "net_to_pay": net_to_pay,
+        # ── PAIEMENT (règle : salaire mois M → payé le 10 M+1) ─
+        "payment_planned_date": default_payment_date(year, month),
+        "paid_at": slip.get("paid_at") or None,
+        "paid_amount": float(slip.get("paid_amount") or 0) if slip.get("paid_at") else None,
+        "paid_by": slip.get("paid_by") or None,
+        "paid_notes": slip.get("paid_notes") or "",
         # Meta
         "notes": slip.get("notes") or "",
         "updated_at": slip.get("updated_at"),
@@ -1113,3 +1170,160 @@ async def unsign_payslip(salary_id: str, year: int, month: int):
         {"$unset": {"signature": "", "signed_at": "", "signed_by": ""}},
     )
     return await get_payslip(salary_id, year, month)
+
+
+# ══════════════════════════════════════════════════════════════════════
+#  Marquage "payé" — Règle : salaire du mois M payé le 10 du mois M+1
+# ══════════════════════════════════════════════════════════════════════
+class PayslipMarkPaid(BaseModel):
+    payment_date: Optional[str] = None   # ISO YYYY-MM-DD ; défaut = 10 du mois suivant
+    amount: Optional[float] = None       # Montant réellement versé (défaut = net calculé)
+    paid_by: Optional[str] = None
+    notes: Optional[str] = None
+
+
+@router.post("/salaries/{salary_id}/payslip/{year}/{month}/mark-paid")
+async def mark_payslip_paid(salary_id: str, year: int, month: int, payload: PayslipMarkPaid):
+    """Enregistre le paiement effectif du net du mois travaillé.
+
+    Par défaut, la date de paiement est le 10 du mois suivant (règle métier).
+    L'utilisateur peut passer une date custom pour couvrir les cas exceptionnels.
+    """
+    emp = await db.salaries.find_one({"id": salary_id})
+    if not emp:
+        raise HTTPException(status_code=404, detail="Employé introuvable")
+
+    # Résout la date de paiement — défaut = 10 du mois M+1
+    pay_date = (payload.payment_date or "").strip() or default_payment_date(year, month)
+    try:
+        date.fromisoformat(pay_date)  # valide le format
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Date de paiement invalide (attendu YYYY-MM-DD)")
+
+    # Résout le montant — défaut = net calculé du bulletin
+    if payload.amount is None:
+        payslip = await get_payslip(salary_id, year, month)
+        amount = float(payslip.get("net_to_pay") or 0)
+    else:
+        amount = float(payload.amount)
+
+    period = f"{year:04d}-{month:02d}"
+    now = datetime.now(timezone.utc).isoformat()
+    await db.payslips.update_one(
+        {"salary_id": salary_id, "period": period},
+        {"$set": {
+            "salary_id": salary_id,
+            "period": period,
+            "paid_at": pay_date,
+            "paid_amount": amount,
+            "paid_by": (payload.paid_by or "admin").strip(),
+            "paid_notes": (payload.notes or "").strip(),
+            "paid_recorded_at": now,
+            "updated_at": now,
+        }},
+        upsert=True,
+    )
+    return await get_payslip(salary_id, year, month)
+
+
+@router.post("/salaries/{salary_id}/payslip/{year}/{month}/unmark-paid")
+async def unmark_payslip_paid(salary_id: str, year: int, month: int):
+    period = f"{year:04d}-{month:02d}"
+    await db.payslips.update_one(
+        {"salary_id": salary_id, "period": period},
+        {"$unset": {
+            "paid_at": "",
+            "paid_amount": "",
+            "paid_by": "",
+            "paid_notes": "",
+            "paid_recorded_at": "",
+        }},
+    )
+    return await get_payslip(salary_id, year, month)
+
+
+@router.get("/salaries/payment-schedule")
+async def payment_schedule(year: Optional[int] = None, month: Optional[int] = None):
+    """Retourne les paies "planifiées" ou "à payer" pour un mois de paiement donné.
+
+    Ex : si year=2026 & month=7 (juillet 2026), retourne les nets du travail
+         de juin 2026 avec leur statut de paiement.
+    """
+    now = datetime.now(timezone.utc)
+    py = year or now.year
+    pm = month or now.month
+    # Le mois de travail = M-1 par rapport au mois de paiement
+    if pm == 1:
+        wy, wm = py - 1, 12
+    else:
+        wy, wm = py, pm - 1
+    work_period = f"{wy:04d}-{wm:02d}"
+    planned_date = default_payment_date(wy, wm)
+
+    # Employés actifs à cette période de travail
+    all_emps = await db.salaries.find({}).to_list(1000)
+    slips_map = {}
+    async for s in db.payslips.find({"period": work_period}, {"_id": 0}):
+        slips_map[s.get("salary_id")] = s
+
+    entries = []
+    total_planned = 0.0
+    total_paid = 0.0
+    nb_paid = 0
+    nb_unpaid = 0
+
+    for emp in all_emps:
+        sd = (emp.get("start_date") or "")[:7]
+        ed = (emp.get("end_date") or "")[:7]
+        if sd and sd > work_period:
+            continue
+        if ed and ed < work_period:
+            continue
+        if not emp.get("active", True):
+            continue
+
+        # Calcule le net pour ce mois de travail via get_payslip (déjà robuste)
+        payslip = await get_payslip(emp.get("id"), wy, wm)
+        net = float(payslip.get("net_to_pay") or 0)
+        slip = slips_map.get(emp.get("id")) or {}
+        paid_at = slip.get("paid_at")
+        paid_amount = float(slip.get("paid_amount") or 0) if paid_at else 0.0
+
+        total_planned += net
+        total_paid += paid_amount
+        if paid_at:
+            nb_paid += 1
+        else:
+            nb_unpaid += 1
+
+        entries.append({
+            "salary_id": emp.get("id"),
+            "name": emp.get("name"),
+            "matricule": emp.get("matricule"),
+            "role_title": emp.get("role_title"),
+            "work_period": work_period,
+            "net": round(net, 2),
+            "payment_planned_date": planned_date,
+            "paid_at": paid_at or None,
+            "paid_amount": paid_amount if paid_at else None,
+            "paid_by": slip.get("paid_by") if paid_at else None,
+            "is_paid": bool(paid_at),
+        })
+
+    entries.sort(key=lambda x: (x.get("name") or "").lower())
+    return {
+        "payment_period": f"{py:04d}-{pm:02d}",
+        "work_period": work_period,
+        "payment_planned_date": planned_date,
+        "counts": {
+            "total": len(entries),
+            "paid": nb_paid,
+            "unpaid": nb_unpaid,
+        },
+        "totals": {
+            "planned": round(total_planned, 2),
+            "paid": round(total_paid, 2),
+            "unpaid": round(max(0.0, total_planned - total_paid), 2),
+        },
+        "entries": entries,
+    }

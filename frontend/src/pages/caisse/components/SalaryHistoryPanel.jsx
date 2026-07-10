@@ -18,6 +18,13 @@ const fmt = (v) => (Math.round(v || 0)).toLocaleString("fr-FR");
 const MONTHS_SHORT = ["Jan", "Fév", "Mar", "Avr", "Mai", "Juin", "Juil", "Août", "Sep", "Oct", "Nov", "Déc"];
 const MONTHS_FULL = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"];
 
+const formatFrShort = (iso) => {
+  if (!iso) return "—";
+  try {
+    return new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+  } catch { return iso; }
+};
+
 const SalaryHistoryPanel = () => {
   const [year, setYear] = useState(new Date().getFullYear());
   const [data, setData] = useState({ year, months: [], totals: { brut: 0, net: 0, cnss_emp: 0, its: 0 } });
@@ -53,14 +60,15 @@ const SalaryHistoryPanel = () => {
   ];
 
   const exportCsv = () => {
-    const lines = ["Mois;Brut;Net;CNSS;ITS;Primes;Retenues;Employes;Signes"];
+    const lines = ["Mois;Brut;Net;Payable_le;CNSS;ITS;Primes;Retenues;Employes;Payes"];
     (data.months || []).forEach((m) => {
       lines.push([
         `${MONTHS_FULL[m.month - 1]} ${m.year}`,
         Math.round(m.total_brut), Math.round(m.total_net),
+        m.payment_planned_date || "",
         Math.round(m.total_cnss_emp), Math.round(m.total_its),
         Math.round(m.total_bonuses), Math.round(m.total_deductions),
-        m.nb_employes, m.nb_payslips_signes,
+        m.nb_employes, m.nb_payslips_payes || 0,
       ].join(";"));
     });
     const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" });
@@ -139,11 +147,12 @@ const SalaryHistoryPanel = () => {
                 <th className="text-left px-3 py-2 font-bold">Mois</th>
                 <th className="text-right px-2 py-2 font-bold text-blue-300">Brut versé</th>
                 <th className="text-right px-2 py-2 font-bold text-emerald-300">Net à payer</th>
-                <th className="text-right px-2 py-2 font-bold hidden sm:table-cell">CNSS</th>
-                <th className="text-right px-2 py-2 font-bold hidden sm:table-cell">ITS</th>
-                <th className="text-center px-2 py-2 font-bold hidden md:table-cell">Employés</th>
-                <th className="text-center px-2 py-2 font-bold hidden md:table-cell">Signés</th>
-                <th className="text-left px-3 py-2 font-bold w-[24%]">Comparatif</th>
+                <th className="text-left px-2 py-2 font-bold text-amber-300 hidden sm:table-cell">Payable le</th>
+                <th className="text-right px-2 py-2 font-bold hidden md:table-cell">CNSS</th>
+                <th className="text-right px-2 py-2 font-bold hidden md:table-cell">ITS</th>
+                <th className="text-center px-2 py-2 font-bold hidden lg:table-cell">Employés</th>
+                <th className="text-center px-2 py-2 font-bold hidden lg:table-cell">Payés</th>
+                <th className="text-left px-3 py-2 font-bold w-[20%]">Comparatif</th>
               </tr>
             </thead>
             <tbody>
@@ -164,16 +173,24 @@ const SalaryHistoryPanel = () => {
                     </td>
                     <td className="px-2 py-2 text-right font-mono font-bold text-blue-200">{fmt(m.total_brut)}</td>
                     <td className="px-2 py-2 text-right font-mono font-bold text-emerald-300">{fmt(m.total_net)}</td>
-                    <td className="px-2 py-2 text-right font-mono text-purple-300 hidden sm:table-cell">{fmt(m.total_cnss_emp)}</td>
-                    <td className="px-2 py-2 text-right font-mono text-amber-300 hidden sm:table-cell">{fmt(m.total_its)}</td>
-                    <td className="px-2 py-2 text-center hidden md:table-cell">
+                    <td className="px-2 py-2 hidden sm:table-cell text-amber-200 text-[11px] font-mono whitespace-nowrap">
+                      {formatFrShort(m.payment_planned_date)}
+                      {typeof m.nb_payslips_payes === "number" && m.nb_payslips_payes > 0 && (
+                        <span className="ml-1 text-emerald-400 text-[9.5px]" title={`${m.nb_payslips_payes} paie(s) enregistrée(s)`}>
+                          ({m.nb_payslips_payes})
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-2 py-2 text-right font-mono text-purple-300 hidden md:table-cell">{fmt(m.total_cnss_emp)}</td>
+                    <td className="px-2 py-2 text-right font-mono text-amber-300 hidden md:table-cell">{fmt(m.total_its)}</td>
+                    <td className="px-2 py-2 text-center hidden lg:table-cell">
                       <span className="inline-flex items-center gap-1 text-slate-300 text-[11px] font-mono">
                         <Users className="w-3 h-3 text-slate-500" /> {m.nb_employes}
                       </span>
                     </td>
-                    <td className="px-2 py-2 text-center hidden md:table-cell">
-                      <span className={`inline-flex items-center gap-1 text-[11px] font-mono ${m.nb_payslips_signes > 0 ? "text-emerald-300" : "text-slate-500"}`}>
-                        <ShieldCheck className="w-3 h-3" /> {m.nb_payslips_signes}
+                    <td className="px-2 py-2 text-center hidden lg:table-cell">
+                      <span className={`inline-flex items-center gap-1 text-[11px] font-mono ${m.nb_payslips_payes > 0 ? "text-emerald-300" : "text-slate-500"}`}>
+                        <ShieldCheck className="w-3 h-3" /> {m.nb_payslips_payes || 0}
                       </span>
                     </td>
                     <td className="px-3 py-2">
@@ -201,8 +218,9 @@ const SalaryHistoryPanel = () => {
                 <td className="px-3 py-2 text-slate-300 uppercase text-[10.5px] tracking-wider">TOTAL {year}</td>
                 <td className="px-2 py-2 text-right font-mono text-blue-200 text-[13px]">{fmt(data.totals?.brut)} F</td>
                 <td className="px-2 py-2 text-right font-mono text-emerald-300 text-[13px]">{fmt(data.totals?.net)} F</td>
-                <td className="px-2 py-2 text-right font-mono text-purple-300 hidden sm:table-cell">{fmt(data.totals?.cnss_emp)} F</td>
-                <td className="px-2 py-2 text-right font-mono text-amber-300 hidden sm:table-cell">{fmt(data.totals?.its)} F</td>
+                <td className="hidden sm:table-cell" />
+                <td className="px-2 py-2 text-right font-mono text-purple-300 hidden md:table-cell">{fmt(data.totals?.cnss_emp)} F</td>
+                <td className="px-2 py-2 text-right font-mono text-amber-300 hidden md:table-cell">{fmt(data.totals?.its)} F</td>
                 <td colSpan={3} />
               </tr>
             </tfoot>
@@ -213,7 +231,7 @@ const SalaryHistoryPanel = () => {
       {/* Légende */}
       <p className="text-slate-500 text-[10.5px] italic">
         <b className="text-slate-400">B</b> = brut versé (salaire + primes + transport) · <b className="text-slate-400">N</b> = net à payer (après CNSS, ITS, avances, retenues manuelles).
-        Les bons à crédit auto restent dans la fiche individuelle.
+        La colonne <b className="text-amber-300">Payable le</b> applique la règle : nets du mois M payés le <b>10 du mois M+1</b>.
       </p>
     </div>
   );

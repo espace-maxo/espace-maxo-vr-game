@@ -18,6 +18,7 @@ Routes :
 from fastapi import APIRouter, HTTPException, Body, Query
 from datetime import datetime, timezone
 from typing import Optional
+import calendar
 import uuid
 import logging
 
@@ -29,6 +30,21 @@ logger = logging.getLogger(__name__)
 def set_db(database):
     global db
     db = database
+
+
+# Règle : les rémunérations d'un mois M sont payées le 10 du mois M+1
+DEFAULT_PAY_DAY = 10
+
+
+def default_payment_date(year: int, month: int, day: int = DEFAULT_PAY_DAY) -> str:
+    """Retourne la date de paiement par défaut (10 du mois M+1) au format ISO YYYY-MM-DD."""
+    if month == 12:
+        y, m = year + 1, 1
+    else:
+        y, m = year, month + 1
+    last_day = calendar.monthrange(y, m)[1]
+    d = min(max(1, day), last_day)
+    return f"{y:04d}-{m:02d}-{d:02d}"
 
 
 def _now_iso() -> str:
@@ -137,7 +153,11 @@ async def delete_intern(intern_id: str):
 
 @router.post("/interns/{intern_id}/mark-paid")
 async def mark_intern_paid(intern_id: str, body: dict = Body(...)):
-    """Register a payment for a given (year, month)."""
+    """Register a payment for a given (year, month).
+
+    - year/month = mois de travail
+    - payment_date (optional) = date effective de paiement (défaut : 10 du mois suivant)
+    """
     try:
         year = int(body.get("year"))
         month = int(body.get("month"))
@@ -146,18 +166,21 @@ async def mark_intern_paid(intern_id: str, body: dict = Body(...)):
         intern = await db.interns.find_one({"id": intern_id})
         if not intern:
             raise HTTPException(status_code=404, detail="Stagiaire non trouvé")
+        # Date de paiement effective (défaut = 10 du mois M+1)
+        payment_date = (body.get("payment_date") or "").strip() or default_payment_date(year, month)
         # remove any existing payment for that (year, month)
         payments = [p for p in (intern.get("payments") or []) if not (int(p.get("year", 0)) == year and int(p.get("month", 0)) == month)]
         payments.append({
             "year": year,
             "month": month,
             "amount": float(body.get("amount") if body.get("amount") is not None else intern.get("allowance_amount", 0)),
+            "payment_date": payment_date,
             "paid_at": _now_iso(),
             "paid_by": body.get("paid_by") or "Administrateur",
             "note": body.get("note") or "",
         })
         await db.interns.update_one({"id": intern_id}, {"$set": {"payments": payments, "updated_at": _now_iso()}})
-        return {"success": True}
+        return {"success": True, "payment_date": payment_date}
     except HTTPException:
         raise
     except Exception as e:
@@ -221,9 +244,12 @@ async def interns_summary(year: int = Query(...), month: int = Query(...)):
                 "paid_this_month": bool(paid),
                 "paid_amount": float(paid.get("amount", 0)) if paid else 0,
                 "paid_at": paid.get("paid_at") if paid else None,
+                "payment_date": paid.get("payment_date") if paid else None,
                 "paid_by": paid.get("paid_by") if paid else None,
                 "due_this_month": due if active_this_month else 0,
                 "active_this_month": active_this_month,
+                # Date de paiement planifiée par défaut (10 du mois M+1)
+                "payment_planned_date": default_payment_date(year, month),
             })
         return {
             "year": year, "month": month,
@@ -231,6 +257,7 @@ async def interns_summary(year: int = Query(...), month: int = Query(...)):
             "total_due": total_due,
             "total_paid": total_paid,
             "total_unpaid": max(0.0, total_due - total_paid),
+            "payment_planned_date": default_payment_date(year, month),
             "interns": items,
         }
     except HTTPException:
