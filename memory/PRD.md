@@ -11,6 +11,28 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 2026)
+- **🆕 Règle métier : Décalage de paiement M → 10 du M+1 (Feb 2026)** :
+  - **Demande utilisateur** : "Les salaires du mois de Juin sont payés le 10 Juillet. Je veux voir les nets de chaque mois avec la date de paiement".
+  - **Backend `/app/backend/routers/salaries.py`** :
+    - Helper `default_payment_date(year, month, day=10)` → renvoie `YYYY-MM-DD` du 10 du mois suivant (wrap-around décembre → janvier suivant).
+    - Nouveau endpoint `GET /api/salaries/payment-schedule?year=&month=` : retourne pour un mois de PAIEMENT donné les paies planifiées (mois travail = M-1), avec statut is_paid, totals (planned/paid/unpaid), counts (paid/unpaid/total).
+    - Nouveaux endpoints `POST /api/salaries/{id}/payslip/{y}/{m}/mark-paid` (body optionnel : `payment_date`, `amount`, `paid_by`, `notes`) et `unmark-paid`.
+    - `get_payslip` enrichi : `payment_planned_date`, `paid_at`, `paid_amount`, `paid_by`, `paid_notes`.
+    - `/salaries/dashboard` : `payment_planned_date` au top level + `payslips.paid` (compteur).
+    - `/salaries/history` : chaque `months[]` inclut `payment_planned_date` + `nb_payslips_payes`.
+  - **Backend `/app/backend/routers/interns.py`** :
+    - `mark_intern_paid` accepte `payment_date` (défaut = 10 du M+1), stocké dans `payments[].payment_date`.
+    - `interns_summary` retourne `payment_planned_date` au top-level et par intern.
+  - **Frontend** :
+    - `MarkPaidDialog.jsx` (nouveau) : modale réutilisable avec date pré-remplie au 10 du M+1, éditable manuellement (bouton "restaurer défaut"), montant modifiable (défaut = net calculé), notes/référence.
+    - `PaymentSchedulePanel.jsx` (nouveau) : nouveau sous-onglet "Paiements & échéances" dans SalariesTab avec navigation mois par mois, KPI (à payer / payés / total planifié), tableau détaillé par employé, bandeau bleu explicatif de la règle.
+    - `SalariesTab.jsx` : sous-onglet ajouté (data-testid `salaries-subtab-payments`), puce "Échéance de paie : JJ Mmm YYYY" avec lien "Gérer →", KPI "Fiches signées / payées" enrichi.
+    - `SalaryHistoryPanel.jsx` : colonne "Payable le" avec date planifiée + compteur de paies enregistrées. Export CSV enrichi.
+    - `InternsTable.jsx` : bandeau bleu "Mois de travail · Payable le JJ Mmm YYYY", remplacement du `prompt()` natif par MarkPaidDialog, affichage "Payé · X F · le JJ mmm".
+  - **Validation** : `testing_agent_v3_fork` iter139 → **Backend 12/12 pytest + Frontend 5/5 E2E PASS**. Cas limite décembre → 10 janvier suivant confirmé. Date custom, montant custom, unmark, tous OK.
+
+
+## Recent changes (Feb 2026)
 - **🆕 Salaires — Sélecteur mois/année pour auditer les KPI (Feb 2026)** :
   - **Signalement utilisateur** : "les totaux de toutes les bulles ne sont pas toujours bon" (sur SalariesTab en production).
   - **Cause racine** : le KPI dashboard était figé sur le mois en cours. L'utilisateur voyait 07/2026 alors qu'il consultait des bulletins de 05 ou 06/2026 → apparence de totaux incohérents.
