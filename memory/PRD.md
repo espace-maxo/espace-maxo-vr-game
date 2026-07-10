@@ -11,6 +11,22 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 2026)
+- **🆕 Salaires — Historique mensuel Brut/Net + 12 mois (Feb 2026)** :
+  - **Demande utilisateur** : "Mets à jour le récapitulatif du total des salaires net et salaires brut avec un historique mois par mois".
+  - **Backend `GET /api/salaries/history?year=X`** (nouveau endpoint dans `routers/salaries.py`) :
+    - Calcule 12 mois (jan-déc) : total_brut, total_net, total_cnss_emp, total_its, total_bonuses, total_deductions, nb_employes, nb_payslips_signes.
+    - Cumul annuel : `{brut, net, cnss_emp, its}`.
+    - Respecte start_date/end_date des employés (actifs pour ce mois uniquement).
+    - Net = Brut − CNSS_employé − ITS − avances − retenues manuelles (exclut bons à crédit auto — restent dans fiche individuelle).
+  - **Frontend `SalaryHistoryPanel.jsx`** :
+    - Sélecteur année (prev/next) + refresh + **Export CSV**.
+    - 4 KPI cards : Cumul BRUT / NET / CNSS versée / ITS retenue.
+    - Tableau 12 mois : colonnes Mois · Brut · Net · CNSS · ITS · Employés · Signés · **Comparatif (mini bar-chart B/N)**.
+    - Badge "Actuel" sur le mois en cours, mois futurs en opacité 40 %.
+    - Row footer : totaux annuels.
+  - **Intégration** : 3ᵉ pill "Historique mensuel" dans SalariesTab (à côté de Personnel permanent / Stagiaires).
+  - **Validation** : `testing_agent_v3_fork` iter136 → **Backend 5/5 pytest + Frontend 100 % E2E PASS**. CSV téléchargé (517 B, 13 lignes) validé. Cumul brut 3 790 769 F / net 3 789 769 F sur données existantes.
+
 - **🆕 Menu Salaires — Sous-onglet Stagiaires & Non permanents (Feb 2026)** :
   - **Demande utilisateur** : "Genere dans le menu Salaires un format de tableaux de paie des stagiaires et du personnel non permanent avec le poste, la date d'arrivée, le montant des frais forfaitaires de stage, etc."
   - **Backend `/api/interns`** (nouveau router `/app/backend/routers/interns.py`) :
