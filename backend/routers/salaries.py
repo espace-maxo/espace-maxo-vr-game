@@ -244,6 +244,152 @@ async def total_active_salaries():
     return {"count": len(docs), "total_monthly": total}
 
 
+@router.get("/salaries/history")
+async def salaries_history(year: Optional[int] = None):
+    """Historique mensuel de la masse salariale sur l'année demandée.
+
+    Renvoie 12 lignes (jan-déc) avec :
+      - total_brut : somme des monthly_amount des employés actifs pour ce mois
+        (ou du salary_base + primes du payslip s'il existe)
+      - total_net  : brut - CNSS_employé - ITS - avances - déductions manuelles
+        (calcul déterministe sans les bons à crédit pour éviter des variations
+         imprévisibles ; les bons à crédit apparaissent dans la fiche individuelle)
+      - total_cnss / total_its : cotisations & impôts cumulés
+      - nb_employes : nombre d'employés actifs pour ce mois
+      - nb_payslips_signes : bulletins signés pour ce mois
+    """
+    now = datetime.now(timezone.utc)
+    y = year or now.year
+    all_emps = await db.salaries.find({}).to_list(1000)
+
+    months_data = []
+    year_gross = 0.0
+    year_net = 0.0
+    year_cnss = 0.0
+    year_its = 0.0
+
+    for m in range(1, 13):
+        month_key = f"{y:04d}-{m:02d}"
+        m_gross = 0.0
+        m_net = 0.0
+        m_cnss = 0.0
+        m_its = 0.0
+        m_bonuses = 0.0
+        m_deductions = 0.0
+        nb_active = 0
+
+        # Pour vitesse : pré-charger tous les payslips signés du mois en un seul appel
+        slips_map = {}
+        async for s in db.payslips.find({"period": month_key}, {"_id": 0}):
+            slips_map[s.get("salary_id")] = s
+
+        for emp in all_emps:
+            # Employé actif pour ce mois ?
+            sd = (emp.get("start_date") or "")[:7]
+            ed = (emp.get("end_date") or "")[:7]
+            if sd and sd > month_key:
+                continue
+            if ed and ed < month_key:
+                continue
+            if not emp.get("active", True):
+                continue
+            nb_active += 1
+
+            base = float(emp.get("monthly_amount") or 0)
+            work_days = int(emp.get("work_days_per_month") or 26)
+            slip = slips_map.get(emp.get("id")) or {}
+
+            # Jours payés
+            days_absent = int(slip.get("days_absent") or 0)
+            days_paid = max(0, work_days - days_absent)
+            salary_base = round(base * days_paid / work_days, 2) if work_days > 0 else 0.0
+
+            # Primes / retenues
+            bonuses = slip.get("bonuses") or []
+            deductions = slip.get("deductions") or []
+            bonus_total = sum(float(b.get("amount") or 0) for b in bonuses)
+            deduction_total = sum(float(d.get("amount") or 0) for d in deductions)
+            advance_paid = float(slip.get("advance_paid") or 0)
+
+            # Prime transport
+            default_transport = float(emp.get("transport_allowance") or 0)
+            transport_override = slip.get("transport_allowance_override")
+            transport = float(transport_override) if transport_override is not None else default_transport
+            transport_exempt = min(transport, TRANSPORT_EXEMPTION_CEILING)
+            transport_taxable = max(0.0, transport - transport_exempt)
+
+            gross = round(salary_base + bonus_total + transport_taxable, 2)
+            gains_total = round(gross + transport_exempt, 2)
+
+            # CNSS + ITS
+            subject_cnss = bool(emp.get("subject_to_cnss"))
+            subject_its = bool(emp.get("subject_to_its"))
+            override_cnss = slip.get("override_cnss")
+            override_its = slip.get("override_its")
+
+            cnss_emp = compute_cnss(gross) if subject_cnss else 0.0
+            if override_cnss is not None:
+                cnss_emp = float(override_cnss)
+
+            taxable_net = round(gross - cnss_emp, 2)
+            its_amt = 0.0
+            if subject_its:
+                its_amt = compute_its(
+                    taxable_net,
+                    children_count=int(emp.get("children_count") or 0),
+                    is_married=(str(emp.get("marital_status") or "").lower().startswith("mari")),
+                )
+            if override_its is not None:
+                its_amt = float(override_its)
+
+            manual_credits = slip.get("manual_credits") or []
+            manual_credits_total = sum(float(c.get("amount") or 0) for c in manual_credits)
+
+            # Net (hors bons à crédit auto — ceux-ci sont détaillés dans la fiche individuelle)
+            total_retenues = cnss_emp + its_amt + deduction_total + advance_paid + manual_credits_total
+            net = round(gains_total - total_retenues, 2)
+
+            m_gross += gains_total  # brut versé (inclut transport exonéré)
+            m_net += net
+            m_cnss += cnss_emp
+            m_its += its_amt
+            m_bonuses += bonus_total
+            m_deductions += deduction_total + advance_paid + manual_credits_total
+
+        nb_signed = await db.payslips.count_documents({
+            "period": month_key,
+            "signature": {"$exists": True, "$ne": ""},
+        })
+        months_data.append({
+            "year": y,
+            "month": m,
+            "period": month_key,
+            "total_brut": round(m_gross, 2),
+            "total_net": round(m_net, 2),
+            "total_cnss_emp": round(m_cnss, 2),
+            "total_its": round(m_its, 2),
+            "total_bonuses": round(m_bonuses, 2),
+            "total_deductions": round(m_deductions, 2),
+            "nb_employes": nb_active,
+            "nb_payslips_signes": nb_signed,
+        })
+        year_gross += m_gross
+        year_net += m_net
+        year_cnss += m_cnss
+        year_its += m_its
+
+    return {
+        "year": y,
+        "months": months_data,
+        "totals": {
+            "brut": round(year_gross, 2),
+            "net": round(year_net, 2),
+            "cnss_emp": round(year_cnss, 2),
+            "its": round(year_its, 2),
+        },
+    }
+
+
 @router.get("/salaries/dashboard")
 async def salaries_dashboard(year: Optional[int] = None, month: Optional[int] = None):
     """KPI RH pour l'onglet Salaires (dashboard)."""

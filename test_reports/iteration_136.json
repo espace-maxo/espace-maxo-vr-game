@@ -1,0 +1,32 @@
+{
+  "summary": "Tested new GET /api/salaries/history endpoint + SalaryHistoryPanel UI in Caisse Pro. Backend: 5/5 pytest cases passed (schema, 12 months, yearly totals = sum of monthly, prior year 2025, nb_employes sanity). Frontend: full E2E flow OK — Admin login (Nikeland2026) → Finances → Salaires → 3 subtabs (permanent/interns/history) → click 'Historique mensuel' renders panel, hides permanent view; top bar (title, prev/next year, refresh, Export CSV), 4 KPI cards, 12-row table with 'Actuel' badge on current month (Juillet 2026) and future months dimmed; prev-year → 2025 rows load; CSV downloads as historique_salaires_2026.csv (517 B, 13 lines, header 'Mois;Brut;Net;CNSS;ITS;Primes;Retenues;Employes;Signes'); switching back to 'Personnel permanent' restores standard view. Yearly totals match backend context (Brut 3 790 769 / Net 3 789 769).",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_salary_history_iter136.py",
+    "/app/test_reports/pytest/salary_history_iter136.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "SalariesTab.jsx is now 919 lines — approaching the 700-line split threshold. Consider extracting generateAnnualPayslipsPDF into a helper module (utils/annualPayslipsPdf.js) to keep the tab focused on RH state/UI.",
+    "GET /api/salaries/history has no auth guard visible in the snippet (routers/salaries.py L247+). Confirm that access is protected by the router-level dependency (existing salaries endpoints appear to follow the same pattern, but worth double-checking since this returns a company-wide payroll aggregate).",
+    "For years with 12 months of data and many employees, the endpoint runs 12 sequential aggregation loops (one per month) each with an async find on payslips. Acceptable now but consider batching all 12 periods into a single Mongo query using $in on 'period' if the employee count grows beyond a few dozen."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_salary_history_iter136.py"
+  ],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "test_credentials": "Admin / Nikeland2026 (from /app/memory/test_credentials.md)",
+  "seed_data_creation": "None — used existing employees (DEMO SIGN, MISSADIHO Adeline, TEST SIGN, TEST SIGN 2).",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Salaries tab is nested under Finances top-tab. Login uses Admin password only (no username). CNSS/ITS totals in KPI show 0 F because no active employee in the seed data has subject_to_cnss/subject_to_its enabled — this is expected, not a bug. The 'Actuel' badge appears on the current month (July 2026 during this test run) and rows in future months are rendered at opacity 40% as designed.",
+  "rca of the issue": "N/A — no issues found."
+}

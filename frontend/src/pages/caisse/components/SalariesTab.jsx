@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import PayslipModal from "./PayslipModal";
 import InternsTable from "./InternsTable";
+import SalaryHistoryPanel from "./SalaryHistoryPanel";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 const fmt = (v) => (Math.round(v || 0)).toLocaleString('fr-FR');
@@ -491,9 +492,21 @@ export default function SalariesTab({ currentUser }) {
         >
           <ClipboardList className="w-3.5 h-3.5" /> Stagiaires & Non permanents
         </button>
+        <button
+          onClick={() => setSubTab("history")}
+          data-testid="salaries-subtab-history"
+          className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all ${
+            subTab === "history"
+              ? "bg-blue-500/15 text-blue-300 ring-1 ring-blue-400/60"
+              : "bg-slate-800/50 text-slate-400 hover:text-white hover:bg-slate-800"
+          }`}
+        >
+          <TrendingUp className="w-3.5 h-3.5" /> Historique mensuel
+        </button>
       </div>
 
       {subTab === "interns" && <InternsTable currentUser={currentUser} />}
+      {subTab === "history" && <SalaryHistoryPanel />}
 
       {subTab === "permanent" && (<>
 
