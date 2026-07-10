@@ -11,6 +11,13 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 2026)
+- **🆕 Tableau détaillé "Par employé — Mois en cours" (Feb 2026)** :
+  - Suite au fix du total NET/bons, ajout d'un tableau détaillé sous les KPI pour vérifier en 1 coup d'œil ce que chaque employé doit toucher.
+  - **Backend** : le endpoint `/api/salaries/dashboard` renvoie désormais `breakdown[]` — pour chaque employé actif : `{id, name, position, contract_type, brut, cnss_emp, its, bonuses, manual_deductions, advances, credits_auto, credits_manual, net, has_payslip, signed}`. Les credits_auto sont attribués par `salary_id` pour un calcul précis par employé.
+  - **Frontend `SalaryBreakdownTable.jsx`** : tableau compact 8 colonnes (Employé · Brut · CNSS · ITS · Avances · Retenues · Bons · NET), footer TOTAL, icônes ShieldCheck (bulletin signé) / AlertCircle (pas de bulletin), responsive (mobile masque Avances/Retenues + CNSS/ITS).
+  - Placé directement sous le KPI grid, avant la toolbar de recherche.
+  - **Validation** : `testing_agent_v3_fork` iter138 → **Backend 14/14 pytest + Frontend E2E 100 %**. Invariants : Σ(breakdown.net) = total_net_month, Σ(brut) = total_brut_month.
+
 - **🆕 Fix : Total NET & Bons/retenues corrigés (Feb 2026)** :
   - **Signalement utilisateur** : "corrige le total des salaires net et des bons et retenues. Le montant affiché n'est pas correct".
   - **Diagnostic** : le KPI "Charge mensuelle" affichait `sum(monthly_amount)` = brut théorique (pas net). "Bons crédit du mois" n'incluait que les bons AUTO — pas les manuels, ni avances, ni retenues.
