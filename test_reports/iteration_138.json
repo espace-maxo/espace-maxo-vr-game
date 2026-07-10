@@ -1,0 +1,32 @@
+{
+  "summary": "Iteration 138 — Verified new per-employee breakdown table for SalariesTab (dashboard.breakdown[] + SalaryBreakdownTable.jsx). BACKEND (14/14 pytest PASS): breakdown key present in /api/salaries/dashboard, 4 rows (=counts.active), all required keys per row (id/name/position/contract_type/brut/cnss_emp/its/bonuses/manual_deductions/advances/credits_auto/credits_manual/net/has_payslip/signed), correct types. Aggregate invariants verified: sum(breakdown.net)=329 000=payroll.total_net_month, sum(brut)=330 000=payroll.total_brut_month, sum(credits_auto)=deductions.credits_auto, same for credits_manual/advances/manual_deductions/cnss/its. FRONTEND (E2E OK): Login Admin/Nikeland2026 → Finances → Salaires → pill 'Personnel permanent'. Table [data-testid='salary-breakdown-table'] renders directly under the KPI grid with title 'Détail par employé — 2026-07' and count '4 employés'. Header (8 cols) : Employé · Brut · CNSS · ITS · Avances · Retenues · Bons · NET. Four rows [data-testid='breakdown-row-{id}'] displayed alphabetically (DEMO SIGN, MISSADIHO Adeline Agossi, TEST SIGN, TEST SIGN 2). MISSADIHO Adeline : Brut 30 000 · Bons 1 000 · NET 29 000. Zero values show '—' as expected. Footer TOTAL : 330 000 · 0 · 0 · 0 · 0 · 1 000 · 329 000 — matches KPI 'Total NET du mois' (329 000 F). Colors : NET emerald-300 + font-black, Bons violet-200, Brut blue-200, CNSS purple-300, ITS amber-300 (correct classes verified). Mobile 390×844 : Avances/Retenues + CNSS/ITS columns HIDDEN (sm/md breakpoints), Employé/Brut/Bons/NET still visible.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_salaries_breakdown_iter138.py",
+    "/app/test_reports/pytest/salaries_breakdown_iter138.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "Same DRY concern as iter137 still applies : salaries.py L461-538 duplicates per-employee payroll formula from /salaries/history — extract into a shared `_compute_employee_month_payroll(emp, slip, credit_auto)` helper that also fills the breakdown row.",
+    "SalaryBreakdownTable.jsx : ShieldCheck icon rendered inline in a <span> uses a `title` attribute (JSX pass-through), which works but a11y-wise it'd be better to wrap with a <span title=...> around the lucide icon since <svg title=...> is not exposed to screen readers by default. Minor.",
+    "credits_auto+credits_manual detail line (A xxx · M xxx) below the Bons cell only renders when BOTH > 0. Good UX. If only one is > 0, the merged total is still shown correctly."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_salaries_breakdown_iter138.py"
+  ],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "test_credentials": "Admin / Nikeland2026 (from /app/memory/test_credentials.md)",
+  "seed_data_creation": "None — used existing seed (4 active employees, MISSADIHO Adeline has credits_manual=1000).",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Feature validated end-to-end for period 2026-07 (4 employees, none CNSS/ITS-subject in preview seed so those columns show '—'). Only Adeline has a manual credit of 1000 F. If a new employee is added with CNSS/ITS subjection, the CNSS/ITS breakdown columns will start showing numeric values and hidden-on-mobile behavior remains. ShieldCheck icon appears next to signed employees; AlertCircle grey for employees without any generated bulletin. Pre-existing dev-mode hydration warnings from ve-dynamic instrumentation persist (not related to this iteration).",
+  "rca of the issue": "N/A — new feature (per-employee breakdown table) works correctly on both backend & frontend, all aggregate invariants hold, responsive layout matches spec."
+}

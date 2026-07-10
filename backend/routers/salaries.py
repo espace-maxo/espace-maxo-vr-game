@@ -446,6 +446,17 @@ async def salaries_dashboard(year: Optional[int] = None, month: Optional[int] = 
     total_manual_deductions = 0.0
     total_advances = 0.0
     total_manual_credits = 0.0
+    breakdown = []  # per-employee detail
+
+    # Pre-fetch bons auto per employee (map salary_id -> total)
+    credit_auto_per_emp = {}
+    async for co in db.employee_orders.find({
+        "month_period": period,
+        "status": {"$in": ["authorized", "settled"]},
+    }, {"total": 1, "salary_id": 1, "_id": 0}):
+        sid = co.get("salary_id")
+        if sid:
+            credit_auto_per_emp[sid] = credit_auto_per_emp.get(sid, 0.0) + float(co.get("total") or 0)
 
     for emp in active:
         base = float(emp.get("monthly_amount") or 0)
@@ -494,7 +505,8 @@ async def salaries_dashboard(year: Optional[int] = None, month: Optional[int] = 
         manual_credits = slip.get("manual_credits") or []
         manual_credits_total = sum(float(c.get("amount") or 0) for c in manual_credits)
 
-        total_retenues = cnss_emp + its_amt + deduction_total + advance_paid + manual_credits_total
+        emp_credit_auto = credit_auto_per_emp.get(emp.get("id"), 0.0)
+        total_retenues = cnss_emp + its_amt + deduction_total + advance_paid + manual_credits_total + emp_credit_auto
         net = round(gains_total - total_retenues, 2)
 
         real_brut += gains_total
@@ -506,18 +518,27 @@ async def salaries_dashboard(year: Optional[int] = None, month: Optional[int] = 
         total_advances += advance_paid
         total_manual_credits += manual_credits_total
 
-    # Bons crédit AUTO (employee_orders) du mois
-    credit_orders_cursor = db.employee_orders.find({
-        "month_period": period,
-        "status": {"$in": ["authorized", "settled"]},
-    }, {"total": 1, "_id": 0})
-    credit_auto_total = 0.0
-    async for co in credit_orders_cursor:
-        credit_auto_total += float(co.get("total") or 0)
+        # Per-employee row for detail table
+        breakdown.append({
+            "id": emp.get("id"),
+            "name": emp.get("name") or emp.get("full_name") or "—",
+            "position": emp.get("position") or emp.get("job_title") or "",
+            "contract_type": emp.get("contract_type") or "CDI",
+            "brut": round(gains_total, 2),
+            "cnss_emp": round(cnss_emp, 2),
+            "its": round(its_amt, 2),
+            "bonuses": round(bonus_total, 2),
+            "manual_deductions": round(deduction_total, 2),
+            "advances": round(advance_paid, 2),
+            "credits_auto": round(emp_credit_auto, 2),
+            "credits_manual": round(manual_credits_total, 2),
+            "net": net,
+            "has_payslip": bool(slip),
+            "signed": bool(slip.get("signature")),
+        })
 
-    # Aligner le NET du dashboard sur la somme des NETs individuels des bulletins :
-    # chaque bulletin soustrait aussi les credit_orders (bons auto) du net à payer.
-    real_net = round(real_net - credit_auto_total, 2)
+    # Total agrégé des bons auto (déjà soustraits ligne par ligne du net)
+    credit_auto_total = sum(credit_auto_per_emp.values())
 
     # TOTAL "Bons & retenues" affiché à l'utilisateur = bons crédit (auto + manuels)
     #   + avances + retenues manuelles.
@@ -554,6 +575,8 @@ async def salaries_dashboard(year: Optional[int] = None, month: Optional[int] = 
             "manual_deductions": round(total_manual_deductions, 2),
             "total": round(total_bons_et_retenues, 2),
         },
+        # NOUVEAU : détail par employé pour la table "Par employé — Mois en cours"
+        "breakdown": sorted(breakdown, key=lambda x: (x.get("name") or "").lower()),
     }
 
 

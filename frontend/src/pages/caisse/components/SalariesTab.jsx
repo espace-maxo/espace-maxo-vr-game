@@ -20,6 +20,7 @@ import {
 import PayslipModal from "./PayslipModal";
 import InternsTable from "./InternsTable";
 import SalaryHistoryPanel from "./SalaryHistoryPanel";
+import SalaryBreakdownTable from "./SalaryBreakdownTable";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 const fmt = (v) => (Math.round(v || 0)).toLocaleString('fr-FR');
@@ -597,6 +598,11 @@ export default function SalariesTab({ currentUser }) {
             </div>
           </div>
         </div>
+      )}
+
+      {/* DÉTAIL PAR EMPLOYÉ — Mois en cours */}
+      {dashboard?.breakdown && dashboard.breakdown.length > 0 && (
+        <SalaryBreakdownTable breakdown={dashboard.breakdown} period={dashboard.period} />
       )}
 
       {/* TOOLBAR */}
