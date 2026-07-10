@@ -1,0 +1,32 @@
+{
+  "summary": "Iteration 137 — Verified the corrected /api/salaries/dashboard payroll totals (Total NET / Bons & retenues). Backend: 7/7 pytest cases PASS covering (1) new payroll keys total_brut_month/total_net_month/total_cnss_emp_month/total_its_month/total_bonuses_month, (2) new deductions object with credits_auto/credits_manual/advances/manual_deductions/total, (3) retrocompat total_monthly & credits_total_month, (4) deductions.total == sum of its 4 components, (5) total_net_month == sum of individual employee nets computed via /api/salaries/{id}/payslip/{y}/{m} using the same formula (gains_total - CNSS - ITS - advances - manual_deductions - manual_credits, without credit_orders_total which only affects individual bulletin), (6) manual formula check total_net_month == total_brut_month - CNSS - ITS - advances - manual_deductions - credits_manual. Frontend: E2E OK — Admin/Nikeland2026 → Finances → Salaires. KPI 'Total NET du mois' renders 329 000 F with sub-line 'Brut 330 000 F · Moy 82 500 F' (data-testid='salaries-total-net'). KPI 'Bons & retenues du mois' renders 1 000 F with sub-line 'Bons 1 000 · Av. 0 · Ret. 0' (data-testid='salaries-total-deductions'). Old labels 'Charge mensuelle' / 'Bons crédit du mois' are gone. Values match the /api/salaries/dashboard response exactly.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_salaries_dashboard_iter137.py",
+    "/app/test_reports/pytest/salaries_dashboard_iter137.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "salaries.py L426-544 duplicates the exact per-employee net calculation logic from /salaries/history L286-357 (same 60+ lines: work_days, days_paid, salary_base, bonuses/deductions, transport exempt/taxable, gross, CNSS, ITS, manual_credits). Extract into a helper e.g. `_compute_employee_month_payroll(emp, slip)` returning a dict, then reuse from both /dashboard and /history. Also aligns behavior automatically if the formula changes.",
+    "In /salaries/dashboard the credit_orders (bons auto) are aggregated with a Mongo query on employee_orders, but in the per-employee bulletin (/salaries/{id}/payslip/...) they DO reduce the individual net_to_pay. This means: sum(net_to_pay per employee from GET /payslip) != dashboard.total_net_month when there are credit_orders. This is INTENTIONAL per the spec (dashboard net excludes auto credits, they appear in the 'Bons & retenues' KPI instead) but it's a subtle behavior — worth a one-line comment in the code near L488 and/or a note in the UI tooltip.",
+    "Pre-existing React hydration warnings appear in console: '<span> cannot be a child of <select>/<option>'. Caused by an external ve-dynamic instrumentation wrapper — not this iteration's code but should be flagged to prevent hydration mismatches (only visible in dev mode)."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_salaries_dashboard_iter137.py"
+  ],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "test_credentials": "Admin / Nikeland2026 (from /app/memory/test_credentials.md)",
+  "seed_data_creation": "None — used existing seed (4 active employees, one with 1 000 F manual_credit).",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Preview DB: DEMO SIGN, MISSADIHO Adeline (30k), TEST SIGN, TEST SIGN 2 — none subject_to_cnss/its, so CNSS/ITS totals stay 0. Current period 2026-07 has one 1 000 F manual_credit (visible in deductions.credits_manual). Formula validated: total_net_month = total_brut_month - CNSS - ITS - advances - manual_deductions - credits_manual (auto credit_orders NOT subtracted from dashboard net; they appear only in the 'Bons & retenues' KPI and in the individual bulletin's net_to_pay).",
+  "rca of the issue": "N/A — the bug fix (correct NET aggregation + full bons/retenues breakdown) is working as expected in both backend and frontend."
+}

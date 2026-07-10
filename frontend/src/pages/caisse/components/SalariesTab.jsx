@@ -548,18 +548,27 @@ export default function SalariesTab({ currentUser }) {
           <div className="sal-kpi" style={{ borderLeftColor: '#f59e0b' }}>
             <TrendingUp className="w-5 h-5 text-amber-400 flex-shrink-0" strokeWidth={2.2} />
             <div className="min-w-0 flex-1">
-              <p className="sal-kpi-label">Charge mensuelle</p>
-              <p className="sal-kpi-value text-amber-300" data-testid="salaries-total-monthly">
-                {fmt(dashboard.payroll.total_monthly)}<span className="text-[11px] text-amber-400/70 ml-0.5">F</span>
+              <p className="sal-kpi-label">Total NET du mois</p>
+              <p className="sal-kpi-value text-amber-300" data-testid="salaries-total-net">
+                {fmt(dashboard.payroll.total_net_month ?? dashboard.payroll.total_monthly)}<span className="text-[11px] text-amber-400/70 ml-0.5">F</span>
               </p>
-              <p className="sal-kpi-sub">Moy · {fmt(dashboard.payroll.average_monthly)} F</p>
+              <p className="sal-kpi-sub">
+                Brut {fmt(dashboard.payroll.total_brut_month ?? dashboard.payroll.total_monthly)} F · Moy {fmt(dashboard.payroll.average_monthly)} F
+              </p>
             </div>
           </div>
           <div className="sal-kpi" style={{ borderLeftColor: '#a78bfa' }}>
             <Wallet className="w-5 h-5 text-violet-400 flex-shrink-0" strokeWidth={2.2} />
             <div className="min-w-0 flex-1">
-              <p className="sal-kpi-label">Bons crédit du mois</p>
-              <p className="sal-kpi-value text-violet-300">{fmt(dashboard.credits_total_month)}<span className="text-[11px] text-violet-400/70 ml-0.5">F</span></p>
+              <p className="sal-kpi-label">Bons & retenues du mois</p>
+              <p className="sal-kpi-value text-violet-300" data-testid="salaries-total-deductions">
+                {fmt(dashboard.deductions?.total ?? dashboard.credits_total_month)}<span className="text-[11px] text-violet-400/70 ml-0.5">F</span>
+              </p>
+              {dashboard.deductions && (
+                <p className="sal-kpi-sub">
+                  Bons {fmt((dashboard.deductions.credits_auto || 0) + (dashboard.deductions.credits_manual || 0))} · Av. {fmt(dashboard.deductions.advances)} · Ret. {fmt(dashboard.deductions.manual_deductions)}
+                </p>
+              )}
             </div>
           </div>
           <div className="sal-kpi" style={{ borderLeftColor: '#22c55e' }}>

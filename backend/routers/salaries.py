@@ -422,14 +422,94 @@ async def salaries_dashboard(year: Optional[int] = None, month: Optional[int] = 
     })
     total_active = len(active)
     to_sign = max(0, total_active - signed_slips)
-    # Bons crédit du mois
+
+    # ===== Calcul RÉEL du BRUT/NET pour le mois affiché ================
+    # Approche : réutilise la logique de /salaries/history pour un seul mois
+    slips_map = {}
+    async for s in db.payslips.find({"period": period}, {"_id": 0}):
+        slips_map[s.get("salary_id")] = s
+
+    real_brut = 0.0
+    real_net = 0.0
+    total_cnss_emp = 0.0
+    total_its = 0.0
+    total_bonuses = 0.0
+    total_manual_deductions = 0.0
+    total_advances = 0.0
+    total_manual_credits = 0.0
+
+    for emp in active:
+        base = float(emp.get("monthly_amount") or 0)
+        work_days = int(emp.get("work_days_per_month") or 26)
+        slip = slips_map.get(emp.get("id")) or {}
+
+        days_absent = int(slip.get("days_absent") or 0)
+        days_paid = max(0, work_days - days_absent)
+        salary_base = round(base * days_paid / work_days, 2) if work_days > 0 else 0.0
+
+        bonuses = slip.get("bonuses") or []
+        deductions = slip.get("deductions") or []
+        bonus_total = sum(float(b.get("amount") or 0) for b in bonuses)
+        deduction_total = sum(float(dd.get("amount") or 0) for dd in deductions)
+        advance_paid = float(slip.get("advance_paid") or 0)
+
+        default_transport = float(emp.get("transport_allowance") or 0)
+        transport_override = slip.get("transport_allowance_override")
+        transport = float(transport_override) if transport_override is not None else default_transport
+        transport_exempt = min(transport, TRANSPORT_EXEMPTION_CEILING)
+        transport_taxable = max(0.0, transport - transport_exempt)
+
+        gross = round(salary_base + bonus_total + transport_taxable, 2)
+        gains_total = round(gross + transport_exempt, 2)
+
+        subject_cnss = bool(emp.get("subject_to_cnss"))
+        subject_its = bool(emp.get("subject_to_its"))
+        override_cnss = slip.get("override_cnss")
+        override_its = slip.get("override_its")
+
+        cnss_emp = compute_cnss(gross) if subject_cnss else 0.0
+        if override_cnss is not None:
+            cnss_emp = float(override_cnss)
+
+        taxable_net = round(gross - cnss_emp, 2)
+        its_amt = 0.0
+        if subject_its:
+            its_amt = compute_its(
+                taxable_net,
+                children_count=int(emp.get("children_count") or 0),
+                is_married=(str(emp.get("marital_status") or "").lower().startswith("mari")),
+            )
+        if override_its is not None:
+            its_amt = float(override_its)
+
+        manual_credits = slip.get("manual_credits") or []
+        manual_credits_total = sum(float(c.get("amount") or 0) for c in manual_credits)
+
+        total_retenues = cnss_emp + its_amt + deduction_total + advance_paid + manual_credits_total
+        net = round(gains_total - total_retenues, 2)
+
+        real_brut += gains_total
+        real_net += net
+        total_cnss_emp += cnss_emp
+        total_its += its_amt
+        total_bonuses += bonus_total
+        total_manual_deductions += deduction_total
+        total_advances += advance_paid
+        total_manual_credits += manual_credits_total
+
+    # Bons crédit AUTO (employee_orders) du mois
     credit_orders_cursor = db.employee_orders.find({
         "month_period": period,
         "status": {"$in": ["authorized", "settled"]},
     }, {"total": 1, "_id": 0})
-    credit_total = 0.0
+    credit_auto_total = 0.0
     async for co in credit_orders_cursor:
-        credit_total += float(co.get("total") or 0)
+        credit_auto_total += float(co.get("total") or 0)
+
+    # TOTAL "Bons & retenues" affiché à l'utilisateur = bons crédit (auto + manuels)
+    #   + avances + retenues manuelles.
+    total_bons_et_retenues = credit_auto_total + total_manual_credits + total_advances + total_manual_deductions
+
     return {
         "period": period,
         "counts": {
@@ -438,15 +518,29 @@ async def salaries_dashboard(year: Optional[int] = None, month: Optional[int] = 
             "new_hires_month": new_hires,
         },
         "payroll": {
-            "total_monthly": total_monthly,
+            "total_monthly": total_monthly,   # brut théorique (rétrocompat)
             "average_monthly": avg,
+            "total_brut_month": round(real_brut, 2),
+            "total_net_month": round(real_net, 2),
+            "total_cnss_emp_month": round(total_cnss_emp, 2),
+            "total_its_month": round(total_its, 2),
+            "total_bonuses_month": round(total_bonuses, 2),
         },
         "contracts": contracts,
         "payslips": {
             "signed": signed_slips,
             "to_sign": to_sign,
         },
-        "credits_total_month": credit_total,
+        # Rétrocompat
+        "credits_total_month": credit_auto_total,
+        # Nouveau : détail complet des bons & retenues du mois
+        "deductions": {
+            "credits_auto": round(credit_auto_total, 2),
+            "credits_manual": round(total_manual_credits, 2),
+            "advances": round(total_advances, 2),
+            "manual_deductions": round(total_manual_deductions, 2),
+            "total": round(total_bons_et_retenues, 2),
+        },
     }
 
 
