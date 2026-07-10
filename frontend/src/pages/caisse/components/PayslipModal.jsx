@@ -295,6 +295,10 @@ export default function PayslipModal({ open, onClose, salaryId, initialYear, ini
   const print = () => {
     if (!data) return;
     const win = window.open('', '_blank', 'width=800,height=1000');
+    if (!win) {
+      toast.error("Le navigateur a bloqué la fenêtre. Autorisez les pop-ups pour cette page.");
+      return;
+    }
     win.document.write(buildPrintHTML(data, {
       gross, daysPaid, bonusTot, deductTot, net, notes, advance,
       bonuses, deductions, leaveTaken, daysAbsent,
@@ -306,7 +310,21 @@ export default function PayslipModal({ open, onClose, salaryId, initialYear, ini
     }));
     win.document.close();
     win.focus();
-    setTimeout(() => { win.print(); }, 500);
+    // Attendre que le DOM + les images (logo, QR) soient chargés avant d'imprimer
+    const doPrint = async () => {
+      try {
+        if (win.document.fonts?.ready) { try { await win.document.fonts.ready; } catch { /* noop */ } }
+        const imgs = Array.from(win.document.images || []);
+        await Promise.all(imgs.map((img) => img.complete ? Promise.resolve() : new Promise((res) => {
+          img.onload = res; img.onerror = res;
+          // safety timeout so a broken img doesn't block print
+          setTimeout(res, 1500);
+        })));
+      } catch { /* noop */ }
+      try { win.print(); } catch { /* popup closed by user */ }
+    };
+    // Petit délai pour que le navigateur applique le CSS après document.close()
+    setTimeout(doPrint, 120);
   };
 
   const addBonus = () => setBonuses([...bonuses, { label: "", amount: "" }]);
@@ -1128,7 +1146,7 @@ function buildPrintHTML(d, extra) {
 
   ${((d.credit_orders && d.credit_orders.length > 0) || (d.manual_credits && d.manual_credits.length > 0)) ? `
   <h2>Bons à crédit du mois</h2>
-  <table class="no-break" style="border:1px solid #e2e8f0;border-radius:5px;overflow:hidden">
+  <table style="border:1px solid #e2e8f0;border-radius:5px;overflow:hidden">
     <thead><tr style="background:#faf5ff;color:#6b21a8;font-weight:700;font-size:9.5px;text-transform:uppercase;letter-spacing:0.08em"><td style="padding:3px 6px">Date</td><td style="padding:3px 6px">Description</td><td style="padding:3px 6px;text-align:right">Montant</td></tr></thead>
     <tbody>${allCredRows}</tbody>
     <tfoot><tr style="background:#f3e8ff"><td colspan="2" style="padding:4px 6px;font-weight:700;color:#6b21a8;font-size:10px">Total bons à crédit</td><td style="padding:4px 6px;text-align:right;font-family:monospace;font-weight:900;color:#6b21a8;font-size:11px">− ${fmtMoney(totalCreditsAll)} F</td></tr></tfoot>

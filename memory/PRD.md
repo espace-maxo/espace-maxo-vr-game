@@ -11,6 +11,18 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 2026)
+- **🆕 Fiche de paie PDF sur 1 page A4 (Feb 2026)** :
+  - **Demande utilisateur** : "je veux que les fiches de paie tiennent sur la page et non sur 2 pages. Exemple la fiche de paie de Christian".
+  - **Fix `PayslipModal.jsx` `buildPrintHTML`** :
+    - Marges `@page` : 10 mm → **7 mm haut/bas, 10 mm gauche/droite**.
+    - Corps réduit : body font 12.5 → 11 px ; logo 62 → 44 px ; NET box 26 → 20 px ; padding lignes tableau OHADA 5-7 px → 3-4 px ; margin signatures 60 → 22 px.
+    - Ajout classe `.no-break` sur les blocs critiques : tableau OHADA, net-box, sig-block, footer QR — empêche la coupure entre 2 pages.
+    - Le tableau "Bons à crédit" conserve le page-break autorisé (peut déborder si liste > 10 lignes, sans casser les autres blocs).
+  - **Robustesse impression** :
+    - Check `if (!win)` avant `win.document.write` — évite un TypeError si le pop-up est bloqué (affiche toast d'alerte).
+    - Attente des `document.fonts.ready` + toutes les `<img>` chargées avant `win.print()` — logo et QR bien rendus.
+  - **Validation** : `testing_agent_v3_fork` iter134 → **5/5 fiches sur 1 page A4** (DEMO SIGN, MISSADIHO Adeline, TEST SIGN, TEST SIGN 2, MISSADIHO worst-case avec 4 primes + 6 bons crédit + notes → 850 px sur 1069 px imprimables, **~20 % marge**). Preview manque un employé "Christian" (DB non seedée) mais le layout est validé sur tous les autres.
+
 - **🆕 Refonte header mobile — Simplification icônes (Feb 2026)** :
   - **Demande utilisateur (screenshot Android)** : "Améliore la vue des icônes des menus sur la version android. C'est surchargé."
   - **Diagnostic** : 8 icônes cramées dans le header mobile (hamburger + 2 bells + chef + gamepad + notif toggle + lock + logout) + une seconde ligne de 5 cartes modules à 72×80 px.
