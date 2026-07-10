@@ -336,7 +336,7 @@ const InternsTable = ({ currentUser }) => {
                           </Button>
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
-                              <Button size="icon" variant="ghost" className="h-7 w-7 text-slate-400 hover:text-white" data-testid={`intern-menu-${i.id}`}>
+                              <Button size="icon" variant="ghost" className="h-7 w-7 text-slate-400 hover:text-white" data-testid={`intern-menu-unpaid-${i.id}`}>
                                 <MoreVertical className="w-4 h-4" />
                               </Button>
                             </DropdownMenuTrigger>

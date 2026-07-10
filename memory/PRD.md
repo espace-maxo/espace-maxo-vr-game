@@ -11,6 +11,20 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 2026)
+- **🆕 Menu Salaires — Sous-onglet Stagiaires & Non permanents (Feb 2026)** :
+  - **Demande utilisateur** : "Genere dans le menu Salaires un format de tableaux de paie des stagiaires et du personnel non permanent avec le poste, la date d'arrivée, le montant des frais forfaitaires de stage, etc."
+  - **Backend `/api/interns`** (nouveau router `/app/backend/routers/interns.py`) :
+    - Collection MongoDB `interns` : `{id, name, position, kind (stagiaire|journalier|occasionnel), start_date, end_date, allowance_amount, allowance_type (monthly|daily|lumpsum), phone, notes, is_active, payments[]}`.
+    - Endpoints : `GET /interns` (filtre status), `POST /interns`, `PATCH /interns/{id}`, `DELETE /interns/{id}`, `POST /interns/{id}/mark-paid` (year+month+amount), `POST /interns/{id}/unmark-paid`, `GET /interns/summary?year=X&month=Y` (tableau mensuel avec KPI).
+    - Logique lumpsum : forfait unique compté 1 seule fois tant qu'il n'a jamais été payé.
+  - **Frontend `InternsTable.jsx` + intégration dans `SalariesTab`** :
+    - Sous-onglet pills en haut de Salaires : *Personnel permanent* (défaut) / *Stagiaires & Non permanents*.
+    - Vue tableau compact : Nom·Poste · Type · Arrivée · Forfait · Statut mois · Actions.
+    - Navigation mois/année (prev/next), 4 KPI cards (Actifs / Total dû / Total payé / Restant).
+    - Modale CRUD (Nom, Poste, Type, Dates arrivée/fin, Forfait+Périodicité, Téléphone, Notes, checkbox Actif).
+    - Actions par ligne : bouton "Payer" (prompt montant) + menu 3-points (Modifier / Supprimer Admin / Annuler paiement).
+  - **Validation** : `testing_agent_v3_fork` iter135 → **Backend 14/14 pytest PASS + Frontend 11/11 acceptance PASS**. Tests `/app/backend/tests/test_interns.py`.
+
 - **🆕 Fiche de paie PDF sur 1 page A4 (Feb 2026)** :
   - **Demande utilisateur** : "je veux que les fiches de paie tiennent sur la page et non sur 2 pages. Exemple la fiche de paie de Christian".
   - **Fix `PayslipModal.jsx` `buildPrintHTML`** :

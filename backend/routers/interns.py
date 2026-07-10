@@ -206,7 +206,14 @@ async def interns_summary(year: int = Query(...), month: int = Query(...)):
             active_this_month = (not sd or sd <= month_end_iso) and (not ed or ed >= month_start_iso)
             if not active_this_month and not paid:
                 continue
-            due = float(x.get("allowance_amount") or 0) if x.get("allowance_type") != "lumpsum" or paid else float(x.get("allowance_amount") or 0)
+            # Lumpsum : dû UNE seule fois tant qu'il n'a jamais été payé
+            allowance_type = x.get("allowance_type") or "monthly"
+            base_amount = float(x.get("allowance_amount") or 0)
+            if allowance_type == "lumpsum":
+                already_paid_anywhere = any(p for p in payments)
+                due = 0.0 if already_paid_anywhere and not paid else base_amount
+            else:
+                due = base_amount
             total_due += due if active_this_month else 0
             total_paid += float(paid.get("amount", 0)) if paid else 0
             items.append({
