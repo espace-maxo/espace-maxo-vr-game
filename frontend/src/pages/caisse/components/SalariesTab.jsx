@@ -18,6 +18,7 @@ import {
   Calendar as CalIcon, IdCard, Landmark, FileDown, Printer,
 } from "lucide-react";
 import PayslipModal from "./PayslipModal";
+import InternsTable from "./InternsTable";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 const fmt = (v) => (Math.round(v || 0)).toLocaleString('fr-FR');
@@ -211,6 +212,7 @@ export default function SalariesTab({ currentUser }) {
   const [form, setForm] = useState(emptyForm());
   const [editingId, setEditingId] = useState(null);
   const [payslipFor, setPayslipFor] = useState(null);
+  const [subTab, setSubTab] = useState("permanent"); // permanent | interns
   // Toolbar
   const [search, setSearch] = useState("");
   const [sortBy, setSortBy] = useState("name");   // name | salary | seniority | contract
@@ -464,6 +466,36 @@ export default function SalariesTab({ currentUser }) {
         }
         .sal-check.on { border-color: rgba(16, 185, 129, 0.6); background: rgba(16, 185, 129, 0.08); }
       `}</style>
+
+      {/* SUB-TABS : Personnel permanent vs Stagiaires & Non permanents */}
+      <div className="flex gap-1.5 overflow-x-auto pb-1 -mx-1 px-1">
+        <button
+          onClick={() => setSubTab("permanent")}
+          data-testid="salaries-subtab-permanent"
+          className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all ${
+            subTab === "permanent"
+              ? "bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-400/60"
+              : "bg-slate-800/50 text-slate-400 hover:text-white hover:bg-slate-800"
+          }`}
+        >
+          <Users className="w-3.5 h-3.5" /> Personnel permanent
+        </button>
+        <button
+          onClick={() => setSubTab("interns")}
+          data-testid="salaries-subtab-interns"
+          className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all ${
+            subTab === "interns"
+              ? "bg-indigo-500/15 text-indigo-300 ring-1 ring-indigo-400/60"
+              : "bg-slate-800/50 text-slate-400 hover:text-white hover:bg-slate-800"
+          }`}
+        >
+          <ClipboardList className="w-3.5 h-3.5" /> Stagiaires & Non permanents
+        </button>
+      </div>
+
+      {subTab === "interns" && <InternsTable currentUser={currentUser} />}
+
+      {subTab === "permanent" && (<>
 
       {/* HEADER Branding */}
       <div className="flex items-center gap-3 p-3 rounded-xl bg-gradient-to-r from-slate-900/80 to-slate-900/40 border border-slate-700/50">
@@ -867,6 +899,8 @@ export default function SalariesTab({ currentUser }) {
         salaryId={payslipFor}
         currentUser={currentUser}
       />
+
+      </>)}
     </div>
   );
 }

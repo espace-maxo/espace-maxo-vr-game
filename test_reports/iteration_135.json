@@ -1,0 +1,34 @@
+{
+  "summary": "Iteration 135 — Tested new Stagiaires & Non permanents feature: (1) new backend router /api/interns (CRUD + mark-paid/unmark-paid + monthly summary) + (2) new frontend InternsTable.jsx integrated as sub-tab in SalariesTab. Backend: 14/14 pytest cases passed (list/create/patch/delete/mark-paid/unmark-paid/summary + all error paths 400/404/422). Frontend E2E: login Admin → Finances → Salaires → both pills visible → default = Personnel permanent (interns-table hidden) → click Stagiaires pill (interns-table shown, permanent view hidden — exclusive rendering verified) → header controls (prev/next month, Nouveau btn) present → 4 KPI cards + empty state visible → open modal, fill name/position/allowance, save → row appears → override prompt() and click Payer → row shows 'Payé · 25 000 F' with CheckCircle → open 3-dot menu → click Annuler paiement → row reverts to 'Non payé' → switch back to Personnel permanent → old KPI dashboard restored (add-toggle=1, interns-table=0) → return to Stagiaires → delete via menu Supprimer → row removed. Test intern cleaned up. All acceptance criteria (1)–(11) verified.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Global (pre-existing, not caused by this feature)", "issues": ["Console shows React hydration errors 'In HTML, <span> cannot be a child of <option>/<select>/<tr>/<tbody>' — but these come from the preview environment's dev instrumentation wrapper (x-ve-dynamic / x-excluded spans injected by tooling), NOT from application source code. Also reported in iteration_134. Non-blocking."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_interns.py", "/app/test_reports/pytest/interns_iter135.xml"],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "InternsTable.jsx L138 uses browser prompt() for the payment amount and L157/L127 use confirm() for cancel/delete. These native dialogs are inconsistent with the rest of the app (shadcn Dialog / toast). Consider a dedicated payment modal with a numeric input + validation (and defaulting to allowance_amount).",
+    "InternsTable.jsx L339 has duplicate data-testid='intern-menu-{id}' — the same testid is applied both in the paid-branch DropdownMenuTrigger (L313) and the unpaid-branch DropdownMenuTrigger (L339). Only one branch is rendered per row so this is safe today but if UX changes it could create ambiguous selectors.",
+    "interns.py L204: hard-coded month_end_iso uses day 31 for ALL months (`f\"{year:04d}-{month:02d}-31\"`). Because comparison is string-lex, an intern whose start_date is 2026-02-30 (invalid but stored) would still match — cosmetic-only, no bug in practice, but replace with the true last day (`calendar.monthrange`).",
+    "interns.py L209: `due` computation is a no-op — the ternary `if x.get('allowance_type') != 'lumpsum' or paid` always evaluates the same value on both branches (`float(x.get('allowance_amount') or 0)`). Simplify to `due = float(x.get('allowance_amount') or 0)`. For lumpsum contracts the total_due keeps recurring every month which may be wrong business-wise (a lumpsum should probably count only once, not monthly).",
+    "interns.py: no auth guard — any anonymous client can POST/PATCH/DELETE interns and register payments. Consistent with sibling /api/salaries but consider aligning with an is_admin check for money-related endpoints.",
+    "InternsTable.jsx L64 reads currentUser?.role for canEdit gating on the client only. Since backend has no auth, a non-admin who patched their local state or used curl could still perform payments. Server-side role enforcement would harden this."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_interns.py (new file, 14 pytest cases)"
+  ],
+  "success_rate": {"backend": "100% (14/14)", "frontend": "100% (all 11 acceptance criteria verified E2E)"},
+  "test_credentials": "Admin / Nikeland2026 on /caisse (verified working).",
+  "seed_data_creation": "Created and DELETED 'TEST_Christian UI' intern via UI. Also pytest module creates 'TEST_Intern Alpha' + 'TEST_ToDelete' via API and cleans them up in the module-scoped fixture. DB is clean post-run.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Interns feature is complete and stable. Testing recipe: Login Admin → click [data-testid=topbar-family-finances] → click [data-testid=tab-salaries] → wait [data-testid=salaries-tab]. Two pills [data-testid=salaries-subtab-permanent|interns]. When interns pill active, [data-testid=interns-table] renders and [data-testid=salaries-add-toggle] disappears (exclusive render via {subTab === 'permanent' && <>...</>} + {subTab === 'interns' && <InternsTable/>}). Modal is [data-testid=intern-modal] with inputs intern-name-input/intern-position-input/intern-allowance-input/intern-kind-select/intern-start-date, save via intern-save-btn. Rows have intern-row-<id>. Actions: intern-mark-paid-<id> (uses window.prompt for amount — override in tests), intern-menu-<id> (dropdown → intern-unmark-<id> + Modifier + Supprimer). Backend router: /api/interns [GET/POST], /api/interns/{id} [PATCH/DELETE], /api/interns/{id}/mark-paid|unmark-paid [POST], /api/interns/summary?year=&month= [GET]. Pytest file: /app/backend/tests/test_interns.py.",
+  "rca of the issue": "N/A — new feature validation, no bug."
+}
