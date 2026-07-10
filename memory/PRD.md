@@ -11,6 +11,12 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 2026)
+- **🆕 Salaires — Sélecteur mois/année pour auditer les KPI (Feb 2026)** :
+  - **Signalement utilisateur** : "les totaux de toutes les bulles ne sont pas toujours bon" (sur SalariesTab en production).
+  - **Cause racine** : le KPI dashboard était figé sur le mois en cours. L'utilisateur voyait 07/2026 alors qu'il consultait des bulletins de 05 ou 06/2026 → apparence de totaux incohérents.
+  - **Fix** : ajout d'un sélecteur mois/année dans la SalariesTab (data-testid `salaries-kpi-prev-month/next-month/current-month`). Les 4 KPI + le tableau détaillé se re-fetchent à chaque changement.
+  - Vérifié via curl : 2026-05 (BRUT 330 000 / NET 330 000), 2026-06 (BRUT 310 769 proratisé start_date), 2026-07 (BRUT 330 000 / NET 329 000 avec 1 crédit manuel).
+
 - **🆕 Tableau détaillé "Par employé — Mois en cours" (Feb 2026)** :
   - Suite au fix du total NET/bons, ajout d'un tableau détaillé sous les KPI pour vérifier en 1 coup d'œil ce que chaque employé doit toucher.
   - **Backend** : le endpoint `/api/salaries/dashboard` renvoie désormais `breakdown[]` — pour chaque employé actif : `{id, name, position, contract_type, brut, cnss_emp, its, bonuses, manual_deductions, advances, credits_auto, credits_manual, net, has_payslip, signed}`. Les credits_auto sont attribués par `salary_id` pour un calcul précis par employé.

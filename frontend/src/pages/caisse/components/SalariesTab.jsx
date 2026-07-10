@@ -222,13 +222,16 @@ export default function SalariesTab({ currentUser }) {
   // 🆕 Export annuel PDF
   const [pdfYear, setPdfYear] = useState(new Date().getFullYear());
   const [generatingPDF, setGeneratingPDF] = useState(false);
+  // 🆕 Sélecteur mois/année pour dashboard KPI
+  const [kpiYear, setKpiYear] = useState(new Date().getFullYear());
+  const [kpiMonth, setKpiMonth] = useState(new Date().getMonth() + 1);
 
   const load = async () => {
     setLoading(true);
     try {
       const [list, db] = await Promise.all([
         axios.get(`${API}/salaries`),
-        axios.get(`${API}/salaries/dashboard`),
+        axios.get(`${API}/salaries/dashboard`, { params: { year: kpiYear, month: kpiMonth } }),
       ]);
       setItems(list.data || []);
       setDashboard(db.data || null);
@@ -237,7 +240,7 @@ export default function SalariesTab({ currentUser }) {
     } finally { setLoading(false); }
   };
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => { load(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [kpiYear, kpiMonth]);
 
   const submit = async () => {
     if (!form.name.trim()) { toast.error("Nom obligatoire"); return; }
@@ -530,6 +533,36 @@ export default function SalariesTab({ currentUser }) {
         </button>
         <button type="button" onClick={load} disabled={loading} className="sal-icon-btn" title="Actualiser">
           {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" strokeWidth={2.4} />}
+        </button>
+      </div>
+
+      {/* SÉLECTEUR MOIS/ANNÉE pour audit des KPI */}
+      <div className="flex items-center gap-2 flex-wrap">
+        <span className="text-slate-500 text-[11px] font-semibold uppercase tracking-wider">Période analysée :</span>
+        <div className="flex items-center gap-1 bg-slate-800/60 border border-slate-700 rounded-lg px-1 py-0.5">
+          <button
+            type="button"
+            onClick={() => { if (kpiMonth === 1) { setKpiMonth(12); setKpiYear((y) => y - 1); } else { setKpiMonth((m) => m - 1); } }}
+            className="h-7 w-7 rounded flex items-center justify-center text-slate-300 hover:bg-slate-700"
+            data-testid="salaries-kpi-prev-month"
+          >‹</button>
+          <div className="text-[12px] font-bold text-white px-2 min-w-[100px] text-center">
+            {["Janvier","Février","Mars","Avril","Mai","Juin","Juillet","Août","Septembre","Octobre","Novembre","Décembre"][kpiMonth - 1]} {kpiYear}
+          </div>
+          <button
+            type="button"
+            onClick={() => { if (kpiMonth === 12) { setKpiMonth(1); setKpiYear((y) => y + 1); } else { setKpiMonth((m) => m + 1); } }}
+            className="h-7 w-7 rounded flex items-center justify-center text-slate-300 hover:bg-slate-700"
+            data-testid="salaries-kpi-next-month"
+          >›</button>
+        </div>
+        <button
+          type="button"
+          onClick={() => { const n = new Date(); setKpiYear(n.getFullYear()); setKpiMonth(n.getMonth() + 1); }}
+          className="text-[11px] text-slate-400 hover:text-white underline decoration-dotted"
+          data-testid="salaries-kpi-current-month"
+        >
+          Retour au mois en cours
         </button>
       </div>
 
