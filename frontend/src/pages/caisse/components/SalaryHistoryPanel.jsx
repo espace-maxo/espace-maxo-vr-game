@@ -10,7 +10,7 @@
 import React, { useEffect, useMemo, useState, useCallback } from "react";
 import axios from "axios";
 import { toast } from "sonner";
-import { ChevronLeft, ChevronRight, TrendingUp, Users, ShieldCheck, Loader2, RefreshCw, FileText } from "lucide-react";
+import { ChevronLeft, ChevronRight, TrendingUp, Users, ShieldCheck, Loader2, RefreshCw, FileText, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
@@ -81,6 +81,188 @@ const SalaryHistoryPanel = () => {
     toast.success("CSV téléchargé");
   };
 
+  const exportPdf = async () => {
+    if (!data?.months?.length) {
+      toast.error("Aucune donnée à exporter");
+      return;
+    }
+    // Fetch company info for header (best-effort)
+    let co = {};
+    try {
+      const cr = await axios.get(`${API}/salaries/company`);
+      co = cr.data || {};
+    } catch { /* ignore */ }
+
+    const w = window.open("", "_blank", "width=1000,height=800");
+    if (!w) {
+      toast.error("Popup bloquée — autorisez les pop-ups pour imprimer");
+      return;
+    }
+    const generatedAt = new Date().toLocaleDateString("fr-FR", {
+      day: "numeric", month: "long", year: "numeric",
+    });
+    const generatedTime = new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+
+    const formatDate = (iso) => {
+      if (!iso) return "—";
+      try {
+        return new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "2-digit" });
+      } catch { return iso; }
+    };
+
+    // Group rows
+    const monthRows = (data.months || []).map((m) => {
+      const isPast = (m.year < currentYear) || (m.year === currentYear && m.month <= currentMonth);
+      const bg = isPast ? "#ffffff" : "#f8fafc";
+      const fade = isPast ? "" : "opacity:0.6;";
+      const paidPct = m.nb_employes > 0 ? Math.round((m.nb_payslips_payes || 0) / m.nb_employes * 100) : 0;
+      const paidColor = paidPct >= 100 ? "#065f46" : paidPct >= 50 ? "#a16207" : "#7f1d1d";
+      return `
+        <tr style="background:${bg};${fade}">
+          <td style="padding:6px 8px;font-weight:700;color:#0f172a;font-size:11px">
+            ${MONTHS_FULL[m.month - 1]} ${m.year}
+            ${(m.year === currentYear && m.month === currentMonth) ? '<span style="margin-left:4px;padding:1px 5px;background:#dbeafe;color:#1e40af;border-radius:8px;font-size:8.5px;font-weight:800;letter-spacing:0.05em;text-transform:uppercase">Actuel</span>' : ''}
+          </td>
+          <td style="padding:6px 8px;text-align:right;font-family:'Courier New',monospace;font-weight:800;color:#1e40af;font-size:11px">${fmt(m.total_brut)}</td>
+          <td style="padding:6px 8px;text-align:right;font-family:'Courier New',monospace;font-weight:900;color:#065f46;font-size:11.5px">${fmt(m.total_net)}</td>
+          <td style="padding:6px 8px;font-family:'Courier New',monospace;color:#7c2d12;font-weight:700;font-size:10.5px;text-align:center">${formatDate(m.payment_planned_date)}</td>
+          <td style="padding:6px 8px;text-align:right;font-family:'Courier New',monospace;color:#6b21a8;font-weight:700;font-size:10.5px">${fmt(m.total_cnss_emp)}</td>
+          <td style="padding:6px 8px;text-align:right;font-family:'Courier New',monospace;color:#a16207;font-weight:700;font-size:10.5px">${fmt(m.total_its)}</td>
+          <td style="padding:6px 8px;text-align:right;font-family:'Courier New',monospace;color:#334155;font-weight:600;font-size:10.5px">${fmt(m.total_bonuses)}</td>
+          <td style="padding:6px 8px;text-align:right;font-family:'Courier New',monospace;color:#334155;font-weight:600;font-size:10.5px">${fmt(m.total_deductions)}</td>
+          <td style="padding:6px 8px;text-align:center;font-family:'Courier New',monospace;color:#0f172a;font-weight:700;font-size:10.5px">${m.nb_employes}</td>
+          <td style="padding:6px 8px;text-align:center;font-family:'Courier New',monospace;color:${paidColor};font-weight:800;font-size:10.5px">${m.nb_payslips_payes || 0}/${m.nb_employes}</td>
+        </tr>`;
+    }).join("");
+
+    const html = `<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Récapitulatif salaires ${year} — ${co.name || 'Espace Maxo'}</title>
+<style>
+  @media print { @page { size: A4 landscape; margin: 8mm 10mm; } }
+  * { box-sizing: border-box; }
+  body {
+    font-family: 'Helvetica Neue', 'Segoe UI', Arial, sans-serif;
+    color: #0f172a; padding: 6px 12px; margin: auto;
+    font-size: 11px; line-height: 1.4; font-weight: 500;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+    -webkit-font-smoothing: antialiased;
+  }
+  .header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 8px; margin-bottom: 12px; border-bottom: 2.5px solid #7f1d1d; }
+  .brand-left { display: flex; align-items: center; gap: 12px; }
+  .brand-left img { height: 46px; width: auto; }
+  .co-name { font-size: 14px; font-weight: 900; letter-spacing: 0.02em; color: #0F1F3D; margin: 0; }
+  .co-meta { font-size: 10px; color: #1e293b; line-height: 1.4; margin-top: 2px; font-weight: 500; }
+  .doc-title { text-align: right; }
+  .doc-title .kicker { font-size: 9.5px; letter-spacing: 0.15em; text-transform: uppercase; color: #7f1d1d; font-weight: 800; }
+  .doc-title .title { font-size: 20px; font-weight: 900; letter-spacing: 0.02em; color: #0F1F3D; margin-top: 2px; }
+  .doc-title .sub { font-size: 10.5px; color: #334155; margin-top: 3px; font-weight: 600; }
+  .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 12px; }
+  .kpi { padding: 9px 12px; border-radius: 6px; border: 1.5px solid #cbd5e1; background: #f8fafc; }
+  .kpi .lbl { font-size: 9px; letter-spacing: 0.14em; text-transform: uppercase; color: #334155; font-weight: 800; }
+  .kpi .val { font-family: 'Courier New', monospace; font-size: 17px; font-weight: 900; letter-spacing: 0.02em; margin-top: 3px; }
+  .kpi.brut { border-left: 4px solid #3b82f6; } .kpi.brut .val { color: #1e40af; }
+  .kpi.net  { border-left: 4px solid #10b981; } .kpi.net .val  { color: #065f46; }
+  .kpi.cnss { border-left: 4px solid #a855f7; } .kpi.cnss .val { color: #6b21a8; }
+  .kpi.its  { border-left: 4px solid #f59e0b; } .kpi.its .val  { color: #a16207; }
+  h2 { font-size: 11px; text-transform: uppercase; letter-spacing: 0.14em; color: #7f1d1d; margin: 12px 0 6px; font-weight: 900; }
+  table { width: 100%; border-collapse: collapse; border: 1.5px solid #64748b; border-radius: 6px; overflow: hidden; }
+  table thead tr { background: #0F1F3D; color: white; font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.08em; font-weight: 800; }
+  table thead td { padding: 6px 8px; border-right: 1px solid rgba(255,255,255,0.15); }
+  table tbody tr { border-top: 1px solid #cbd5e1; }
+  table tbody tr:nth-child(even) { background: #f1f5f9; }
+  table tfoot tr { background: #0F1F3D; color: white; font-weight: 900; font-size: 11.5px; border-top: 2.5px solid #7f1d1d; }
+  table tfoot td { padding: 8px 8px; }
+  .legend { margin-top: 8px; padding: 8px 12px; background: #f1f5f9; border-left: 3px solid #64748b; border-radius: 4px; font-size: 10px; color: #0f172a; line-height: 1.5; font-weight: 500; }
+  .legend b { color: #0F1F3D; }
+  .footer { margin-top: 14px; padding-top: 8px; border-top: 1px dotted #94a3b8; display: flex; justify-content: space-between; font-size: 9px; color: #334155; font-weight: 500; }
+</style></head><body>
+
+  <div class="header">
+    <div class="brand-left">
+      ${co.logo_url ? `<img src="${co.logo_url}" alt="${co.name || 'Espace Maxo'}" onerror="this.style.display='none'" />` : ''}
+      <div>
+        <p class="co-name">${co.name || 'ESPACE MAXO SARL'}</p>
+        <div class="co-meta">
+          ${co.tagline || 'Restaurant &amp; Jeux VR'}<br/>
+          ${co.address || ''}<br/>
+          IFU : ${co.ifu || '—'} · RCCM : ${co.rccm || '—'}${co.phone ? ' · Tél : ' + co.phone : ''}
+        </div>
+      </div>
+    </div>
+    <div class="doc-title">
+      <div class="kicker">Récapitulatif de la masse salariale</div>
+      <div class="title">Exercice ${year}</div>
+      <div class="sub">Généré le ${generatedAt} à ${generatedTime}</div>
+    </div>
+  </div>
+
+  <!-- KPI CUMUL ANNUEL -->
+  <div class="kpi-grid">
+    <div class="kpi brut">
+      <div class="lbl">Cumul brut annuel</div>
+      <div class="val">${fmt(data.totals?.brut)} F</div>
+    </div>
+    <div class="kpi net">
+      <div class="lbl">Cumul net annuel</div>
+      <div class="val">${fmt(data.totals?.net)} F</div>
+    </div>
+    <div class="kpi cnss">
+      <div class="lbl">CNSS versée (part salariale)</div>
+      <div class="val">${fmt(data.totals?.cnss_emp)} F</div>
+    </div>
+    <div class="kpi its">
+      <div class="lbl">ITS retenue</div>
+      <div class="val">${fmt(data.totals?.its)} F</div>
+    </div>
+  </div>
+
+  <h2>Détail mensuel — ${year}</h2>
+  <table>
+    <thead>
+      <tr>
+        <td style="width:16%">Mois</td>
+        <td style="text-align:right;width:10%">Brut versé</td>
+        <td style="text-align:right;width:10%">Net à payer</td>
+        <td style="text-align:center;width:10%">Payable le</td>
+        <td style="text-align:right;width:9%">CNSS emp.</td>
+        <td style="text-align:right;width:9%">ITS</td>
+        <td style="text-align:right;width:9%">Primes</td>
+        <td style="text-align:right;width:9%">Retenues</td>
+        <td style="text-align:center;width:8%">Emp.</td>
+        <td style="text-align:center;width:10%">Payés</td>
+      </tr>
+    </thead>
+    <tbody>${monthRows}</tbody>
+    <tfoot>
+      <tr>
+        <td style="padding:8px 8px;font-weight:900;letter-spacing:0.08em;text-transform:uppercase;font-size:10.5px">Total ${year}</td>
+        <td style="text-align:right;font-family:'Courier New',monospace">${fmt(data.totals?.brut)}</td>
+        <td style="text-align:right;font-family:'Courier New',monospace">${fmt(data.totals?.net)}</td>
+        <td></td>
+        <td style="text-align:right;font-family:'Courier New',monospace">${fmt(data.totals?.cnss_emp)}</td>
+        <td style="text-align:right;font-family:'Courier New',monospace">${fmt(data.totals?.its)}</td>
+        <td colspan="4"></td>
+      </tr>
+    </tfoot>
+  </table>
+
+  <div class="legend">
+    <b>Règle de paiement :</b> Les nets d'un mois M sont versés le <b>10 du mois M+1</b> (colonne « Payable le »). La colonne « Payés » indique le nombre de bulletins effectivement marqués payés / effectif du mois.<br/>
+    <b>Calcul du net :</b> Brut − CNSS employé (3,6 %) − ITS progressif − avances − retenues manuelles − bons à crédit.
+    <b>Charges patronales :</b> CNSS employeur (15,4 %) non affichée ici — voir bulletins individuels.
+  </div>
+
+  <div class="footer">
+    <div>${co.name || 'ESPACE MAXO SARL'} — Document interne · Confidentiel</div>
+    <div>Page 1/1 · Récapitulatif ${year}</div>
+  </div>
+
+  <script>window.addEventListener('load', () => { setTimeout(() => { window.print(); }, 300); });</script>
+</body></html>`;
+    w.document.open(); w.document.write(html); w.document.close();
+    toast.success("Récapitulatif PDF ouvert");
+  };
+
   return (
     <div className="space-y-3" data-testid="salary-history-panel">
       {/* Top bar */}
@@ -107,6 +289,16 @@ const SalaryHistoryPanel = () => {
 
         <Button onClick={load} disabled={loading} size="sm" variant="outline" className="border-slate-600 text-slate-200 hover:bg-slate-700 h-9 flex-shrink-0">
           {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
+        </Button>
+        <Button
+          onClick={exportPdf}
+          disabled={loading || !data?.months?.length}
+          size="sm"
+          variant="outline"
+          className="border-rose-600/50 text-rose-300 hover:bg-rose-500/10 h-9 flex-shrink-0"
+          data-testid="history-export-pdf"
+        >
+          <Printer className="w-3.5 h-3.5 mr-1" /> Export PDF
         </Button>
         <Button
           onClick={exportCsv}

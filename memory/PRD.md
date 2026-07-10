@@ -11,6 +11,23 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 2026)
+- **🆕 Lisibilité fiches de paie + Export PDF récapitulatif mensuel (Feb 2026)** :
+  - **Demande utilisateur** : "La couleur de la police des fiches de paie soit vraiment pure. Garde les couleurs et la police, mais que les écritures soient bien lisibles. Ajoute une possibilité de PDF du récapitulatif mensuel du total des salaires."
+  - **PayslipModal.jsx (impression PDF)** :
+    - Body : `color:#0f172a` (au lieu de `#1e293b`), `font-weight:500`, `font-size:11.5px`, `line-height:1.4`, `-webkit-font-smoothing:antialiased`, `print-color-adjust:exact`.
+    - Remplacement global : `#64748b` → `#334155`, `#94a3b8` → `#475569`, `#a92e2e` → `#7f1d1d`, `#1F3661` → `#0F1F3D` (couleurs plus foncées, contrastes conformes WCAG AA sur papier).
+    - Tableau OHADA : cellules `color:#0f172a` + `font-weight:500`, bordures 1.5px, `font-size:11px` (au lieu de 10.5px), totaux `font-size:12px` + fonts 900.
+    - Bloc "Bons à crédit" : fond `#e9d5ff` + texte `#4c1d95` bold 800.
+    - `kv()` renforcé : label `#334155` weight 600, valeur `#0f172a` weight 800.
+    - Net box : `opacity:1` (au lieu de 0.85 sur le libellé).
+    - Signatures & footer : couleurs opaques, weights augmentés.
+  - **SalaryHistoryPanel.jsx (nouveau export PDF)** :
+    - Bouton **"Export PDF"** ajouté à côté d'"Export CSV" (data-testid `history-export-pdf`).
+    - Génère une page A4 paysage avec header officiel (logo, IFU, RCCM), 4 KPI cards colorés (Brut/Net/CNSS/ITS), tableau 12 mois avec 10 colonnes (Mois · Brut · Net · **Payable le** · CNSS · ITS · Primes · Retenues · Emp. · Payés `n/N`), tfoot cumul annuel, bloc légende (rappel règle 10 du M+1, formule de calcul du net, mention charges patronales), footer confidentiel.
+    - Mois passés en pleine couleur, mois futurs en opacity:0.6, badge "Actuel" sur le mois courant.
+    - Auto-print via `window.print()` au chargement.
+  - **Validation** : screenshots preview OK — PDF récap 12 mois affiche correctement les dates "10 févr. 26 ... 10 janv. 27" (wrap-around décembre), badge Actuel sur Juillet, cumul BRUT 3 790 769 F / NET 3 787 269 F. Fiche de paie individuelle : textes noirs profonds sur fond blanc, tableau OHADA parfaitement lisible.
+
 - **🆕 Règle métier : Décalage de paiement M → 10 du M+1 (Feb 2026)** :
   - **Demande utilisateur** : "Les salaires du mois de Juin sont payés le 10 Juillet. Je veux voir les nets de chaque mois avec la date de paiement".
   - **Backend `/app/backend/routers/salaries.py`** :
@@ -31,8 +48,6 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
     - `InternsTable.jsx` : bandeau bleu "Mois de travail · Payable le JJ Mmm YYYY", remplacement du `prompt()` natif par MarkPaidDialog, affichage "Payé · X F · le JJ mmm".
   - **Validation** : `testing_agent_v3_fork` iter139 → **Backend 12/12 pytest + Frontend 5/5 E2E PASS**. Cas limite décembre → 10 janvier suivant confirmé. Date custom, montant custom, unmark, tous OK.
 
-
-## Recent changes (Feb 2026)
 - **🆕 Salaires — Sélecteur mois/année pour auditer les KPI (Feb 2026)** :
   - **Signalement utilisateur** : "les totaux de toutes les bulles ne sont pas toujours bon" (sur SalariesTab en production).
   - **Cause racine** : le KPI dashboard était figé sur le mois en cours. L'utilisateur voyait 07/2026 alors qu'il consultait des bulletins de 05 ou 06/2026 → apparence de totaux incohérents.
