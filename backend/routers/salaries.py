@@ -360,6 +360,15 @@ async def salaries_history(year: Optional[int] = None):
             "period": month_key,
             "signature": {"$exists": True, "$ne": ""},
         })
+        # Bons crédit auto du mois (aligne le net avec les bulletins individuels)
+        credit_auto_month = 0.0
+        async for co in db.employee_orders.find({
+            "month_period": month_key,
+            "status": {"$in": ["authorized", "settled"]},
+        }, {"total": 1, "_id": 0}):
+            credit_auto_month += float(co.get("total") or 0)
+        m_net -= credit_auto_month
+        m_deductions += credit_auto_month
         months_data.append({
             "year": y,
             "month": m,
@@ -505,6 +514,10 @@ async def salaries_dashboard(year: Optional[int] = None, month: Optional[int] = 
     credit_auto_total = 0.0
     async for co in credit_orders_cursor:
         credit_auto_total += float(co.get("total") or 0)
+
+    # Aligner le NET du dashboard sur la somme des NETs individuels des bulletins :
+    # chaque bulletin soustrait aussi les credit_orders (bons auto) du net à payer.
+    real_net = round(real_net - credit_auto_total, 2)
 
     # TOTAL "Bons & retenues" affiché à l'utilisateur = bons crédit (auto + manuels)
     #   + avances + retenues manuelles.

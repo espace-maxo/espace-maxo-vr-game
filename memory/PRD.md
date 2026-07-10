@@ -11,6 +11,17 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 2026)
+- **🆕 Fix : Total NET & Bons/retenues corrigés (Feb 2026)** :
+  - **Signalement utilisateur** : "corrige le total des salaires net et des bons et retenues. Le montant affiché n'est pas correct".
+  - **Diagnostic** : le KPI "Charge mensuelle" affichait `sum(monthly_amount)` = brut théorique (pas net). "Bons crédit du mois" n'incluait que les bons AUTO — pas les manuels, ni avances, ni retenues.
+  - **Fix backend `/api/salaries/dashboard`** :
+    - Calcule le **vrai NET** : brut − CNSS − ITS − avances − retenues manuelles − credits manuels − **credits auto** (aligné sur bulletins individuels).
+    - Renvoie objet détaillé `deductions: {credits_auto, credits_manual, advances, manual_deductions, total}` + nouveaux `payroll.total_brut_month / total_net_month / total_cnss_emp_month / total_its_month`.
+    - Rétrocompat : `total_monthly` et `credits_total_month` conservés.
+  - **Fix `/api/salaries/history`** : soustrait aussi les credit_orders auto du net mensuel pour cohérence complète avec les bulletins.
+  - **Frontend** : KPI "Charge mensuelle" → **"Total NET du mois"** (avec sous-ligne Brut + Moy). KPI "Bons crédit du mois" → **"Bons & retenues du mois"** (avec ventilation Bons/Avances/Retenues).
+  - **Validation** : `testing_agent_v3_fork` iter137 → **Backend 7/7 pytest + Frontend 100 % E2E PASS**. Formule vérifiée : `total_net_month == somme des net_to_pay des bulletins individuels`.
+
 - **🆕 Salaires — Historique mensuel Brut/Net + 12 mois (Feb 2026)** :
   - **Demande utilisateur** : "Mets à jour le récapitulatif du total des salaires net et salaires brut avec un historique mois par mois".
   - **Backend `GET /api/salaries/history?year=X`** (nouveau endpoint dans `routers/salaries.py`) :
