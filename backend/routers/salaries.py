@@ -500,55 +500,34 @@ async def salaries_dashboard(year: Optional[int] = None, month: Optional[int] = 
             credit_auto_per_emp[sid] = credit_auto_per_emp.get(sid, 0.0) + float(co.get("total") or 0)
 
     for emp in active:
-        base = float(emp.get("monthly_amount") or 0)
-        work_days = int(emp.get("work_days_per_month") or 26)
+        # Utilise get_payslip comme source unique de vérité pour éviter toute divergence
+        # entre le breakdown affiché sur le dashboard et le bulletin réel de l'employé.
+        # ⇒ Prend en compte : proration période effective (period_start/end_date), transport prorata,
+        #    bons rattachés par NOM (employee_name) en plus de ceux rattachés par salary_id, etc.
+        try:
+            ps = await get_payslip(emp.get("id"), y, m)
+        except Exception:
+            ps = None
+
         slip = slips_map.get(emp.get("id")) or {}
 
-        days_absent = int(slip.get("days_absent") or 0)
-        days_paid = max(0, work_days - days_absent)
-        salary_base = round(base * days_paid / work_days, 2) if work_days > 0 else 0.0
-
-        bonuses = slip.get("bonuses") or []
-        deductions = slip.get("deductions") or []
-        bonus_total = sum(float(b.get("amount") or 0) for b in bonuses)
-        deduction_total = sum(float(dd.get("amount") or 0) for dd in deductions)
-        advance_paid = float(slip.get("advance_paid") or 0)
-
-        default_transport = float(emp.get("transport_allowance") or 0)
-        transport_override = slip.get("transport_allowance_override")
-        transport = float(transport_override) if transport_override is not None else default_transport
-        transport_exempt = min(transport, TRANSPORT_EXEMPTION_CEILING)
-        transport_taxable = max(0.0, transport - transport_exempt)
-
-        gross = round(salary_base + bonus_total + transport_taxable, 2)
-        gains_total = round(gross + transport_exempt, 2)
-
-        subject_cnss = bool(emp.get("subject_to_cnss"))
-        subject_its = bool(emp.get("subject_to_its"))
-        override_cnss = slip.get("override_cnss")
-        override_its = slip.get("override_its")
-
-        cnss_emp = compute_cnss(gross) if subject_cnss else 0.0
-        if override_cnss is not None:
-            cnss_emp = float(override_cnss)
-
-        taxable_net = round(gross - cnss_emp, 2)
-        its_amt = 0.0
-        if subject_its:
-            its_amt = compute_its(
-                taxable_net,
-                children_count=int(emp.get("children_count") or 0),
-                is_married=(str(emp.get("marital_status") or "").lower().startswith("mari")),
-            )
-        if override_its is not None:
-            its_amt = float(override_its)
-
-        manual_credits = slip.get("manual_credits") or []
-        manual_credits_total = sum(float(c.get("amount") or 0) for c in manual_credits)
-
-        emp_credit_auto = credit_auto_per_emp.get(emp.get("id"), 0.0)
-        total_retenues = cnss_emp + its_amt + deduction_total + advance_paid + manual_credits_total + emp_credit_auto
-        net = round(gains_total - total_retenues, 2)
+        if ps:
+            gains_total = float(ps.get("gains_total") or ps.get("gross") or 0)
+            cnss_emp = float(ps.get("cnss_employee") or 0)
+            its_amt = float(ps.get("its_amount") or 0)
+            bonus_total = float(ps.get("bonus_total") or 0)
+            deduction_total = float(ps.get("deduction_total") or 0)
+            advance_paid = float(ps.get("advance_paid") or 0)
+            emp_credit_auto = float(ps.get("credit_orders_total") or 0)
+            manual_credits_total = float(ps.get("manual_credits_total") or 0)
+            net = float(ps.get("net_to_pay") or 0)
+        else:
+            # Fallback minimal (ne devrait normalement jamais arriver)
+            gains_total = float(emp.get("monthly_amount") or 0)
+            cnss_emp = its_amt = 0.0
+            bonus_total = deduction_total = advance_paid = 0.0
+            emp_credit_auto = manual_credits_total = 0.0
+            net = gains_total
 
         real_brut += gains_total
         real_net += net
@@ -565,6 +544,9 @@ async def salaries_dashboard(year: Optional[int] = None, month: Optional[int] = 
             "name": emp.get("name") or emp.get("full_name") or "—",
             "position": emp.get("position") or emp.get("job_title") or "",
             "contract_type": emp.get("contract_type") or "CDI",
+            "matricule": emp.get("matricule") or "",
+            "mobile_money": emp.get("mobile_money") or "",
+            "phone": emp.get("phone") or "",
             "brut": round(gains_total, 2),
             "cnss_emp": round(cnss_emp, 2),
             "its": round(its_amt, 2),
@@ -573,7 +555,7 @@ async def salaries_dashboard(year: Optional[int] = None, month: Optional[int] = 
             "advances": round(advance_paid, 2),
             "credits_auto": round(emp_credit_auto, 2),
             "credits_manual": round(manual_credits_total, 2),
-            "net": net,
+            "net": round(net, 2),
             "has_payslip": bool(slip),
             "signed": bool(slip.get("signature")),
             # Statut de paiement (net du mois travaillé)
@@ -583,7 +565,7 @@ async def salaries_dashboard(year: Optional[int] = None, month: Optional[int] = 
         })
 
     # Total agrégé des bons auto (déjà soustraits ligne par ligne du net)
-    credit_auto_total = sum(credit_auto_per_emp.values())
+    credit_auto_total = sum(float(b.get("credits_auto") or 0) for b in breakdown)
 
     # TOTAL "Bons & retenues" affiché à l'utilisateur = bons crédit (auto + manuels)
     #   + avances + retenues manuelles.
@@ -1301,6 +1283,8 @@ async def payment_schedule(year: Optional[int] = None, month: Optional[int] = No
             "name": emp.get("name"),
             "matricule": emp.get("matricule"),
             "role_title": emp.get("role_title"),
+            "mobile_money": emp.get("mobile_money") or "",
+            "phone": emp.get("phone") or "",
             "work_period": work_period,
             "net": round(net, 2),
             "payment_planned_date": planned_date,
