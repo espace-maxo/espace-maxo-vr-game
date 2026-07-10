@@ -1009,39 +1009,42 @@ function buildPrintHTML(d, extra) {
     return w.charAt(0).toUpperCase() + w.slice(1) + " francs CFA";
   })();
 
-  const kv = (label, value) => `<div style="display:flex;justify-content:space-between;padding:3px 0;font-size:11px;border-bottom:1px dotted #e2e8f0"><span style="color:#64748b">${label}</span><span style="font-weight:600;color:#1e293b">${value || '—'}</span></div>`;
-  const creditRows = (d.credit_orders || []).map(c => `<tr><td style="padding:4px 8px;font-size:11px">${fmtDate(c.date)}</td><td style="padding:4px 8px;font-size:11px">${c.description}</td><td style="padding:4px 8px;text-align:right;font-family:monospace;font-size:11px">${fmtMoney(c.total)} F</td></tr>`).join('');
-  const manualCredRows = (d.manual_credits || []).map(c => `<tr><td style="padding:4px 8px;font-size:11px">${fmtDate(c.date)}</td><td style="padding:4px 8px;font-size:11px">${c.label || '(bon manuel)'}</td><td style="padding:4px 8px;text-align:right;font-family:monospace;font-size:11px">${fmtMoney(c.amount)} F</td></tr>`).join('');
-  const allCredRows = creditRows + manualCredRows || '<tr><td colspan="3" style="padding:6px 8px;font-style:italic;color:#94a3b8;text-align:center;font-size:11px">Aucun bon à crédit ce mois</td></tr>';
+  const kv = (label, value) => `<div style="display:flex;justify-content:space-between;padding:2px 0;font-size:10px;border-bottom:1px dotted #e2e8f0"><span style="color:#64748b">${label}</span><span style="font-weight:600;color:#1e293b">${value || '—'}</span></div>`;
+  const creditRows = (d.credit_orders || []).map(c => `<tr><td style="padding:2px 6px;font-size:10px">${fmtDate(c.date)}</td><td style="padding:2px 6px;font-size:10px">${c.description}</td><td style="padding:2px 6px;text-align:right;font-family:monospace;font-size:10px">${fmtMoney(c.total)} F</td></tr>`).join('');
+  const manualCredRows = (d.manual_credits || []).map(c => `<tr><td style="padding:2px 6px;font-size:10px">${fmtDate(c.date)}</td><td style="padding:2px 6px;font-size:10px">${c.label || '(bon manuel)'}</td><td style="padding:2px 6px;text-align:right;font-family:monospace;font-size:10px">${fmtMoney(c.amount)} F</td></tr>`).join('');
+  const allCredRows = creditRows + manualCredRows || '<tr><td colspan="3" style="padding:4px 6px;font-style:italic;color:#94a3b8;text-align:center;font-size:10px">Aucun bon à crédit ce mois</td></tr>';
   const totalCreditsAll = (d.credit_orders_total || 0) + (d.manual_credits_total || 0);
 
   return `<!DOCTYPE html>
 <html><head><meta charset="utf-8"><title>Bulletin ${bulletin_no} — ${emp.name || ''}</title>
 <style>
-  @media print { @page { size: A4; margin: 10mm; } }
+  @media print {
+    @page { size: A4; margin: 7mm 10mm; }
+    .no-break { page-break-inside: avoid; break-inside: avoid; }
+  }
   * { box-sizing: border-box; }
-  body { font-family: 'Helvetica Neue', 'Segoe UI', Arial, sans-serif; color: #1e293b; padding: 8px 16px; max-width: 800px; margin: auto; font-size: 12.5px; }
-  .brand { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; margin-bottom: 14px; border-bottom: 3px solid #a92e2e; }
-  .brand-l { display: flex; align-items: center; gap: 14px; }
-  .brand-l img { height: 62px; width: auto; }
-  .co-name { font-size: 15px; font-weight: 900; letter-spacing: 0.02em; color: #1F3661; margin: 0; }
-  .co-meta { font-size: 10.5px; color: #64748b; line-height: 1.5; margin-top: 2px; }
+  body { font-family: 'Helvetica Neue', 'Segoe UI', Arial, sans-serif; color: #1e293b; padding: 4px 10px; max-width: 800px; margin: auto; font-size: 11px; line-height: 1.35; }
+  .brand { display: flex; align-items: center; justify-content: space-between; padding-bottom: 6px; margin-bottom: 8px; border-bottom: 2px solid #a92e2e; }
+  .brand-l { display: flex; align-items: center; gap: 10px; }
+  .brand-l img { height: 44px; width: auto; }
+  .co-name { font-size: 13px; font-weight: 900; letter-spacing: 0.02em; color: #1F3661; margin: 0; }
+  .co-meta { font-size: 9.5px; color: #64748b; line-height: 1.35; margin-top: 1px; }
   .bulletin-box { text-align: right; }
-  .bulletin-box .lbl { font-size: 9.5px; letter-spacing: 0.15em; text-transform: uppercase; color: #a92e2e; font-weight: 700; }
-  .bulletin-box .num { font-family: 'Courier New', monospace; font-size: 15px; font-weight: 900; color: #1F3661; letter-spacing: 0.05em; margin-top: 1px; }
-  .bulletin-box .period { font-size: 11px; color: #64748b; margin-top: 4px; text-transform: uppercase; letter-spacing: 0.1em; }
-  h2 { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.13em; color: #a92e2e; margin: 14px 0 6px; font-weight: 800; }
-  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-  .card { padding: 10px 12px; border: 1px solid #e2e8f0; border-radius: 6px; background: #f8fafc; }
-  .card-title { font-size: 10px; font-weight: 800; letter-spacing: 0.15em; text-transform: uppercase; color: #1F3661; padding-bottom: 5px; margin-bottom: 6px; border-bottom: 1px solid #cbd5e1; }
+  .bulletin-box .lbl { font-size: 8.5px; letter-spacing: 0.15em; text-transform: uppercase; color: #a92e2e; font-weight: 700; }
+  .bulletin-box .num { font-family: 'Courier New', monospace; font-size: 13px; font-weight: 900; color: #1F3661; letter-spacing: 0.05em; margin-top: 1px; }
+  .bulletin-box .period { font-size: 10px; color: #64748b; margin-top: 2px; text-transform: uppercase; letter-spacing: 0.1em; }
+  h2 { font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.13em; color: #a92e2e; margin: 8px 0 4px; font-weight: 800; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .card { padding: 6px 9px; border: 1px solid #e2e8f0; border-radius: 5px; background: #f8fafc; }
+  .card-title { font-size: 9px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: #1F3661; padding-bottom: 3px; margin-bottom: 4px; border-bottom: 1px solid #cbd5e1; }
   table { width: 100%; border-collapse: collapse; }
-  .net-box { margin-top: 16px; background: #1F3661; color: white; border-radius: 8px; padding: 14px 18px; display: flex; justify-content: space-between; align-items: center; }
-  .net-box .lbl { font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; font-weight: 700; opacity: 0.85; }
-  .net-box .val { font-family: 'Courier New', monospace; font-size: 26px; font-weight: 900; letter-spacing: 0.02em; }
-  .sig-block { margin-top: 32px; display: flex; justify-content: space-between; gap: 40px; font-size: 11px; color: #475569; }
+  .net-box { margin-top: 8px; background: #1F3661; color: white; border-radius: 6px; padding: 8px 14px; display: flex; justify-content: space-between; align-items: center; }
+  .net-box .lbl { font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; font-weight: 700; opacity: 0.85; }
+  .net-box .val { font-family: 'Courier New', monospace; font-size: 20px; font-weight: 900; letter-spacing: 0.02em; }
+  .sig-block { margin-top: 10px; display: flex; justify-content: space-between; gap: 30px; font-size: 10px; color: #475569; }
   .sig { flex: 1; }
-  .sig .line { border-top: 1px solid #94a3b8; padding-top: 4px; margin-top: 60px; text-align: center; font-weight: 600; }
-  .legal { margin-top: 20px; padding-top: 10px; border-top: 1px dotted #cbd5e1; font-size: 9.5px; color: #94a3b8; text-align: center; line-height: 1.5; }
+  .sig .line { border-top: 1px solid #94a3b8; padding-top: 3px; margin-top: 22px; text-align: center; font-weight: 600; }
+  .legal { margin-top: 8px; padding-top: 5px; border-top: 1px dotted #cbd5e1; font-size: 8.5px; color: #94a3b8; text-align: center; line-height: 1.4; }
 </style></head><body>
 
   <!-- ENTÊTE -->
@@ -1091,85 +1094,84 @@ function buildPrintHTML(d, extra) {
 
   <!-- BULLETIN OHADA — Tableau 4 colonnes GAINS / RETENUES -->
   <h2>Bulletin de paie détaillé (OHADA)</h2>
-  <table style="border:1px solid #cbd5e1;border-radius:6px;overflow:hidden">
+  <table class="no-break" style="border:1px solid #cbd5e1;border-radius:5px;overflow:hidden">
     <thead>
-      <tr style="background:#1F3661;color:white;font-size:10px;text-transform:uppercase;letter-spacing:0.1em;font-weight:700">
-        <td style="padding:7px 10px;width:44%">Rubrique</td>
-        <td style="padding:7px 10px;text-align:right;width:20%">Base</td>
-        <td style="padding:7px 10px;text-align:right;width:12%">Taux</td>
-        <td style="padding:7px 10px;text-align:right;width:24%">Montant</td>
+      <tr style="background:#1F3661;color:white;font-size:9px;text-transform:uppercase;letter-spacing:0.1em;font-weight:700">
+        <td style="padding:4px 8px;width:44%">Rubrique</td>
+        <td style="padding:4px 8px;text-align:right;width:20%">Base</td>
+        <td style="padding:4px 8px;text-align:right;width:12%">Taux</td>
+        <td style="padding:4px 8px;text-align:right;width:24%">Montant</td>
       </tr>
     </thead>
     <tbody>
-      <tr style="background:#ecfdf5"><td colspan="4" style="padding:5px 10px;font-weight:800;color:#065f46;font-size:10.5px;text-transform:uppercase;letter-spacing:0.08em">Gains</td></tr>
-      <tr><td style="padding:5px 10px;font-size:11.5px">Salaire de base</td><td style="padding:5px 10px;text-align:right;font-family:monospace;font-size:11px">${extra.daysPaid} j × ${fmtMoney(d.daily_rate)}</td><td style="padding:5px 10px;text-align:right;font-size:10.5px;color:#64748b">—</td><td style="padding:5px 10px;text-align:right;font-family:monospace;font-weight:700;color:#065f46;font-size:11.5px">${fmtMoney(extra.salaryBase || extra.gross)} F</td></tr>
-      ${(extra.bonuses || []).map(b => `<tr><td style="padding:5px 10px;font-size:11.5px">+ ${b.label || '(prime)'}</td><td colspan="2" style="padding:5px 10px;text-align:right;color:#64748b;font-size:10.5px">Prime</td><td style="padding:5px 10px;text-align:right;font-family:monospace;font-weight:700;color:#065f46;font-size:11.5px">${fmtMoney(b.amount)} F</td></tr>`).join('')}
+      <tr style="background:#ecfdf5"><td colspan="4" style="padding:3px 8px;font-weight:800;color:#065f46;font-size:9.5px;text-transform:uppercase;letter-spacing:0.08em">Gains</td></tr>
+      <tr><td style="padding:3px 8px;font-size:10.5px">Salaire de base</td><td style="padding:3px 8px;text-align:right;font-family:monospace;font-size:10px">${extra.daysPaid} j × ${fmtMoney(d.daily_rate)}</td><td style="padding:3px 8px;text-align:right;font-size:9.5px;color:#64748b">—</td><td style="padding:3px 8px;text-align:right;font-family:monospace;font-weight:700;color:#065f46;font-size:10.5px">${fmtMoney(extra.salaryBase || extra.gross)} F</td></tr>
+      ${(extra.bonuses || []).map(b => `<tr><td style="padding:3px 8px;font-size:10.5px">+ ${b.label || '(prime)'}</td><td colspan="2" style="padding:3px 8px;text-align:right;color:#64748b;font-size:9.5px">Prime</td><td style="padding:3px 8px;text-align:right;font-family:monospace;font-weight:700;color:#065f46;font-size:10.5px">${fmtMoney(b.amount)} F</td></tr>`).join('')}
       ${(extra.transportAmt || 0) > 0 ? `
-        ${(extra.transportTaxable || 0) > 0 ? `<tr><td style="padding:5px 10px;font-size:11.5px">Prime de transport (taxable)</td><td colspan="2" style="padding:5px 10px;text-align:right;color:#64748b;font-size:10.5px">Excédent > ${fmtMoney(25000)} F</td><td style="padding:5px 10px;text-align:right;font-family:monospace;font-weight:700;color:#065f46;font-size:11.5px">${fmtMoney(extra.transportTaxable)} F</td></tr>` : ''}
-        ${(extra.transportExempt || 0) > 0 ? `<tr style="background:#f0f9ff"><td style="padding:5px 10px;font-size:11.5px">Prime de transport (exonérée)</td><td colspan="2" style="padding:5px 10px;text-align:right;color:#0369a1;font-size:10.5px">Exonérée CNSS/ITS</td><td style="padding:5px 10px;text-align:right;font-family:monospace;font-weight:700;color:#0369a1;font-size:11.5px">${fmtMoney(extra.transportExempt)} F</td></tr>` : ''}
+        ${(extra.transportTaxable || 0) > 0 ? `<tr><td style="padding:3px 8px;font-size:10.5px">Prime de transport (taxable)</td><td colspan="2" style="padding:3px 8px;text-align:right;color:#64748b;font-size:9.5px">Excédent > ${fmtMoney(25000)} F</td><td style="padding:3px 8px;text-align:right;font-family:monospace;font-weight:700;color:#065f46;font-size:10.5px">${fmtMoney(extra.transportTaxable)} F</td></tr>` : ''}
+        ${(extra.transportExempt || 0) > 0 ? `<tr style="background:#f0f9ff"><td style="padding:3px 8px;font-size:10.5px">Prime de transport (exonérée)</td><td colspan="2" style="padding:3px 8px;text-align:right;color:#0369a1;font-size:9.5px">Exonérée CNSS/ITS</td><td style="padding:3px 8px;text-align:right;font-family:monospace;font-weight:700;color:#0369a1;font-size:10.5px">${fmtMoney(extra.transportExempt)} F</td></tr>` : ''}
       ` : ''}
-      <tr style="background:#f8fafc;border-top:2px solid #cbd5e1"><td style="padding:6px 10px;font-weight:800;font-size:11.5px">= Salaire brut imposable</td><td colspan="2"></td><td style="padding:6px 10px;text-align:right;font-family:monospace;font-weight:900;font-size:12.5px;color:#1F3661">${fmtMoney(extra.gross)} F</td></tr>
-      <tr style="background:#eef2ff"><td style="padding:6px 10px;font-weight:800;font-size:11.5px">= GAINS TOTAUX</td><td colspan="2"></td><td style="padding:6px 10px;text-align:right;font-family:monospace;font-weight:900;font-size:12.5px;color:#1F3661">${fmtMoney(extra.gainsTotal || extra.gross)} F</td></tr>
+      <tr style="background:#f8fafc;border-top:2px solid #cbd5e1"><td style="padding:4px 8px;font-weight:800;font-size:10.5px">= Salaire brut imposable</td><td colspan="2"></td><td style="padding:4px 8px;text-align:right;font-family:monospace;font-weight:900;font-size:11.5px;color:#1F3661">${fmtMoney(extra.gross)} F</td></tr>
+      <tr style="background:#eef2ff"><td style="padding:4px 8px;font-weight:800;font-size:10.5px">= GAINS TOTAUX</td><td colspan="2"></td><td style="padding:4px 8px;text-align:right;font-family:monospace;font-weight:900;font-size:11.5px;color:#1F3661">${fmtMoney(extra.gainsTotal || extra.gross)} F</td></tr>
 
-      <tr style="background:#fef2f2"><td colspan="4" style="padding:5px 10px;font-weight:800;color:#991b1b;font-size:10.5px;text-transform:uppercase;letter-spacing:0.08em">Retenues</td></tr>
-      ${extra.isSubjectCNSS ? `<tr><td style="padding:5px 10px;font-size:11.5px">− CNSS employé</td><td style="padding:5px 10px;text-align:right;font-family:monospace;font-size:11px">${fmtMoney(Math.min(extra.gross, 500000))} F</td><td style="padding:5px 10px;text-align:right;font-family:monospace;font-size:11px">3.60 %</td><td style="padding:5px 10px;text-align:right;font-family:monospace;font-weight:700;color:#991b1b;font-size:11.5px">${fmtMoney(extra.cnssEmp)} F</td></tr>` : ''}
-      ${extra.isSubjectITS ? `<tr><td style="padding:5px 10px;font-size:11.5px">− ITS (impôt sur salaires)</td><td style="padding:5px 10px;text-align:right;font-family:monospace;font-size:11px">${fmtMoney(extra.taxableNet)} F</td><td style="padding:5px 10px;text-align:right;font-family:monospace;font-size:10.5px;color:#64748b">Progressif</td><td style="padding:5px 10px;text-align:right;font-family:monospace;font-weight:700;color:#991b1b;font-size:11.5px">${fmtMoney(extra.itsAmt)} F</td></tr>` : ''}
-      ${(extra.deductions || []).map(x => `<tr><td style="padding:5px 10px;font-size:11.5px">− ${x.label || '(retenue)'}</td><td colspan="2" style="padding:5px 10px;text-align:right;color:#64748b;font-size:10.5px">Manuelle</td><td style="padding:5px 10px;text-align:right;font-family:monospace;font-weight:700;color:#991b1b;font-size:11.5px">${fmtMoney(x.amount)} F</td></tr>`).join('')}
-      ${(parseFloat(extra.advance) || 0) > 0 ? `<tr><td style="padding:5px 10px;font-size:11.5px">− Avance déjà versée</td><td colspan="2" style="padding:5px 10px;text-align:right;color:#64748b;font-size:10.5px">—</td><td style="padding:5px 10px;text-align:right;font-family:monospace;font-weight:700;color:#991b1b;font-size:11.5px">${fmtMoney(extra.advance)} F</td></tr>` : ''}
-      ${(d.credit_orders_total || 0) + (d.manual_credits_total || 0) > 0 ? `<tr><td style="padding:5px 10px;font-size:11.5px">− Bons à crédit du mois</td><td colspan="2" style="padding:5px 10px;text-align:right;color:#64748b;font-size:10.5px">Voir détail ci-dessous</td><td style="padding:5px 10px;text-align:right;font-family:monospace;font-weight:700;color:#991b1b;font-size:11.5px">${fmtMoney((d.credit_orders_total || 0) + (d.manual_credits_total || 0))} F</td></tr>` : ''}
-      <tr style="background:#fee2e2;border-top:2px solid #fca5a5"><td style="padding:6px 10px;font-weight:800;font-size:11.5px">= Total retenues</td><td colspan="2"></td><td style="padding:6px 10px;text-align:right;font-family:monospace;font-weight:900;font-size:12.5px;color:#991b1b">${fmtMoney(extra.totalRetenues)} F</td></tr>
+      <tr style="background:#fef2f2"><td colspan="4" style="padding:3px 8px;font-weight:800;color:#991b1b;font-size:9.5px;text-transform:uppercase;letter-spacing:0.08em">Retenues</td></tr>
+      ${extra.isSubjectCNSS ? `<tr><td style="padding:3px 8px;font-size:10.5px">− CNSS employé</td><td style="padding:3px 8px;text-align:right;font-family:monospace;font-size:10px">${fmtMoney(Math.min(extra.gross, 500000))} F</td><td style="padding:3px 8px;text-align:right;font-family:monospace;font-size:10px">3.60 %</td><td style="padding:3px 8px;text-align:right;font-family:monospace;font-weight:700;color:#991b1b;font-size:10.5px">${fmtMoney(extra.cnssEmp)} F</td></tr>` : ''}
+      ${extra.isSubjectITS ? `<tr><td style="padding:3px 8px;font-size:10.5px">− ITS (impôt sur salaires)</td><td style="padding:3px 8px;text-align:right;font-family:monospace;font-size:10px">${fmtMoney(extra.taxableNet)} F</td><td style="padding:3px 8px;text-align:right;font-family:monospace;font-size:9.5px;color:#64748b">Progressif</td><td style="padding:3px 8px;text-align:right;font-family:monospace;font-weight:700;color:#991b1b;font-size:10.5px">${fmtMoney(extra.itsAmt)} F</td></tr>` : ''}
+      ${(extra.deductions || []).map(x => `<tr><td style="padding:3px 8px;font-size:10.5px">− ${x.label || '(retenue)'}</td><td colspan="2" style="padding:3px 8px;text-align:right;color:#64748b;font-size:9.5px">Manuelle</td><td style="padding:3px 8px;text-align:right;font-family:monospace;font-weight:700;color:#991b1b;font-size:10.5px">${fmtMoney(x.amount)} F</td></tr>`).join('')}
+      ${(parseFloat(extra.advance) || 0) > 0 ? `<tr><td style="padding:3px 8px;font-size:10.5px">− Avance déjà versée</td><td colspan="2" style="padding:3px 8px;text-align:right;color:#64748b;font-size:9.5px">—</td><td style="padding:3px 8px;text-align:right;font-family:monospace;font-weight:700;color:#991b1b;font-size:10.5px">${fmtMoney(extra.advance)} F</td></tr>` : ''}
+      ${(d.credit_orders_total || 0) + (d.manual_credits_total || 0) > 0 ? `<tr><td style="padding:3px 8px;font-size:10.5px">− Bons à crédit du mois</td><td colspan="2" style="padding:3px 8px;text-align:right;color:#64748b;font-size:9.5px">Voir détail ci-dessous</td><td style="padding:3px 8px;text-align:right;font-family:monospace;font-weight:700;color:#991b1b;font-size:10.5px">${fmtMoney((d.credit_orders_total || 0) + (d.manual_credits_total || 0))} F</td></tr>` : ''}
+      <tr style="background:#fee2e2;border-top:2px solid #fca5a5"><td style="padding:4px 8px;font-weight:800;font-size:10.5px">= Total retenues</td><td colspan="2"></td><td style="padding:4px 8px;text-align:right;font-family:monospace;font-weight:900;font-size:11.5px;color:#991b1b">${fmtMoney(extra.totalRetenues)} F</td></tr>
     </tbody>
   </table>
 
-  ${extra.isSubjectCNSS ? `<div style="margin-top:6px;padding:6px 10px;background:#f1f5f9;border-radius:4px;font-size:10px;color:#475569;font-style:italic">Info : charge patronale CNSS (15.4 % × ${fmtMoney(Math.min(extra.gross, 500000))} F = ${fmtMoney(Math.round(Math.min(extra.gross, 500000) * 0.154))} F) — non déduite du net.</div>` : ''}
+  ${extra.isSubjectCNSS ? `<div style="margin-top:4px;padding:4px 8px;background:#f1f5f9;border-radius:3px;font-size:9px;color:#475569;font-style:italic">Info : charge patronale CNSS (15.4 % × ${fmtMoney(Math.min(extra.gross, 500000))} F = ${fmtMoney(Math.round(Math.min(extra.gross, 500000) * 0.154))} F) — non déduite du net.</div>` : ''}
 
   ${((d.credit_orders && d.credit_orders.length > 0) || (d.manual_credits && d.manual_credits.length > 0)) ? `
   <h2>Bons à crédit du mois</h2>
-  <table style="border:1px solid #e2e8f0;border-radius:6px;overflow:hidden">
-    <thead><tr style="background:#faf5ff;color:#6b21a8;font-weight:700;font-size:10.5px;text-transform:uppercase;letter-spacing:0.08em"><td style="padding:6px 8px">Date</td><td style="padding:6px 8px">Description</td><td style="padding:6px 8px;text-align:right">Montant</td></tr></thead>
+  <table class="no-break" style="border:1px solid #e2e8f0;border-radius:5px;overflow:hidden">
+    <thead><tr style="background:#faf5ff;color:#6b21a8;font-weight:700;font-size:9.5px;text-transform:uppercase;letter-spacing:0.08em"><td style="padding:3px 6px">Date</td><td style="padding:3px 6px">Description</td><td style="padding:3px 6px;text-align:right">Montant</td></tr></thead>
     <tbody>${allCredRows}</tbody>
-    <tfoot><tr style="background:#f3e8ff"><td colspan="2" style="padding:6px 8px;font-weight:700;color:#6b21a8;font-size:11px">Total bons à crédit</td><td style="padding:6px 8px;text-align:right;font-family:monospace;font-weight:900;color:#6b21a8;font-size:12px">− ${fmtMoney(totalCreditsAll)} F</td></tr></tfoot>
+    <tfoot><tr style="background:#f3e8ff"><td colspan="2" style="padding:4px 6px;font-weight:700;color:#6b21a8;font-size:10px">Total bons à crédit</td><td style="padding:4px 6px;text-align:right;font-family:monospace;font-weight:900;color:#6b21a8;font-size:11px">− ${fmtMoney(totalCreditsAll)} F</td></tr></tfoot>
   </table>
   ` : ''}
 
   <!-- NET À PAYER -->
-  <div class="net-box">
+  <div class="net-box no-break">
     <div style="flex:1">
       <div class="lbl">Net à payer — ${MONTHS[d.month - 1]} ${d.year}</div>
-      <div style="font-size:11px;font-style:italic;opacity:0.85;margin-top:6px;line-height:1.4">
+      <div style="font-size:10px;font-style:italic;opacity:0.85;margin-top:3px;line-height:1.35">
         Arrêté à la somme de <b>${netInWords}</b>
       </div>
-      ${extra.notes ? `<div style="font-size:10.5px;opacity:0.75;margin-top:4px">${extra.notes}</div>` : ''}
+      ${extra.notes ? `<div style="font-size:9.5px;opacity:0.75;margin-top:3px">${extra.notes}</div>` : ''}
     </div>
     <div class="val">${fmtMoney(extra.net)} F CFA</div>
   </div>
 
   <!-- SIGNATURES -->
-  <div class="sig-block">
+  <div class="sig-block no-break">
     <div class="sig">
-      <div style="font-weight:700;color:#a92e2e;font-size:10.5px;letter-spacing:0.1em;text-transform:uppercase">Employeur</div>
+      <div style="font-weight:700;color:#a92e2e;font-size:9.5px;letter-spacing:0.1em;text-transform:uppercase">Employeur</div>
       <div class="line">${co.name || 'ESPACE MAXO SARL'}</div>
     </div>
     <div class="sig">
-      <div style="font-weight:700;color:#a92e2e;font-size:10.5px;letter-spacing:0.1em;text-transform:uppercase;text-align:right">Employé — bon pour accord</div>
+      <div style="font-weight:700;color:#a92e2e;font-size:9.5px;letter-spacing:0.1em;text-transform:uppercase;text-align:right">Employé — bon pour accord</div>
       <div class="line">${emp.name || ''}</div>
     </div>
   </div>
 
   <!-- FOOTER LÉGAL + QR code de vérification -->
-  <div style="margin-top:22px;display:flex;align-items:center;gap:14px;padding:10px 14px;border:1px solid #e2e8f0;border-radius:6px;background:#f8fafc">
-    <img src="${qrUrl}" alt="QR vérification" style="width:70px;height:70px;flex-shrink:0" />
-    <div style="flex:1;font-size:10px;color:#475569;line-height:1.5">
-      <div style="font-weight:800;color:#1F3661;font-size:10.5px;letter-spacing:0.1em;text-transform:uppercase;margin-bottom:3px">Bulletin authentique</div>
+  <div class="no-break" style="margin-top:8px;display:flex;align-items:center;gap:10px;padding:6px 10px;border:1px solid #e2e8f0;border-radius:5px;background:#f8fafc">
+    <img src="${qrUrl}" alt="QR vérification" style="width:52px;height:52px;flex-shrink:0" />
+    <div style="flex:1;font-size:9px;color:#475569;line-height:1.4">
+      <div style="font-weight:800;color:#1F3661;font-size:9.5px;letter-spacing:0.1em;text-transform:uppercase;margin-bottom:2px">Bulletin authentique</div>
       Scannez le QR code pour vérifier l'authenticité de ce bulletin en ligne.<br/>
       Réf. : <b>${bulletin_no}</b> · ${verifyUrl}<br/>
-      ${d.signed ? `<span style="font-family:monospace;font-size:8.5px;color:#94a3b8">Signature SHA-256 : ${(d.signature || '').substring(0, 40)}…</span>` : `<span style="color:#a92e2e;font-weight:700;font-size:9.5px">⚠ Bulletin non verrouillé — signature non générée</span>`}
+      ${d.signed ? `<span style="font-family:monospace;font-size:8px;color:#94a3b8">Signature SHA-256 : ${(d.signature || '').substring(0, 40)}…</span>` : `<span style="color:#a92e2e;font-weight:700;font-size:8.5px">⚠ Bulletin non verrouillé — signature non générée</span>`}
     </div>
   </div>
 
   <div class="legal">
-    Émis le ${printed} · Ce bulletin de paie est établi par ${co.name || 'ESPACE MAXO SARL'} conformément à la législation en vigueur au Bénin.<br/>
-    À conserver par l&apos;employé et l&apos;employeur — Toute contestation doit être signalée dans un délai de 30 jours.
+    Émis le ${printed} · Ce bulletin de paie est établi par ${co.name || 'ESPACE MAXO SARL'} conformément à la législation en vigueur au Bénin. À conserver par l&apos;employé et l&apos;employeur — Toute contestation doit être signalée dans un délai de 30 jours.
   </div>
 
 </body></html>`;
