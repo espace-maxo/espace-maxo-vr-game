@@ -179,17 +179,32 @@ async def create_report(payload: FieldStockReportCreate, x_user_id: Optional[str
 
 
 @router.get("/reports")
-async def list_reports(role: Optional[str] = None, user_id: Optional[str] = None, kind: Optional[str] = None, limit: int = 100):
-    """Liste les rapports. 
+async def list_reports(
+    role: Optional[str] = None,
+    user_id: Optional[str] = None,
+    kind: Optional[str] = None,
+    status: Optional[str] = None,           # comma-separated (ex: "correct,to_modify")
+    include_archived: bool = False,          # par défaut on masque les archivés
+    limit: int = 100,
+):
+    """Liste les rapports.
     - role=manager / cuisinier + user_id : filtre par utilisateur (ses propres rapports)
     - kind=ops|kitchen : filtre par type (boissons/accessoires vs cuisine)
-    - Admin sans filtre : voit tout
+    - status="submitted,correct,to_modify,archived,reconciled" — filtre multi-statuts
+    - include_archived=false (défaut) : masque le statut 'archived'
+    - Admin sans filtre : voit tout (sauf archivés selon include_archived)
     """
     q = {}
     if role in ("manager", "cuisinier") and user_id:
         q["created_by_id"] = user_id
     if kind:
         q["kind"] = kind
+    if status:
+        statuses = [s.strip() for s in status.split(",") if s.strip()]
+        if statuses:
+            q["status"] = {"$in": statuses}
+    elif not include_archived:
+        q["status"] = {"$ne": "archived"}
     docs = await db.field_stock_reports.find(q, {"_id": 0}).sort("created_at", -1).to_list(limit)
     summary = [{
         "id": d["id"],
@@ -205,6 +220,10 @@ async def list_reports(role: Optional[str] = None, user_id: Optional[str] = None
         "notes": d.get("notes", "")[:140],
         "reconciled_at": d.get("reconciled_at"),
         "reconciled_by": d.get("reconciled_by"),
+        # Suivi de statut (nouveau)
+        "last_status_by": d.get("last_status_by"),
+        "last_status_at": d.get("last_status_at"),
+        "last_status_notes": d.get("last_status_notes"),
     } for d in docs]
     return {"reports": summary}
 
@@ -218,7 +237,66 @@ async def reports_summary(kind: Optional[str] = None):
     pending = await db.field_stock_reports.count_documents(q_pending)
     q_total = {"kind": kind} if kind else {}
     total = await db.field_stock_reports.count_documents(q_total)
-    return {"pending": pending, "total": total, "kind": kind}
+    # Répartition par statut (pour badges UI)
+    by_status = {}
+    for st in ("submitted", "correct", "to_modify", "reconciled", "archived"):
+        q_st = {"status": st}
+        if kind:
+            q_st["kind"] = kind
+        by_status[st] = await db.field_stock_reports.count_documents(q_st)
+    return {"pending": pending, "total": total, "kind": kind, "by_status": by_status}
+
+
+# ══════════════════════════════════════════════════════════════════════
+#  Suivi de statut — Admin uniquement
+# ══════════════════════════════════════════════════════════════════════
+class ReportStatusUpdate(BaseModel):
+    status: str                     # "submitted" | "correct" | "to_modify" | "archived"
+    notes: Optional[str] = None     # commentaire libre associé au changement
+
+
+_ALLOWED_MANUAL_STATUSES = {"submitted", "correct", "to_modify", "archived"}
+
+
+@router.patch("/reports/{report_id}/status")
+async def update_report_status(
+    report_id: str,
+    payload: ReportStatusUpdate,
+    x_user_role: Optional[str] = None,
+    x_user_name: Optional[str] = None,
+):
+    """Met à jour le statut d'un rapport de point de stock.
+
+    Statuts autorisés (Admin uniquement) :
+      - submitted  : En cours (par défaut à la création)
+      - correct    : Achevé & correct
+      - to_modify  : À modifier
+      - archived   : Archivé (masqué des vues actives, mais consultable via toggle)
+
+    Le statut 'reconciled' est géré séparément par l'endpoint /reconcile.
+    """
+    if x_user_role != "admin":
+        raise HTTPException(403, "Seul l'Administrateur peut changer le statut d'un rapport")
+    st = (payload.status or "").strip().lower()
+    if st not in _ALLOWED_MANUAL_STATUSES:
+        raise HTTPException(400, f"Statut invalide (attendu : {', '.join(sorted(_ALLOWED_MANUAL_STATUSES))})")
+
+    doc = await db.field_stock_reports.find_one({"id": report_id}, {"_id": 0, "status": 1})
+    if not doc:
+        raise HTTPException(404, "Rapport introuvable")
+    # Un rapport 'reconciled' peut être archivé mais pas remis en "submitted"
+    if doc.get("status") == "reconciled" and st == "submitted":
+        raise HTTPException(409, "Un rapport rapproché ne peut plus être remis 'en cours'")
+
+    now_iso = datetime.now(timezone.utc).isoformat()
+    update = {
+        "status": st,
+        "last_status_by": x_user_name or "Admin",
+        "last_status_at": now_iso,
+        "last_status_notes": (payload.notes or "").strip() or None,
+    }
+    await db.field_stock_reports.update_one({"id": report_id}, {"$set": update})
+    return {"success": True, "status": st, "last_status_by": update["last_status_by"], "last_status_at": now_iso}
 
 
 @router.get("/reports/{report_id}")

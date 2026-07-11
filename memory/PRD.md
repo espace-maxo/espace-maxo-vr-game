@@ -11,6 +11,31 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 2026)
+- **🆕 Suivi de statut & archivage des rapports Point de stock (Feb 2026)** :
+  - **Demande utilisateur** : "Permettre de mettre en statut des rapports du point du stock : achevés, correct, à modifier, etc. et les archiver chez tous les utilisateurs."
+  - **Statuts introduits** (Caisse Pro → Stock & Appro → Point de stock) :
+    - 🕐 `submitted` = En cours (par défaut à la création)
+    - ✅ `correct` = Achevé & correct (validé par l'Admin)
+    - ⚠️ `to_modify` = À modifier (retour au responsable)
+    - 🗄️ `archived` = Archivé (masqué par défaut, toggle "Voir les archivés" chez TOUS les utilisateurs)
+    - `reconciled` (existant) = Rapproché (stock système ajusté)
+  - **Backend `field_stock.py`** :
+    - Nouveau endpoint `PATCH /api/field-stock/reports/{id}/status` — Admin uniquement (401 si `x_user_role != "admin"`), body `{status, notes?}`. Stocke `last_status_by`, `last_status_at`, `last_status_notes`.
+    - `list_reports` : nouveaux filtres `status` (multi comma-separated) et `include_archived` (défaut `false`). Les rapports archivés sont masqués par défaut pour tous les utilisateurs.
+    - `list_reports` retourne `last_status_by`, `last_status_at`, `last_status_notes`.
+    - `reports/summary` retourne `by_status: {submitted, correct, to_modify, reconciled, archived}` pour les badges UI.
+  - **Frontend `FieldStockReportModal.jsx`** :
+    - Mapping `STATUS_LABELS` centralisé (labels, icônes lucide, classes tailwind statiques pour badge & container).
+    - Liste : badge de statut coloré par rapport, ligne meta "Statut par {user}" + notes tronquées.
+    - Vue détail : badge statut en tête + trace complète "Statut « X » par {user} le {date} — « notes »".
+    - Dropdown "Changer le statut" (Radix, z-index 10001) — Admin uniquement, avec item désactivé pour le statut courant + section séparée pour Archiver / Désarchiver.
+    - Toggle "Voir les archivés" dans la barre d'historique (persistant tant que la vue est ouverte, applicable à tous les rôles).
+    - Cards des rapports archivés en opacity:0.7 pour distinction visuelle.
+  - **Contrôles** :
+    - Le statut `reconciled` ne peut pas être remis en `submitted` (409).
+    - Seul l'Admin peut PATCH le statut (403 sinon).
+  - **Validation** : screenshots preview OK — création rapport (status=submitted), PATCH vers `correct` par curl → badge "Achevé" affiché + traçabilité "par Admin — 'Tout est bon'". Dropdown "Changer le statut" ouvre les 4 options avec ✓ sur l'état courant.
+
 - **🆕 Libellés préconfigurés pour les lignes de fiche de paie (Feb 2026)** :
   - **Demande utilisateur** : "Donne la possibilité de créer des libellés sur la fiche de paie. Prends les libellés de cette fiche de paie [GR-PLUS DEF.docx] que je peux moduler et garde la mise en forme actuelle."
   - **Analyse du .docx** : libellés du modèle GR-PLUS extraits (IND. DÉPLACEMENT, PRIME RESPONSABILITÉ, PRIME DIVERSE, PRIME EXCEPTIONNELLE, PRIME DE BILAN pour les gains ; ASSURANCE AGF, AVANCES ET PRÊTS pour les retenues).

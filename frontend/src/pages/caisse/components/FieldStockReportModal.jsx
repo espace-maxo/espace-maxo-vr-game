@@ -22,9 +22,28 @@ import { Card, CardContent } from "../../../components/ui/card";
 import {
   X, Plus, ClipboardCheck, Search, Save, AlertTriangle, CheckCircle2, FileText,
   Trash2, RefreshCw, Loader2, ChevronRight, ChevronLeft, Layers, BadgeCheck, ArrowUpDown,
+  Archive, ArchiveRestore, PenSquare, Clock, CheckCircle,
 } from "lucide-react";
+import {
+  DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuLabel,
+} from "../../../components/ui/dropdown-menu";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
+
+// Mapping des statuts d'un rapport de Point de stock
+// ──────────────────────────────────────────────────────────────────────
+//   submitted  = En cours (défaut à la création)
+//   correct    = Achevé & correct (validé par l'Admin)
+//   to_modify  = À modifier (retour au responsable)
+//   reconciled = Rapproché (stock système ajusté — action séparée)
+//   archived   = Archivé (masqué des vues actives sauf toggle)
+const STATUS_LABELS = {
+  submitted:  { label: "En cours",         short: "En cours",   icon: Clock,        iconClass: "bg-amber-500/15 text-amber-400",     badgeClass: "bg-amber-500/15 text-amber-300 ring-amber-500/30" },
+  correct:    { label: "Achevé & correct", short: "Achevé",     icon: CheckCircle,  iconClass: "bg-emerald-500/15 text-emerald-400", badgeClass: "bg-emerald-500/15 text-emerald-300 ring-emerald-500/30" },
+  to_modify:  { label: "À modifier",       short: "À modifier", icon: PenSquare,    iconClass: "bg-rose-500/15 text-rose-400",       badgeClass: "bg-rose-500/15 text-rose-300 ring-rose-500/30" },
+  reconciled: { label: "Rapproché",        short: "Rapproché",  icon: BadgeCheck,   iconClass: "bg-emerald-500/15 text-emerald-400", badgeClass: "bg-emerald-500/15 text-emerald-300 ring-emerald-500/30" },
+  archived:   { label: "Archivé",          short: "Archivé",    icon: Archive,      iconClass: "bg-slate-500/15 text-slate-400",     badgeClass: "bg-slate-500/15 text-slate-400 ring-slate-500/30" },
+};
 
 // Échappe le HTML pour éviter les injections dans la fenêtre PDF
 const escapeHtml = (s) => String(s ?? "")
@@ -69,6 +88,10 @@ export default function FieldStockReportModal({ open, onClose, currentUser, inli
   const [historyKindFilter, setHistoryKindFilter] = useState(kind); // ops | kitchen | all
   // Filtre des items dans la vue détail (Admin uniquement)
   const [detailEcartFilter, setDetailEcartFilter] = useState("all"); // all | zero | non_zero
+  // Filtre statut (par défaut : toggle "Voir les archivés" décoché)
+  const [showArchived, setShowArchived] = useState(false);
+  // Loader pour PATCH status
+  const [statusUpdating, setStatusUpdating] = useState(false);
 
   // ----------------------------------------------------------------
   // Chargement initial
@@ -110,6 +133,8 @@ export default function FieldStockReportModal({ open, onClose, currentUser, inli
         params.set("role", currentUser?.role || "manager");
         params.set("user_id", userId);
       }
+      // Archivés : par défaut masqués ; toggle "Voir archivés" les affiche pour tous les utilisateurs
+      if (showArchived) params.set("include_archived", "true");
       const r = await axios.get(`${API}/field-stock/reports?${params.toString()}`);
       setReports(r.data?.reports || []);
     } catch {
@@ -117,7 +142,7 @@ export default function FieldStockReportModal({ open, onClose, currentUser, inli
     } finally {
       setReportsLoading(false);
     }
-  }, [isAdmin, userId, kind, currentUser?.role, historyKindFilter]);
+  }, [isAdmin, userId, kind, currentUser?.role, historyKindFilter, showArchived]);
 
   useEffect(() => {
     if (!open && !inline) return;
@@ -291,6 +316,34 @@ export default function FieldStockReportModal({ open, onClose, currentUser, inli
       toast.error(e.response?.data?.detail || "Erreur");
     } finally {
       setReconciling(false);
+    }
+  };
+
+  // ── Suivi de statut (Admin uniquement) ──────────────────────────────
+  //   submitted → En cours (défaut) · correct → Achevé & correct
+  //   to_modify → À modifier · archived → Archivé
+  const changeStatus = async (reportId, newStatus, notes = "") => {
+    if (!isAdmin) return;
+    setStatusUpdating(true);
+    try {
+      const params = new URLSearchParams({
+        x_user_role: "admin",
+        x_user_name: userName,
+      }).toString();
+      await axios.patch(
+        `${API}/field-stock/reports/${reportId}/status?${params}`,
+        { status: newStatus, notes },
+      );
+      toast.success(`Statut mis à jour : ${STATUS_LABELS[newStatus]?.label || newStatus}`);
+      await fetchReports();
+      if (selectedReport?.id === reportId) {
+        const refreshed = await axios.get(`${API}/field-stock/reports/${reportId}`);
+        setSelectedReport(refreshed.data);
+      }
+    } catch (e) {
+      toast.error(e.response?.data?.detail || "Erreur");
+    } finally {
+      setStatusUpdating(false);
     }
   };
 
@@ -721,9 +774,26 @@ export default function FieldStockReportModal({ open, onClose, currentUser, inli
                     </div>
                   )}
                 </div>
-                <Button variant="outline" size="sm" onClick={fetchReports} className="border-slate-700 text-slate-300" data-testid="field-stock-refresh">
-                  <RefreshCw className="w-3.5 h-3.5 mr-1" /> Actualiser
-                </Button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowArchived((v) => !v)}
+                    className={`text-[11px] px-2.5 h-8 rounded-md flex items-center gap-1.5 border ${
+                      showArchived
+                        ? "border-slate-400 bg-slate-700/40 text-white"
+                        : "border-slate-700 bg-slate-900/60 text-slate-400 hover:text-slate-200"
+                    }`}
+                    data-testid="field-stock-toggle-archived"
+                    title="Afficher / masquer les rapports archivés"
+                  >
+                    {showArchived
+                      ? <><ArchiveRestore className="w-3.5 h-3.5" /> Archivés visibles</>
+                      : <><Archive className="w-3.5 h-3.5" /> Voir les archivés</>}
+                  </button>
+                  <Button variant="outline" size="sm" onClick={fetchReports} className="border-slate-700 text-slate-300" data-testid="field-stock-refresh">
+                    <RefreshCw className="w-3.5 h-3.5 mr-1" /> Actualiser
+                  </Button>
+                </div>
               </div>
 
               {reportsLoading ? (
@@ -740,13 +810,14 @@ export default function FieldStockReportModal({ open, onClose, currentUser, inli
                 </Card>
               ) : (
                 <div className="space-y-2" data-testid="field-stock-reports-list">
-                  {reports.map((r) => (
-                    <Card key={r.id} className="bg-slate-950/40 border-slate-800 hover:border-slate-700 transition cursor-pointer" onClick={() => openReport(r.id)} data-testid={`field-stock-report-${r.id}`}>
+                  {reports.map((r) => {
+                    const st = STATUS_LABELS[r.status] || STATUS_LABELS.submitted;
+                    const StIcon = st.icon;
+                    return (
+                    <Card key={r.id} className={`bg-slate-950/40 border-slate-800 hover:border-slate-700 transition cursor-pointer ${r.status === "archived" ? "opacity-70" : ""}`} onClick={() => openReport(r.id)} data-testid={`field-stock-report-${r.id}`}>
                       <CardContent className="p-3 flex items-center gap-3">
-                        <div className={`shrink-0 w-10 h-10 rounded-lg flex items-center justify-center ${r.status === "reconciled" ? "bg-emerald-500/15" : "bg-amber-500/15"}`}>
-                          {r.status === "reconciled"
-                            ? <BadgeCheck className="w-5 h-5 text-emerald-400" />
-                            : <ClipboardCheck className="w-5 h-5 text-amber-400" />}
+                        <div className={`shrink-0 w-10 h-10 rounded-lg flex items-center justify-center ${st.iconClass}`}>
+                          <StIcon className="w-5 h-5" />
                         </div>
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2 flex-wrap">
@@ -756,8 +827,8 @@ export default function FieldStockReportModal({ open, onClose, currentUser, inli
                             ) : (
                               <Badge className="text-[10px] bg-cyan-500/15 text-cyan-300">📋 Resp. Op.</Badge>
                             )}
-                            <Badge className={`text-[10px] ${r.status === "reconciled" ? "bg-emerald-500/15 text-emerald-300" : "bg-amber-500/15 text-amber-300"}`}>
-                              {r.status === "reconciled" ? "Rapproché" : "Soumis"}
+                            <Badge className={`text-[10px] ring-1 ${st.badgeClass}`} data-testid={`field-stock-status-badge-${r.id}`}>
+                              {st.short}
                             </Badge>
                             <span className="text-slate-500 text-xs">
                               {new Date(r.created_at).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" })}
@@ -768,20 +839,29 @@ export default function FieldStockReportModal({ open, onClose, currentUser, inli
                             {r.rupture_count > 0 && <span className="text-rose-400">• {r.rupture_count} rupture(s) constatées</span>}
                             {isAdmin && r.total_ecart_positif > 0 && <span className="text-emerald-400">• +{r.total_ecart_positif}</span>}
                             {isAdmin && r.total_ecart_negatif < 0 && <span className="text-rose-400">• {r.total_ecart_negatif}</span>}
+                            {r.last_status_by && r.status !== "submitted" && (
+                              <span className="text-slate-500" title={r.last_status_notes || ""}>
+                                • {st.short} par <b className="text-slate-400">{r.last_status_by}</b>
+                              </span>
+                            )}
                             {r.notes && <span className="text-slate-500 truncate max-w-[260px]">— {r.notes}</span>}
                           </div>
                         </div>
                         <ChevronRight className="w-4 h-4 text-slate-500 shrink-0" />
                       </CardContent>
                     </Card>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>
           )}
 
           {/* === Detail === */}
-          {tab === "detail" && selectedReport && (
+          {tab === "detail" && selectedReport && (() => {
+            const detailSt = STATUS_LABELS[selectedReport.status] || STATUS_LABELS.submitted;
+            const DetailStIcon = detailSt.icon;
+            return (
             <div className="space-y-3">
               {/* Header detail */}
               <div className="flex items-start justify-between gap-3 flex-wrap">
@@ -790,11 +870,31 @@ export default function FieldStockReportModal({ open, onClose, currentUser, inli
                     <ChevronLeft className="w-4 h-4 mr-1" /> Retour
                   </Button>
                   <div>
-                    <p className="text-white font-medium text-sm">{selectedReport.created_by_name}</p>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <p className="text-white font-medium text-sm">{selectedReport.created_by_name}</p>
+                      <Badge
+                        className={`text-[10px] ring-1 inline-flex items-center gap-1 ${detailSt.badgeClass}`}
+                        data-testid="field-stock-status-badge-detail"
+                      >
+                        <DetailStIcon className="w-3 h-3" />
+                        {detailSt.label}
+                      </Badge>
+                    </div>
                     <p className="text-slate-500 text-xs">
                       {new Date(selectedReport.created_at).toLocaleString("fr-FR")}
                       {selectedReport.reconciled_at && (
                         <span className="text-emerald-400 ml-2">• Rapproché par {selectedReport.reconciled_by} le {new Date(selectedReport.reconciled_at).toLocaleString("fr-FR")}</span>
+                      )}
+                      {selectedReport.last_status_by && selectedReport.status !== "submitted" && (
+                        <span className="text-slate-400 ml-2">
+                          • Statut « {detailSt.short} » par <b>{selectedReport.last_status_by}</b>
+                          {selectedReport.last_status_at && (
+                            <> le {new Date(selectedReport.last_status_at).toLocaleString("fr-FR")}</>
+                          )}
+                          {selectedReport.last_status_notes && (
+                            <span className="italic text-slate-500"> — « {selectedReport.last_status_notes} »</span>
+                          )}
+                        </span>
                       )}
                     </p>
                   </div>
@@ -810,6 +910,73 @@ export default function FieldStockReportModal({ open, onClose, currentUser, inli
                     >
                       <FileText className="w-4 h-4 mr-1" /> Imprimer / PDF
                     </Button>
+                  )}
+                  {/* Dropdown Changer le statut — Admin uniquement */}
+                  {isAdmin && (
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="border-slate-700 text-slate-200 hover:bg-slate-800"
+                          disabled={statusUpdating}
+                          data-testid="field-stock-status-menu"
+                        >
+                          {statusUpdating
+                            ? <Loader2 className="w-4 h-4 animate-spin mr-1" />
+                            : <PenSquare className="w-4 h-4 mr-1" />}
+                          Changer le statut
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent
+                        align="end"
+                        className="bg-slate-800 border-slate-700 text-white w-56 z-[10001]"
+                      >
+                        <DropdownMenuLabel className="text-slate-400 text-[10px] uppercase tracking-wider font-bold">
+                          Statut du rapport
+                        </DropdownMenuLabel>
+                        {[
+                          { st: "submitted", disabled: selectedReport.status === "reconciled" },
+                          { st: "correct",   disabled: false },
+                          { st: "to_modify", disabled: false },
+                        ].map(({ st, disabled }) => {
+                          const meta = STATUS_LABELS[st];
+                          const Icon = meta.icon;
+                          const current = selectedReport.status === st;
+                          return (
+                            <DropdownMenuItem
+                              key={st}
+                              disabled={disabled || current}
+                              onSelect={() => changeStatus(selectedReport.id, st)}
+                              className="text-slate-200 hover:bg-slate-700/70 focus:bg-slate-700/70 cursor-pointer text-[12px] flex items-center gap-2"
+                              data-testid={`field-stock-status-set-${st}`}
+                            >
+                              <Icon className="w-3.5 h-3.5" />
+                              <span className="flex-1">{meta.label}</span>
+                              {current && <CheckCircle2 className="w-3 h-3 text-emerald-400" />}
+                            </DropdownMenuItem>
+                          );
+                        })}
+                        <DropdownMenuSeparator className="bg-slate-700" />
+                        {selectedReport.status === "archived" ? (
+                          <DropdownMenuItem
+                            onSelect={() => changeStatus(selectedReport.id, "submitted")}
+                            className="text-blue-300 hover:bg-slate-700/70 focus:bg-slate-700/70 cursor-pointer text-[12px] flex items-center gap-2"
+                            data-testid="field-stock-status-unarchive"
+                          >
+                            <ArchiveRestore className="w-3.5 h-3.5" /> Désarchiver
+                          </DropdownMenuItem>
+                        ) : (
+                          <DropdownMenuItem
+                            onSelect={() => changeStatus(selectedReport.id, "archived")}
+                            className="text-slate-400 hover:bg-slate-700/70 focus:bg-slate-700/70 cursor-pointer text-[12px] flex items-center gap-2"
+                            data-testid="field-stock-status-archive"
+                          >
+                            <Archive className="w-3.5 h-3.5" /> Archiver le rapport
+                          </DropdownMenuItem>
+                        )}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   )}
                   {selectedReport.status === "submitted" && isAdmin && (
                     <Button
@@ -934,7 +1101,8 @@ export default function FieldStockReportModal({ open, onClose, currentUser, inli
                 </table>
               </div>
             </div>
-          )}
+          );
+          })()}
         </div>
     </>
   );
