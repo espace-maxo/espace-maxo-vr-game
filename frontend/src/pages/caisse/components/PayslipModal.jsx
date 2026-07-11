@@ -529,12 +529,37 @@ export default function PayslipModal({ open, onClose, salaryId, initialYear, ini
                 {bonuses.length === 0 ? (
                   <p className="text-slate-600 italic text-[11.5px] text-center py-2">Aucune prime</p>
                 ) : bonuses.map((b, i) => (
-                  <div key={i} className="ps-row">
-                    <input value={b.label} onChange={(e) => updateLine(bonuses, setBonuses, i, 'label', e.target.value)} placeholder="Ex: Prime performance" className="ps-inp flex-1 !font-sans" />
-                    <input type="number" value={b.amount} onChange={(e) => updateLine(bonuses, setBonuses, i, 'amount', e.target.value)} placeholder="0" className="ps-inp w-28 text-right" />
-                    <button onClick={() => removeLine(bonuses, setBonuses, i)} className="text-slate-500 hover:text-rose-400 p-1">
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+                  <div key={i} className="ps-row !flex-col !items-stretch !gap-1.5" data-testid={`payslip-bonus-row-${i}`}>
+                    <div className="flex items-center gap-1.5">
+                      <span className="ps-lbl text-emerald-300 text-[9.5px] flex-shrink-0">Libellé</span>
+                      <input
+                        value={b.label || ""}
+                        onChange={(e) => updateLine(bonuses, setBonuses, i, 'label', e.target.value)}
+                        placeholder="Ex : PRIME EXCEPTIONNELLE"
+                        className="ps-inp flex-1 !font-sans !text-white"
+                        data-testid={`payslip-bonus-label-${i}`}
+                      />
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <span className="ps-lbl text-slate-500 text-[9.5px] flex-shrink-0">Montant</span>
+                      <input
+                        type="number"
+                        value={b.amount}
+                        onChange={(e) => updateLine(bonuses, setBonuses, i, 'amount', e.target.value)}
+                        placeholder="0"
+                        className="ps-inp flex-1 text-right"
+                        data-testid={`payslip-bonus-amount-${i}`}
+                      />
+                      <span className="text-slate-400 text-[11px] font-bold">F</span>
+                      <button
+                        onClick={() => removeLine(bonuses, setBonuses, i)}
+                        className="text-slate-500 hover:text-rose-400 p-1 flex-shrink-0"
+                        title="Supprimer cette ligne"
+                        data-testid={`payslip-bonus-remove-${i}`}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -578,12 +603,37 @@ export default function PayslipModal({ open, onClose, salaryId, initialYear, ini
                 {deductions.length === 0 ? (
                   <p className="text-slate-600 italic text-[11.5px] text-center py-2">Aucune retenue</p>
                 ) : deductions.map((d, i) => (
-                  <div key={i} className="ps-row">
-                    <input value={d.label} onChange={(e) => updateLine(deductions, setDeductions, i, 'label', e.target.value)} placeholder="Ex: Absence non justifiée" className="ps-inp flex-1 !font-sans" />
-                    <input type="number" value={d.amount} onChange={(e) => updateLine(deductions, setDeductions, i, 'amount', e.target.value)} placeholder="0" className="ps-inp w-28 text-right" />
-                    <button onClick={() => removeLine(deductions, setDeductions, i)} className="text-slate-500 hover:text-rose-400 p-1">
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+                  <div key={i} className="ps-row !flex-col !items-stretch !gap-1.5" data-testid={`payslip-deduction-row-${i}`}>
+                    <div className="flex items-center gap-1.5">
+                      <span className="ps-lbl text-rose-300 text-[9.5px] flex-shrink-0">Libellé</span>
+                      <input
+                        value={d.label || ""}
+                        onChange={(e) => updateLine(deductions, setDeductions, i, 'label', e.target.value)}
+                        placeholder="Ex : ASSURANCE AGF"
+                        className="ps-inp flex-1 !font-sans !text-white"
+                        data-testid={`payslip-deduction-label-${i}`}
+                      />
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <span className="ps-lbl text-slate-500 text-[9.5px] flex-shrink-0">Montant</span>
+                      <input
+                        type="number"
+                        value={d.amount}
+                        onChange={(e) => updateLine(deductions, setDeductions, i, 'amount', e.target.value)}
+                        placeholder="0"
+                        className="ps-inp flex-1 text-right"
+                        data-testid={`payslip-deduction-amount-${i}`}
+                      />
+                      <span className="text-slate-400 text-[11px] font-bold">F</span>
+                      <button
+                        onClick={() => removeLine(deductions, setDeductions, i)}
+                        className="text-slate-500 hover:text-rose-400 p-1 flex-shrink-0"
+                        title="Supprimer cette ligne"
+                        data-testid={`payslip-deduction-remove-${i}`}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   </div>
                 ))}
                 <div className="pt-1 flex items-center gap-2">

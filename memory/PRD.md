@@ -11,6 +11,16 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 2026)
+- **🐛 Fix : Champ libellé invisible sur les lignes primes/retenues (Feb 2026)** :
+  - **Signalement utilisateur** : "Le libellé n'apparaît pas sur la fiche de paie. Je n'arrive pas à écrire le libellé." (avec capture d'écran d'un iPad en portrait montrant les lignes sans champ libellé).
+  - **Cause racine** : le CSS `.ps-inp { width: 100%; }` combiné à `flex-1` dans un container flex horizontal écrasait le champ label sur les écrans étroits (iPad portrait, iPhone). Le champ Montant (`w-28` fixe) prenait toute la place visible.
+  - **Fix** : restructuration des lignes primes/retenues en **layout vertical à 2 rangées** :
+    - Rangée 1 : label "Libellé" + input pleine largeur pour le libellé
+    - Rangée 2 : label "Montant" + input flex-1 + suffix "F" + bouton poubelle
+  - Ajout de `data-testid` sur chaque input (`payslip-bonus-label-{i}`, `payslip-bonus-amount-{i}`, `payslip-deduction-label-{i}`, etc.) pour testing.
+  - `value={b.label || ""}` (au lieu de `value={b.label}`) pour éviter les warnings React sur input contrôlé/incontrôlé.
+  - **Validation** : screenshot preview OK — libellés "PRIME EXCEPTIONNELLE JUIN" et "IND. DÉPLACEMENT" parfaitement visibles et éditables sur les 2 primes ajoutées.
+
 - **🆕 Suivi de statut & archivage des rapports Point de stock (Feb 2026)** :
   - **Demande utilisateur** : "Permettre de mettre en statut des rapports du point du stock : achevés, correct, à modifier, etc. et les archiver chez tous les utilisateurs."
   - **Statuts introduits** (Caisse Pro → Stock & Appro → Point de stock) :
