@@ -1,0 +1,454 @@
+/**
+ * WeeklyScheduleTab — Planning hebdomadaire du personnel.
+ *
+ * Grille : Sections (Cuisine, Salle, Entretien, Salle de jeux) x Jours (Lun-Dim)
+ * Chaque cellule contient 2 sous-cellules :
+ *   - Équipe 1 (matin) : 9h-17h
+ *   - Équipe 2 (soir)  : 17h-23h
+ *
+ * Actions :
+ *   - Cliquer sur "+" dans une sous-cellule ouvre un picker d'employé
+ *   - "×" sur un badge employé le retire de l'assignation
+ *   - Navigation semaine par semaine
+ *   - Bouton "Copier la semaine précédente"
+ */
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import axios from "axios";
+import { toast } from "sonner";
+import {
+  ChevronLeft, ChevronRight, Sun, Moon, X, Plus, Copy, Loader2, RefreshCw,
+  ChefHat, Utensils, Sparkles, Gamepad2, Printer, Trash2, CalendarDays,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+
+const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
+
+const DAYS = [
+  { key: "mon", label: "Lundi",    short: "Lun" },
+  { key: "tue", label: "Mardi",    short: "Mar" },
+  { key: "wed", label: "Mercredi", short: "Mer" },
+  { key: "thu", label: "Jeudi",    short: "Jeu" },
+  { key: "fri", label: "Vendredi", short: "Ven" },
+  { key: "sat", label: "Samedi",   short: "Sam" },
+  { key: "sun", label: "Dimanche", short: "Dim" },
+];
+
+const SECTIONS = [
+  { key: "cuisine",   label: "Cuisine",       icon: ChefHat,   color: "amber",   accent: "#f59e0b" },
+  { key: "salle",     label: "Salle",         icon: Utensils,  color: "blue",    accent: "#3b82f6" },
+  { key: "entretien", label: "Agent entretien", icon: Sparkles, color: "cyan",   accent: "#06b6d4" },
+  { key: "jeux",      label: "Salle de jeux", icon: Gamepad2,  color: "purple",  accent: "#a855f7" },
+];
+
+const TEAMS = [
+  { key: "morning", label: "Équipe 1", hours: "9h – 17h",  icon: Sun,  color: "amber",   accent: "#f59e0b" },
+  { key: "evening", label: "Équipe 2", hours: "17h – 23h", icon: Moon, color: "indigo",  accent: "#6366f1" },
+];
+
+// Helpers dates
+const mondayOf = (d = new Date()) => {
+  const x = new Date(d);
+  const dow = (x.getDay() + 6) % 7; // Monday=0
+  x.setDate(x.getDate() - dow);
+  x.setHours(0, 0, 0, 0);
+  return x;
+};
+const toISO = (d) => d.toISOString().slice(0, 10);
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const fmtDayShort = (d) => d.toLocaleDateString("fr-FR", { day: "2-digit", month: "short" });
+const fmtWeekRange = (mon) => {
+  const sun = addDays(mon, 6);
+  const m = mon.toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+  const s = sun.toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });
+  return `${m} → ${s}`;
+};
+
+const WeeklyScheduleTab = ({ currentUser }) => {
+  const [weekMonday, setWeekMonday] = useState(() => mondayOf(new Date()));
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [pickerCell, setPickerCell] = useState(null); // { day, team, section }
+  const [pickerSearch, setPickerSearch] = useState("");
+
+  const weekStart = toISO(weekMonday);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await axios.get(`${API}/schedules`, { params: { week_start: weekStart } });
+      setData(res.data);
+    } catch (e) {
+      toast.error(e?.response?.data?.detail || "Erreur de chargement du planning");
+    } finally { setLoading(false); }
+  }, [weekStart]);
+  useEffect(() => { load(); }, [load]);
+
+  // Index rapide : entries par (day, team, section)
+  const cellIndex = useMemo(() => {
+    const map = new Map();
+    for (const e of data?.entries || []) {
+      const key = `${e.day}|${e.team}|${e.section}`;
+      if (!map.has(key)) map.set(key, []);
+      map.get(key).push(e);
+    }
+    return map;
+  }, [data]);
+
+  const goPrevWeek = () => setWeekMonday((d) => addDays(d, -7));
+  const goNextWeek = () => setWeekMonday((d) => addDays(d, 7));
+  const goToday = () => setWeekMonday(mondayOf(new Date()));
+
+  const assign = async (salaryId) => {
+    if (!pickerCell) return;
+    setBusy(true);
+    try {
+      await axios.post(`${API}/schedules`, {
+        week_start: weekStart,
+        day: pickerCell.day,
+        team: pickerCell.team,
+        section: pickerCell.section,
+        salary_id: salaryId,
+      });
+      toast.success("Employé assigné");
+      setPickerCell(null);
+      setPickerSearch("");
+      await load();
+    } catch (e) {
+      toast.error(e?.response?.data?.detail || "Erreur");
+    } finally { setBusy(false); }
+  };
+
+  const removeEntry = async (entryId) => {
+    try {
+      await axios.delete(`${API}/schedules/${entryId}`);
+      await load();
+    } catch (e) {
+      toast.error(e?.response?.data?.detail || "Erreur");
+    }
+  };
+
+  const copyPreviousWeek = async () => {
+    if (!window.confirm("Copier le planning de la semaine précédente vers cette semaine ?\n\nLes entrées déjà présentes ne seront pas écrasées.")) return;
+    setBusy(true);
+    try {
+      const res = await axios.post(`${API}/schedules/copy-previous`, null, { params: { week_start: weekStart } });
+      toast.success(`${res.data?.copied || 0} entrée(s) copiée(s)`);
+      await load();
+    } catch (e) {
+      toast.error(e?.response?.data?.detail || "Erreur");
+    } finally { setBusy(false); }
+  };
+
+  const clearWeek = async () => {
+    if (!window.confirm(`Effacer TOUT le planning de la semaine du ${fmtWeekRange(weekMonday)} ?\n\nCette action est irréversible.`)) return;
+    setBusy(true);
+    try {
+      const res = await axios.delete(`${API}/schedules/week/${weekStart}`);
+      toast.success(`${res.data?.deleted || 0} entrée(s) supprimée(s)`);
+      await load();
+    } catch (e) {
+      toast.error(e?.response?.data?.detail || "Erreur");
+    } finally { setBusy(false); }
+  };
+
+  const printSchedule = () => {
+    const w = window.open("", "_blank", "width=1200,height=900");
+    if (!w) { toast.error("Popup bloqué"); return; }
+    const rows = SECTIONS.map((s) => {
+      const cells = DAYS.map((_, dayIdx) => {
+        const dayD = addDays(weekMonday, dayIdx);
+        return TEAMS.map((t) => {
+          const entries = cellIndex.get(`${dayIdx}|${t.key}|${s.key}`) || [];
+          const names = entries.map(e => `<span style="display:inline-block;padding:2px 6px;background:#e2e8f0;border-radius:3px;margin:1px;font-size:9.5px">${e.salary_name}</span>`).join("");
+          return `<div style="min-height:26px;padding:3px;border-top:1px dashed #cbd5e1"><b style="color:${t.accent};font-size:9px;letter-spacing:0.05em">${t.label} · ${t.hours}</b><br/>${names || '<span style="color:#94a3b8;font-size:9px;font-style:italic">—</span>'}</div>`;
+        }).join("");
+      }).map((cellHtml, dayIdx) => `<td style="border:1px solid #94a3b8;vertical-align:top;padding:0">${cellHtml}</td>`).join("");
+      return `<tr><td style="border:1.5px solid #64748b;padding:8px;font-weight:900;background:${s.accent};color:white;text-transform:uppercase;letter-spacing:0.08em;font-size:10.5px">${s.label}</td>${cells}</tr>`;
+    }).join("");
+    const daysHeader = DAYS.map((d, i) => {
+      const dayD = addDays(weekMonday, i);
+      return `<th style="background:#0F1F3D;color:white;border:1.5px solid #64748b;padding:6px;font-size:10.5px;text-transform:uppercase;letter-spacing:0.08em">${d.short}<br/><span style="font-weight:500;font-size:9px;color:#cbd5e1">${fmtDayShort(dayD)}</span></th>`;
+    }).join("");
+    w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Planning hebdo · ${fmtWeekRange(weekMonday)}</title>
+<style>
+@media print { @page { size: A4 landscape; margin: 8mm; } }
+body { font-family: 'Helvetica Neue', 'Segoe UI', Arial, sans-serif; padding: 10px; margin: 0; color: #0f172a; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.head { text-align: center; margin-bottom: 12px; }
+.head h1 { color: #0F1F3D; font-size: 20px; letter-spacing: 0.02em; margin: 0; font-weight: 900; }
+.head .sub { color: #64748b; font-size: 11px; margin-top: 3px; }
+table { border-collapse: collapse; width: 100%; }
+</style></head><body>
+<div class="head">
+  <h1>ESPACE MAXO — Planning hebdomadaire du personnel</h1>
+  <div class="sub">Semaine du <b>${fmtWeekRange(weekMonday)}</b> · Généré le ${new Date().toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}</div>
+</div>
+<table>
+  <thead><tr><th style="background:#0F1F3D;color:white;border:1.5px solid #64748b;padding:6px;font-size:10.5px;text-transform:uppercase;letter-spacing:0.08em;width:120px">Section</th>${daysHeader}</tr></thead>
+  <tbody>${rows}</tbody>
+</table>
+<script>window.addEventListener('load', () => setTimeout(() => window.print(), 300));</script>
+</body></html>`);
+    w.document.close();
+  };
+
+  // Employés filtrés dans le picker
+  const filteredEmployees = useMemo(() => {
+    const q = pickerSearch.trim().toLowerCase();
+    const list = data?.employees || [];
+    if (!q) return list;
+    return list.filter((e) =>
+      (e.name || "").toLowerCase().includes(q) ||
+      (e.role_title || "").toLowerCase().includes(q) ||
+      (e.matricule || "").toLowerCase().includes(q)
+    );
+  }, [data, pickerSearch]);
+
+  // Employé déjà assigné dans la cellule courante ? Empêche double assignation
+  const currentCellSalaryIds = useMemo(() => {
+    if (!pickerCell) return new Set();
+    const key = `${pickerCell.day}|${pickerCell.team}|${pickerCell.section}`;
+    return new Set((cellIndex.get(key) || []).map(e => e.salary_id));
+  }, [pickerCell, cellIndex]);
+
+  const isReadOnly = !currentUser || (currentUser.role !== "admin");
+
+  return (
+    <div className="space-y-3" data-testid="weekly-schedule-tab">
+      {/* Barre navigation semaine */}
+      <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex items-center gap-2 flex-1 min-w-0">
+          <div className="w-9 h-9 rounded-lg bg-indigo-500/15 border border-indigo-500/30 flex items-center justify-center flex-shrink-0">
+            <CalendarDays className="w-5 h-5 text-indigo-300" strokeWidth={2.3} />
+          </div>
+          <div className="min-w-0">
+            <p className="text-white font-bold text-[15px] leading-tight">Planning hebdomadaire</p>
+            <p className="text-slate-500 text-[11px] leading-tight">
+              Semaine du <b className="text-slate-300">{fmtWeekRange(weekMonday)}</b>
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-1 bg-slate-800/60 border border-slate-700 rounded-lg px-1 py-0.5 flex-shrink-0">
+          <Button size="sm" variant="ghost" onClick={goPrevWeek} className="h-7 w-7 p-0 text-slate-300" data-testid="sched-prev-week">
+            <ChevronLeft className="w-4 h-4" />
+          </Button>
+          <button onClick={goToday} className="text-[11px] font-bold text-white px-2 h-7 hover:text-amber-300" data-testid="sched-current-week">
+            Aujourd&apos;hui
+          </button>
+          <Button size="sm" variant="ghost" onClick={goNextWeek} className="h-7 w-7 p-0 text-slate-300" data-testid="sched-next-week">
+            <ChevronRight className="w-4 h-4" />
+          </Button>
+        </div>
+
+        {!isReadOnly && (
+          <>
+            <Button
+              size="sm" variant="outline"
+              onClick={copyPreviousWeek} disabled={busy || loading}
+              className="border-blue-600/50 text-blue-300 hover:bg-blue-500/10 h-9 text-[11px]"
+              data-testid="sched-copy-previous"
+            >
+              <Copy className="w-3.5 h-3.5 mr-1" /> Copier semaine précédente
+            </Button>
+            <Button
+              size="sm" variant="outline"
+              onClick={clearWeek} disabled={busy || loading || !data?.count}
+              className="border-rose-600/50 text-rose-300 hover:bg-rose-500/10 h-9 text-[11px]"
+              data-testid="sched-clear-week"
+            >
+              <Trash2 className="w-3.5 h-3.5 mr-1" /> Vider
+            </Button>
+          </>
+        )}
+        <Button
+          size="sm" variant="outline"
+          onClick={printSchedule} disabled={loading}
+          className="border-slate-600 text-slate-200 h-9 text-[11px]"
+          data-testid="sched-print"
+        >
+          <Printer className="w-3.5 h-3.5 mr-1" /> PDF
+        </Button>
+        <Button onClick={load} disabled={loading} size="sm" variant="outline" className="border-slate-600 text-slate-200 h-9">
+          {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
+        </Button>
+      </div>
+
+      {/* Légende horaires */}
+      <div className="flex items-center gap-3 flex-wrap text-[11px]">
+        {TEAMS.map((t) => {
+          const Icon = t.icon;
+          return (
+            <span key={t.key} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-800/60 border border-slate-700">
+              <Icon className="w-3.5 h-3.5" style={{ color: t.accent }} />
+              <b className="text-white">{t.label}</b>
+              <span className="text-slate-400">{t.hours}</span>
+            </span>
+          );
+        })}
+        <span className="text-slate-500 text-[10.5px] ml-auto">
+          {data?.count || 0} assignation{(data?.count || 0) > 1 ? "s" : ""} · {data?.employees?.length || 0} employé{(data?.employees?.length || 0) > 1 ? "s" : ""} actif{(data?.employees?.length || 0) > 1 ? "s" : ""}
+        </span>
+      </div>
+
+      {/* Grille planning */}
+      {loading ? (
+        <div className="py-16 text-center text-slate-400"><Loader2 className="w-6 h-6 animate-spin mx-auto mb-2" /> Chargement…</div>
+      ) : (
+        <div className="overflow-x-auto rounded-lg border border-slate-700 bg-slate-800/40">
+          <table className="w-full text-[11.5px]">
+            <thead>
+              <tr className="bg-slate-900/70 text-slate-300 text-[10px] uppercase tracking-wider">
+                <th className="text-left px-2 py-2 font-bold w-[140px] sticky left-0 bg-slate-900/90 z-10">Section</th>
+                {DAYS.map((d, i) => {
+                  const dayD = addDays(weekMonday, i);
+                  const isToday = toISO(dayD) === toISO(new Date());
+                  return (
+                    <th key={d.key} className={`text-center px-1.5 py-2 font-bold border-l border-slate-700 ${isToday ? "bg-amber-500/10 text-amber-300" : ""}`}>
+                      {d.short}
+                      <div className="text-slate-500 text-[9.5px] font-normal mt-0.5">{fmtDayShort(dayD)}</div>
+                    </th>
+                  );
+                })}
+              </tr>
+            </thead>
+            <tbody>
+              {SECTIONS.map((s) => {
+                const SIcon = s.icon;
+                return (
+                  <tr key={s.key} className="border-t border-slate-700/50">
+                    <td className="px-2 py-1.5 font-bold sticky left-0 bg-slate-800/95 z-10 border-r border-slate-700">
+                      <div className="flex items-center gap-2">
+                        <div className="w-7 h-7 rounded flex items-center justify-center flex-shrink-0" style={{ background: `${s.accent}22`, border: `1px solid ${s.accent}55` }}>
+                          <SIcon className="w-4 h-4" style={{ color: s.accent }} />
+                        </div>
+                        <span className="text-white text-[12px] leading-tight">{s.label}</span>
+                      </div>
+                    </td>
+                    {DAYS.map((_, dayIdx) => (
+                      <td key={dayIdx} className="border-l border-slate-700/50 align-top p-0" style={{ minWidth: 128 }}>
+                        {TEAMS.map((t) => {
+                          const entries = cellIndex.get(`${dayIdx}|${t.key}|${s.key}`) || [];
+                          return (
+                            <div key={t.key} className="border-b border-slate-700/40 last:border-b-0 p-1" style={{ background: entries.length ? `${t.accent}0a` : "transparent" }}>
+                              <div className="flex items-center gap-1 mb-0.5">
+                                <t.icon className="w-2.5 h-2.5" style={{ color: t.accent }} />
+                                <span className="text-[9px] font-bold uppercase tracking-wider" style={{ color: t.accent }}>{t.label}</span>
+                              </div>
+                              <div className="flex flex-wrap gap-1">
+                                {entries.map((e) => (
+                                  <span
+                                    key={e.id}
+                                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-700/70 text-white text-[10px] font-semibold group"
+                                    title={`${e.salary_name}${e.role_title ? " · " + e.role_title : ""}`}
+                                    data-testid={`sched-entry-${e.id}`}
+                                  >
+                                    {e.salary_name.split(" ").slice(0, 2).join(" ")}
+                                    {!isReadOnly && (
+                                      <button
+                                        type="button"
+                                        onClick={() => removeEntry(e.id)}
+                                        className="text-slate-400 hover:text-rose-300 opacity-0 group-hover:opacity-100 transition-opacity"
+                                        title="Retirer"
+                                      >
+                                        <X className="w-2.5 h-2.5" />
+                                      </button>
+                                    )}
+                                  </span>
+                                ))}
+                                {!isReadOnly && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setPickerCell({ day: dayIdx, team: t.key, section: s.key })}
+                                    className="inline-flex items-center justify-center w-6 h-5 rounded border border-dashed border-slate-600 text-slate-500 hover:text-white hover:border-slate-400 hover:bg-slate-700/50 transition"
+                                    title="Assigner un employé"
+                                    data-testid={`sched-add-${s.key}-${dayIdx}-${t.key}`}
+                                  >
+                                    <Plus className="w-3 h-3" />
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </td>
+                    ))}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* Picker employé */}
+      <Dialog open={!!pickerCell} onOpenChange={(v) => { if (!v) { setPickerCell(null); setPickerSearch(""); } }}>
+        <DialogContent className="bg-slate-800 border-slate-700 text-white max-w-md" data-testid="sched-picker-dialog">
+          <DialogHeader>
+            <DialogTitle className="text-white flex items-center gap-2">
+              <Plus className="w-5 h-5 text-emerald-300" />
+              Assigner un employé
+            </DialogTitle>
+            {pickerCell && (
+              <DialogDescription className="text-slate-400 text-xs">
+                <b className="text-slate-300">{SECTIONS.find(s => s.key === pickerCell.section)?.label}</b>
+                {" · "}
+                <b className="text-slate-300">{DAYS[pickerCell.day]?.label}</b>
+                {" · "}
+                <b className="text-slate-300">{TEAMS.find(t => t.key === pickerCell.team)?.label} ({TEAMS.find(t => t.key === pickerCell.team)?.hours})</b>
+              </DialogDescription>
+            )}
+          </DialogHeader>
+          <Input
+            placeholder="Rechercher un employé (nom, poste, matricule)…"
+            value={pickerSearch}
+            onChange={(e) => setPickerSearch(e.target.value)}
+            className="bg-slate-700/60 border-slate-600 text-white h-9"
+            data-testid="sched-picker-search"
+            autoFocus
+          />
+          <div className="max-h-[320px] overflow-y-auto space-y-1 pr-1">
+            {filteredEmployees.length === 0 ? (
+              <p className="text-slate-500 text-[11.5px] text-center py-6 italic">Aucun employé trouvé</p>
+            ) : filteredEmployees.map((emp) => {
+              const already = currentCellSalaryIds.has(emp.id);
+              return (
+                <button
+                  key={emp.id}
+                  type="button"
+                  onClick={() => !already && assign(emp.id)}
+                  disabled={already || busy}
+                  className={`w-full text-left px-3 py-2 rounded-lg border transition ${
+                    already
+                      ? "bg-slate-700/30 border-slate-700 opacity-50 cursor-not-allowed"
+                      : "bg-slate-900/50 border-slate-700 hover:border-emerald-500/50 hover:bg-slate-700/40 cursor-pointer"
+                  }`}
+                  data-testid={`sched-picker-emp-${emp.id}`}
+                >
+                  <div className="flex items-center gap-2">
+                    <div className="flex-1 min-w-0">
+                      <div className="text-white font-semibold text-[12.5px]">{emp.name}</div>
+                      <div className="text-slate-500 text-[10.5px]">
+                        {emp.role_title || "—"}
+                        {emp.matricule && <span className="text-slate-700"> · {emp.matricule}</span>}
+                      </div>
+                    </div>
+                    {already && (
+                      <span className="text-[10px] text-amber-400 font-bold uppercase tracking-wider">Déjà assigné</span>
+                    )}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+};
+
+export default WeeklyScheduleTab;

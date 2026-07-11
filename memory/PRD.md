@@ -11,6 +11,27 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 2026)
+- **🆕 Planning hebdomadaire du personnel (Feb 2026)** :
+  - **Demande utilisateur** : "Fais la programmation hebdomadaire du personnel sur la base du personnel du menu Salaires. Possibilité de composer les équipes : Équipe 1 (9h-17h), Équipe 2 (17h-23h). Sections : Cuisine, Salle, Agent entretien, Salle de jeux."
+  - **Backend nouveau `routers/schedules.py`** :
+    - Collection Mongo `schedules` — un doc par assignation `{week_start, day (0-6), team, section, salary_id, salary_name, role_title}`.
+    - 4 sections : `cuisine`, `salle`, `entretien`, `jeux`. 2 équipes : `morning` (9h-17h), `evening` (17h-23h).
+    - Endpoints : `GET/POST/DELETE /schedules`, `POST /schedules/copy-previous` (dupliquer semaine précédente), `DELETE /schedules/week/{ws}` (vider une semaine), `GET /schedules/weeks` (historique).
+    - Anti-doublon idempotent sur `(week_start, day, team, section, salary_id)`.
+    - Normalisation automatique de `week_start` sur le lundi de la semaine.
+    - Router branché dans `server.py`.
+  - **Frontend nouveau `WeeklyScheduleTab.jsx`** — sous-onglet "Planning hebdo" ajouté dans Salaires :
+    - Grille interactive : 4 sections × 7 jours (Lun-Dim). Chaque cellule contient 2 sous-cellules (Équipe 1 + Équipe 2).
+    - Bouton **+** dans chaque sous-cellule → picker d'employé (Dialog Radix) avec recherche live et détection anti-doublon (opacité + label "Déjà assigné").
+    - Badges employés cliquables avec **×** au survol pour retirer.
+    - Navigation semaine (◀ ▶) + bouton **Aujourd'hui**.
+    - Actions batch : **Copier semaine précédente**, **Vider** la semaine (confirmation).
+    - Export **PDF A4 paysage** : header Espace Maxo, tableau complet avec couleurs par section (Cuisine=orange, Salle=bleu, Entretien=cyan, Jeux=violet), auto-print.
+    - Icônes par section : ChefHat, Utensils, Sparkles, Gamepad2. Icônes équipes : Sun (matin), Moon (soir).
+    - Colonne "Aujourd'hui" mise en évidence en amber.
+    - Header sticky (`sticky left-0`) pour scroll horizontal confortable sur mobile.
+  - **Validation** : screenshots preview OK — grille 4×7 rendue proprement, entrée test "DEMO SIGN" visible dans Cuisine Mardi Équipe 1, picker s'ouvre avec 4 employés et contexte "Cuisine · Mercredi · Équipe 1 (9h – 17h)".
+
 - **🐛 Fix : "Achat introuvable" lors du passage en stock (Feb 2026)** :
   - **Signalement utilisateur** (production) : "Je n'arrive pas à passer les achats validés en stock. Erreur : Achat introuvable."
   - **Root cause** : dans `ExpenseCompactList.jsx` (bouton "Réceptionner stock"), on passait l'objet expense complet `e` à `receiveExpenseStock(e)`, alors que la fonction attendait un `expenseId` (string). Le template littéral `${expenseId}` produisait alors `[object Object]`, ce qui faisait échouer le lookup Mongo → 404 "Achat introuvable".

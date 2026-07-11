@@ -20,6 +20,7 @@ import {
 import PayslipModal from "./PayslipModal";
 import InternsTable from "./InternsTable";
 import SalaryHistoryPanel from "./SalaryHistoryPanel";
+import WeeklyScheduleTab from "./WeeklyScheduleTab";
 import SalaryBreakdownTable from "./SalaryBreakdownTable";
 import PaymentSchedulePanel from "./PaymentSchedulePanel";
 
@@ -519,11 +520,23 @@ export default function SalariesTab({ currentUser }) {
         >
           <TrendingUp className="w-3.5 h-3.5" /> Historique mensuel
         </button>
+        <button
+          onClick={() => setSubTab("schedule")}
+          data-testid="salaries-subtab-schedule"
+          className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all ${
+            subTab === "schedule"
+              ? "bg-indigo-500/15 text-indigo-300 ring-1 ring-indigo-400/60"
+              : "bg-slate-800/50 text-slate-400 hover:text-white hover:bg-slate-800"
+          }`}
+        >
+          <CalIcon className="w-3.5 h-3.5" /> Planning hebdo
+        </button>
       </div>
 
       {subTab === "interns" && <InternsTable currentUser={currentUser} />}
       {subTab === "payments" && <PaymentSchedulePanel currentUser={currentUser} />}
       {subTab === "history" && <SalaryHistoryPanel />}
+      {subTab === "schedule" && <WeeklyScheduleTab currentUser={currentUser} />}
 
       {subTab === "permanent" && (<>
 

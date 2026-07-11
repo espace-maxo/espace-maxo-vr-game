@@ -38,6 +38,7 @@ from routers.purchase_orders import router as purchase_orders_router, set_db as 
 from routers.current_accounts import router as current_accounts_router, set_db as set_ca_db
 from routers.salaries import router as salaries_router, set_db as set_salaries_db
 from routers.interns import router as interns_router, set_db as set_interns_db
+from routers.schedules import router as schedules_router, set_db as set_schedules_db
 from routers.ops_requests import router as ops_requests_router, set_db as set_ops_requests_db
 from routers.tips import router as tips_router, set_db as set_tips_db
 from routers.notifications import router as notifications_router, set_db as set_notifications_db
@@ -101,6 +102,7 @@ set_po_db(db)
 set_ca_db(db)
 set_salaries_db(db)
 set_interns_db(db)
+set_schedules_db(db)
 set_ops_requests_db(db)
 set_tips_db(db)
 set_notifications_db(db)
@@ -210,6 +212,7 @@ api_router.include_router(purchase_orders_router)
 api_router.include_router(current_accounts_router)
 api_router.include_router(salaries_router)
 api_router.include_router(interns_router)
+api_router.include_router(schedules_router)
 api_router.include_router(ops_requests_router)
 api_router.include_router(tips_router)
 api_router.include_router(notifications_router)
