@@ -38,16 +38,16 @@ const DAYS = [
 ];
 
 const SECTIONS = [
-  // Palette pro imprimable : couleurs profondes et sobres, contrastées à l'impression
-  { key: "cuisine",   label: "Cuisine",         icon: ChefHat,   accent: "#8B2635", accentLight: "#f4e4e6" }, // Bordeaux
-  { key: "salle",     label: "Salle",           icon: Utensils,  accent: "#1E3A5F", accentLight: "#e2e8f0" }, // Navy
-  { key: "entretien", label: "Agent entretien", icon: Sparkles,  accent: "#446845", accentLight: "#e6efe6" }, // Vert forêt
-  { key: "jeux",      label: "Salle de jeux",   icon: Gamepad2,  accent: "#6B4C93", accentLight: "#ede6f2" }, // Prune sobre
+  // Palette pro imprimable — Bleu marine dominant avec nuances subtiles par section
+  { key: "cuisine",   label: "Cuisine",         icon: ChefHat,   accent: "#2C4A6E", accentLight: "#eaf0f7" }, // Marine moyen (chaud)
+  { key: "salle",     label: "Salle",           icon: Utensils,  accent: "#14274E", accentLight: "#e2e8f0" }, // Marine profond
+  { key: "entretien", label: "Agent entretien", icon: Sparkles,  accent: "#2C4F5A", accentLight: "#e6eef0" }, // Marine bleu-vert
+  { key: "jeux",      label: "Salle de jeux",   icon: Gamepad2,  accent: "#3B3A6E", accentLight: "#ebeaf3" }, // Marine indigo
 ];
 
 const TEAMS = [
-  { key: "morning", label: "Équipe 1", hours: "9h – 17h",  icon: Sun,  accent: "#B8863D" }, // Or ocre
-  { key: "evening", label: "Équipe 2", hours: "17h – 23h", icon: Moon, accent: "#3D4257" }, // Ardoise sombre
+  { key: "morning", label: "Équipe 1", hours: "9h – 17h",  icon: Sun,  accent: "#D4A76A" }, // Or ocre (contraste chaud sur marine)
+  { key: "evening", label: "Équipe 2", hours: "17h – 23h", icon: Moon, accent: "#94A3B8" }, // Gris perle (contraste froid)
 ];
 
 // Helpers dates
@@ -179,11 +179,11 @@ const WeeklyScheduleTab = ({ currentUser }) => {
 @media print { @page { size: A4 landscape; margin: 10mm 8mm; } }
 * { box-sizing: border-box; }
 body { font-family: 'Helvetica Neue', 'Segoe UI', Arial, sans-serif; padding: 12px 10px; margin: 0; color: #0f172a; -webkit-print-color-adjust: exact; print-color-adjust: exact; -webkit-font-smoothing: antialiased; }
-.head { display: flex; align-items: center; justify-content: space-between; padding-bottom: 10px; margin-bottom: 12px; border-bottom: 2.5px solid #8B2635; }
+.head { display: flex; align-items: center; justify-content: space-between; padding-bottom: 10px; margin-bottom: 12px; border-bottom: 2.5px solid #14274E; }
 .brand h1 { color: #0F1F3D; font-size: 20px; letter-spacing: 0.02em; margin: 0; font-weight: 900; }
 .brand .sub { color: #334155; font-size: 11px; margin-top: 3px; font-weight: 500; }
 .doc-title { text-align: right; }
-.doc-title .kicker { font-size: 9.5px; letter-spacing: 0.15em; text-transform: uppercase; color: #8B2635; font-weight: 800; }
+.doc-title .kicker { font-size: 9.5px; letter-spacing: 0.15em; text-transform: uppercase; color: #14274E; font-weight: 800; }
 .doc-title .title { font-size: 16px; font-weight: 900; letter-spacing: 0.02em; color: #0F1F3D; margin-top: 2px; }
 .legend { display: flex; gap: 12px; margin-bottom: 10px; font-size: 10px; color: #0f172a; font-weight: 600; }
 .legend-item { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border: 1px solid #cbd5e1; border-radius: 3px; background: #f8fafc; }

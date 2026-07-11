@@ -11,6 +11,19 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 2026)
+- **🎨 Palette bleu marine dominante pour le Planning hebdo (Feb 2026)** :
+  - **Demande utilisateur** : "Couleur bleu marine en grande partie" (choix personnalisé après proposition de 3 palettes A/B/C).
+  - **Nouvelle palette navy-first** — toutes les sections en nuances de bleu marine :
+    - **Cuisine** → `#2C4A6E` (marine moyen chaud)
+    - **Salle** → `#14274E` (marine profond)
+    - **Agent entretien** → `#2C4F5A` (marine bleu-vert)
+    - **Salle de jeux** → `#3B3A6E` (marine indigo)
+  - **Équipes** — accents contrastants pour lisibilité maximale :
+    - Équipe 1 (matin) → `#D4A76A` (or ocre)
+    - Équipe 2 (soir) → `#94A3B8` (gris perle)
+  - **PDF cohérent** : border-bottom + kicker mis à jour en `#14274E` (marine profond). Le rendu global respire la marque "Espace Maxo" avec son identité navy.
+  - **Validation** : screenshots UI + PDF preview validés — sections navy uniformément dominantes mais distinctes à l'œil, contraste WCAG AA préservé.
+
 - **🎨 Refonte couleurs pro imprimables du Planning hebdo (Feb 2026)** :
   - **Demande utilisateur** : "Les couleurs ne me conviennent pas. Je veux des couleurs pro imprimables."
   - **Nouvelle palette** (couleurs profondes, sobres, imprimables) :
