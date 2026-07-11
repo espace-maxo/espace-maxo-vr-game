@@ -11,6 +11,18 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 2026)
+- **🎨 Refonte couleurs pro imprimables du Planning hebdo (Feb 2026)** :
+  - **Demande utilisateur** : "Les couleurs ne me conviennent pas. Je veux des couleurs pro imprimables."
+  - **Nouvelle palette** (couleurs profondes, sobres, imprimables) :
+    - Cuisine → **Bordeaux** `#8B2635` (couleur restauration classique)
+    - Salle → **Navy** `#1E3A5F` (hospitalité premium)
+    - Agent entretien → **Vert forêt** `#446845`
+    - Salle de jeux → **Prune** `#6B4C93`
+    - Équipe 1 (matin) → **Or ocre** `#B8863D`
+    - Équipe 2 (soir) → **Ardoise sombre** `#3D4257`
+  - **PDF refondu** : header 2-colonnes avec logo tagline "Restaurant · Jeux VR · Livraison" à gauche + kicker "Planning hebdomadaire du personnel" en bordeaux à droite. Bandeau légende avec dots colorés (Équipe 1/2). Table encadrée noire avec bordures 1.5px, cellules blanches et texte noir profond `#0f172a` weight 600 pour lisibilité maximale à l'impression. Footer "Document interne · Confidentiel".
+  - **Validation** : screenshot PDF preview OK — rendu très net et professionnel, couleurs différenciées mais sobres, contraste WCAG AA respecté.
+
 - **🆕 Planning hebdomadaire du personnel (Feb 2026)** :
   - **Demande utilisateur** : "Fais la programmation hebdomadaire du personnel sur la base du personnel du menu Salaires. Possibilité de composer les équipes : Équipe 1 (9h-17h), Équipe 2 (17h-23h). Sections : Cuisine, Salle, Agent entretien, Salle de jeux."
   - **Backend nouveau `routers/schedules.py`** :

@@ -38,15 +38,16 @@ const DAYS = [
 ];
 
 const SECTIONS = [
-  { key: "cuisine",   label: "Cuisine",       icon: ChefHat,   color: "amber",   accent: "#f59e0b" },
-  { key: "salle",     label: "Salle",         icon: Utensils,  color: "blue",    accent: "#3b82f6" },
-  { key: "entretien", label: "Agent entretien", icon: Sparkles, color: "cyan",   accent: "#06b6d4" },
-  { key: "jeux",      label: "Salle de jeux", icon: Gamepad2,  color: "purple",  accent: "#a855f7" },
+  // Palette pro imprimable : couleurs profondes et sobres, contrastées à l'impression
+  { key: "cuisine",   label: "Cuisine",         icon: ChefHat,   accent: "#8B2635", accentLight: "#f4e4e6" }, // Bordeaux
+  { key: "salle",     label: "Salle",           icon: Utensils,  accent: "#1E3A5F", accentLight: "#e2e8f0" }, // Navy
+  { key: "entretien", label: "Agent entretien", icon: Sparkles,  accent: "#446845", accentLight: "#e6efe6" }, // Vert forêt
+  { key: "jeux",      label: "Salle de jeux",   icon: Gamepad2,  accent: "#6B4C93", accentLight: "#ede6f2" }, // Prune sobre
 ];
 
 const TEAMS = [
-  { key: "morning", label: "Équipe 1", hours: "9h – 17h",  icon: Sun,  color: "amber",   accent: "#f59e0b" },
-  { key: "evening", label: "Équipe 2", hours: "17h – 23h", icon: Moon, color: "indigo",  accent: "#6366f1" },
+  { key: "morning", label: "Équipe 1", hours: "9h – 17h",  icon: Sun,  accent: "#B8863D" }, // Or ocre
+  { key: "evening", label: "Équipe 2", hours: "17h – 23h", icon: Moon, accent: "#3D4257" }, // Ardoise sombre
 ];
 
 // Helpers dates
@@ -161,36 +162,62 @@ const WeeklyScheduleTab = ({ currentUser }) => {
     if (!w) { toast.error("Popup bloqué"); return; }
     const rows = SECTIONS.map((s) => {
       const cells = DAYS.map((_, dayIdx) => {
-        const dayD = addDays(weekMonday, dayIdx);
         return TEAMS.map((t) => {
           const entries = cellIndex.get(`${dayIdx}|${t.key}|${s.key}`) || [];
-          const names = entries.map(e => `<span style="display:inline-block;padding:2px 6px;background:#e2e8f0;border-radius:3px;margin:1px;font-size:9.5px">${e.salary_name}</span>`).join("");
-          return `<div style="min-height:26px;padding:3px;border-top:1px dashed #cbd5e1"><b style="color:${t.accent};font-size:9px;letter-spacing:0.05em">${t.label} · ${t.hours}</b><br/>${names || '<span style="color:#94a3b8;font-size:9px;font-style:italic">—</span>'}</div>`;
+          const names = entries.map(e => `<div style="padding:1.5px 0;font-size:10px;color:#0f172a;font-weight:600">${e.salary_name}</div>`).join("");
+          return `<div style="min-height:32px;padding:4px 5px;border-top:1px solid #cbd5e1"><b style="color:${t.accent};font-size:8.5px;letter-spacing:0.06em;text-transform:uppercase;font-weight:800">${t.label} · ${t.hours}</b>${names || '<div style="color:#94a3b8;font-size:9.5px;font-style:italic;padding-top:1px">—</div>'}</div>`;
         }).join("");
-      }).map((cellHtml, dayIdx) => `<td style="border:1px solid #94a3b8;vertical-align:top;padding:0">${cellHtml}</td>`).join("");
-      return `<tr><td style="border:1.5px solid #64748b;padding:8px;font-weight:900;background:${s.accent};color:white;text-transform:uppercase;letter-spacing:0.08em;font-size:10.5px">${s.label}</td>${cells}</tr>`;
+      }).map((cellHtml) => `<td style="border:1px solid #64748b;vertical-align:top;padding:0;background:#fff">${cellHtml}</td>`).join("");
+      return `<tr><td style="border:1.5px solid #334155;padding:8px 10px;font-weight:900;background:${s.accent};color:white;text-transform:uppercase;letter-spacing:0.08em;font-size:10px;line-height:1.3">${s.label}</td>${cells}</tr>`;
     }).join("");
     const daysHeader = DAYS.map((d, i) => {
       const dayD = addDays(weekMonday, i);
-      return `<th style="background:#0F1F3D;color:white;border:1.5px solid #64748b;padding:6px;font-size:10.5px;text-transform:uppercase;letter-spacing:0.08em">${d.short}<br/><span style="font-weight:500;font-size:9px;color:#cbd5e1">${fmtDayShort(dayD)}</span></th>`;
+      return `<th style="background:#0F1F3D;color:white;border:1.5px solid #334155;padding:7px 4px;font-size:10.5px;text-transform:uppercase;letter-spacing:0.1em;font-weight:800">${d.short}<br/><span style="font-weight:500;font-size:9.5px;color:#cbd5e1;letter-spacing:0.02em">${fmtDayShort(dayD)}</span></th>`;
     }).join("");
     w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Planning hebdo · ${fmtWeekRange(weekMonday)}</title>
 <style>
-@media print { @page { size: A4 landscape; margin: 8mm; } }
-body { font-family: 'Helvetica Neue', 'Segoe UI', Arial, sans-serif; padding: 10px; margin: 0; color: #0f172a; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-.head { text-align: center; margin-bottom: 12px; }
-.head h1 { color: #0F1F3D; font-size: 20px; letter-spacing: 0.02em; margin: 0; font-weight: 900; }
-.head .sub { color: #64748b; font-size: 11px; margin-top: 3px; }
-table { border-collapse: collapse; width: 100%; }
+@media print { @page { size: A4 landscape; margin: 10mm 8mm; } }
+* { box-sizing: border-box; }
+body { font-family: 'Helvetica Neue', 'Segoe UI', Arial, sans-serif; padding: 12px 10px; margin: 0; color: #0f172a; -webkit-print-color-adjust: exact; print-color-adjust: exact; -webkit-font-smoothing: antialiased; }
+.head { display: flex; align-items: center; justify-content: space-between; padding-bottom: 10px; margin-bottom: 12px; border-bottom: 2.5px solid #8B2635; }
+.brand h1 { color: #0F1F3D; font-size: 20px; letter-spacing: 0.02em; margin: 0; font-weight: 900; }
+.brand .sub { color: #334155; font-size: 11px; margin-top: 3px; font-weight: 500; }
+.doc-title { text-align: right; }
+.doc-title .kicker { font-size: 9.5px; letter-spacing: 0.15em; text-transform: uppercase; color: #8B2635; font-weight: 800; }
+.doc-title .title { font-size: 16px; font-weight: 900; letter-spacing: 0.02em; color: #0F1F3D; margin-top: 2px; }
+.legend { display: flex; gap: 12px; margin-bottom: 10px; font-size: 10px; color: #0f172a; font-weight: 600; }
+.legend-item { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border: 1px solid #cbd5e1; border-radius: 3px; background: #f8fafc; }
+.legend-item .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+table { border-collapse: collapse; width: 100%; border: 1.5px solid #334155; }
+.footer { margin-top: 12px; padding-top: 6px; border-top: 1px dotted #94a3b8; display: flex; justify-content: space-between; font-size: 9px; color: #334155; font-weight: 500; }
 </style></head><body>
+
 <div class="head">
-  <h1>ESPACE MAXO — Planning hebdomadaire du personnel</h1>
-  <div class="sub">Semaine du <b>${fmtWeekRange(weekMonday)}</b> · Généré le ${new Date().toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}</div>
+  <div class="brand">
+    <h1>ESPACE MAXO SARL</h1>
+    <div class="sub">Restaurant · Jeux VR · Livraison</div>
+  </div>
+  <div class="doc-title">
+    <div class="kicker">Planning hebdomadaire du personnel</div>
+    <div class="title">Semaine du ${fmtWeekRange(weekMonday)}</div>
+    <div style="font-size:9.5px;color:#334155;margin-top:3px;font-weight:500">Généré le ${new Date().toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}</div>
+  </div>
 </div>
+
+<div class="legend">
+  ${TEAMS.map(t => `<div class="legend-item"><span class="dot" style="background:${t.accent}"></span> <b>${t.label}</b> <span style="color:#334155">${t.hours}</span></div>`).join("")}
+</div>
+
 <table>
-  <thead><tr><th style="background:#0F1F3D;color:white;border:1.5px solid #64748b;padding:6px;font-size:10.5px;text-transform:uppercase;letter-spacing:0.08em;width:120px">Section</th>${daysHeader}</tr></thead>
+  <thead><tr><th style="background:#0F1F3D;color:white;border:1.5px solid #334155;padding:7px 8px;font-size:10.5px;text-transform:uppercase;letter-spacing:0.1em;width:130px;font-weight:800">Section</th>${daysHeader}</tr></thead>
   <tbody>${rows}</tbody>
 </table>
+
+<div class="footer">
+  <div>ESPACE MAXO SARL — Document interne · Confidentiel</div>
+  <div>Planning hebdo · ${fmtWeekRange(weekMonday)}</div>
+</div>
+
 <script>window.addEventListener('load', () => setTimeout(() => window.print(), 300));</script>
 </body></html>`);
     w.document.close();
