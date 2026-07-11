@@ -11,6 +11,22 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 2026)
+- **🆕 Libellés préconfigurés pour les lignes de fiche de paie (Feb 2026)** :
+  - **Demande utilisateur** : "Donne la possibilité de créer des libellés sur la fiche de paie. Prends les libellés de cette fiche de paie [GR-PLUS DEF.docx] que je peux moduler et garde la mise en forme actuelle."
+  - **Analyse du .docx** : libellés du modèle GR-PLUS extraits (IND. DÉPLACEMENT, PRIME RESPONSABILITÉ, PRIME DIVERSE, PRIME EXCEPTIONNELLE, PRIME DE BILAN pour les gains ; ASSURANCE AGF, AVANCES ET PRÊTS pour les retenues).
+  - **Backend `salaries.py`** :
+    - Nouvelle collection Mongo `payslip_line_presets` avec seed idempotent des 7 libellés du modèle GR-PLUS (`system: true`, non supprimables).
+    - Endpoints : `GET /api/salaries/line-presets?kind=bonus|deduction`, `POST /line-presets` (créer), `PATCH /line-presets/{id}` (renommer/modifier montant), `DELETE /line-presets/{id}` (uniquement pour les libellés utilisateur, pas system).
+    - Anti-doublon insensible à la casse sur `(kind, label)`.
+  - **Frontend `PayslipLinePresetPicker.jsx`** (nouveau) :
+    - Dropdown Radix (z-index 10001 pour passer au-dessus de la modale bulletin z-9000).
+    - Section "Libellés préconfigurés" : liste triée par ordre puis alphabétique, affichage du montant par défaut si > 0.
+    - Item "Autre (saisir librement)" — ligne vide.
+    - Item "Nouveau libellé permanent…" — prompt double (libellé + montant par défaut) qui persiste via API.
+    - Bouton × sur chaque libellé personnalisé pour suppression rapide.
+  - **`PayslipModal.jsx`** : les 2 boutons "Ajouter" (primes + retenues) utilisent maintenant PayslipLinePresetPicker. Sélection d'un preset ajoute une ligne pré-remplie (label + montant), l'utilisateur peut ensuite modifier le montant ligne par ligne. Aucun changement sur la mise en forme du PDF.
+  - **Validation** : screenshots preview OK — dropdown affiche les 5 primes du modèle GR-PLUS avec les montants par défaut (40k/60k/20k), sélection insère bien la ligne avec 40 000 F pré-rempli. Dropdown retenues affiche ASSURANCE AGF et AVANCES ET PRÊTS.
+
 - **🆕 Lisibilité fiches de paie + Export PDF récapitulatif mensuel (Feb 2026)** :
   - **Demande utilisateur** : "La couleur de la police des fiches de paie soit vraiment pure. Garde les couleurs et la police, mais que les écritures soient bien lisibles. Ajoute une possibilité de PDF du récapitulatif mensuel du total des salaires."
   - **PayslipModal.jsx (impression PDF)** :
@@ -27,6 +43,12 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
     - Mois passés en pleine couleur, mois futurs en opacity:0.6, badge "Actuel" sur le mois courant.
     - Auto-print via `window.print()` au chargement.
   - **Validation** : screenshots preview OK — PDF récap 12 mois affiche correctement les dates "10 févr. 26 ... 10 janv. 27" (wrap-around décembre), badge Actuel sur Juillet, cumul BRUT 3 790 769 F / NET 3 787 269 F. Fiche de paie individuelle : textes noirs profonds sur fond blanc, tableau OHADA parfaitement lisible.
+
+- **🆕 Mobile Money affiché + Bug de calcul du NET corrigé (Feb 2026)** :
+  - **Demande utilisateur** : "Affiche les numéros de MoMo sur le détail par employé avec le vrai salaire net. Le net d'Aicha ne fait pas 44 000 mais 24 962."
+  - **Root cause du bug** : le `breakdown` de `/api/salaries/dashboard` refaisait ses propres calculs, divergeant de `get_payslip` — bons rattachés par NOM (sans salary_id) manquants, proration période effective ignorée, proration transport ignorée.
+  - **Fix** : `salaries_dashboard` appelle désormais `get_payslip(id, y, m)` pour chaque employé — source unique de vérité. Le net du breakdown = le net du bulletin, à 100 %.
+  - **Mobile Money** : backend expose `mobile_money`, `phone`, `matricule` dans `breakdown` et `payment-schedule`. Frontend `SalaryBreakdownTable.jsx` et `PaymentSchedulePanel.jsx` affichent 📱 (Smartphone icon) sous le nom, cliquable pour copier dans le presse-papier. Fallback "Pas de N° Mobile Money" en italique.
 
 - **🆕 Règle métier : Décalage de paiement M → 10 du M+1 (Feb 2026)** :
   - **Demande utilisateur** : "Les salaires du mois de Juin sont payés le 10 Juillet. Je veux voir les nets de chaque mois avec la date de paiement".

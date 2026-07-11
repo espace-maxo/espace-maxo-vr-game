@@ -267,6 +267,118 @@ async def total_active_salaries():
     return {"count": len(docs), "total_monthly": total}
 
 
+# ══════════════════════════════════════════════════════════════════════
+#  Libellés préconfigurés (presets) pour les lignes de fiche de paie
+# ══════════════════════════════════════════════════════════════════════
+#  L'utilisateur peut créer / supprimer ses propres libellés (primes ou retenues).
+#  Le seed initial reprend les libellés du modèle GR-PLUS fourni.
+_DEFAULT_LINE_PRESETS = [
+    # Primes / gains
+    {"kind": "bonus", "label": "IND. DÉPLACEMENT",       "default_amount": 40000, "order": 10, "system": True},
+    {"kind": "bonus", "label": "PRIME RESPONSABILITÉ",   "default_amount": 60000, "order": 20, "system": True},
+    {"kind": "bonus", "label": "PRIME DIVERSE",          "default_amount": 20000, "order": 30, "system": True},
+    {"kind": "bonus", "label": "PRIME EXCEPTIONNELLE",   "default_amount": 0,     "order": 40, "system": True},
+    {"kind": "bonus", "label": "PRIME DE BILAN",         "default_amount": 0,     "order": 50, "system": True},
+    # Retenues manuelles
+    {"kind": "deduction", "label": "ASSURANCE AGF",      "default_amount": 20000, "order": 10, "system": True},
+    {"kind": "deduction", "label": "AVANCES ET PRÊTS",   "default_amount": 0,     "order": 20, "system": True},
+]
+
+
+async def _seed_line_presets():
+    """Idempotent : injecte les libellés par défaut si la collection est vide."""
+    count = await db.payslip_line_presets.count_documents({})
+    if count == 0:
+        now = datetime.now(timezone.utc).isoformat()
+        docs = [{
+            "id": str(uuid.uuid4()),
+            **p,
+            "created_at": now,
+            "updated_at": now,
+        } for p in _DEFAULT_LINE_PRESETS]
+        await db.payslip_line_presets.insert_many(docs)
+
+
+@router.get("/salaries/line-presets")
+async def list_line_presets(kind: Optional[str] = None):
+    """Liste des libellés préconfigurés utilisables dans les fiches de paie.
+
+    Query : kind = "bonus" (primes / gains) ou "deduction" (retenues manuelles)
+    """
+    await _seed_line_presets()
+    q = {}
+    if kind in ("bonus", "deduction"):
+        q["kind"] = kind
+    docs = await db.payslip_line_presets.find(q, {"_id": 0}).sort([("kind", 1), ("order", 1), ("label", 1)]).to_list(200)
+    return docs
+
+
+class LinePresetCreate(BaseModel):
+    kind: str                       # "bonus" ou "deduction"
+    label: str
+    default_amount: Optional[float] = 0
+
+
+@router.post("/salaries/line-presets")
+async def create_line_preset(payload: LinePresetCreate):
+    kind = (payload.kind or "").strip().lower()
+    if kind not in ("bonus", "deduction"):
+        raise HTTPException(status_code=400, detail="kind doit être 'bonus' ou 'deduction'")
+    label = (payload.label or "").strip()
+    if not label:
+        raise HTTPException(status_code=400, detail="Libellé requis")
+    # Évite les doublons (même kind + même label, insensible à la casse)
+    existing = await db.payslip_line_presets.find_one({
+        "kind": kind,
+        "label": {"$regex": f"^{label}$", "$options": "i"},
+    })
+    if existing:
+        raise HTTPException(status_code=409, detail="Ce libellé existe déjà")
+    now = datetime.now(timezone.utc).isoformat()
+    doc = {
+        "id": str(uuid.uuid4()),
+        "kind": kind,
+        "label": label,
+        "default_amount": float(payload.default_amount or 0),
+        "order": 999,
+        "system": False,
+        "created_at": now,
+        "updated_at": now,
+    }
+    await db.payslip_line_presets.insert_one(doc)
+    return {k: v for k, v in doc.items() if k != "_id"}
+
+
+class LinePresetUpdate(BaseModel):
+    label: Optional[str] = None
+    default_amount: Optional[float] = None
+
+
+@router.patch("/salaries/line-presets/{preset_id}")
+async def update_line_preset(preset_id: str, payload: LinePresetUpdate):
+    doc = await db.payslip_line_presets.find_one({"id": preset_id})
+    if not doc:
+        raise HTTPException(status_code=404, detail="Libellé introuvable")
+    update = {"updated_at": datetime.now(timezone.utc).isoformat()}
+    if payload.label is not None:
+        label = payload.label.strip()
+        if label:
+            update["label"] = label
+    if payload.default_amount is not None:
+        update["default_amount"] = float(payload.default_amount)
+    await db.payslip_line_presets.update_one({"id": preset_id}, {"$set": update})
+    updated = await db.payslip_line_presets.find_one({"id": preset_id}, {"_id": 0})
+    return updated
+
+
+@router.delete("/salaries/line-presets/{preset_id}")
+async def delete_line_preset(preset_id: str):
+    res = await db.payslip_line_presets.delete_one({"id": preset_id})
+    if res.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Libellé introuvable")
+    return {"success": True}
+
+
 @router.get("/salaries/history")
 async def salaries_history(year: Optional[int] = None):
     """Historique mensuel de la masse salariale sur l'année demandée.

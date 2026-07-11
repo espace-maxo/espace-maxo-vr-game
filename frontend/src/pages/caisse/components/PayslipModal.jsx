@@ -12,6 +12,7 @@ import React, { useEffect, useState, useRef } from "react";
 import axios from "axios";
 import { toast } from "sonner";
 import { X, Save, Printer, Plus, Trash2, Loader2, ChevronLeft, ChevronRight, FileText, Lock, Unlock, AlertTriangle, Landmark, Bus, Link as LinkIcon, ShieldCheck } from "lucide-react";
+import PayslipLinePresetPicker from "./PayslipLinePresetPicker";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 const fmt = (v) => (Math.round(v || 0)).toLocaleString('fr-FR');
@@ -327,8 +328,8 @@ export default function PayslipModal({ open, onClose, salaryId, initialYear, ini
     setTimeout(doPrint, 120);
   };
 
-  const addBonus = () => setBonuses([...bonuses, { label: "", amount: "" }]);
-  const addDeduction = () => setDeductions([...deductions, { label: "", amount: "" }]);
+  const addBonusFromPreset = ({ label, amount }) => setBonuses((prev) => [...prev, { label, amount: amount || "" }]);
+  const addDeductionFromPreset = ({ label, amount }) => setDeductions((prev) => [...prev, { label, amount: amount || "" }]);
   const updateLine = (list, setList, idx, field, val) => {
     const next = [...list];
     next[idx] = { ...next[idx], [field]: val };
@@ -523,9 +524,7 @@ export default function PayslipModal({ open, onClose, salaryId, initialYear, ini
               <div className="p-3 rounded-xl bg-slate-800/40 border border-slate-700/50 space-y-2">
                 <div className="flex items-center justify-between">
                   <p className="ps-lbl text-emerald-400">Primes &amp; bonus</p>
-                  <button type="button" onClick={addBonus} className="text-emerald-400 text-[11.5px] font-bold flex items-center gap-1 hover:text-emerald-300" data-testid="payslip-add-bonus">
-                    <Plus className="w-3 h-3" strokeWidth={2.6} /> Ajouter
-                  </button>
+                  <PayslipLinePresetPicker kind="bonus" color="emerald" onAddLine={addBonusFromPreset} />
                 </div>
                 {bonuses.length === 0 ? (
                   <p className="text-slate-600 italic text-[11.5px] text-center py-2">Aucune prime</p>
@@ -574,9 +573,7 @@ export default function PayslipModal({ open, onClose, salaryId, initialYear, ini
               <div className="p-3 rounded-xl bg-slate-800/40 border border-slate-700/50 space-y-2">
                 <div className="flex items-center justify-between">
                   <p className="ps-lbl text-rose-400">Retenues manuelles</p>
-                  <button type="button" onClick={addDeduction} className="text-rose-400 text-[11.5px] font-bold flex items-center gap-1 hover:text-rose-300">
-                    <Plus className="w-3 h-3" strokeWidth={2.6} /> Ajouter
-                  </button>
+                  <PayslipLinePresetPicker kind="deduction" color="rose" onAddLine={addDeductionFromPreset} />
                 </div>
                 {deductions.length === 0 ? (
                   <p className="text-slate-600 italic text-[11.5px] text-center py-2">Aucune retenue</p>
