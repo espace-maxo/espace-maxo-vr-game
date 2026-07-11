@@ -11,6 +11,14 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 2026)
+- **🐛 Fix : "Achat introuvable" lors du passage en stock (Feb 2026)** :
+  - **Signalement utilisateur** (production) : "Je n'arrive pas à passer les achats validés en stock. Erreur : Achat introuvable."
+  - **Root cause** : dans `ExpenseCompactList.jsx` (bouton "Réceptionner stock"), on passait l'objet expense complet `e` à `receiveExpenseStock(e)`, alors que la fonction attendait un `expenseId` (string). Le template littéral `${expenseId}` produisait alors `[object Object]`, ce qui faisait échouer le lookup Mongo → 404 "Achat introuvable".
+  - **Fix** :
+    - `ExpenseCompactList.jsx` : passe maintenant `e.id` au lieu de `e`.
+    - `CaissePage.jsx receiveExpenseStock` : défense en profondeur — accepte désormais l'objet OU l'id (`typeof x === "string" ? x : x?.id`) et affiche un toast explicite si aucun ID trouvé, pour éviter de reproduire ce type de bug ailleurs.
+  - **Validation** : reproduction du 404 via curl avec `[object Object]` → même message d'erreur. Fix confirmé au niveau code.
+
 - **🆕 Nouveau statut "Écarts constatés — à revoir" pour Point de stock (Feb 2026)** :
   - **Demande utilisateur** : "Dans Stock et Appro, donne un nouveau statut : Écarts constatés, à revoir."
   - **Backend `field_stock.py`** : ajout de `discrepancies_review` à `_ALLOWED_MANUAL_STATUSES` et au comptage par statut dans `/reports/summary`.

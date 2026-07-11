@@ -370,7 +370,7 @@ const ExpenseCompactList = ({
                         <Button
                           size="sm"
                           variant="outline"
-                          onClick={() => { receiveExpenseStock?.(e); setSelected(null); }}
+                          onClick={() => { receiveExpenseStock?.(e.id); setSelected(null); }}
                           className="border-emerald-500/50 text-emerald-300 hover:bg-emerald-500/10"
                           data-testid={`detail-receive-stock-${e.id}`}
                         >

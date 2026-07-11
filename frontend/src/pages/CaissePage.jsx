@@ -1869,7 +1869,13 @@ const CaissePage = () => {
 
   // "Recevoir en stock" — déclenche manuellement la mise en stock d'un achat
   // (utile pour les achats boissons reçus physiquement avant validation admin)
-  const receiveExpenseStock = async (expenseId) => {
+  const receiveExpenseStock = async (expenseOrId) => {
+    // Défense en profondeur : accepte soit l'objet expense soit son id
+    const expenseId = typeof expenseOrId === "string" ? expenseOrId : expenseOrId?.id;
+    if (!expenseId) {
+      toast.error("Identifiant d'achat manquant");
+      return;
+    }
     try {
       const res = await axios.post(`${API}/expenses/${expenseId}/receive-stock`, {
         user_name: currentUser?.full_name || currentUser?.username || "Caisse",
