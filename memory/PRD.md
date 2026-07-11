@@ -11,6 +11,12 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 2026)
+- **🆕 Nouveau statut "Écarts constatés — à revoir" pour Point de stock (Feb 2026)** :
+  - **Demande utilisateur** : "Dans Stock et Appro, donne un nouveau statut : Écarts constatés, à revoir."
+  - **Backend `field_stock.py`** : ajout de `discrepancies_review` à `_ALLOWED_MANUAL_STATUSES` et au comptage par statut dans `/reports/summary`.
+  - **Frontend `FieldStockReportModal.jsx`** : nouveau mapping dans `STATUS_LABELS` avec icône `AlertCircle`, couleur orange (`bg-orange-500/15 text-orange-300`), label complet "Écarts constatés — à revoir" (short = "À revoir"). Ajouté dans le dropdown "Changer le statut" (Admin uniquement).
+  - **Validation** : screenshot preview OK — PATCH via curl → badge orange "Écarts constatés — à revoir" visible en tête du rapport, dropdown affiche les 4 statuts avec ✓ sur l'état courant.
+
 - **🐛 Fix : Champ libellé invisible sur les lignes primes/retenues (Feb 2026)** :
   - **Signalement utilisateur** : "Le libellé n'apparaît pas sur la fiche de paie. Je n'arrive pas à écrire le libellé." (avec capture d'écran d'un iPad en portrait montrant les lignes sans champ libellé).
   - **Cause racine** : le CSS `.ps-inp { width: 100%; }` combiné à `flex-1` dans un container flex horizontal écrasait le champ label sur les écrans étroits (iPad portrait, iPhone). Le champ Montant (`w-28` fixe) prenait toute la place visible.

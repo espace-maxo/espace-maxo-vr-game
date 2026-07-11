@@ -22,7 +22,7 @@ import { Card, CardContent } from "../../../components/ui/card";
 import {
   X, Plus, ClipboardCheck, Search, Save, AlertTriangle, CheckCircle2, FileText,
   Trash2, RefreshCw, Loader2, ChevronRight, ChevronLeft, Layers, BadgeCheck, ArrowUpDown,
-  Archive, ArchiveRestore, PenSquare, Clock, CheckCircle,
+  Archive, ArchiveRestore, PenSquare, Clock, CheckCircle, AlertCircle,
 } from "lucide-react";
 import {
   DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuLabel,
@@ -38,11 +38,12 @@ const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 //   reconciled = Rapproché (stock système ajusté — action séparée)
 //   archived   = Archivé (masqué des vues actives sauf toggle)
 const STATUS_LABELS = {
-  submitted:  { label: "En cours",         short: "En cours",   icon: Clock,        iconClass: "bg-amber-500/15 text-amber-400",     badgeClass: "bg-amber-500/15 text-amber-300 ring-amber-500/30" },
-  correct:    { label: "Achevé & correct", short: "Achevé",     icon: CheckCircle,  iconClass: "bg-emerald-500/15 text-emerald-400", badgeClass: "bg-emerald-500/15 text-emerald-300 ring-emerald-500/30" },
-  to_modify:  { label: "À modifier",       short: "À modifier", icon: PenSquare,    iconClass: "bg-rose-500/15 text-rose-400",       badgeClass: "bg-rose-500/15 text-rose-300 ring-rose-500/30" },
-  reconciled: { label: "Rapproché",        short: "Rapproché",  icon: BadgeCheck,   iconClass: "bg-emerald-500/15 text-emerald-400", badgeClass: "bg-emerald-500/15 text-emerald-300 ring-emerald-500/30" },
-  archived:   { label: "Archivé",          short: "Archivé",    icon: Archive,      iconClass: "bg-slate-500/15 text-slate-400",     badgeClass: "bg-slate-500/15 text-slate-400 ring-slate-500/30" },
+  submitted:            { label: "En cours",                    short: "En cours",     icon: Clock,        iconClass: "bg-amber-500/15 text-amber-400",     badgeClass: "bg-amber-500/15 text-amber-300 ring-amber-500/30" },
+  correct:              { label: "Achevé & correct",            short: "Achevé",       icon: CheckCircle,  iconClass: "bg-emerald-500/15 text-emerald-400", badgeClass: "bg-emerald-500/15 text-emerald-300 ring-emerald-500/30" },
+  to_modify:            { label: "À modifier",                  short: "À modifier",   icon: PenSquare,    iconClass: "bg-rose-500/15 text-rose-400",       badgeClass: "bg-rose-500/15 text-rose-300 ring-rose-500/30" },
+  discrepancies_review: { label: "Écarts constatés — à revoir", short: "À revoir",     icon: AlertCircle,  iconClass: "bg-orange-500/15 text-orange-400",   badgeClass: "bg-orange-500/15 text-orange-300 ring-orange-500/30" },
+  reconciled:           { label: "Rapproché",                   short: "Rapproché",    icon: BadgeCheck,   iconClass: "bg-emerald-500/15 text-emerald-400", badgeClass: "bg-emerald-500/15 text-emerald-300 ring-emerald-500/30" },
+  archived:             { label: "Archivé",                     short: "Archivé",      icon: Archive,      iconClass: "bg-slate-500/15 text-slate-400",     badgeClass: "bg-slate-500/15 text-slate-400 ring-slate-500/30" },
 };
 
 // Échappe le HTML pour éviter les injections dans la fenêtre PDF
@@ -939,6 +940,7 @@ export default function FieldStockReportModal({ open, onClose, currentUser, inli
                           { st: "submitted", disabled: selectedReport.status === "reconciled" },
                           { st: "correct",   disabled: false },
                           { st: "to_modify", disabled: false },
+                          { st: "discrepancies_review", disabled: false },
                         ].map(({ st, disabled }) => {
                           const meta = STATUS_LABELS[st];
                           const Icon = meta.icon;

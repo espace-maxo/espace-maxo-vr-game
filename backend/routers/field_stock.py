@@ -239,7 +239,7 @@ async def reports_summary(kind: Optional[str] = None):
     total = await db.field_stock_reports.count_documents(q_total)
     # Répartition par statut (pour badges UI)
     by_status = {}
-    for st in ("submitted", "correct", "to_modify", "reconciled", "archived"):
+    for st in ("submitted", "correct", "to_modify", "discrepancies_review", "reconciled", "archived"):
         q_st = {"status": st}
         if kind:
             q_st["kind"] = kind
@@ -255,7 +255,7 @@ class ReportStatusUpdate(BaseModel):
     notes: Optional[str] = None     # commentaire libre associé au changement
 
 
-_ALLOWED_MANUAL_STATUSES = {"submitted", "correct", "to_modify", "archived"}
+_ALLOWED_MANUAL_STATUSES = {"submitted", "correct", "to_modify", "discrepancies_review", "archived"}
 
 
 @router.patch("/reports/{report_id}/status")
