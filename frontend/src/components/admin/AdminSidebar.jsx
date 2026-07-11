@@ -14,7 +14,7 @@
  */
 import React, { useEffect, useMemo, useState } from "react";
 import {
-  Sunrise, LayoutGrid, Printer, Calculator, FileText, Building2,
+  Sunrise, LayoutGrid, Printer, Calculator, FileText, Building2, CalendarDays,
   ShoppingCart, ClipboardList, ClipboardCheck, Truck, BookOpen,
   Activity, BarChart3, Receipt, Wallet, Coins, Package, Users,
   RefreshCw, MessageSquare, Settings, KeyRound, Sparkles, Globe,
@@ -32,6 +32,7 @@ const MENU = [
       { value: "invoices", label: "Factures", icon: FileText, color: "blue" },
       { value: "proforma", label: "Proforma", icon: FileText, color: "blue", roles: ["manager", "admin"] },
       { value: "locations", label: "Locations", icon: Building2, color: "purple", roles: ["manager", "admin"] },
+      { value: "planning", label: "Planning hebdo", icon: CalendarDays, color: "blue", roles: ["manager", "admin"], testid: "tab-planning" },
     ],
   },
   {

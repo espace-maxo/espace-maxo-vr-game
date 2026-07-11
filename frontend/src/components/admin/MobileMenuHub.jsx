@@ -13,7 +13,7 @@
  */
 import React, { useEffect, useState } from "react";
 import {
-  Sunrise, LayoutGrid, Printer, Calculator, FileText, Building2,
+  Sunrise, LayoutGrid, Printer, Calculator, FileText, Building2, CalendarDays,
   ShoppingCart, ClipboardList, ClipboardCheck, Truck, BookOpen,
   Activity, BarChart3, Receipt, Wallet, Coins, Package, Users,
   RefreshCw, MessageSquare, Settings, KeyRound, Sparkles, Globe,
@@ -33,6 +33,7 @@ const MENU = [
       { value: "invoices", label: "Factures", sub: "Historique", icon: FileText, hex: "#3b82f6" },
       { value: "proforma", label: "Proforma", sub: "Devis & offres", icon: FileText, hex: "#2563eb", roles: ["manager", "admin"] },
       { value: "locations", label: "Locations", sub: "Salles & équipements", icon: Building2, hex: "#a855f7", roles: ["manager", "admin"] },
+      { value: "planning", label: "Planning hebdo", sub: "Équipes & horaires", icon: CalendarDays, hex: "#3b82f6", roles: ["manager", "admin"], testid: "tab-planning" },
     ],
   },
   {

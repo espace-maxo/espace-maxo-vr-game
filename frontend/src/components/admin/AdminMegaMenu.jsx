@@ -18,7 +18,7 @@ import {
   Activity, BarChart3, Receipt, Wallet, Coins, Package, Users,
   RefreshCw, MessageSquare, Settings, KeyRound, Sparkles, Globe,
   ChevronDown, ChevronRight, Search, Briefcase, Boxes, TrendingUp,
-  BookMarked, ShieldCheck, ChefHat, X, Command, Menu,
+  BookMarked, ShieldCheck, ChefHat, X, Command, Menu, CalendarDays,
 } from "lucide-react";
 
 // ─────────────────────────── Configuration des familles ───────────────────────────
@@ -37,6 +37,7 @@ const MENU = [
       { value: "invoices", label: "Factures", sub: "Historique facturation", icon: FileText, color: "blue" },
       { value: "proforma", label: "Proforma", sub: "Devis & offres", icon: FileText, color: "blue", roles: ["manager", "admin"] },
       { value: "locations", label: "Locations", sub: "Salles & équipements", icon: Building2, color: "purple", roles: ["manager", "admin"] },
+      { value: "planning", label: "Planning hebdo", sub: "Équipes & horaires", icon: CalendarDays, color: "blue", roles: ["manager", "admin"], testid: "tab-planning" },
     ],
   },
   {

@@ -38,6 +38,7 @@ import InlinePriceHint from "./caisse/components/InlinePriceHint";
 // Extracted components
 import TablesTab from "./caisse/components/TablesTab";
 import RespOpWelcome from "./caisse/components/RespOpWelcome";
+import WeeklyScheduleTab from "./caisse/components/WeeklyScheduleTab";
 import FieldStockReportModal from "./caisse/components/FieldStockReportModal";
 import MomoDailyRecap from "./caisse/components/MomoDailyRecap";
 import CustomerReviewsTab from "./caisse/components/CustomerReviewsTab";
@@ -6936,6 +6937,13 @@ _Responsable Op. & Log - Espace Maxo_
               currentUser={currentUser}
               formatPrice={formatPrice}
             />
+          </TabsContent>
+          )}
+
+          {/* ==================== PLANNING HEBDO TAB (Manager/Admin) ==================== */}
+          {(currentUser?.role === 'manager' || currentUser?.role === 'admin') && (
+          <TabsContent value="planning">
+            <WeeklyScheduleTab currentUser={currentUser} />
           </TabsContent>
           )}
 

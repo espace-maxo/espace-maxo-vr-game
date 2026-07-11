@@ -22,7 +22,7 @@
  */
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
-  Sunrise, LayoutGrid, Printer, Calculator, FileText, Building2,
+  Sunrise, LayoutGrid, Printer, Calculator, FileText, Building2, CalendarDays,
   ShoppingCart, ClipboardList, ClipboardCheck, Truck, BookOpen,
   Activity, BarChart3, Receipt, Wallet, Coins, Package, Users,
   RefreshCw, MessageSquare, Settings, KeyRound, Sparkles, Globe,
@@ -42,6 +42,7 @@ const FAMILIES = [
       { value: "invoices", label: "Factures", icon: FileText, hex: "#3b82f6" },
       { value: "proforma", label: "Proforma", icon: FileText, hex: "#2563eb", roles: ["manager", "admin"] },
       { value: "locations", label: "Locations", icon: Building2, hex: "#a855f7", roles: ["manager", "admin"] },
+      { value: "planning", label: "Planning hebdo", icon: CalendarDays, hex: "#3b82f6", roles: ["manager", "admin"], testid: "tab-planning" },
     ],
   },
   {
