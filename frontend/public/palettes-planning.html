@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Palettes Planning — Proposition Espace Maxo</title>
+<style>
+  body { font-family: 'Helvetica Neue', 'Segoe UI', Arial, sans-serif; background: #0f172a; color: white; padding: 24px; margin: 0; }
+  h1 { color: #f8fafc; font-size: 22px; letter-spacing: 0.02em; margin: 0 0 4px; }
+  .subtitle { color: #94a3b8; font-size: 12px; margin-bottom: 24px; }
+  .palettes { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; }
+  .palette { background: rgba(30, 41, 59, 0.5); border: 1px solid #334155; border-radius: 12px; padding: 16px; }
+  .palette h2 { color: white; font-size: 15px; margin: 0 0 4px; letter-spacing: 0.02em; }
+  .palette .caption { color: #94a3b8; font-size: 11px; font-style: italic; margin-bottom: 14px; }
+  .swatches { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
+  .sw { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 6px; background: rgba(15, 23, 42, 0.6); border: 1px solid #334155; }
+  .sw .dot { width: 22px; height: 22px; border-radius: 5px; flex-shrink: 0; }
+  .sw .label { font-size: 11px; font-weight: 700; color: white; }
+  .sw .hex { font-size: 9.5px; color: #94a3b8; font-family: 'Courier New', monospace; margin-top: 1px; }
+  .mini-grid { border: 1px solid #334155; border-radius: 6px; overflow: hidden; margin-top: 8px; }
+  .mini-grid table { width: 100%; border-collapse: collapse; font-size: 10px; }
+  .mini-grid th { padding: 4px; background: #0F1F3D; color: white; font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.05em; border-right: 1px solid rgba(255,255,255,0.1); }
+  .mini-grid td { padding: 4px 5px; vertical-align: top; border: 1px solid rgba(148, 163, 184, 0.15); background: rgba(15, 23, 42, 0.4); }
+  .mini-grid .section-lbl { color: white; font-weight: 800; font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.04em; padding: 6px 8px; }
+  .team-lbl { font-size: 8px; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 800; }
+  .badge { display: inline-block; padding: 2px 5px; border-radius: 3px; font-size: 9px; font-weight: 700; background: rgba(255,255,255,0.1); color: white; }
+  .teams-legend { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+  .teams-legend span { display: inline-flex; align-items: center; gap: 4px; font-size: 10px; color: #cbd5e1; padding: 3px 7px; border-radius: 3px; background: rgba(15,23,42,0.5); border: 1px solid rgba(148,163,184,0.2); }
+  .teams-legend .tdot { width: 8px; height: 8px; border-radius: 50%; }
+</style>
+</head>
+<body>
+<h1>Palettes Planning hebdo — 3 propositions "pro imprimables"</h1>
+<p class="subtitle">Choisissez A, B ou C. Chaque palette est testée sur le fond sombre de l'app (mode courant) et reste lisible à l'impression papier.</p>
+
+<div class="palettes">
+
+  <!-- ═════════ PALETTE A ═════════ -->
+  <div class="palette">
+    <h2>A. Corporate Classique</h2>
+    <p class="caption">Bleu acier / Or antique / Sauge / Bronze — style banque &amp; comptabilité.</p>
+    <div class="swatches">
+      <div class="sw"><span class="dot" style="background:#C9A961"></span><div><div class="label">Cuisine</div><div class="hex">#C9A961</div></div></div>
+      <div class="sw"><span class="dot" style="background:#4A6FA5"></span><div><div class="label">Salle</div><div class="hex">#4A6FA5</div></div></div>
+      <div class="sw"><span class="dot" style="background:#708B75"></span><div><div class="label">Entretien</div><div class="hex">#708B75</div></div></div>
+      <div class="sw"><span class="dot" style="background:#A3603F"></span><div><div class="label">Salle de jeux</div><div class="hex">#A3603F</div></div></div>
+    </div>
+    <div class="teams-legend">
+      <span><span class="tdot" style="background:#D4A76A"></span>Équipe 1 (matin)</span>
+      <span><span class="tdot" style="background:#6B7A99"></span>Équipe 2 (soir)</span>
+    </div>
+    <div class="mini-grid">
+      <table>
+        <tr><th>Sect.</th><th>Lun</th><th>Mar</th><th>Mer</th></tr>
+        <tr><td class="section-lbl" style="background:#C9A961">Cuisine</td><td><div class="team-lbl" style="color:#D4A76A">Ép.1</div><span class="badge">Aicha</span></td><td><div class="team-lbl" style="color:#D4A76A">Ép.1</div><span class="badge">Meres</span></td><td><div class="team-lbl" style="color:#6B7A99">Ép.2</div></td></tr>
+        <tr><td class="section-lbl" style="background:#4A6FA5">Salle</td><td><div class="team-lbl" style="color:#D4A76A">Ép.1</div><span class="badge">Adeline</span></td><td></td><td></td></tr>
+        <tr><td class="section-lbl" style="background:#708B75">Entretien</td><td></td><td></td><td></td></tr>
+        <tr><td class="section-lbl" style="background:#A3603F">Jeux</td><td></td><td><div class="team-lbl" style="color:#6B7A99">Ép.2</div><span class="badge">Kevin</span></td><td></td></tr>
+      </table>
+    </div>
+  </div>
+
+  <!-- ═════════ PALETTE B ═════════ -->
+  <div class="palette">
+    <h2>B. Monochrome + Or</h2>
+    <p class="caption">Tons ardoise/taupe avec accent doré — épuré, minimaliste, luxueux.</p>
+    <div class="swatches">
+      <div class="sw"><span class="dot" style="background:#B08D57"></span><div><div class="label">Cuisine</div><div class="hex">#B08D57</div></div></div>
+      <div class="sw"><span class="dot" style="background:#5D6D7E"></span><div><div class="label">Salle</div><div class="hex">#5D6D7E</div></div></div>
+      <div class="sw"><span class="dot" style="background:#7D8471"></span><div><div class="label">Entretien</div><div class="hex">#7D8471</div></div></div>
+      <div class="sw"><span class="dot" style="background:#8B7355"></span><div><div class="label">Salle de jeux</div><div class="hex">#8B7355</div></div></div>
+    </div>
+    <div class="teams-legend">
+      <span><span class="tdot" style="background:#D4A76A"></span>Équipe 1 (matin)</span>
+      <span><span class="tdot" style="background:#4A5568"></span>Équipe 2 (soir)</span>
+    </div>
+    <div class="mini-grid">
+      <table>
+        <tr><th>Sect.</th><th>Lun</th><th>Mar</th><th>Mer</th></tr>
+        <tr><td class="section-lbl" style="background:#B08D57">Cuisine</td><td><div class="team-lbl" style="color:#D4A76A">Ép.1</div><span class="badge">Aicha</span></td><td><div class="team-lbl" style="color:#D4A76A">Ép.1</div><span class="badge">Meres</span></td><td><div class="team-lbl" style="color:#4A5568">Ép.2</div></td></tr>
+        <tr><td class="section-lbl" style="background:#5D6D7E">Salle</td><td><div class="team-lbl" style="color:#D4A76A">Ép.1</div><span class="badge">Adeline</span></td><td></td><td></td></tr>
+        <tr><td class="section-lbl" style="background:#7D8471">Entretien</td><td></td><td></td><td></td></tr>
+        <tr><td class="section-lbl" style="background:#8B7355">Jeux</td><td></td><td><div class="team-lbl" style="color:#4A5568">Ép.2</div><span class="badge">Kevin</span></td><td></td></tr>
+      </table>
+    </div>
+  </div>
+
+  <!-- ═════════ PALETTE C ═════════ -->
+  <div class="palette">
+    <h2>C. Contemporain Terreux</h2>
+    <p class="caption">Terre cuite / Sarcelle / Olivier / Améthyste — moderne, chaleureux, distinctif.</p>
+    <div class="swatches">
+      <div class="sw"><span class="dot" style="background:#A63D40"></span><div><div class="label">Cuisine</div><div class="hex">#A63D40</div></div></div>
+      <div class="sw"><span class="dot" style="background:#4B7F8C"></span><div><div class="label">Salle</div><div class="hex">#4B7F8C</div></div></div>
+      <div class="sw"><span class="dot" style="background:#6A8763"></span><div><div class="label">Entretien</div><div class="hex">#6A8763</div></div></div>
+      <div class="sw"><span class="dot" style="background:#7B5E8B"></span><div><div class="label">Salle de jeux</div><div class="hex">#7B5E8B</div></div></div>
+    </div>
+    <div class="teams-legend">
+      <span><span class="tdot" style="background:#C9A961"></span>Équipe 1 (matin)</span>
+      <span><span class="tdot" style="background:#445B70"></span>Équipe 2 (soir)</span>
+    </div>
+    <div class="mini-grid">
+      <table>
+        <tr><th>Sect.</th><th>Lun</th><th>Mar</th><th>Mer</th></tr>
+        <tr><td class="section-lbl" style="background:#A63D40">Cuisine</td><td><div class="team-lbl" style="color:#C9A961">Ép.1</div><span class="badge">Aicha</span></td><td><div class="team-lbl" style="color:#C9A961">Ép.1</div><span class="badge">Meres</span></td><td><div class="team-lbl" style="color:#445B70">Ép.2</div></td></tr>
+        <tr><td class="section-lbl" style="background:#4B7F8C">Salle</td><td><div class="team-lbl" style="color:#C9A961">Ép.1</div><span class="badge">Adeline</span></td><td></td><td></td></tr>
+        <tr><td class="section-lbl" style="background:#6A8763">Entretien</td><td></td><td></td><td></td></tr>
+        <tr><td class="section-lbl" style="background:#7B5E8B">Jeux</td><td></td><td><div class="team-lbl" style="color:#445B70">Ép.2</div><span class="badge">Kevin</span></td><td></td></tr>
+      </table>
+    </div>
+  </div>
+
+</div>
+
+<div style="margin-top:20px;padding:12px 16px;background:rgba(30,41,59,0.4);border-left:3px solid #cbd5e1;border-radius:6px;font-size:12px;line-height:1.6">
+  <b style="color:#f8fafc">Comment choisir ?</b><br>
+  <span style="color:#cbd5e1">
+  · <b>A. Corporate Classique</b> — Le plus "banque/comptable", sobre et sérieux. Idéal si vos partenaires reçoivent aussi le planning.<br>
+  · <b>B. Monochrome + Or</b> — Le plus épuré, luxueux. Distinction faible entre sections mais élégance maximale.<br>
+  · <b>C. Contemporain Terreux</b> — Meilleur compromis lisibilité + modernité + chaleur. Chaque section reste très distinctive à l'œil.
+  </span>
+</div>
+
+</body>
+</html>
