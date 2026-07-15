@@ -521,5 +521,15 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - **P4** : Poursuivre le refactoring de `CaissePage.jsx` (vagues 3-N — actuellement 8931 lignes)
 - **P4** : Refactoring des autres fichiers monolithiques (StockPage, BookingPage, DeliveryPage)
 
+## Changelog récent
+- **Feb 15, 2026 — Archivage des achats des mois terminés (Iter 140)** :
+  - Isole automatiquement les montants du mois en cours en archivant les achats des mois écoulés.
+  - Nouveau backend : `POST /api/expenses/archive-past-months` (idempotent, non destructif) + `PATCH /api/expenses/{id}/archive` (toggle unitaire, désarchivage admin only).
+  - Nouveau champ `archive_reason` : `month_end` (auto) · `manual` (par bouton) · `manual_reset` ("Remise à zéro" Admin).
+  - Auto-trigger frontend : hook `useAutoArchivePastMonths` (localStorage throttle 1×/jour, admin+manager).
+  - UI : nouveau bouton "Archiver les mois terminés" (admin+manager), bouton Archiver individuel dans le détail (admin only), filtres par motif dans `ArchivedExpensesView`.
+  - Régression fixée : `restore-purchases` (Remise à zéro) ne restaure plus que les `archive_reason='manual_reset'` (préserve les archives auto/manuelles).
+  - **Tests** : 14/14 pytest ✅ (iter140).
+
 ## Credentials
 Voir `/app/memory/test_credentials.md`

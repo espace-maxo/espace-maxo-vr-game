@@ -105,13 +105,16 @@ async def restore_purchases(body: MaintenanceResetBody):
     if role != "admin_full":
         raise HTTPException(401, "Mot de passe administrateur invalide")
 
+    # ⚠️ Scope restauration au seul motif 'manual_reset' pour ne PAS écraser
+    # les archives 'month_end' (auto) et 'manual' (unitaires) mises en place
+    # par la fonctionnalité d'archivage périodique (Fév 2026).
     expenses_res = await db.expenses.update_many(
-        {"archived": True},
+        {"archived": True, "archive_reason": "manual_reset"},
         {"$unset": {"archived": "", "archive_reason": "",
                     "archived_at": "", "archived_by": ""}},
     )
     appro_res = await db.shopping_list_items.update_many(
-        {"archived": True},
+        {"archived": True, "archive_reason": "manual_reset"},
         {"$unset": {"archived": "", "archive_reason": "",
                     "archived_at": "", "archived_by": ""}},
     )
