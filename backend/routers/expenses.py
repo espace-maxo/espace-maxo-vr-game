@@ -868,6 +868,119 @@ async def assign_expense_to_week(expense_id: str, week_start: str = Body(..., em
         raise HTTPException(status_code=500, detail=str(e))
 
 
+# ==================== ARCHIVAGE PAR MOIS (Fév 2026) ====================
+# Permet d'isoler les montants du mois en cours en archivant automatiquement
+# les achats des mois terminés. Réutilise le flag `archived` existant + ajoute
+# `archive_reason` pour distinguer :
+#   - "month_end"     : archivage périodique (mois terminé)
+#   - "manual_reset"  : "Remise à zéro" Admin (voir routers/maintenance.py)
+#   - "manual"        : archivage individuel par l'utilisateur
+
+
+class ArchiveToggleBody(BaseModel):
+    archived: bool = True
+    reason: Optional[str] = "manual"  # "manual" | "month_end"
+    actor_name: Optional[str] = None
+    actor_role: Optional[str] = None
+
+
+@router.patch("/expenses/{expense_id}/archive")
+async def toggle_expense_archive(expense_id: str, body: ArchiveToggleBody):
+    """Toggle l'archivage d'un achat individuel.
+
+    - archived=true  → marque comme archivé (avec `archive_reason`, `archived_at`, `archived_by`)
+    - archived=false → désarchive (retire les 3 champs)
+
+    Réservé aux administrateurs pour le désarchivage (règle métier 3-a).
+    """
+    exp = await db.expenses.find_one({"id": expense_id}, {"_id": 0})
+    if not exp:
+        raise HTTPException(404, "Achat introuvable")
+
+    if body.archived is False and (body.actor_role or "").lower() != "admin":
+        raise HTTPException(403, "Seul l'administrateur peut désarchiver un achat")
+
+    now_iso = datetime.now(timezone.utc).isoformat()
+    if body.archived:
+        await db.expenses.update_one(
+            {"id": expense_id},
+            {"$set": {
+                "archived": True,
+                "archive_reason": body.reason or "manual",
+                "archived_at": now_iso,
+                "archived_by": body.actor_name or "Utilisateur",
+            }},
+        )
+    else:
+        await db.expenses.update_one(
+            {"id": expense_id},
+            {"$unset": {"archived": "", "archive_reason": "",
+                        "archived_at": "", "archived_by": ""}},
+        )
+    updated = await db.expenses.find_one({"id": expense_id}, {"_id": 0})
+    return {"success": True, "expense": updated}
+
+
+class ArchivePastMonthsBody(BaseModel):
+    actor_name: Optional[str] = None
+    actor_role: Optional[str] = None
+    # Optional cutoff (YYYY-MM). Défaut : 1er jour du mois courant (tout ce qui
+    # est strictement antérieur sera archivé).
+    cutoff_month: Optional[str] = None
+
+
+@router.post("/expenses/archive-past-months")
+async def archive_past_months(body: Optional[ArchivePastMonthsBody] = None):
+    """Archive automatiquement tous les achats des mois TERMINÉS.
+
+    Règle : `created_at` (ou `completed_at` s'il existe) < 1er du mois courant.
+    Non destructif : les archives restent consultables dans le dossier Archives.
+    Idempotent : n'archive pas ce qui l'est déjà (`archived=true`).
+
+    Cette route peut être appelée automatiquement à l'ouverture de l'onglet Achats,
+    sans mot de passe, car la logique est réversible et informative.
+    """
+    body = body or ArchivePastMonthsBody()
+    now = datetime.now(timezone.utc)
+    if body.cutoff_month and re.match(r"^\d{4}-\d{2}$", body.cutoff_month):
+        cutoff = body.cutoff_month + "-01"
+    else:
+        cutoff = f"{now.year:04d}-{now.month:02d}-01"
+
+    now_iso = now.isoformat()
+    by = body.actor_name or "Système (auto)"
+
+    # On archive tout ce qui est daté d'un mois strictement antérieur au mois courant.
+    # On regarde `created_at` (fallback évident pour toutes les dépenses).
+    query = {
+        "archived": {"$ne": True},
+        "created_at": {"$lt": cutoff},
+    }
+    total_before = await db.expenses.count_documents(query)
+    if total_before == 0:
+        return {"success": True, "archived_count": 0, "cutoff": cutoff, "archived_by": by}
+
+    res = await db.expenses.update_many(
+        query,
+        {"$set": {
+            "archived": True,
+            "archive_reason": "month_end",
+            "archived_at": now_iso,
+            "archived_by": by,
+        }},
+    )
+    logger.info(
+        "MONTH-ARCHIVE: %d expenses archived (cutoff=%s, by=%s)",
+        res.modified_count, cutoff, by,
+    )
+    return {
+        "success": True,
+        "archived_count": res.modified_count,
+        "cutoff": cutoff,
+        "archived_by": by,
+    }
+
+
 @router.post("/expenses/assign-week-bulk")
 async def assign_expenses_bulk(ids: List[str] = Body(...), week_start: str = Body(...)):
     """Assign multiple expenses to a specific week"""

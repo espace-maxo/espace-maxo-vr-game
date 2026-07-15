@@ -31,9 +31,14 @@ import {
   FileText,
   PackagePlus,
   Eye,
+  Archive,
 } from "lucide-react";
+import axios from "axios";
+import { toast } from "sonner";
 import { format, parseISO } from "date-fns";
 import { fr } from "date-fns/locale";
+
+const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
 const formatPrice = (p) => new Intl.NumberFormat("fr-FR").format(p || 0);
 
@@ -101,6 +106,7 @@ const ExpenseCompactList = ({
   allocateExpenseToAccount,
   availableAccounts,
   receiveExpenseStock,
+  fetchExpenses,
   // Sélection multi (rattachement à une période)
   selectionMode = false,
   selectedIds,
@@ -423,6 +429,36 @@ const ExpenseCompactList = ({
                           <Trash2 className="w-4 h-4 mr-1" /> Supprimer
                         </Button>
                       </>
+                    )}
+
+                    {/* 🆕 Archiver individuellement (admin) */}
+                    {isAdmin && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={async () => {
+                          if (!window.confirm("Archiver cet achat ? Il sera déplacé dans le dossier Archives (réversible).")) return;
+                          try {
+                            await axios.patch(`${API}/expenses/${e.id}/archive`, {
+                              archived: true,
+                              reason: "manual",
+                              actor_name: currentUser?.full_name || currentUser?.username || "Admin",
+                              actor_role: "admin",
+                            });
+                            toast.success("Achat archivé");
+                            setSelected(null);
+                            if (typeof fetchExpenses === "function") fetchExpenses();
+                            window.dispatchEvent(new CustomEvent("expenses-archived", { detail: { count: 1, kind: "manual" } }));
+                          } catch (err) {
+                            toast.error(err?.response?.data?.detail || "Erreur pendant l'archivage");
+                          }
+                        }}
+                        className="border-cyan-500/50 text-cyan-300 hover:bg-cyan-500/10"
+                        data-testid={`detail-archive-${e.id}`}
+                        title="Déplacer cet achat dans le dossier Archives"
+                      >
+                        <Archive className="w-4 h-4 mr-1" /> Archiver
+                      </Button>
                     )}
                   </div>
                 </div>

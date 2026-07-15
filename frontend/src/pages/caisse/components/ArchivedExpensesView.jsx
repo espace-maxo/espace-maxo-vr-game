@@ -113,6 +113,8 @@ const ArchivedExpensesView = ({ currentUser }) => {
   const [loading, setLoading] = useState(false);
   const [selected, setSelected] = useState(new Set());
   const [restoring, setRestoring] = useState(false);
+  // 🆕 Filtre : "all" | "month_end" | "manual_reset" | "manual"
+  const [reasonFilter, setReasonFilter] = useState("all");
 
   const fetchArchived = useCallback(async () => {
     setLoading(true);
@@ -138,6 +140,34 @@ const ArchivedExpensesView = ({ currentUser }) => {
     if (isAdmin) fetchArchived();
   }, [fetchArchived, isAdmin]);
 
+  // Refresh en direct quand un archivage se déclenche ailleurs (auto, manuel…)
+  useEffect(() => {
+    if (!isAdmin) return;
+    const handler = () => fetchArchived();
+    window.addEventListener("expenses-archived", handler);
+    window.addEventListener("purchases-archived", handler);
+    return () => {
+      window.removeEventListener("expenses-archived", handler);
+      window.removeEventListener("purchases-archived", handler);
+    };
+  }, [fetchArchived, isAdmin]);
+
+  // Compteurs par raison
+  const reasonCounts = React.useMemo(() => {
+    const c = { all: items.length, month_end: 0, manual_reset: 0, manual: 0, other: 0 };
+    items.forEach((e) => {
+      const r = e.archive_reason || "other";
+      if (r in c) c[r]++;
+      else c.other++;
+    });
+    return c;
+  }, [items]);
+
+  const filteredItems = React.useMemo(() => {
+    if (reasonFilter === "all") return items;
+    return items.filter((e) => (e.archive_reason || "other") === reasonFilter);
+  }, [items, reasonFilter]);
+
   if (!isAdmin) {
     return (
       <Card className="bg-rose-950/30 border-rose-500/40">
@@ -157,8 +187,8 @@ const ArchivedExpensesView = ({ currentUser }) => {
     });
   };
   const toggleAll = () => {
-    if (selected.size === items.length) setSelected(new Set());
-    else setSelected(new Set(items.map((e) => e.id)));
+    if (selected.size === filteredItems.length) setSelected(new Set());
+    else setSelected(new Set(filteredItems.map((e) => e.id)));
   };
 
   const restoreSelected = async () => {
@@ -180,8 +210,8 @@ const ArchivedExpensesView = ({ currentUser }) => {
     }
   };
 
-  // Groupement par mois d'archivage (yyyy-MM)
-  const groups = items.reduce((acc, e) => {
+  // Groupement par mois d'archivage (yyyy-MM) — sur la liste filtrée
+  const groups = filteredItems.reduce((acc, e) => {
     const d = e.archived_at || e.created_at || "";
     const key = d ? d.slice(0, 7) : "—";
     if (!acc[key]) acc[key] = { month: key, items: [], total: 0 };
@@ -191,7 +221,14 @@ const ArchivedExpensesView = ({ currentUser }) => {
   }, {});
   const groupKeys = Object.keys(groups).sort((a, b) => b.localeCompare(a));
 
-  const grandTotal = items.reduce((s, e) => s + (e.amount || 0), 0);
+  const grandTotal = filteredItems.reduce((s, e) => s + (e.amount || 0), 0);
+
+  const REASON_LABELS = {
+    month_end: { label: "Mois terminé", cls: "bg-cyan-500/20 text-cyan-300 border border-cyan-500/40" },
+    manual_reset: { label: "Remise à zéro", cls: "bg-rose-500/20 text-rose-300 border border-rose-500/40" },
+    manual: { label: "Archivé manuellement", cls: "bg-amber-500/20 text-amber-300 border border-amber-500/40" },
+    other: { label: "Sans motif", cls: "bg-slate-600/30 text-slate-300 border border-slate-600" },
+  };
 
   return (
     <div className="space-y-3" data-testid="archived-expenses-view">
@@ -203,7 +240,8 @@ const ArchivedExpensesView = ({ currentUser }) => {
               <Archive className="w-5 h-5 text-amber-300" />
               Dossier Archives — Achats
               <Badge className="bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[10px]">
-                {items.length} ligne{items.length > 1 ? "s" : ""}
+                {filteredItems.length} ligne{filteredItems.length > 1 ? "s" : ""}
+                {reasonFilter !== "all" && ` / ${items.length}`}
               </Badge>
               <Badge className="bg-slate-700/60 text-slate-200 text-[10px]">
                 Total : {formatPrice(grandTotal)} F
@@ -225,20 +263,20 @@ const ArchivedExpensesView = ({ currentUser }) => {
                 size="sm"
                 onClick={toggleAll}
                 variant="outline"
-                disabled={items.length === 0}
+                disabled={filteredItems.length === 0}
                 className="border-slate-600 text-slate-300"
                 data-testid="archived-toggle-all-btn"
               >
-                {selected.size === items.length && items.length > 0 ? "Tout décocher" : "Tout cocher"}
+                {selected.size === filteredItems.length && filteredItems.length > 0 ? "Tout décocher" : "Tout cocher"}
               </Button>
-              {/* 🆕 PDF Global (tous les archives) */}
+              {/* 🆕 PDF Global (tous les archives visibles) */}
               <Button
                 size="sm"
-                onClick={() => printArchivedExpenses(items, { title: "Achats archivés — Ensemble", subtitle: `${items.length} achat(s) · ${formatPrice(grandTotal)} F` })}
-                disabled={items.length === 0}
+                onClick={() => printArchivedExpenses(filteredItems, { title: "Achats archivés — Ensemble", subtitle: `${filteredItems.length} achat(s) · ${formatPrice(grandTotal)} F` })}
+                disabled={filteredItems.length === 0}
                 className="bg-sky-600 hover:bg-sky-700"
                 data-testid="archived-print-all-btn"
-                title="Exporter TOUT en PDF"
+                title="Exporter la liste filtrée en PDF"
               >
                 <Download className="w-4 h-4 mr-1" /> PDF Global
               </Button>
@@ -246,7 +284,7 @@ const ArchivedExpensesView = ({ currentUser }) => {
               <Button
                 size="sm"
                 onClick={() => {
-                  const list = items.filter(e => selected.has(e.id));
+                  const list = filteredItems.filter(e => selected.has(e.id));
                   printArchivedExpenses(list, { title: "Achats archivés — Sélection", subtitle: `${list.length} achat(s) sélectionné(s)` });
                 }}
                 disabled={selected.size === 0}
@@ -272,22 +310,53 @@ const ArchivedExpensesView = ({ currentUser }) => {
             </div>
           </CardTitle>
         </CardHeader>
-        <CardContent className="text-[11px] text-slate-400 pt-2 border-t border-slate-700/50">
-          Ces achats ont été archivés via la fonction "Remise à zéro" Admin. Ils
-          n'apparaissent plus dans les totaux (statistiques, compte courant) mais
-          restent ici pour consultation et restauration éventuelle.
+        <CardContent className="text-[11px] text-slate-400 pt-2 border-t border-slate-700/50 space-y-2">
+          <div>
+            Ces achats ont été archivés pour isoler les recettes du mois en cours.
+            Ils n&apos;apparaissent plus dans les totaux (statistiques, compte courant, dashboard) mais
+            restent ici pour consultation et restauration éventuelle.
+          </div>
+          {/* 🆕 Filtres par raison d'archivage */}
+          <div className="flex flex-wrap gap-1.5 pt-1">
+            {[
+              { key: "all", label: "Tous", cls: "bg-slate-700/60 text-slate-200 border border-slate-500" },
+              { key: "month_end", label: "Mois terminé", cls: "bg-cyan-500/10 text-cyan-300 border border-cyan-500/40" },
+              { key: "manual", label: "Archivé manuellement", cls: "bg-amber-500/10 text-amber-300 border border-amber-500/40" },
+              { key: "manual_reset", label: "Remise à zéro", cls: "bg-rose-500/10 text-rose-300 border border-rose-500/40" },
+            ].map((f) => {
+              const count = reasonCounts[f.key] || 0;
+              if (f.key !== "all" && count === 0) return null;
+              const active = reasonFilter === f.key;
+              return (
+                <button
+                  key={f.key}
+                  type="button"
+                  onClick={() => setReasonFilter(f.key)}
+                  className={`text-[11px] px-2.5 py-1 rounded-full transition-all ${f.cls} ${
+                    active ? "ring-2 ring-white/40 scale-105" : "opacity-70 hover:opacity-100"
+                  }`}
+                  data-testid={`archived-reason-filter-${f.key}`}
+                >
+                  {f.label} <span className="ml-1 font-mono">({count})</span>
+                </button>
+              );
+            })}
+          </div>
         </CardContent>
       </Card>
 
       {/* Listing groupé par mois */}
-      {items.length === 0 ? (
+      {filteredItems.length === 0 ? (
         <Card className="bg-slate-800/30 border-slate-700">
           <CardContent className="py-12 text-center">
             <Archive className="w-12 h-12 text-slate-600 mx-auto mb-4" />
-            <p className="text-slate-500">Aucun achat archivé pour l'instant.</p>
+            <p className="text-slate-500">
+              {reasonFilter === "all"
+                ? "Aucun achat archivé pour l'instant."
+                : "Aucun achat archivé avec ce motif."}
+            </p>
             <p className="text-slate-600 text-xs mt-1">
-              Lorsque tu cliques sur "Archiver les achats" (bouton rouge), tous
-              les achats actifs s'y retrouvent.
+              Les achats des mois terminés sont archivés automatiquement à l&apos;ouverture de l&apos;onglet Achats.
             </p>
           </CardContent>
         </Card>
@@ -370,6 +439,15 @@ const ArchivedExpensesView = ({ currentUser }) => {
                             {e.status}
                           </Badge>
                         )}
+                        {(() => {
+                          const r = e.archive_reason || "other";
+                          const meta = REASON_LABELS[r] || REASON_LABELS.other;
+                          return (
+                            <Badge className={`text-[10px] ${meta.cls}`}>
+                              {meta.label}
+                            </Badge>
+                          );
+                        })()}
                       </div>
                       <div className="text-[10px] text-slate-400 mt-0.5 flex flex-wrap gap-x-3">
                         {e.created_at && (

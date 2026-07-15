@@ -27,6 +27,7 @@ import PurchasePriceHistoryTab from "./PurchasePriceHistoryTab";
 import ExpensesByProductTab from "./ExpensesByProductTab";
 import AchatsManagerPanels from "./AchatsManagerPanels";
 import ArchiveAllPurchasesButton from "./ArchiveAllPurchasesButton";
+import ArchivePastMonthsButton, { useAutoArchivePastMonths } from "./ArchivePastMonthsButton";
 import AssignDateDialog from "./AssignDateDialog";
 import ArchivedExpensesView from "./ArchivedExpensesView";
 import ExpenseCompactList from "./ExpenseCompactList";
@@ -182,6 +183,9 @@ const AchatsTab = ({ ctx }) => {
   // Local state for "rayer une ligne" edits per pending grouped expense.
   // Shape: { [expenseId]: [ { ...item, struck, strike_reason, strike_note } ] }
   const [strikeEdits, setStrikeEdits] = React.useState({});
+
+  // 🆕 Auto-archivage des achats des mois terminés (1×/jour, admin/manager)
+  useAutoArchivePastMonths(currentUser, fetchExpenses);
 
   // Mode sélection multiple pour rattachement de période (admin uniquement)
   const [selectionMode, setSelectionMode] = React.useState(false);
@@ -603,6 +607,14 @@ const AchatsTab = ({ ctx }) => {
                                 <ShoppingCart className="w-4 h-4 text-indigo-400" strokeWidth={2.2} />
                                 Achats Fournisseurs {shoppingList.length > 0 && <span className="ml-auto text-[10px] font-mono bg-slate-700 px-1.5 rounded">{shoppingList.length}</span>}
                               </button>
+                            )}
+                            {(currentUser?.role === 'admin' || currentUser?.role === 'manager') && (
+                              <div onClick={() => setShowActionMenu(false)}>
+                                <ArchivePastMonthsButton
+                                  currentUser={currentUser}
+                                  onArchived={fetchExpenses}
+                                />
+                              </div>
                             )}
                             {currentUser?.role === 'admin' && (
                               <div onClick={() => setShowActionMenu(false)}>
@@ -1169,6 +1181,7 @@ const AchatsTab = ({ ctx }) => {
                   allocateExpenseToAccount={allocateExpenseToAccount}
                   availableAccounts={availableAccounts}
                   receiveExpenseStock={receiveExpenseStock}
+                  fetchExpenses={fetchExpenses}
                   selectionMode={selectionMode}
                   selectedIds={selectedIds}
                   toggleSelection={toggleSelection}

@@ -57,11 +57,13 @@ async def reset_purchases(body: MaintenanceResetBody):
 
     expenses_res = await db.expenses.update_many(
         {"archived": {"$ne": True}},
-        {"$set": {"archived": True, "archived_at": now_iso, "archived_by": by}},
+        {"$set": {"archived": True, "archive_reason": "manual_reset",
+                  "archived_at": now_iso, "archived_by": by}},
     )
     appro_res = await db.shopping_list_items.update_many(
         {"archived": {"$ne": True}},
-        {"$set": {"archived": True, "archived_at": now_iso, "archived_by": by}},
+        {"$set": {"archived": True, "archive_reason": "manual_reset",
+                  "archived_at": now_iso, "archived_by": by}},
     )
 
     logger.warning(
@@ -105,11 +107,13 @@ async def restore_purchases(body: MaintenanceResetBody):
 
     expenses_res = await db.expenses.update_many(
         {"archived": True},
-        {"$unset": {"archived": "", "archived_at": "", "archived_by": ""}},
+        {"$unset": {"archived": "", "archive_reason": "",
+                    "archived_at": "", "archived_by": ""}},
     )
     appro_res = await db.shopping_list_items.update_many(
         {"archived": True},
-        {"$unset": {"archived": "", "archived_at": "", "archived_by": ""}},
+        {"$unset": {"archived": "", "archive_reason": "",
+                    "archived_at": "", "archived_by": ""}},
     )
     return {
         "success": True,
@@ -148,7 +152,8 @@ async def restore_one_expense(body: RestoreOneBody):
 
     res = await db.expenses.update_many(
         {"id": {"$in": body.ids}, "archived": True},
-        {"$unset": {"archived": "", "archived_at": "", "archived_by": ""}},
+        {"$unset": {"archived": "", "archive_reason": "",
+                    "archived_at": "", "archived_by": ""}},
     )
     return {
         "success": True,

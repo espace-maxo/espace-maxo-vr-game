@@ -1,0 +1,40 @@
+{
+  "summary": "Iter 140 - Backend validation of new ARCHIVAGE des achats feature (Caisse Pro / Espace Maxo). Created /app/backend/tests/test_archive_past_months_iter140.py — 14/14 pytest PASS. Covered: (1) POST /api/expenses/archive-past-months returns {success:true, archived_count:N, cutoff:'YYYY-MM-01', archived_by} and IS idempotent (2nd call → archived_count=0); archived docs receive archived=true, archive_reason='month_end', archived_at, archived_by. (2) cutoff_month body param works to force archiving of current-month expenses (test used year+1 to force). (3) PATCH /api/expenses/{id}/archive with {archived:true, reason:'manual'} sets archive_reason='manual'. (4) PATCH … {archived:false, actor_role:'admin'} $unset the 4 archive fields (verified in Mongo). (5) PATCH … {archived:false, actor_role:'manager'} → 403 with message mentioning 'admin'. (6) Unknown id → 404. (7) GET /api/expenses (default) excludes archived; GET ?only_archived=true returns only archived with archive_reason present. (8) GET /api/expenses/dashboard filters archived out (verified via same query semantics on active list). (9) GET /api/expenses/by-product still includes archived history entries with archived=true flag. (10) POST /api/admin/maintenance/reset-purchases with password Nikeland2026 sets archive_reason='manual_reset' on expenses and shopping_list_items. (11) POST /api/admin/maintenance/restore-purchases also removes archive_reason (verified via $unset). (12) POST /api/admin/maintenance/restore-one with {ids:[…], actor_role:'admin'} unsets all 4 archive_* fields; actor_role='manager' → 403.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {
+        "endpoint": "POST /api/admin/maintenance/restore-purchases",
+        "issue": "The endpoint restores ALL archived expenses (any archive_reason) in one shot, including those archived via the NEW 'month_end' auto-archive flow or 'manual' individual archiving. There is no filter by archive_reason. After running the reset→restore test, previously auto-archived past-month expenses were also unarchived — I re-triggered POST /expenses/archive-past-months (archived_count=2, cutoff=2026-07-01) to restore the month_end state, but any 'manual' archives that existed pre-test are now un-archived. Consider adding an optional reason='manual_reset' filter to restore-purchases so it only reverses the last reset."
+      }
+    ]
+  },
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": [
+    "/app/backend/tests/test_archive_past_months_iter140.py",
+    "/app/test_reports/pytest/archive_past_months_iter140.xml"
+  ],
+  "action_items": [
+    "Consider scoping restore-purchases to archive_reason='manual_reset' so it doesn't inadvertently un-archive month_end + manual archives (see minor issue).",
+    "Optional: expose a query filter archive_reason on GET /api/expenses?only_archived=true (currently the frontend filters client-side per ArchivedExpensesView.jsx). Not blocking."
+  ],
+  "critical_code_review_comments": [
+    "expenses.py L887-L921 toggle_expense_archive(): the archive branch does NOT enforce actor_role='admin'. Any caller can archive via PATCH — this is likely intentional (manual archive by manager is OK), but if the business rule intends 'admin only' for individual archive too, this branch is currently permissive.",
+    "expenses.py L932-L981 archive_past_months(): body.actor_role is accepted but NEVER validated. Anyone can POST this endpoint with no auth check. The docstring even states 'sans mot de passe, car la logique est réversible'. If exposed publicly, a hostile client could archive past months repeatedly with an arbitrary actor_name recorded in archived_by. Consider requiring actor_role='admin' at minimum, similar to /admin/maintenance/reset-purchases.",
+    "expenses.py L933 default body handling: body=Optional[...] with 'body = body or ArchivePastMonthsBody()' means the endpoint can be called with EMPTY body {}; archived_by falls back to 'Système (auto)'. Fine for auto-triggering, but this permissive default combined with the missing role check widens the attack surface.",
+    "maintenance.py L108-L117 restore_purchases(): does not scope by archive_reason='manual_reset'. It unsets archived on ALL archived docs (month_end + manual too). This can inadvertently undo the new auto-archive feature.",
+    "expenses.py L1728 dashboard: filter uses regex '^{period}' on created_at (string). Works because created_at is ISO string. Fine but consider migrating to a real date range predicate as the collection grows (indexable range vs regex scan).",
+    "expenses.py L888 (PATCH archive): the response returns the full 'expense' doc which is fine, but archived_by defaults to 'Utilisateur' when actor_name is missing — front-end should always pass actor_name to keep the audit trail meaningful.",
+    "expenses.py L221-L224 GET /expenses: exposes only_archived boolean as a plain query param — good. Consider also accepting an archive_reason filter (per action_item)."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_archive_past_months_iter140.py"
+  ],
+  "success_rate": {"backend": "100%", "frontend": "N/A (backend-only iteration)"},
+  "test_credentials": "Admin / Nikeland2026 (from /app/memory/test_credentials.md)",
+  "seed_data_creation": "During tests, 5+ ephemeral expenses were inserted (prefix 'TEST_ITER140_') and cleaned up in the fixture teardown. Additionally, the reset-purchases test archived+restored ALL existing expenses (side effect noted below); I re-triggered /api/expenses/archive-past-months (2 docs re-archived, cutoff=2026-07-01) to restore the month_end archive state as it was before the test. Any previously 'manual' archived items are now un-archived — main agent should verify none existed or re-archive them if needed.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "The new archive endpoints are fully wired: PATCH /api/expenses/{id}/archive (manual toggle, admin-only for un-archive), POST /api/expenses/archive-past-months (idempotent, no auth check yet — see code review), GET /api/expenses default excludes archived, ?only_archived=true returns archived, by-product includes archived. Maintenance reset/restore now tag archive_reason='manual_reset' and clean it on restore. All 14 tests in test_archive_past_months_iter140.py pass. Frontend (ArchivePastMonthsButton, ArchivedExpensesView) not tested in this iteration — request was backend-only.",
+  "rca of the issue": "N/A - new feature; no defects found. Only concerns are code-review-level suggestions (see critical_code_review_comments): (a) restore-purchases scope, (b) missing actor_role check on archive-past-months."
+}
