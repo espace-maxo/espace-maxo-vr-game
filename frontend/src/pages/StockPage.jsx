@@ -1384,7 +1384,7 @@ export default function StockPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-950" data-testid="stock-page">
+    <div className="stock-pro min-h-screen bg-slate-950" data-testid="stock-page">
       <Toaster richColors position="top-right" />
 
       {/* LOGIN SCREEN */}
@@ -1436,19 +1436,30 @@ export default function StockPage() {
       )}
       {/* Sidebar */}
       <aside
-        className={`bg-slate-900 border-r border-slate-800 flex flex-col shrink-0 transition-transform z-40
-          fixed md:sticky inset-y-0 left-0 top-0 h-screen w-72 md:w-64
+        className={`bg-slate-950 border-r border-slate-800/80 flex flex-col shrink-0 transition-transform z-40
+          fixed md:sticky inset-y-0 left-0 top-0 h-screen w-72 md:w-60
           ${mobileMenuOpen ? 'translate-x-0' : '-translate-x-full'} md:translate-x-0`}
       >
-        <div className="p-5 border-b border-slate-800">
-          <h1 className="text-xl font-bold text-white flex items-center gap-2"><Warehouse className="w-6 h-6 text-emerald-400" /> Gestion Stock</h1>
-          <p className="text-slate-500 text-xs mt-1">Espace Maxo</p>
+        <div className="px-5 py-4 border-b border-slate-800/80">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-emerald-500/20 to-emerald-600/10 border border-emerald-500/30 flex items-center justify-center">
+              <Warehouse className="w-4.5 h-4.5 text-emerald-400" />
+            </div>
+            <div className="min-w-0">
+              <h1 className="text-[15px] font-semibold text-white tracking-tight leading-tight">Gestion Stock</h1>
+              <p className="text-slate-500 text-[10.5px] uppercase tracking-widest font-medium mt-0.5">Espace Maxo</p>
+            </div>
+          </div>
         </div>
-        <div className="px-4 py-3 border-b border-slate-800">
-          <p className="text-white text-sm font-medium">{currentUser.full_name}</p>
-          <Badge className="bg-emerald-500/20 text-emerald-400 text-xs mt-1">{currentUser.role}</Badge>
+        <div className="px-4 py-3 border-b border-slate-800/80">
+          <p className="text-slate-100 text-[13px] font-medium leading-tight truncate">{currentUser.full_name}</p>
+          <div className="flex items-center gap-1.5 mt-1">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+            <span className="text-[10px] text-slate-400 uppercase tracking-wider font-medium">{currentUser.role}</span>
+          </div>
         </div>
-        <nav className="flex-1 p-3 space-y-1">
+        <nav className="flex-1 p-2.5 space-y-0.5">
+          <p className="text-[10px] uppercase text-slate-600 font-semibold tracking-widest px-3 pt-2 pb-1.5">Navigation</p>
           {NAV_GROUPS.map((group) => {
             // Filtre les buckets admin-only quand on n'est pas admin
             const visibleBuckets = group.buckets.filter((b) => !b.adminOnly || isAdmin);
@@ -1465,20 +1476,23 @@ export default function StockPage() {
                   setMobileMenuOpen(false);
                 }}
                 data-testid={`nav-${group.id}`}
-                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-all ${
+                className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-md text-[13px] transition-all relative ${
                   isActiveGroup
-                    ? 'bg-emerald-500/15 text-emerald-400 font-medium'
-                    : 'text-slate-400 hover:text-white hover:bg-slate-800/50'
+                    ? 'bg-emerald-500/10 text-emerald-300 font-semibold'
+                    : 'text-slate-400 hover:text-white hover:bg-slate-800/40'
                 }`}
               >
-                <group.icon className="w-4 h-4" /> {group.label}
+                {isActiveGroup && (
+                  <span className="absolute left-0 top-1.5 bottom-1.5 w-0.5 bg-emerald-400 rounded-r" aria-hidden="true" />
+                )}
+                <group.icon className={`w-4 h-4 ${isActiveGroup ? 'text-emerald-400' : 'text-slate-500'}`} /> {group.label}
               </button>
             );
           })}
         </nav>
-        <div className="p-3 border-t border-slate-800 space-y-1">
-          <button onClick={handleLogout} className="flex items-center gap-2 text-slate-500 hover:text-white text-sm px-3 py-2 w-full"><LogOut className="w-4 h-4" /> Deconnexion</button>
-          <a href="/caisse" className="flex items-center gap-2 text-slate-500 hover:text-white text-sm px-3 py-2"><LogOut className="w-4 h-4" /> Retour Caisse</a>
+        <div className="p-3 border-t border-slate-800/80 space-y-0.5">
+          <button onClick={handleLogout} className="flex items-center gap-2.5 text-slate-500 hover:text-white text-[12px] px-3 py-2 w-full transition-colors rounded-md hover:bg-slate-800/40"><LogOut className="w-3.5 h-3.5" /> Déconnexion</button>
+          <a href="/caisse" className="flex items-center gap-2.5 text-slate-500 hover:text-white text-[12px] px-3 py-2 transition-colors rounded-md hover:bg-slate-800/40"><ArrowUpDown className="w-3.5 h-3.5" /> Retour Caisse</a>
         </div>
       </aside>
 
@@ -1594,10 +1608,10 @@ export default function StockPage() {
                 </div>
               )}
 
-              {/* 🎯 Barre plate unifiée (Option A) — TOUS les écrans de la section en 1 clic */}
+              {/* 🎯 Barre plate unifiée (Option A) — tabs style "underline" (pro) */}
               {flatChildren.length > 1 && (
                 <div
-                  className="flex items-center gap-1 overflow-x-auto scrollbar-hide pb-1 -mx-1 px-1"
+                  className="flex items-center gap-0.5 overflow-x-auto scrollbar-hide border-b border-slate-800/80"
                   data-testid={`tabs-${g.id}`}
                 >
                   {flatChildren.map((c) => {
@@ -1608,13 +1622,16 @@ export default function StockPage() {
                         key={c.id}
                         onClick={() => { setActiveSection(c.id); clearSelection(); }}
                         data-testid={`tab-${c.id}`}
-                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[13px] font-medium transition-all whitespace-nowrap ${
+                        className={`relative flex items-center gap-1.5 px-3.5 py-2.5 text-[13px] font-medium transition-all whitespace-nowrap ${
                           isActive
-                            ? "bg-emerald-500/20 text-emerald-100 border border-emerald-500/50 ring-2 ring-emerald-500/20 shadow-sm shadow-emerald-900/30"
-                            : "bg-slate-800/40 text-slate-400 border border-slate-700/60 hover:text-white hover:border-slate-500 hover:bg-slate-800/70"
+                            ? "text-white"
+                            : "text-slate-400 hover:text-slate-200"
                         }`}
                       >
-                        <ChildIcon className="w-3.5 h-3.5" /> {c.label}
+                        <ChildIcon className={`w-3.5 h-3.5 ${isActive ? 'text-emerald-400' : 'text-slate-500'}`} /> {c.label}
+                        {isActive && (
+                          <span className="absolute left-0 right-0 -bottom-px h-0.5 bg-gradient-to-r from-emerald-400/80 via-emerald-400 to-emerald-400/80 rounded-full" aria-hidden="true" />
+                        )}
                       </button>
                     );
                   })}

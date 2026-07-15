@@ -522,6 +522,14 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - **P4** : Refactoring des autres fichiers monolithiques (StockPage, BookingPage, DeliveryPage)
 
 ## Changelog récent
+- **Feb 15, 2026 — Design "Stock Pro" (Iter 144)** :
+  - Chargement de **Inter** (font principale ERP/business) + `font-feature-settings` (cv02, tnum).
+  - Classe scopée `.stock-pro` : typographie resserrée (letter-spacing -0.005em, weight 500 par défaut), palette raffinée.
+  - **Sidebar** : icône emerald dans une card, hiérarchie uppercase "NAVIGATION", indicateur latéral emerald sur section active, largeur réduite à w-60 (au lieu de w-64).
+  - **Tabs style underline** (au lieu des pills) : soulignement dégradé emerald sur l'onglet actif — feel ERP/Linear.
+  - `font-variant-numeric: tabular-nums` sur les colonnes numériques.
+  - Fine ligne verticale emerald à gauche des sections actives dans la sidebar.
+
 - **Feb 15, 2026 — Menu Stock fluide (Option A) (Iter 143)** :
   - Suppression du niveau intermédiaire "bucket" — navigation flat à 2 niveaux : Sidebar (5 sections) → barre horizontale de tabs (pills).
   - **Fil d'Ariane** persistant (`🏠 / Stock › Mouvements`) en haut de chaque écran.
