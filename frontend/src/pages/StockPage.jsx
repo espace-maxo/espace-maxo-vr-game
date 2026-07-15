@@ -1384,7 +1384,7 @@ export default function StockPage() {
   };
 
   return (
-    <div className="stock-pro min-h-screen bg-slate-950" data-testid="stock-page">
+    <div className="stock-pro min-h-screen bg-slate-950 bg-[radial-gradient(ellipse_at_top_left,rgba(16,185,129,0.06),transparent_50%),radial-gradient(ellipse_at_bottom_right,rgba(6,182,212,0.05),transparent_50%)]" data-testid="stock-page">
       <Toaster richColors position="top-right" />
 
       {/* LOGIN SCREEN */}
@@ -1476,16 +1476,23 @@ export default function StockPage() {
                   setMobileMenuOpen(false);
                 }}
                 data-testid={`nav-${group.id}`}
-                className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-md text-[13px] transition-all relative ${
+                className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-full text-[13px] transition-all relative group ${
                   isActiveGroup
-                    ? 'bg-emerald-500/10 text-emerald-300 font-semibold'
+                    ? 'bg-gradient-to-r from-emerald-500/15 via-emerald-500/10 to-transparent text-emerald-100 font-semibold shadow-[inset_1px_0_0_0_rgba(52,211,153,0.5)]'
                     : 'text-slate-400 hover:text-white hover:bg-slate-800/40'
                 }`}
               >
+                <span className={`w-7 h-7 rounded-full flex items-center justify-center transition-all ${
+                  isActiveGroup
+                    ? 'bg-emerald-400/15 text-emerald-300 ring-1 ring-emerald-400/30'
+                    : 'bg-slate-800/60 text-slate-500 group-hover:bg-slate-800 group-hover:text-slate-300'
+                }`}>
+                  <group.icon className="w-3.5 h-3.5" />
+                </span>
+                {group.label}
                 {isActiveGroup && (
-                  <span className="absolute left-0 top-1.5 bottom-1.5 w-0.5 bg-emerald-400 rounded-r" aria-hidden="true" />
+                  <span className="ml-auto w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" aria-hidden="true" />
                 )}
-                <group.icon className={`w-4 h-4 ${isActiveGroup ? 'text-emerald-400' : 'text-slate-500'}`} /> {group.label}
               </button>
             );
           })}
@@ -1545,15 +1552,17 @@ export default function StockPage() {
               {/* Breadcrumb + actions à droite */}
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <nav aria-label="Fil d'Ariane" className="flex items-center text-[12px] text-slate-400 gap-1 min-w-0">
-                  <Home className="w-3.5 h-3.5 flex-shrink-0" />
-                  <span className="text-slate-500">/</span>
-                  <span className="text-slate-300 font-medium truncate flex items-center gap-1">
-                    <g.icon className="w-3.5 h-3.5" /> {g.label}
+                  <span className="w-6 h-6 rounded-full bg-slate-800/60 border border-slate-700 flex items-center justify-center">
+                    <Home className="w-3 h-3 text-slate-400" />
+                  </span>
+                  <ChevronRight className="w-3 h-3 text-slate-600" />
+                  <span className="text-slate-300 font-medium truncate flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-800/50 border border-slate-800">
+                    <g.icon className="w-3 h-3 text-slate-400" /> {g.label}
                   </span>
                   {currentChild && (
                     <>
-                      <ChevronRight className="w-3.5 h-3.5 text-slate-600 flex-shrink-0" />
-                      <span className="text-emerald-300 font-semibold truncate">
+                      <ChevronRight className="w-3 h-3 text-slate-600" />
+                      <span className="text-emerald-100 font-semibold truncate px-2 py-0.5 rounded-full bg-gradient-to-r from-emerald-500/20 to-emerald-500/5 border border-emerald-500/30">
                         {currentChild.label}
                       </span>
                     </>
@@ -1564,18 +1573,18 @@ export default function StockPage() {
                   <button
                     type="button"
                     onClick={() => togglePin(activeSection)}
-                    className={`text-[11px] px-2 py-1 rounded-md flex items-center gap-1 transition-colors ${
+                    className={`text-[11px] px-2.5 py-1 rounded-full flex items-center gap-1 transition-all ${
                       pinnedTabs.includes(activeSection)
-                        ? "bg-amber-500/20 text-amber-200 border border-amber-500/40 hover:bg-amber-500/30"
-                        : "bg-slate-800/50 text-slate-400 border border-slate-700 hover:text-amber-300 hover:border-amber-500/40"
+                        ? "bg-gradient-to-br from-amber-400/30 to-amber-500/15 text-amber-50 border border-amber-400/50 shadow-[0_2px_8px_-2px_rgba(251,191,36,0.4)]"
+                        : "bg-slate-800/60 text-slate-400 border border-slate-700 hover:text-amber-300 hover:border-amber-500/40 hover:-translate-y-0.5"
                     }`}
                     data-testid="pin-current-btn"
                     title={pinnedTabs.includes(activeSection) ? "Retirer des épinglés" : "Épingler cette section"}
                   >
                     {pinnedTabs.includes(activeSection) ? (
-                      <><Star className="w-3.5 h-3.5 fill-current" /> Épinglé</>
+                      <><Star className="w-3 h-3 fill-current" /> Épinglé</>
                     ) : (
-                      <><StarOff className="w-3.5 h-3.5" /> Épingler</>
+                      <><StarOff className="w-3 h-3" /> Épingler</>
                     )}
                   </button>
                 )}
@@ -1583,8 +1592,11 @@ export default function StockPage() {
 
               {/* Barre épinglés (si au moins 1) — accès rapide inter-sections */}
               {pinnedResolved.length > 0 && (
-                <div className="flex items-center gap-1.5 flex-wrap p-1.5 rounded-md bg-amber-500/5 border border-amber-500/20" data-testid="pinned-bar">
-                  <Star className="w-3.5 h-3.5 text-amber-400/70 ml-1 flex-shrink-0" />
+                <div className="flex items-center gap-1.5 flex-wrap p-1.5 rounded-2xl bg-gradient-to-r from-amber-500/8 via-amber-500/4 to-transparent border border-amber-500/20" data-testid="pinned-bar">
+                  <span className="flex items-center gap-1 pl-1.5 pr-1">
+                    <Star className="w-3 h-3 text-amber-400 fill-amber-400/60 flex-shrink-0" />
+                    <span className="text-[10px] text-amber-300/80 uppercase font-bold tracking-wider">Épinglés</span>
+                  </span>
                   {pinnedResolved.map(({ group, child }) => {
                     const isActive = child.id === activeSection;
                     const ChildIcon = child.icon;
@@ -1593,10 +1605,10 @@ export default function StockPage() {
                         key={child.id}
                         type="button"
                         onClick={() => { setActiveSection(child.id); clearSelection(); }}
-                        className={`text-[11px] px-2 py-1 rounded-md flex items-center gap-1 transition-all whitespace-nowrap ${
+                        className={`text-[11.5px] px-2.5 py-1 rounded-full flex items-center gap-1 transition-all whitespace-nowrap ${
                           isActive
-                            ? "bg-amber-500/25 text-amber-100 border border-amber-500/50"
-                            : "bg-slate-800/60 text-slate-300 border border-slate-700 hover:text-white hover:border-slate-500"
+                            ? "bg-gradient-to-br from-amber-400/30 to-amber-500/15 text-amber-50 border border-amber-400/50 shadow-[0_2px_8px_-2px_rgba(251,191,36,0.35)]"
+                            : "bg-slate-800/60 text-slate-300 border border-slate-700 hover:text-white hover:border-amber-500/40 hover:-translate-y-0.5"
                         }`}
                         data-testid={`pinned-${child.id}`}
                         title={`${group.label} · ${child.label}`}
@@ -1608,10 +1620,10 @@ export default function StockPage() {
                 </div>
               )}
 
-              {/* 🎯 Barre plate unifiée (Option A) — tabs style "underline" (pro) */}
+              {/* 🎯 Barre plate unifiée (Option A) — bulles chic (Fév 2026) */}
               {flatChildren.length > 1 && (
                 <div
-                  className="flex items-center gap-0.5 overflow-x-auto scrollbar-hide border-b border-slate-800/80"
+                  className="flex items-center gap-1.5 overflow-x-auto scrollbar-hide pb-0.5"
                   data-testid={`tabs-${g.id}`}
                 >
                   {flatChildren.map((c) => {
@@ -1622,15 +1634,22 @@ export default function StockPage() {
                         key={c.id}
                         onClick={() => { setActiveSection(c.id); clearSelection(); }}
                         data-testid={`tab-${c.id}`}
-                        className={`relative flex items-center gap-1.5 px-3.5 py-2.5 text-[13px] font-medium transition-all whitespace-nowrap ${
-                          isActive
-                            ? "text-white"
-                            : "text-slate-400 hover:text-slate-200"
-                        }`}
+                        className={`group relative flex items-center gap-1.5 px-3.5 py-2 rounded-full text-[12.5px] font-medium transition-all whitespace-nowrap
+                          ${isActive
+                            ? "bg-gradient-to-br from-emerald-500/25 via-emerald-500/15 to-teal-500/10 text-white border border-emerald-400/50 shadow-[0_2px_12px_-2px_rgba(16,185,129,0.35)]"
+                            : "bg-slate-900/40 text-slate-400 border border-slate-800 hover:text-slate-100 hover:border-slate-700 hover:bg-slate-800/60 hover:-translate-y-0.5"
+                          }`}
                       >
-                        <ChildIcon className={`w-3.5 h-3.5 ${isActive ? 'text-emerald-400' : 'text-slate-500'}`} /> {c.label}
+                        <span className={`w-5 h-5 rounded-full flex items-center justify-center transition-colors ${
+                          isActive
+                            ? "bg-emerald-400/20 text-emerald-300"
+                            : "bg-slate-800/60 text-slate-500 group-hover:text-slate-300"
+                        }`}>
+                          <ChildIcon className="w-3 h-3" />
+                        </span>
+                        {c.label}
                         {isActive && (
-                          <span className="absolute left-0 right-0 -bottom-px h-0.5 bg-gradient-to-r from-emerald-400/80 via-emerald-400 to-emerald-400/80 rounded-full" aria-hidden="true" />
+                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse ml-0.5" aria-hidden="true" />
                         )}
                       </button>
                     );
