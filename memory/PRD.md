@@ -522,6 +522,15 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - **P4** : Refactoring des autres fichiers monolithiques (StockPage, BookingPage, DeliveryPage)
 
 ## Changelog récent
+- **Feb 15, 2026 — Menu Stock fluide (Option A) (Iter 143)** :
+  - Suppression du niveau intermédiaire "bucket" — navigation flat à 2 niveaux : Sidebar (5 sections) → barre horizontale de tabs (pills).
+  - **Fil d'Ariane** persistant (`🏠 / Stock › Mouvements`) en haut de chaque écran.
+  - **Épinglage** (max 4 tabs favoris) → barre dorée persistante inter-sections, persistée en localStorage.
+  - **Persistance** : la dernière section vue est mémorisée (`stock_last_section`) et restaurée à la ré-ouverture.
+  - **Padding resserré** (p-3/p-5 au lieu de p-4/p-6) → +15% de contenu visible sans scroll.
+  - CSS utility `.scrollbar-hide` ajoutée à `index.css` pour la barre de tabs horizontale.
+  - Tests : smoke UI 3/3 (navigation, tab flat, épinglage) ✅.
+
 - **Feb 15, 2026 — Régularisation d'achats rétroactifs (Iter 142)** :
   - Le Responsable des Op. peut créer un bon "backdated" (bon oublié, ticket retrouvé) directement dans le formulaire de création d'achat via un toggle violet 🕒.
   - Nouveau modèle : `is_regularization`, `posting_date` (comptable), `regularization_reason` (obligatoire), `regularization_target_month` (dérivé).

@@ -4,8 +4,9 @@ import {
   Package, BarChart3, TrendingUp, TrendingDown, AlertTriangle,
   Plus, Search, Filter, Edit2, Trash2, ArrowUpDown, ShoppingCart,
   Truck, ClipboardList, Settings, LogOut, Warehouse, ArrowDown, ArrowUp,
-  RefreshCw, X, Save, Eye, ChevronDown, Users, BookOpen, FileText, Download, ClipboardCheck, CheckSquare,
-  Activity, Link2, Zap, Scale, Image as ImageIcon, Upload, Clock, PackageCheck, AlertCircle, Sparkles, Target
+  RefreshCw, X, Save, Eye, ChevronDown, ChevronRight, Users, BookOpen, FileText, Download, ClipboardCheck, CheckSquare,
+  Activity, Link2, Zap, Scale, Image as ImageIcon, Upload, Clock, PackageCheck, AlertCircle, Sparkles, Target,
+  Star, StarOff, Home
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -246,7 +247,58 @@ export default function StockPage() {
   const [loginError, setLoginError] = useState("");
   const [loginLoading, setLoginLoading] = useState(false);
 
-  const [activeSection, setActiveSection] = useState("dashboard");
+  const [activeSection, setActiveSection] = useState(() => {
+    try {
+      const saved = localStorage.getItem("stock_last_section");
+      // Vérifie que la section existe encore dans NAV_GROUPS (résilience à un rename)
+      if (saved) {
+        for (const g of NAV_GROUPS) {
+          for (const b of g.buckets) {
+            if (b.children.some((c) => c.id === saved)) return saved;
+          }
+        }
+      }
+    } catch (e) { void e; /* localStorage unavailable */ }
+    return "dashboard";
+  });
+  // 🆕 Épinglage — max 4 tabs favoris accessibles depuis n'importe quelle section
+  const [pinnedTabs, setPinnedTabs] = useState(() => {
+    try {
+      const raw = localStorage.getItem("stock_pinned_tabs");
+      if (raw) return JSON.parse(raw);
+    } catch (e) { void e; }
+    return [];
+  });
+
+  // Persistance auto
+  useEffect(() => {
+    try { localStorage.setItem("stock_last_section", activeSection); } catch (e) { void e; }
+  }, [activeSection]);
+  useEffect(() => {
+    try { localStorage.setItem("stock_pinned_tabs", JSON.stringify(pinnedTabs)); } catch (e) { void e; }
+  }, [pinnedTabs]);
+
+  const togglePin = useCallback((sectionId) => {
+    setPinnedTabs((prev) => {
+      if (prev.includes(sectionId)) return prev.filter((x) => x !== sectionId);
+      if (prev.length >= 4) {
+        toast.info("Maximum 4 épinglés — retire-en un pour en ajouter un nouveau");
+        return prev;
+      }
+      return [...prev, sectionId];
+    });
+  }, []);
+
+  // 🆕 Résolution rapide d'une section (label + icon) pour breadcrumb / épinglés
+  const resolveSection = useCallback((sectionId) => {
+    for (const g of NAV_GROUPS) {
+      for (const b of g.buckets) {
+        const c = b.children.find((x) => x.id === sectionId);
+        if (c) return { group: g, bucket: b, child: c };
+      }
+    }
+    return null;
+  }, []);
   const [dashboard, setDashboard] = useState(null);
   const [products, setProducts] = useState([]);
   // Liste exhaustive des produits (sans filtre catalogue) — utilisée par les modales
@@ -1431,7 +1483,7 @@ export default function StockPage() {
       </aside>
 
       {/* Main Content */}
-      <main className="flex-1 p-4 md:p-6 overflow-auto w-full md:w-auto min-w-0">
+      <main className="flex-1 p-3 md:p-5 overflow-auto w-full md:w-auto min-w-0">
         {/* Mobile top bar with hamburger */}
         <div className="md:hidden flex items-center justify-between mb-4 -mt-1">
           <button
@@ -1454,69 +1506,120 @@ export default function StockPage() {
           </span>
         </div>
 
-        {/* Sous-nav (buckets) : niveau 1 — affichée pour tout groupe ayant 2+ buckets visibles */}
+        {/* ============================================================
+            🆕 OPTION A — Barre unifiée : Breadcrumb + Pinned + Tabs plats
+            (Fév 2026) — remplace les 2 niveaux buckets/children précédents
+        ============================================================ */}
         {(() => {
           const loc = findLocationForSection(activeSection);
           if (!loc) return null;
           const g = loc.group;
           const visibleBuckets = g.buckets.filter((b) => !b.adminOnly || isAdmin);
-          if (visibleBuckets.length < 2) return null;
-          const currentBucket = loc.bucket;
-          return (
-            <div className="mb-4" data-testid={`subnav-${g.id}`}>
-              <p className="text-[10px] uppercase tracking-wider font-bold text-slate-500 mb-2 flex items-center gap-1.5">
-                <g.icon className="w-3.5 h-3.5" /> {g.label}
-              </p>
-              <div className="flex items-center gap-2 flex-wrap border-b border-slate-800 pb-3">
-                {visibleBuckets.map((b) => {
-                  const isActive = b.id === currentBucket.id;
-                  return (
-                    <button
-                      key={b.id}
-                      onClick={() => { setActiveSection(b.children[0].id); clearSelection(); }}
-                      data-testid={`subnav-${b.id}`}
-                      className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium transition-all whitespace-nowrap ${
-                        isActive
-                          ? 'bg-emerald-600 text-white shadow-md shadow-emerald-900/30 ring-1 ring-emerald-400/30'
-                          : 'bg-slate-800/40 text-slate-300 hover:text-white hover:bg-slate-700/60 border border-slate-700/40'
-                      }`}
-                    >
-                      <b.icon className="w-4 h-4" /> {b.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+          // Aplatit tous les children de tous les buckets visibles (Option A)
+          const flatChildren = visibleBuckets.flatMap((b) =>
+            b.children.filter((c) => !c.adminOnly || isAdmin)
           );
-        })()}
+          const currentChild = flatChildren.find((c) => c.id === activeSection);
 
-        {/* Sous-nav (children du bucket courant) : niveau 2 — affichée seulement si le bucket a 2+ children */}
-        {(() => {
-          const loc = findLocationForSection(activeSection);
-          if (!loc) return null;
-          const children = loc.bucket.children;
-          if (children.length < 2) return null;
+          // Épinglés visibles = tabs pinned qui existent réellement
+          const pinnedResolved = pinnedTabs
+            .map((id) => resolveSection(id))
+            .filter(Boolean);
+
           return (
-            <div className="mb-6" data-testid={`subnav-children-${loc.bucket.id}`}>
-              <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-slate-900/60 border border-slate-800">
-                {children.map((c) => {
-                  const isActive = c.id === activeSection;
-                  return (
-                    <button
-                      key={c.id}
-                      onClick={() => { setActiveSection(c.id); clearSelection(); }}
-                      data-testid={`subnav-child-${c.id}`}
-                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-all whitespace-nowrap ${
-                        isActive
-                          ? 'bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-500/30'
-                          : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
-                      }`}
-                    >
-                      <c.icon className="w-3.5 h-3.5" /> {c.label}
-                    </button>
-                  );
-                })}
+            <div className="mb-4 space-y-2.5" data-testid={`stock-navbar`}>
+              {/* Breadcrumb + actions à droite */}
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <nav aria-label="Fil d'Ariane" className="flex items-center text-[12px] text-slate-400 gap-1 min-w-0">
+                  <Home className="w-3.5 h-3.5 flex-shrink-0" />
+                  <span className="text-slate-500">/</span>
+                  <span className="text-slate-300 font-medium truncate flex items-center gap-1">
+                    <g.icon className="w-3.5 h-3.5" /> {g.label}
+                  </span>
+                  {currentChild && (
+                    <>
+                      <ChevronRight className="w-3.5 h-3.5 text-slate-600 flex-shrink-0" />
+                      <span className="text-emerald-300 font-semibold truncate">
+                        {currentChild.label}
+                      </span>
+                    </>
+                  )}
+                </nav>
+                {/* Épingler / Désépingler la section courante */}
+                {currentChild && (
+                  <button
+                    type="button"
+                    onClick={() => togglePin(activeSection)}
+                    className={`text-[11px] px-2 py-1 rounded-md flex items-center gap-1 transition-colors ${
+                      pinnedTabs.includes(activeSection)
+                        ? "bg-amber-500/20 text-amber-200 border border-amber-500/40 hover:bg-amber-500/30"
+                        : "bg-slate-800/50 text-slate-400 border border-slate-700 hover:text-amber-300 hover:border-amber-500/40"
+                    }`}
+                    data-testid="pin-current-btn"
+                    title={pinnedTabs.includes(activeSection) ? "Retirer des épinglés" : "Épingler cette section"}
+                  >
+                    {pinnedTabs.includes(activeSection) ? (
+                      <><Star className="w-3.5 h-3.5 fill-current" /> Épinglé</>
+                    ) : (
+                      <><StarOff className="w-3.5 h-3.5" /> Épingler</>
+                    )}
+                  </button>
+                )}
               </div>
+
+              {/* Barre épinglés (si au moins 1) — accès rapide inter-sections */}
+              {pinnedResolved.length > 0 && (
+                <div className="flex items-center gap-1.5 flex-wrap p-1.5 rounded-md bg-amber-500/5 border border-amber-500/20" data-testid="pinned-bar">
+                  <Star className="w-3.5 h-3.5 text-amber-400/70 ml-1 flex-shrink-0" />
+                  {pinnedResolved.map(({ group, child }) => {
+                    const isActive = child.id === activeSection;
+                    const ChildIcon = child.icon;
+                    return (
+                      <button
+                        key={child.id}
+                        type="button"
+                        onClick={() => { setActiveSection(child.id); clearSelection(); }}
+                        className={`text-[11px] px-2 py-1 rounded-md flex items-center gap-1 transition-all whitespace-nowrap ${
+                          isActive
+                            ? "bg-amber-500/25 text-amber-100 border border-amber-500/50"
+                            : "bg-slate-800/60 text-slate-300 border border-slate-700 hover:text-white hover:border-slate-500"
+                        }`}
+                        data-testid={`pinned-${child.id}`}
+                        title={`${group.label} · ${child.label}`}
+                      >
+                        <ChildIcon className="w-3 h-3" /> {child.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* 🎯 Barre plate unifiée (Option A) — TOUS les écrans de la section en 1 clic */}
+              {flatChildren.length > 1 && (
+                <div
+                  className="flex items-center gap-1 overflow-x-auto scrollbar-hide pb-1 -mx-1 px-1"
+                  data-testid={`tabs-${g.id}`}
+                >
+                  {flatChildren.map((c) => {
+                    const isActive = c.id === activeSection;
+                    const ChildIcon = c.icon;
+                    return (
+                      <button
+                        key={c.id}
+                        onClick={() => { setActiveSection(c.id); clearSelection(); }}
+                        data-testid={`tab-${c.id}`}
+                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[13px] font-medium transition-all whitespace-nowrap ${
+                          isActive
+                            ? "bg-emerald-500/20 text-emerald-100 border border-emerald-500/50 ring-2 ring-emerald-500/20 shadow-sm shadow-emerald-900/30"
+                            : "bg-slate-800/40 text-slate-400 border border-slate-700/60 hover:text-white hover:border-slate-500 hover:bg-slate-800/70"
+                        }`}
+                      >
+                        <ChildIcon className="w-3.5 h-3.5" /> {c.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           );
         })()}
