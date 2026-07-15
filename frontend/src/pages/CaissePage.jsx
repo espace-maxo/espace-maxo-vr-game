@@ -1675,6 +1675,22 @@ const CaissePage = () => {
   const [expenseSubmitLoading, setExpenseSubmitLoading] = useState(false);
   const createExpense = async () => {
     if (expenseSubmitLoading) return; // prevent double-submit
+    // 🆕 Validation régularisation (client-side, dupliquée côté serveur)
+    if (expenseForm.is_regularization) {
+      if (!expenseForm.posting_date) {
+        toast.error("Date rétroactive requise pour une régularisation");
+        return;
+      }
+      const today = new Date().toISOString().slice(0, 10);
+      if (expenseForm.posting_date > today) {
+        toast.error("La date rétroactive ne peut pas être postérieure à aujourd'hui");
+        return;
+      }
+      if (!expenseForm.regularization_reason || !expenseForm.regularization_reason.trim()) {
+        toast.error("Motif de régularisation obligatoire");
+        return;
+      }
+    }
     try {
       setExpenseSubmitLoading(true);
       // Multi-items mode : Achats communs supports a list of items
@@ -1711,6 +1727,10 @@ const CaissePage = () => {
           expense_type: expenseForm.expense_type || "achat",
           destination: expenseForm.destination || null,
           to_stock: !!expenseForm.to_stock,
+          // 🆕 Régularisation
+          is_regularization: !!expenseForm.is_regularization,
+          posting_date: expenseForm.is_regularization ? expenseForm.posting_date : null,
+          regularization_reason: expenseForm.is_regularization ? (expenseForm.regularization_reason || "").trim() : null,
         });
         toast.success(`Achats communs créés avec ${commonItems.length} article(s) !`);
         setShowExpenseModal(false);

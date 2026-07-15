@@ -277,6 +277,82 @@ const ExpenseModal = ({
                 </div>
               )}
 
+              {/* 🆕 RÉGULARISATION — date rétroactive (Fév 2026) */}
+              {expenseForm.expense_type !== "paiement" && (
+                <div className="bg-violet-900/20 border border-violet-500/40 rounded-lg p-3" data-testid="regularization-wrap">
+                  <div className="flex items-start gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setExpenseForm((p) => ({
+                        ...p,
+                        is_regularization: !p.is_regularization,
+                        // Init date à J-1 quand on active pour la première fois
+                        posting_date: !p.is_regularization
+                          ? (p.posting_date || new Date(Date.now() - 86400000).toISOString().slice(0, 10))
+                          : p.posting_date,
+                        regularization_reason: !p.is_regularization ? (p.regularization_reason || "") : p.regularization_reason,
+                      }))}
+                      className={`mt-0.5 w-10 h-6 rounded-full transition-colors flex-shrink-0 relative ${expenseForm.is_regularization ? "bg-violet-500" : "bg-slate-600"}`}
+                      data-testid="regularization-toggle"
+                      aria-pressed={!!expenseForm.is_regularization}
+                    >
+                      <span className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform ${expenseForm.is_regularization ? "translate-x-4" : ""}`} />
+                    </button>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-semibold text-violet-200 flex items-center gap-1.5">
+                        🕒 Régulariser un bon (date rétroactive)
+                        {expenseForm.is_regularization && (
+                          <span className="text-[10px] bg-violet-500/40 text-violet-100 px-2 py-0.5 rounded-full uppercase tracking-wide">Actif</span>
+                        )}
+                      </p>
+                      <p className="text-xs text-violet-100/70 mt-0.5">
+                        Utilise ce mode pour saisir un bon oublié ou un ticket retrouvé à une date passée. La demande passera <strong>quand même</strong> par la validation admin. La date saisie ci-dessous sera utilisée comptablement (statistiques, filtres par mois).
+                      </p>
+                    </div>
+                  </div>
+
+                  {expenseForm.is_regularization && (
+                    <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-3 pt-3 border-t border-violet-500/20">
+                      <div>
+                        <label className="text-[11px] uppercase font-bold text-violet-200 tracking-wide">
+                          Date comptable rétroactive <span className="text-rose-400">*</span>
+                        </label>
+                        <Input
+                          type="date"
+                          value={expenseForm.posting_date || ""}
+                          max={new Date().toISOString().slice(0, 10)}
+                          onChange={(e) => setExpenseForm((p) => ({ ...p, posting_date: e.target.value }))}
+                          className="bg-slate-900 border-violet-500/40 text-white mt-1"
+                          data-testid="regularization-posting-date"
+                          required
+                        />
+                        <p className="text-[10px] text-violet-200/60 mt-1">
+                          Doit être ≤ aujourd&apos;hui.
+                        </p>
+                      </div>
+                      <div>
+                        <label className="text-[11px] uppercase font-bold text-violet-200 tracking-wide">
+                          Motif de régularisation <span className="text-rose-400">*</span>
+                        </label>
+                        <Input
+                          type="text"
+                          value={expenseForm.regularization_reason || ""}
+                          onChange={(e) => setExpenseForm((p) => ({ ...p, regularization_reason: e.target.value }))}
+                          placeholder="Ex: Ticket retrouvé, bon oublié en fin de mois…"
+                          className="bg-slate-900 border-violet-500/40 text-white mt-1"
+                          data-testid="regularization-reason"
+                          maxLength={200}
+                          required
+                        />
+                        <p className="text-[10px] text-violet-200/60 mt-1">
+                          Obligatoire — sera visible par l&apos;administrateur au moment de la validation.
+                        </p>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
               <Card className={`${expenseForm.expense_type === "paiement" ? "bg-rose-900/15 border-rose-500/30" : "bg-purple-900/20 border-purple-500/30"}`}>
                 <CardHeader className="pb-2">
                   <CardTitle className={`text-sm flex items-center gap-2 ${expenseForm.expense_type === "paiement" ? "text-rose-200" : "text-purple-300"}`}>

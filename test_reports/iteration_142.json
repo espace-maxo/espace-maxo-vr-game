@@ -1,0 +1,40 @@
+{
+  "summary": "Iter 142 — Régularisation d'achats à dates rétroactives. Backend : 9/9 pytest tests passent (création OK avec is_regularization/posting_date/regularization_reason/regularization_target_month, validation manquante posting_date/motif → 400, posting_date futur → 400, achat classique inchangé avec is_regularization=false et posting_date=null, workflow admin approve fonctionnel, archive-past-months exclut les régularisations même avec cutoff futur 2099-12, PATCH /expenses/{id}/archive manuel fonctionne sur régul, GET /expenses par défaut retourne les régul non archivées). Frontend smoke : toggle 'Régulariser un bon' visible, activation révèle les 2 champs (date + motif), max=today matché, date auto-init à J-1, badge violet '🕒 Régul. 2026-02' visible sur l'expense seedée. Un bug backend a été détecté et corrigé : le try/except générique du POST /expenses interceptait HTTPException(400) et le convertissait en 500 avec detail='400: ...'.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "ExpenseModal", "issues": ["Hydration warning React : '<span> cannot be a child of <select>' détecté dans la console (bruit existant, non lié à la régul, présent dans le SelectItem 'Destination' du modal)"]}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_regularization_iter142.py",
+    "/app/test_reports/pytest/regularization_iter142.xml"
+  ],
+  "action_items": [
+    "(Optionnel) Nettoyer le warning hydration React <span> in <select> dans SelectItem Destination du modal Achats (non bloquant)."
+  ],
+  "critical_code_review_comments": [
+    "expenses.py:399-401 (AVANT le fix) : `except Exception as e: raise HTTPException(500, str(e))` interceptait les HTTPException métier (400 posting_date/motif/futur) et les convertissait en 500 avec un detail 'stringifié' '400: message'. Fix appliqué en ajoutant `except HTTPException: raise` avant le catch générique. Vérifier d'autres routes du même fichier (PUT /expenses/{id}, etc.) pour le même pattern anti-idiomatique.",
+    "expenses.py:320 : la valeur retournée pour `regularization_reason` sur un achat classique est explicitement `None` (bien) ; `posting_date` reste tel que fourni — si le front envoie posting_date sans is_regularization=True il sera persisté quand même. À voir si c'est voulu (aucun impact critique aujourd'hui car le front ne l'envoie que si is_regularization=True).",
+    "expenses.py:319 : regularization_target_month = posting_date[:7] — correct pour ISO 'YYYY-MM-DD'. Aucune validation de format ISO côté backend au-delà du comparateur > today_iso (comparaison lexicographique de strings YYYY-MM-DD, ce qui reste correct).",
+    "expenses.py:1004-1012 : archive-past-months exclut correctement is_regularization via `{'$ne': True}` (couvre null et False). L'utilisation de $expr + $ifNull(posting_date, created_at) fonctionne côté MongoDB. Le compteur total_before est cohérent avec la modification.",
+    "ExpenseModal.jsx:280-354 : le toggle Régularisation initialise posting_date à J-1 (Date.now() - 86400000). Sur mobile avec heure système décalée cela peut donner J-2 mais l'utilisateur peut corriger. Le max=today est bien fixé.",
+    "CaissePage.jsx : validation client-side côté createExpense() couvre bien is_regularization → posting_date + reason obligatoires (non testé en Playwright ici mais backend enforce déjà la règle, donc défense en profondeur)."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_regularization_iter142.py (nouveau, 9 tests pytest)",
+    "/app/backend/routers/expenses.py (fix : ajout `except HTTPException: raise` dans create_expense pour ne pas transformer les 400 métier en 500)"
+  ],
+  "success_rate": {"backend": "100% (9/9)", "frontend": "100% (smoke — toggle, champs, badge, max=today, auto-init J-1)"},
+  "test_credentials": "Caisse Pro Admin — password 'Nikeland2026' (onglet Admin uniquement, pas de username). Validé.",
+  "seed_data_creation": "Les tests créent 6 expenses TEST_iter142_*. Cleanup best-effort via DELETE /api/expenses/{id} (admin). L'expense pré-existante 'Ticket retrouvé — Marché du 5 février' (posting_date=2026-02-05) est visible avec badge violet '🕒 Régul. 2026-02'.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Feature Régularisation opérationnelle end-to-end. Bug backend important corrigé : le `except Exception` de create_expense masquait les erreurs 400 en 500. Pattern potentiellement présent dans d'autres endpoints du fichier — recommandation : audit rapide de expenses.py pour tout `except Exception` catch-all qui n'a pas de `except HTTPException: raise` en amont. Les data-testid frontend sont tous en place : regularization-toggle, regularization-posting-date, regularization-reason, regularization-wrap, regularization-badge-{id}.",
+  "rca of the issue": "Bug 500 sur validation métier : le bloc `except Exception as e: raise HTTPException(500, str(e))` dans create_expense (ligne 399) interceptait les HTTPException(400) levées quelques lignes plus haut par le bloc de validation régularisation. Résultat : le client recevait 500 avec un detail bizarre 'stringifié' (ex : \"400: Régularisation : la date comptable (posting_date) est requise.\"). Reproduction : POST /api/expenses avec is_regularization=true sans posting_date → renvoyait 500 au lieu de 400. Fix : insertion de `except HTTPException: raise` avant le catch générique. Vérifié : les 3 cas de validation renvoient désormais 400 avec le detail attendu."
+}

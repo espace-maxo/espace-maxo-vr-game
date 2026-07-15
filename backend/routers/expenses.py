@@ -175,6 +175,14 @@ class ExpenseCreate(BaseModel):
     # Si True, tous les items sans override iront en stock à l'approbation/complétion.
     # Les items peuvent overrider via leur champ `passer_en_stock`.
     to_stock: Optional[bool] = False
+    # === RÉGULARISATION (added 15/02/2026) ===
+    # Le Responsable des Op. peut créer un bon "rétroactif" pour régulariser un
+    # oubli ou un ticket retrouvé tardivement. `posting_date` est la date
+    # comptable effective (utilisée pour les filtres par mois), tandis que
+    # `created_at` conserve la date réelle de saisie (audit).
+    is_regularization: Optional[bool] = False
+    posting_date: Optional[str] = None  # ISO date "YYYY-MM-DD"
+    regularization_reason: Optional[str] = None  # obligatoire si is_regularization=True
 
 
 class ExpenseUpdate(BaseModel):
@@ -304,8 +312,29 @@ async def create_expense(
             "destination": expense.destination,
             # Stock flow (21/05/2026) — global toggle "Passer en stock"
             "to_stock": bool(expense.to_stock),
+            # === RÉGULARISATION (15/02/2026) ===
+            "is_regularization": bool(expense.is_regularization),
+            "posting_date": expense.posting_date,
+            "regularization_reason": (expense.regularization_reason or "").strip() if expense.is_regularization else None,
+            "regularization_target_month": (expense.posting_date or "")[:7] if expense.is_regularization and expense.posting_date else None,
             "created_at": datetime.now(timezone.utc).isoformat(),
         }
+
+        # Validation métier : régularisation nécessite date + motif
+        if expense_doc.get("is_regularization"):
+            if not expense_doc.get("posting_date"):
+                raise HTTPException(400, "Régularisation : la date comptable (posting_date) est requise.")
+            if not expense_doc.get("regularization_reason"):
+                raise HTTPException(400, "Régularisation : le motif est obligatoire (Ticket retrouvé, oubli, etc.).")
+            # posting_date doit être antérieure à aujourd'hui (sinon ce n'est pas une régularisation)
+            try:
+                today_iso = datetime.now(timezone.utc).date().isoformat()
+                if expense_doc["posting_date"] > today_iso:
+                    raise HTTPException(400, "La date de régularisation ne peut pas être postérieure à aujourd'hui.")
+            except HTTPException:
+                raise
+            except Exception:
+                pass
 
         await db.expenses.insert_one(expense_doc)
         expense_doc.pop("_id", None)
@@ -367,6 +396,8 @@ async def create_expense(
             logger.error(f"SMS new expense notification failed: {notif_err}")
 
         return {"success": True, "expense": expense_doc}
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"Error creating expense: {e}")
         raise HTTPException(status_code=500, detail=str(e))
@@ -968,10 +999,18 @@ async def archive_past_months(body: Optional[ArchivePastMonthsBody] = None):
     by = body.actor_name or "Système (auto)"
 
     # On archive tout ce qui est daté d'un mois strictement antérieur au mois courant.
-    # On regarde `created_at` (fallback évident pour toutes les dépenses).
+    # Utilise `posting_date` s'il existe (bons régularisés) sinon `created_at`.
+    # Les régularisations sont EXCLUES de l'auto-archivage (règle métier :
+    # décision manuelle de l'admin — cf. Iter 141).
     query = {
         "archived": {"$ne": True},
-        "created_at": {"$lt": cutoff},
+        "is_regularization": {"$ne": True},
+        "$expr": {
+            "$lt": [
+                {"$ifNull": ["$posting_date", "$created_at"]},
+                cutoff,
+            ]
+        },
     }
     total_before = await db.expenses.count_documents(query)
     if total_before == 0:

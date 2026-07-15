@@ -232,6 +232,15 @@ const ExpenseCompactList = ({
                         📦 {e.items.length}
                       </span>
                     )}
+                    {e.is_regularization && (
+                      <span
+                        className="text-[10px] text-violet-100 bg-violet-500/25 border border-violet-500/50 rounded px-1.5 py-0.5 whitespace-nowrap"
+                        title={`Régularisation${e.regularization_target_month ? " " + e.regularization_target_month : ""}${e.regularization_reason ? "\nMotif : " + e.regularization_reason : ""}`}
+                        data-testid={`regularization-badge-${e.id}`}
+                      >
+                        🕒 Régul.{e.regularization_target_month ? ` ${e.regularization_target_month}` : ""}
+                      </span>
+                    )}
                     {e.assigned_date && (
                       <span className="text-[10px] text-purple-200 bg-purple-500/20 border border-purple-500/30 rounded px-1.5 py-0.5 whitespace-nowrap">
                         📌 {e.assignment_precision === 'month' ? e.assigned_date.slice(0,7) : e.assigned_date}
@@ -268,7 +277,34 @@ const ExpenseCompactList = ({
                     <span>Statut : <strong className="text-white">{finished ? 'terminé' : (e.status || '—')}</strong></span>
                     {e.category && <span>Catégorie : <strong className="text-white">{e.category}</strong></span>}
                     {e.requested_by && <span>Demandé par : <strong className="text-white">{e.requested_by}</strong></span>}
-                    {e.created_at && (() => {
+                    {e.is_regularization && (
+                      <span className="w-full mt-2 p-2 rounded bg-violet-500/15 border border-violet-500/40 text-violet-100 flex flex-col gap-0.5">
+                        <span className="flex items-center gap-1.5 text-[11px] uppercase font-bold tracking-wide">
+                          🕒 Régularisation rétroactive
+                          {e.regularization_target_month && (
+                            <span className="ml-1 bg-violet-500/40 px-1.5 py-0.5 rounded text-[10px] normal-case font-mono">
+                              {e.regularization_target_month}
+                            </span>
+                          )}
+                        </span>
+                        {e.posting_date && (
+                          <span className="text-[11px]">
+                            Date comptable : <strong className="text-white">{e.posting_date}</strong>
+                            {e.created_at && (
+                              <span className="text-violet-200/70 ml-2">
+                                (saisi le {(() => { try { return format(parseISO(e.created_at), "dd/MM/yyyy HH:mm", { locale: fr }); } catch { return e.created_at.slice(0,16); } })()})
+                              </span>
+                            )}
+                          </span>
+                        )}
+                        {e.regularization_reason && (
+                          <span className="text-[11px] italic">
+                            Motif : « <strong className="not-italic text-white">{e.regularization_reason}</strong> »
+                          </span>
+                        )}
+                      </span>
+                    )}
+                    {e.created_at && !e.is_regularization && (() => {
                       try { return <span>Créé le : <strong className="text-white">{format(parseISO(e.created_at), "dd/MM/yyyy HH:mm", { locale: fr })}</strong></span>; }
                       catch { return null; }
                     })()}
