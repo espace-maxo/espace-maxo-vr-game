@@ -15,7 +15,7 @@ Endpoints :
 
 Idempotence : contrainte (week_start, day, team, section, salary_id) unique — évite les doublons.
 """
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Header
 from pydantic import BaseModel
 from datetime import datetime, timezone, date, timedelta
 from typing import Optional
@@ -60,7 +60,15 @@ class ScheduleEntryCreate(BaseModel):
 
 
 @router.post("/schedules")
-async def create_entry(payload: ScheduleEntryCreate):
+async def create_entry(
+    payload: ScheduleEntryCreate,
+    x_user_role: Optional[str] = Header(None),
+    x_user_name: Optional[str] = Header(None),
+):
+    """Crée une entrée. Workflow de validation :
+    - Un Admin crée directement en statut 'validated' (visible/officiel).
+    - Un Manager (Resp. Op.) crée en statut 'pending' (en attente de validation Admin).
+    """
     if payload.section not in SECTIONS:
         raise HTTPException(400, f"Section invalide (attendu : {sorted(SECTIONS)})")
     if payload.team not in TEAMS:
@@ -86,6 +94,8 @@ async def create_entry(payload: ScheduleEntryCreate):
         return {"success": True, "already_exists": True, "id": existing["id"]}
 
     now_iso = datetime.now(timezone.utc).isoformat()
+    is_admin = (x_user_role or "").lower() == "admin"
+    author = x_user_name or ("Admin" if is_admin else "Responsable Op.")
     doc = {
         "id": str(uuid.uuid4()),
         "week_start": ws,
@@ -96,8 +106,14 @@ async def create_entry(payload: ScheduleEntryCreate):
         "salary_name": emp.get("name") or emp.get("full_name") or "—",
         "role_title": emp.get("role_title") or emp.get("position") or "",
         "notes": (payload.notes or "").strip(),
+        # ── Workflow de validation ──────────────────────────────────
+        "status": "validated" if is_admin else "pending",
+        "created_by": author,
+        "created_by_role": (x_user_role or "manager").lower(),
         "created_at": now_iso,
         "updated_at": now_iso,
+        "validated_by": author if is_admin else None,
+        "validated_at": now_iso if is_admin else None,
     }
     await db.schedules.insert_one(doc)
     return {"success": True, "id": doc["id"], "entry": {k: v for k, v in doc.items() if k != "_id"}}
@@ -132,11 +148,91 @@ async def list_schedules(week_start: Optional[str] = None):
 
 
 @router.delete("/schedules/{entry_id}")
-async def delete_entry(entry_id: str):
-    res = await db.schedules.delete_one({"id": entry_id})
-    if res.deleted_count == 0:
+async def delete_entry(
+    entry_id: str,
+    x_user_role: Optional[str] = Header(None),
+    x_user_name: Optional[str] = Header(None),
+):
+    """Supprime une entrée. Règles :
+    - Admin : peut supprimer n'importe quelle entrée.
+    - Manager : peut supprimer uniquement les entrées 'pending' (non-validées).
+    """
+    doc = await db.schedules.find_one({"id": entry_id}, {"_id": 0})
+    if not doc:
         raise HTTPException(404, "Entrée introuvable")
+    is_admin = (x_user_role or "").lower() == "admin"
+    if not is_admin and doc.get("status") == "validated":
+        raise HTTPException(403, "Cette entrée est déjà validée par l'Admin — seul l'Admin peut la supprimer")
+    await db.schedules.delete_one({"id": entry_id})
     return {"success": True}
+
+
+# ══════════════════════════════════════════════════════════════════════
+#  Validation — Admin uniquement
+# ══════════════════════════════════════════════════════════════════════
+@router.post("/schedules/{entry_id}/validate")
+async def validate_entry(
+    entry_id: str,
+    x_user_role: Optional[str] = Header(None),
+    x_user_name: Optional[str] = Header(None),
+):
+    """Valide une entrée en attente. Admin uniquement."""
+    if (x_user_role or "").lower() != "admin":
+        raise HTTPException(403, "Seul l'Administrateur peut valider une entrée")
+    doc = await db.schedules.find_one({"id": entry_id}, {"_id": 0})
+    if not doc:
+        raise HTTPException(404, "Entrée introuvable")
+    now_iso = datetime.now(timezone.utc).isoformat()
+    await db.schedules.update_one({"id": entry_id}, {"$set": {
+        "status": "validated",
+        "validated_by": x_user_name or "Admin",
+        "validated_at": now_iso,
+        "updated_at": now_iso,
+    }})
+    return {"success": True, "status": "validated"}
+
+
+@router.post("/schedules/{entry_id}/unvalidate")
+async def unvalidate_entry(
+    entry_id: str,
+    x_user_role: Optional[str] = Header(None),
+):
+    """Repasser une entrée validée en 'pending' (Admin uniquement)."""
+    if (x_user_role or "").lower() != "admin":
+        raise HTTPException(403, "Seul l'Administrateur peut modifier le statut")
+    doc = await db.schedules.find_one({"id": entry_id})
+    if not doc:
+        raise HTTPException(404, "Entrée introuvable")
+    await db.schedules.update_one({"id": entry_id}, {"$set": {
+        "status": "pending",
+        "validated_by": None,
+        "validated_at": None,
+        "updated_at": datetime.now(timezone.utc).isoformat(),
+    }})
+    return {"success": True, "status": "pending"}
+
+
+@router.post("/schedules/validate-week")
+async def validate_week(
+    week_start: str,
+    x_user_role: Optional[str] = Header(None),
+    x_user_name: Optional[str] = Header(None),
+):
+    """Valide TOUTES les entrées 'pending' d'une semaine en un clic (Admin uniquement)."""
+    if (x_user_role or "").lower() != "admin":
+        raise HTTPException(403, "Seul l'Administrateur peut valider une semaine")
+    ws = _monday_of(week_start)
+    now_iso = datetime.now(timezone.utc).isoformat()
+    res = await db.schedules.update_many(
+        {"week_start": ws, "status": "pending"},
+        {"$set": {
+            "status": "validated",
+            "validated_by": x_user_name or "Admin",
+            "validated_at": now_iso,
+            "updated_at": now_iso,
+        }},
+    )
+    return {"success": True, "validated": res.modified_count}
 
 
 @router.post("/schedules/copy-previous")

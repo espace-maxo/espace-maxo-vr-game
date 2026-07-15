@@ -11,6 +11,34 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 2026)
+- **🆕 Workflow validation Planning hebdo : Resp. Op. compose → Admin valide (Feb 2026)** :
+  - **Demande utilisateur** : "Le Responsable Op. modifie et l'Administrateur valide."
+  - **Backend `schedules.py`** :
+    - Chaque entrée porte désormais un `status` : `pending` (créée par Manager) ou `validated` (créée ou validée par Admin).
+    - Champs additionnels : `created_by`, `created_by_role`, `validated_by`, `validated_at`.
+    - `POST /schedules` : lit les headers `x-user-role` et `x-user-name` (via `Header()`). Auto-statut selon le rôle.
+    - `DELETE /schedules/{id}` : Manager ne peut supprimer QUE les entrées `pending`. Refus 403 sinon.
+    - Nouveaux endpoints Admin-only :
+      - `POST /schedules/{id}/validate` — valide 1 entrée
+      - `POST /schedules/{id}/unvalidate` — repasse en pending
+      - `POST /schedules/validate-week?week_start=...` — valide toutes les pending d'une semaine
+  - **Frontend `WeeklyScheduleTab.jsx`** :
+    - Envoi automatique des headers `x-user-role` + `x-user-name` sur POST/DELETE.
+    - `canEdit = isAdmin || role === "manager"` — Manager peut désormais éditer.
+    - **Badges pending** : ring `amber-400/50` en tirets + icône ⏳ · **Badges validated** : slate uni.
+    - **Bandeau workflow** : amber côté Admin ("X entrées à valider"), bleu côté Manager ("en attente de validation").
+    - Bouton **✓ Valider la semaine (N)** en vert émeraude — Admin uniquement, apparaît si N > 0.
+    - Bouton ✓ **au survol** de chaque badge pending pour validation individuelle (Admin).
+    - Bouton "Vider" masqué pour Manager.
+  - **Sécurité back-end** :
+    - Test curl validé : Manager crée → `pending` · Admin valide → `validated` · Manager tente DELETE d'une entrée validée → **403** avec message explicite "Cette entrée est déjà validée par l'Admin — seul l'Admin peut la supprimer".
+  - **Validation** : screenshots preview côté Manager (bandeau bleu + badge orange DEMO SIGN + toast "en attente de validation Admin") + côté Admin (bandeau amber + bouton "Valider la semaine (1)" + bouton Vider rouge visible).
+
+- **🆕 Planning hebdo visible dans le profil Responsable Op. (Feb 2026)** :
+  - **Menu Opérations** : nouvel onglet "Planning hebdo" (icône CalendarDays, bleu) accessible aux 2 rôles.
+  - Ajouté dans AdminMegaMenu, AdminSidebar, CaisseVerticalHub, MobileMenuHub.
+  - `TabsContent value="planning"` dans `CaissePage.jsx` — gate `role in [manager, admin]`.
+
 - **🎨 Palette bleu marine dominante pour le Planning hebdo (Feb 2026)** :
   - **Demande utilisateur** : "Couleur bleu marine en grande partie" (choix personnalisé après proposition de 3 palettes A/B/C).
   - **Nouvelle palette navy-first** — toutes les sections en nuances de bleu marine :

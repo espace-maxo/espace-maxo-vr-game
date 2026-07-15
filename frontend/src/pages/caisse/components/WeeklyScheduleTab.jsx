@@ -17,7 +17,7 @@ import axios from "axios";
 import { toast } from "sonner";
 import {
   ChevronLeft, ChevronRight, Sun, Moon, X, Plus, Copy, Loader2, RefreshCw,
-  ChefHat, Utensils, Sparkles, Gamepad2, Printer, Trash2, CalendarDays,
+  ChefHat, Utensils, Sparkles, Gamepad2, Printer, Trash2, CalendarDays, Check,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -78,6 +78,15 @@ const WeeklyScheduleTab = ({ currentUser }) => {
 
   const weekStart = toISO(weekMonday);
 
+  // Rôle : Admin peut valider et supprimer les entrées validées.
+  //        Manager peut composer (crée en "pending" en attente de validation Admin).
+  const isAdmin = currentUser?.role === "admin";
+  const canEdit = isAdmin || currentUser?.role === "manager";
+  const authHeaders = useMemo(() => ({
+    "x-user-role": currentUser?.role || "manager",
+    "x-user-name": currentUser?.full_name || currentUser?.username || currentUser?.name || "Utilisateur",
+  }), [currentUser]);
+
   const load = useCallback(async () => {
     setLoading(true);
     try {
@@ -114,8 +123,8 @@ const WeeklyScheduleTab = ({ currentUser }) => {
         team: pickerCell.team,
         section: pickerCell.section,
         salary_id: salaryId,
-      });
-      toast.success("Employé assigné");
+      }, { headers: authHeaders });
+      toast.success(isAdmin ? "Employé assigné" : "Ajouté — en attente de validation Admin");
       setPickerCell(null);
       setPickerSearch("");
       await load();
@@ -126,18 +135,43 @@ const WeeklyScheduleTab = ({ currentUser }) => {
 
   const removeEntry = async (entryId) => {
     try {
-      await axios.delete(`${API}/schedules/${entryId}`);
+      await axios.delete(`${API}/schedules/${entryId}`, { headers: authHeaders });
       await load();
     } catch (e) {
       toast.error(e?.response?.data?.detail || "Erreur");
     }
   };
 
+  const validateEntry = async (entryId) => {
+    try {
+      await axios.post(`${API}/schedules/${entryId}/validate`, null, { headers: authHeaders });
+      toast.success("Entrée validée ✓");
+      await load();
+    } catch (e) {
+      toast.error(e?.response?.data?.detail || "Erreur");
+    }
+  };
+
+  const validateWeek = async () => {
+    if (!window.confirm(`Valider toutes les entrées en attente pour la semaine du ${fmtWeekRange(weekMonday)} ?`)) return;
+    setBusy(true);
+    try {
+      const res = await axios.post(`${API}/schedules/validate-week`, null, {
+        params: { week_start: weekStart },
+        headers: authHeaders,
+      });
+      toast.success(`${res.data?.validated || 0} entrée(s) validée(s) ✓`);
+      await load();
+    } catch (e) {
+      toast.error(e?.response?.data?.detail || "Erreur");
+    } finally { setBusy(false); }
+  };
+
   const copyPreviousWeek = async () => {
     if (!window.confirm("Copier le planning de la semaine précédente vers cette semaine ?\n\nLes entrées déjà présentes ne seront pas écrasées.")) return;
     setBusy(true);
     try {
-      const res = await axios.post(`${API}/schedules/copy-previous`, null, { params: { week_start: weekStart } });
+      const res = await axios.post(`${API}/schedules/copy-previous`, null, { params: { week_start: weekStart }, headers: authHeaders });
       toast.success(`${res.data?.copied || 0} entrée(s) copiée(s)`);
       await load();
     } catch (e) {
@@ -149,7 +183,7 @@ const WeeklyScheduleTab = ({ currentUser }) => {
     if (!window.confirm(`Effacer TOUT le planning de la semaine du ${fmtWeekRange(weekMonday)} ?\n\nCette action est irréversible.`)) return;
     setBusy(true);
     try {
-      const res = await axios.delete(`${API}/schedules/week/${weekStart}`);
+      const res = await axios.delete(`${API}/schedules/week/${weekStart}`, { headers: authHeaders });
       toast.success(`${res.data?.deleted || 0} entrée(s) supprimée(s)`);
       await load();
     } catch (e) {
@@ -242,7 +276,8 @@ table { border-collapse: collapse; width: 100%; border: 1.5px solid #334155; }
     return new Set((cellIndex.get(key) || []).map(e => e.salary_id));
   }, [pickerCell, cellIndex]);
 
-  const isReadOnly = !currentUser || (currentUser.role !== "admin");
+  // Nombre d'entrées en attente de validation Admin (pour le bandeau + badge)
+  const pendingCount = useMemo(() => (data?.entries || []).filter(e => e.status === "pending").length, [data]);
 
   return (
     <div className="space-y-3" data-testid="weekly-schedule-tab">
@@ -272,7 +307,7 @@ table { border-collapse: collapse; width: 100%; border: 1.5px solid #334155; }
           </Button>
         </div>
 
-        {!isReadOnly && (
+        {canEdit && (
           <>
             <Button
               size="sm" variant="outline"
@@ -282,14 +317,29 @@ table { border-collapse: collapse; width: 100%; border: 1.5px solid #334155; }
             >
               <Copy className="w-3.5 h-3.5 mr-1" /> Copier semaine précédente
             </Button>
-            <Button
-              size="sm" variant="outline"
-              onClick={clearWeek} disabled={busy || loading || !data?.count}
-              className="border-rose-600/50 text-rose-300 hover:bg-rose-500/10 h-9 text-[11px]"
-              data-testid="sched-clear-week"
-            >
-              <Trash2 className="w-3.5 h-3.5 mr-1" /> Vider
-            </Button>
+            {isAdmin && (
+              <>
+                {pendingCount > 0 && (
+                  <Button
+                    size="sm"
+                    onClick={validateWeek} disabled={busy || loading}
+                    className="bg-emerald-600 hover:bg-emerald-700 text-white h-9 text-[11px]"
+                    data-testid="sched-validate-week"
+                    title={`${pendingCount} entrée(s) en attente de validation`}
+                  >
+                    <Check className="w-3.5 h-3.5 mr-1" /> Valider la semaine ({pendingCount})
+                  </Button>
+                )}
+                <Button
+                  size="sm" variant="outline"
+                  onClick={clearWeek} disabled={busy || loading || !data?.count}
+                  className="border-rose-600/50 text-rose-300 hover:bg-rose-500/10 h-9 text-[11px]"
+                  data-testid="sched-clear-week"
+                >
+                  <Trash2 className="w-3.5 h-3.5 mr-1" /> Vider
+                </Button>
+              </>
+            )}
           </>
         )}
         <Button
@@ -321,6 +371,31 @@ table { border-collapse: collapse; width: 100%; border: 1.5px solid #334155; }
           {data?.count || 0} assignation{(data?.count || 0) > 1 ? "s" : ""} · {data?.employees?.length || 0} employé{(data?.employees?.length || 0) > 1 ? "s" : ""} actif{(data?.employees?.length || 0) > 1 ? "s" : ""}
         </span>
       </div>
+
+      {/* Bandeau workflow validation */}
+      {pendingCount > 0 && (
+        <div
+          className={`rounded-lg px-3 py-2 flex items-center gap-2 border ${
+            isAdmin
+              ? "bg-amber-500/10 border-amber-500/40 text-amber-100"
+              : "bg-blue-500/10 border-blue-500/40 text-blue-100"
+          }`}
+          data-testid="sched-pending-banner"
+        >
+          <span className="text-lg">⏳</span>
+          <div className="text-[11.5px] leading-tight flex-1">
+            {isAdmin ? (
+              <>
+                <b>{pendingCount} entrée{pendingCount > 1 ? "s" : ""} en attente</b> de validation par vous. Cliquez sur ✓ à côté d&apos;un badge, ou utilisez « Valider la semaine » pour tout valider.
+              </>
+            ) : (
+              <>
+                <b>{pendingCount} entrée{pendingCount > 1 ? "s" : ""} en attente</b> de validation par l&apos;Administrateur. Vos ajouts sont visibles mais restent modifiables tant qu&apos;ils ne sont pas validés.
+              </>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Grille planning */}
       {loading ? (
@@ -367,27 +442,51 @@ table { border-collapse: collapse; width: 100%; border: 1.5px solid #334155; }
                                 <span className="text-[9px] font-bold uppercase tracking-wider" style={{ color: t.accent }}>{t.label}</span>
                               </div>
                               <div className="flex flex-wrap gap-1">
-                                {entries.map((e) => (
+                                {entries.map((e) => {
+                                  const isPending = e.status === "pending";
+                                  return (
                                   <span
                                     key={e.id}
-                                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-700/70 text-white text-[10px] font-semibold group"
-                                    title={`${e.salary_name}${e.role_title ? " · " + e.role_title : ""}`}
+                                    className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-white text-[10px] font-semibold group ${
+                                      isPending
+                                        ? "bg-amber-500/25 ring-1 ring-amber-400/50 ring-dashed"
+                                        : "bg-slate-700/70"
+                                    }`}
+                                    title={
+                                      isPending
+                                        ? `${e.salary_name} · Proposé par ${e.created_by || "Resp. Op."} · En attente Admin`
+                                        : `${e.salary_name}${e.role_title ? " · " + e.role_title : ""}${e.validated_by ? " · Validé par " + e.validated_by : ""}`
+                                    }
                                     data-testid={`sched-entry-${e.id}`}
                                   >
+                                    {isPending && <span className="text-amber-300 text-[9px]" title="En attente de validation">⏳</span>}
                                     {e.salary_name.split(" ").slice(0, 2).join(" ")}
-                                    {!isReadOnly && (
-                                      <button
-                                        type="button"
-                                        onClick={() => removeEntry(e.id)}
-                                        className="text-slate-400 hover:text-rose-300 opacity-0 group-hover:opacity-100 transition-opacity"
-                                        title="Retirer"
-                                      >
-                                        <X className="w-2.5 h-2.5" />
-                                      </button>
+                                    {canEdit && (
+                                      <>
+                                        {isPending && isAdmin && (
+                                          <button
+                                            type="button"
+                                            onClick={() => validateEntry(e.id)}
+                                            className="text-emerald-300 hover:text-emerald-200 opacity-0 group-hover:opacity-100 transition-opacity"
+                                            title="Valider"
+                                            data-testid={`sched-validate-${e.id}`}
+                                          >
+                                            <Check className="w-2.5 h-2.5" strokeWidth={3} />
+                                          </button>
+                                        )}
+                                        <button
+                                          type="button"
+                                          onClick={() => removeEntry(e.id)}
+                                          className="text-slate-400 hover:text-rose-300 opacity-0 group-hover:opacity-100 transition-opacity"
+                                          title={isAdmin || isPending ? "Retirer" : "Retrait réservé à l'Admin"}
+                                        >
+                                          <X className="w-2.5 h-2.5" />
+                                        </button>
+                                      </>
                                     )}
                                   </span>
-                                ))}
-                                {!isReadOnly && (
+                                );})}
+                                {canEdit && (
                                   <button
                                     type="button"
                                     onClick={() => setPickerCell({ day: dayIdx, team: t.key, section: s.key })}
