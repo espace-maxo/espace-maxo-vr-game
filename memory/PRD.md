@@ -522,6 +522,15 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - **P4** : Refactoring des autres fichiers monolithiques (StockPage, BookingPage, DeliveryPage)
 
 ## Changelog récent
+- **Feb 15, 2026 — Refonte menu Stock + File Portionnement (Iter 141)** :
+  - Sidebar refondue en **5 sections métier** : Accueil · Stock · Entrées · Portionnement · Catalogue.
+  - Nouveau flow **"À réceptionner"** : les achats validés dans Caisse Pro n'entrent en stock qu'après confirmation physique du magasinier (`GET /api/stock/receptions/awaiting`).
+  - Nouveau **mode portionnement par produit** : `auto` (conversion immédiate historique) ou `queue` (attente de confirmation manuelle). Toggle dans PortionnementTab.
+  - Nouveau **File d'attente Portionnement** : les achats en mode `queue` (viande, pain, etc.) attendent la saisie du nombre RÉEL de portions obtenues ; l'écart théorique/réel est journalisé en mouvement `portionnement_ajustement`.
+  - **Traçabilité** : badge "🛒 Caisse" (avec expense_id) et "⚖️ Portion." (queue) sur chaque mouvement de stock.
+  - Nouveaux endpoints : `GET/POST /api/stock/portionnement/queue`, `GET /api/stock/receptions/awaiting`.
+  - **Tests** : 8/8 pytest backend + smoke UI ✅ (iter141).
+
 - **Feb 15, 2026 — Archivage des achats des mois terminés (Iter 140)** :
   - Isole automatiquement les montants du mois en cours en archivant les achats des mois écoulés.
   - Nouveau backend : `POST /api/expenses/archive-past-months` (idempotent, non destructif) + `PATCH /api/expenses/{id}/archive` (toggle unitaire, désarchivage admin only).
