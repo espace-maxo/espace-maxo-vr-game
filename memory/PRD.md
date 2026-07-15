@@ -522,6 +522,14 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - **P4** : Refactoring des autres fichiers monolithiques (StockPage, BookingPage, DeliveryPage)
 
 ## Changelog récent
+- **Feb 15, 2026 — Régularisation d'achats rétroactifs (Iter 142)** :
+  - Le Responsable des Op. peut créer un bon "backdated" (bon oublié, ticket retrouvé) directement dans le formulaire de création d'achat via un toggle violet 🕒.
+  - Nouveau modèle : `is_regularization`, `posting_date` (comptable), `regularization_reason` (obligatoire), `regularization_target_month` (dérivé).
+  - Validation admin classique préservée : Manager saisit, Admin approuve.
+  - **Auto-archivage protégé** : les régularisations sont EXCLUES de `POST /expenses/archive-past-months` (décision manuelle admin par PATCH archive).
+  - Badge violet "🕒 Régul. YYYY-MM" dans la liste, bloc détaillé (date comptable · saisie réelle · motif) dans le dialog détail.
+  - **Tests** : 9/9 pytest backend + smoke UI ✅ (iter142).
+
 - **Feb 15, 2026 — Refonte menu Stock + File Portionnement (Iter 141)** :
   - Sidebar refondue en **5 sections métier** : Accueil · Stock · Entrées · Portionnement · Catalogue.
   - Nouveau flow **"À réceptionner"** : les achats validés dans Caisse Pro n'entrent en stock qu'après confirmation physique du magasinier (`GET /api/stock/receptions/awaiting`).
