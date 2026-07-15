@@ -694,6 +694,23 @@ async def update_expense(expense_id: str, update: ExpenseUpdate):
                             })
                             stock_synced += 1
                             logger.info(f"Stock entree: {stock_product['name']} {old_qty} -> {new_qty} (expense {expense_id})")
+
+                            # 🆕 Enqueue portionnement si le produit est en mode 'queue'
+                            try:
+                                from routers.stock import enqueue_portionnement
+                                await enqueue_portionnement(
+                                    product_id=stock_product["id"],
+                                    product_name=stock_product["name"],
+                                    product_code=stock_product.get("code", ""),
+                                    purchase_qty=item_qty,
+                                    purchase_unit=stock_product.get("unit", ""),
+                                    portions_per_unit=0,
+                                    expense_id=expense_id,
+                                    movement_id=stock_mov["id"],
+                                    supplier=updated_expense.get("supplier"),
+                                )
+                            except Exception as _pe:
+                                logger.warning(f"enqueue_portionnement failed: {_pe}")
                         else:
                             # Auto-create stock product (from 24/04/2026 onwards per user request)
                             # Ensure "Non classé" category exists
@@ -1405,6 +1422,23 @@ async def receive_stock_for_expense(expense_id: str, body: dict = Body(default={
                 "unit_price": pu,
                 "total": qty * pu,
             })
+
+            # 🆕 Enqueue portionnement si le produit est en mode 'queue'
+            try:
+                from routers.stock import enqueue_portionnement
+                await enqueue_portionnement(
+                    product_id=stock_product["id"],
+                    product_name=stock_product["name"],
+                    product_code=stock_product.get("code", ""),
+                    purchase_qty=qty,
+                    purchase_unit=stock_product.get("unit", ""),
+                    portions_per_unit=0,
+                    expense_id=expense_id,
+                    movement_id=None,
+                    supplier=expense.get("supplier"),
+                )
+            except Exception as _pe:
+                logger.warning(f"enqueue_portionnement (receive-stock) failed: {_pe}")
 
         if not purchase_items:
             raise HTTPException(400, "Aucun article rattaché au stock")

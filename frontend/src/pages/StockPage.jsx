@@ -22,6 +22,8 @@ import PortionnementTab from "./stock/components/PortionnementTab";
 import ProductAnalysisView from "./stock/components/ProductAnalysisView";
 import StockForecastPanel from "./stock/components/StockForecastPanel";
 import DrinksRestockTab from "./stock/DrinksRestockTab";
+import AwaitingReceptionsTab from "./stock/components/AwaitingReceptionsTab";
+import PortionnementQueueTab from "./stock/components/PortionnementQueueTab";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api/stock`;
 const formatPrice = (p) => new Intl.NumberFormat('fr-FR').format(p || 0);
@@ -91,10 +93,24 @@ const MOVEMENT_TYPES = [
 // Les ids de section (children) restent INCHANGÉS pour préserver toute la logique
 // de rendu `activeSection === "..."` déjà en place.
 // ============================================================================
+// ============================================================================
+// NAVIGATION (refonte Fév 2026) :
+// 5 sections métier claires, orientées workflow :
+//
+//   📊 ACCUEIL       — Vue d'ensemble · Déstockage live
+//   📦 STOCK         — État · Mouvements · Snapshot · Inventaire · Prévisions
+//   🔄 ENTRÉES      — À réceptionner (achats validés) · Réceptions récentes · Appro Boissons
+//   ⚖️ PORTIONNEMENT — File d'attente · Règles · Déductions journalières
+//   📚 CATALOGUE     — Produits · Catégories · Fiches · Liaisons · Rapports · Analyse · Utilisateurs
+//
+// Les ids de section (children) sont préservés pour ne pas casser les blocs
+// `activeSection === "..."` existants. Les nouveaux ids : `receptions_awaiting`
+// et `portionnement_queue`.
+// ============================================================================
 const NAV_GROUPS = [
   {
-    id: "dashboard_group",
-    label: "Tableau de bord",
+    id: "accueil",
+    label: "Accueil",
     icon: BarChart3,
     buckets: [
       { id: "dashboard", label: "Vue d'ensemble", icon: BarChart3, children: [{ id: "dashboard", label: "Vue d'ensemble", icon: BarChart3 }] },
@@ -102,7 +118,74 @@ const NAV_GROUPS = [
     ],
   },
   {
-    id: "catalogue",
+    id: "stock_group",
+    label: "Stock",
+    icon: Warehouse,
+    buckets: [
+      {
+        id: "bk_stock_main",
+        label: "État & Mouvements",
+        icon: Warehouse,
+        children: [
+          { id: "magasin", label: "Stock Magasin", icon: Warehouse },
+          { id: "movements", label: "Mouvements", icon: ArrowUpDown },
+          { id: "snapshot", label: "Stock à une date", icon: Clock },
+        ],
+      },
+      {
+        id: "bk_inventory_forecast",
+        label: "Inventaire & Prévisions",
+        icon: ClipboardCheck,
+        children: [
+          { id: "inventory", label: "Inventaire", icon: ClipboardCheck },
+          { id: "forecast", label: "Prévisions épuisement", icon: TrendingDown },
+        ],
+      },
+    ],
+  },
+  {
+    id: "entries_group",
+    label: "Entrées",
+    icon: PackageCheck,
+    buckets: [
+      {
+        id: "bk_reception",
+        label: "Réceptions",
+        icon: PackageCheck,
+        children: [
+          { id: "receptions_awaiting", label: "À réceptionner", icon: PackageCheck },
+          { id: "purchases", label: "Réceptions récentes", icon: ShoppingCart },
+        ],
+      },
+      {
+        id: "bk_drinks",
+        label: "Appro. Boissons",
+        icon: Truck,
+        children: [{ id: "drinks_restock", label: "Appro. Boissons", icon: Truck }],
+      },
+    ],
+  },
+  {
+    id: "portion_group",
+    label: "Portionnement",
+    icon: Scale,
+    buckets: [
+      {
+        id: "bk_portion_queue",
+        label: "File d'attente",
+        icon: Zap,
+        children: [{ id: "portionnement_queue", label: "File d'attente", icon: Zap }],
+      },
+      {
+        id: "bk_portion_rules",
+        label: "Règles & Déductions",
+        icon: Scale,
+        children: [{ id: "portionnement", label: "Règles portionnement", icon: Scale }],
+      },
+    ],
+  },
+  {
+    id: "catalog_group",
     label: "Catalogue",
     icon: Package,
     buckets: [
@@ -117,61 +200,23 @@ const NAV_GROUPS = [
       },
       {
         id: "bk_recipes",
-        label: "Recettes & Portions",
+        label: "Fiches & Liaisons",
         icon: BookOpen,
         children: [
           { id: "recipes", label: "Fiches Techniques", icon: BookOpen },
-          { id: "portionnement", label: "Portionnement", icon: Scale },
+          { id: "caisse_links", label: "Liaisons Caisse↔Stock", icon: Link2 },
         ],
       },
       {
-        id: "bk_caisse_links",
-        label: "Liaisons Caisse↔Stock",
-        icon: Link2,
-        children: [{ id: "caisse_links", label: "Liaisons Caisse↔Stock", icon: Link2 }],
-      },
-    ],
-  },
-  {
-    id: "stocks",
-    label: "Stocks",
-    icon: Warehouse,
-    buckets: [
-      {
-        id: "bk_magasin",
-        label: "Stock & Mouvements",
-        icon: Warehouse,
+        id: "bk_admin",
+        label: "Rapports & Admin",
+        icon: FileText,
         children: [
-          { id: "magasin", label: "Stock Magasin", icon: Warehouse },
-          { id: "movements", label: "Mouvements", icon: ArrowUpDown },
-          { id: "snapshot", label: "Stock à une date", icon: Clock },
+          { id: "reports", label: "Rapports", icon: FileText },
+          { id: "product_analysis", label: "Analyse produit", icon: BarChart3 },
+          { id: "users", label: "Utilisateurs", icon: Users, adminOnly: true },
         ],
       },
-      {
-        id: "bk_inventory",
-        label: "Inventaire & Appro",
-        icon: ClipboardCheck,
-        children: [
-          { id: "inventory", label: "Inventaire", icon: ClipboardCheck },
-          { id: "drinks_restock", label: "Appro. Boissons", icon: PackageCheck },
-        ],
-      },
-      {
-        id: "bk_forecast",
-        label: "Prévisions épuisement",
-        icon: TrendingDown,
-        children: [{ id: "forecast", label: "Prévisions épuisement", icon: TrendingDown }],
-      },
-    ],
-  },
-  {
-    id: "admin_group",
-    label: "Rapports & Admin",
-    icon: FileText,
-    buckets: [
-      { id: "reports", label: "Rapports", icon: FileText, children: [{ id: "reports", label: "Rapports", icon: FileText }] },
-      { id: "product_analysis", label: "Analyse produit", icon: BarChart3, children: [{ id: "product_analysis", label: "Analyse produit", icon: BarChart3 }] },
-      { id: "users", label: "Utilisateurs", icon: Users, adminOnly: true, children: [{ id: "users", label: "Utilisateurs", icon: Users }] },
     ],
   },
 ];
@@ -1859,9 +1904,19 @@ export default function StockPage() {
           <CaisseStockLinksOverview />
         )}
 
-        {/* PORTIONNEMENT */}
+        {/* PORTIONNEMENT (règles) */}
         {activeSection === "portionnement" && (
           <PortionnementTab />
+        )}
+
+        {/* 🆕 PORTIONNEMENT — FILE D'ATTENTE (Fév 2026) */}
+        {activeSection === "portionnement_queue" && (
+          <PortionnementQueueTab currentUser={currentUser} />
+        )}
+
+        {/* 🆕 ENTRÉES — À RÉCEPTIONNER (Fév 2026) */}
+        {activeSection === "receptions_awaiting" && (
+          <AwaitingReceptionsTab currentUser={currentUser} />
         )}
 
 
@@ -3171,7 +3226,24 @@ export default function StockPage() {
                       <td className="p-4 text-right text-white font-medium whitespace-nowrap">{m.quantity} {m.unit}</td>
                       <td className="p-4 text-right text-slate-500 hidden lg:table-cell">{typeof m.previous_quantity === 'number' ? parseFloat(m.previous_quantity.toFixed(2)) : m.previous_quantity}</td>
                       <td className="p-4 text-right text-slate-300 hidden lg:table-cell">{typeof m.new_quantity === 'number' ? parseFloat(m.new_quantity.toFixed(2)) : m.new_quantity}</td>
-                      <td className="p-4 text-slate-400 text-xs max-w-[220px] truncate hidden md:table-cell">{m.reason}</td>
+                      <td className="p-4 text-slate-400 text-xs max-w-[220px] truncate hidden md:table-cell">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="truncate">{m.reason}</span>
+                          {m.expense_id && (
+                            <Badge
+                              className="bg-cyan-500/15 text-cyan-300 border border-cyan-500/40 text-[9px] cursor-help whitespace-nowrap"
+                              title={`Provenance : Achat Caisse Pro #${m.expense_id.slice(0, 8)}`}
+                            >
+                              🛒 Caisse
+                            </Badge>
+                          )}
+                          {m.source === "portionnement_queue" && (
+                            <Badge className="bg-violet-500/15 text-violet-300 border border-violet-500/40 text-[9px] whitespace-nowrap">
+                              ⚖️ Portion.
+                            </Badge>
+                          )}
+                        </div>
+                      </td>
                       <td className="p-4 text-slate-500 text-xs hidden xl:table-cell">{m.user_name}</td>
                       {isAdmin && <td className="p-4"><Button variant="ghost" size="sm" className="h-7 w-7 p-0 text-slate-400 hover:text-red-400" onClick={() => deleteMovement(m.id)}><Trash2 className="w-3.5 h-3.5" /></Button></td>}
                     </tr>

@@ -1,0 +1,33 @@
+{
+  "summary": "Iter 141 — Refonte menu Stock (5 sections) + File d'attente Portionnement + À réceptionner. Backend : 8/8 pytest tests passent (endpoints portionnement/queue GET/confirm/cancel, /receptions/awaiting, PUT/GET /portionnement/rules avec portionnement_mode, workflow E2E complet Caisse → Stock → File → confirm avec écart, idempotence 400 sur double confirm/cancel, 404 sur id inconnu). Frontend smoke : les 5 groupes de navigation (Accueil, Stock, Entrées, Portionnement, Catalogue) sont bien rendus, AwaitingReceptionsTab et PortionnementQueueTab se rendent correctement, les 3 KPIs (En attente / Portions attendues / Confirmés) sont visibles, aucune erreur console.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_portionnement_queue_iter141.py",
+    "/app/test_reports/pytest/portionnement_queue_iter141.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "expenses.py:594-596 : quand aucun item ne doit passer en stock, `expense_items` est vide mais le flux continue jusqu'au bloc `if stock_synced == 0` — OK, mais le log 'aucun item marqué passer_en_stock' est déjà émis en amont, doublon informatif inoffensif.",
+    "stock.py:1859-1936 : enqueue_portionnement retourne silencieusement None si pas d'override configuré ou si mode='auto' — comportement voulu (silent-fail conformément au cahier des charges). Le try/except catch également silencieusement toute exception.",
+    "stock.py:2074-2102 : GET /receptions/awaiting utilise un `$and` explicite pour combiner stock_reception_status != received ET stock_received != True. Bon usage MongoDB.",
+    "stock.py file size (4285 lignes) — dépasse largement le seuil recommandé de 700 lignes. À découper en sous-modules (routers/stock/portionnement.py, routers/stock/receptions.py, etc.) lors d'une future itération."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_portionnement_queue_iter141.py (nouveau, 8 tests pytest, 100% passing)"
+  ],
+  "success_rate": {"backend": "100%", "frontend": "100% (smoke)"},
+  "test_credentials": "Stock admin: admin/Admin2026 (validé)",
+  "seed_data_creation": "Catégorie 'TEST_iter141_viande' + produits 'TEST_iter141_beef/meat/cancel_*' créés par les tests. Les expenses TEST sont supprimés en fin de test. Les stock_products TEST restent (non nettoyés) — impact négligeable, TEST_ prefix explicit.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Les endpoints portionnement/queue et receptions/awaiting sont fonctionnels et testés. Workflow E2E validé bout-en-bout : configure produit en mode 'queue' via PUT rules → crée expense group avec stock_product_id + to_stock=True → status approved puis completed → l'entrée apparaît dans stock_portionnement_queue avec status='awaiting' + expected_portions correct → confirm avec actual différent crée un mouvement 'portionnement_ajustement' avec source='portionnement_queue' visible dans GET /stock/movements. Le mouvement d'entrée original conserve son expense_id. Idempotence 400 sur double confirm/cancel, 404 sur id inconnu. Frontend : les data-testid sont tous en place et fonctionnels (awaiting-receptions-tab, portionnement-queue-tab, queue-refresh-btn, receptions-refresh-btn, confirm-reception-{id}, confirm-queue-{id}, queue-actual-input, queue-confirm-submit). Note : cliquer sur nav-portion_group ouvre directement le premier enfant (portionnement_queue), donc pas besoin de double-click sur subnav-child.",
+  "rca of the issue": "N/A — aucun bug rencontré."
+}

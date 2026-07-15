@@ -47,6 +47,7 @@ export default function PortionnementTab() {
           liq: x.is_liquid,
           pu: x.purchase_unit,
           dc: x.daily_consumption || 0,
+          mode: x.portionnement_mode || "auto",
           conf: x.configured,
         };
       });
@@ -105,7 +106,8 @@ export default function PortionnementTab() {
       const valChanged = parseFloat(r.portions_per_unit) !== parseFloat(o.ppu)
         || !!r.is_liquid !== !!o.liq
         || (r.purchase_unit || "") !== (o.pu || "")
-        || parseFloat(r.daily_consumption || 0) !== parseFloat(o.dc || 0);
+        || parseFloat(r.daily_consumption || 0) !== parseFloat(o.dc || 0)
+        || (r.portionnement_mode || "auto") !== (o.mode || "auto");
       return valChanged;
     });
   }, [rules, originalRules]);
@@ -122,6 +124,7 @@ export default function PortionnementTab() {
           is_liquid: !!r.is_liquid,
           purchase_unit: r.purchase_unit || "",
           daily_consumption: parseFloat(r.daily_consumption) || 0,
+          portionnement_mode: r.portionnement_mode || "auto",
         }));
       await axios.put(`${API}/stock/portionnement/rules`, {
         category_rules: [],
@@ -292,6 +295,7 @@ export default function PortionnementTab() {
             <span className="w-72 text-center">Règle (1 unité = N portions)</span>
             <span className="w-32 text-center" title="Conso. journalière auto (en portions/jour)">⏱ Conso/jour</span>
             <span className="w-24 text-center">Type</span>
+            <span className="w-32 text-center" title="Mode d'application à la réception : Auto = conversion immédiate · File = attente de confirmation manuelle">Mode</span>
           </div>
           <div className="divide-y divide-slate-800">
             {paged.map(r => (
@@ -378,6 +382,33 @@ export default function PortionnementTab() {
                   >
                     <Droplet className="w-3 h-3" />
                     {r.is_liquid ? "Liquide" : "Solide"}
+                  </button>
+                </div>
+                {/* 🆕 Mode portionnement : auto / queue */}
+                <div className="w-full md:w-32 flex justify-center">
+                  <button
+                    type="button"
+                    onClick={() => updateRule(r.stock_product_id, {
+                      portionnement_mode: (r.portionnement_mode === "queue") ? "auto" : "queue"
+                    })}
+                    disabled={r.is_liquid || !(parseFloat(r.portions_per_unit) > 1)}
+                    className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wide transition-colors flex items-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed ${
+                      r.portionnement_mode === "queue"
+                        ? "bg-violet-500/30 text-violet-100 border border-violet-500/50"
+                        : "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 hover:border-emerald-500/60"
+                    }`}
+                    data-testid={`mode-${r.stock_product_id}`}
+                    title={
+                      r.is_liquid
+                        ? "Non applicable pour les liquides"
+                        : (parseFloat(r.portions_per_unit) <= 1)
+                          ? "Applicable seulement si portions/unité > 1"
+                          : r.portionnement_mode === "queue"
+                            ? "Mode File d'attente : validation manuelle des portions à la réception"
+                            : "Mode Auto : conversion immédiate à la réception"
+                    }
+                  >
+                    {r.portionnement_mode === "queue" ? "⏳ File" : "⚡ Auto"}
                   </button>
                 </div>
               </div>

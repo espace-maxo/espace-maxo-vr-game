@@ -200,6 +200,12 @@ class PortionProductOverride(BaseModel):
     is_liquid: Optional[bool] = None  # Override liquid flag (None = inherit from category)
     purchase_unit: Optional[str] = None  # Purchase unit (kg, l, piece, pot, etc.) — saved on the stock product
     daily_consumption: float = 0.0  # Time-based deduction: portions consumed per day (0 = none)
+    # 🆕 (Fév 2026) Mode d'application de la règle lors d'une réception d'achat :
+    #   - "auto"  : la conversion s'applique automatiquement (comportement historique)
+    #   - "queue" : le produit reste dans son unité d'achat ET l'article entre dans la
+    #               "File d'attente portionnement", où le magasinier confirme
+    #               physiquement le nombre réel de portions obtenues.
+    portionnement_mode: Optional[str] = "auto"
 
 class PortionRulesUpdate(BaseModel):
     category_rules: List[PortionCategoryRule] = []
@@ -1646,11 +1652,13 @@ async def get_portionnement_rules():
                 is_liq = bool(is_liq)
             saved_pu = saved.get("purchase_unit") or sp.get("purchase_unit") or sp.get("unit", "")
             daily = float(saved.get("daily_consumption", 0) or 0)
+            mode = (saved.get("portionnement_mode") or "auto").lower()
         else:
             ppu = 1.0
             is_liq = default_liquid
             saved_pu = sp.get("purchase_unit") or sp.get("unit", "")
             daily = 0.0
+            mode = "auto"
         rules_resp.append({
             "stock_product_id": spid,
             "stock_product_name": sp.get("name", ""),
@@ -1663,6 +1671,7 @@ async def get_portionnement_rules():
             "portions_per_unit": ppu,
             "is_liquid": is_liq,
             "daily_consumption": daily,
+            "portionnement_mode": mode,
             "last_daily_deduction_date": sp.get("last_daily_deduction_date", ""),
             "configured": saved is not None,
         })
@@ -1845,6 +1854,252 @@ async def apply_daily_deductions():
     """Manually trigger the daily deduction for all configured products."""
     return await _apply_daily_deductions_internal(silent=False)
 
+
+
+# ==================== FILE D'ATTENTE PORTIONNEMENT (Fév 2026) ====================
+# Quand un achat entre en stock ET que le produit a un portionnement_mode='queue',
+# on n'applique PAS la conversion automatique : on ajoute une ligne dans la
+# collection `stock_portionnement_queue` qui attend une confirmation physique
+# du magasinier (ex: "10 kg de viande achetés → obtenus réellement 148 portions").
+#
+# Trace complète : quantité achetée, portions théoriques (à partir de la règle),
+# portions réelles (saisies au moment de la confirmation), écart, expense_id.
+
+
+async def enqueue_portionnement(
+    *,
+    product_id: str,
+    product_name: str,
+    product_code: str = "",
+    purchase_qty: float,
+    purchase_unit: str,
+    portions_per_unit: float,
+    expense_id: Optional[str] = None,
+    movement_id: Optional[str] = None,
+    supplier: Optional[str] = None,
+) -> Optional[dict]:
+    """Enqueue une entrée dans la file d'attente portionnement.
+
+    À appeler après création d'un stock_movement d'entrée quand le produit est
+    en mode portionnement_mode='queue' et que la règle prévoit une conversion
+    (portions_per_unit > 1, non-liquide).
+    """
+    if not product_id or purchase_qty <= 0:
+        return None
+    try:
+        # Vérifie que le produit existe et récupère éventuellement la règle
+        override = await db.portion_product_overrides.find_one(
+            {"stock_product_id": product_id}, {"_id": 0}
+        )
+        if not override:
+            return None
+        mode = (override.get("portionnement_mode") or "auto").lower()
+        if mode != "queue":
+            return None
+        # Ne pas mettre en file les liquides (par définition, pas de portionnement)
+        if bool(override.get("is_liquid")):
+            return None
+        ppu = float(override.get("portions_per_unit", portions_per_unit or 1.0) or 1.0)
+        if ppu <= 1.0:
+            return None  # rien à portionner
+
+        expected = purchase_qty * ppu
+        entry = {
+            "id": str(uuid.uuid4()),
+            "product_id": product_id,
+            "product_name": product_name,
+            "product_code": product_code,
+            "purchase_qty": float(purchase_qty),
+            "purchase_unit": purchase_unit or "",
+            "portions_per_unit": ppu,
+            "expected_portions": expected,
+            "actual_portions": None,
+            "variance": None,
+            "expense_id": expense_id,
+            "movement_id": movement_id,
+            "supplier": supplier or "",
+            "notes": "",
+            "status": "awaiting",
+            "created_at": datetime.now(timezone.utc).isoformat(),
+            "confirmed_at": None,
+            "confirmed_by": None,
+        }
+        await db.stock_portionnement_queue.insert_one(entry)
+        entry.pop("_id", None)
+        logger.info(
+            "Portionnement queue: enqueued %s (qty=%s %s, expected=%s portions, expense=%s)",
+            product_name, purchase_qty, purchase_unit, expected, expense_id,
+        )
+        return entry
+    except Exception as e:  # pragma: no cover
+        logger.warning(f"enqueue_portionnement failed: {e}")
+        return None
+
+
+@router.get("/portionnement/queue")
+async def list_portionnement_queue(
+    status: Optional[str] = None,
+    limit: int = 500,
+):
+    """Liste des articles en attente de portionnement.
+
+    - status='awaiting' (défaut si non fourni : renvoie tout)
+    - limit : max 500
+    """
+    q = {}
+    if status:
+        q["status"] = status
+    docs = await db.stock_portionnement_queue.find(q, {"_id": 0}).sort("created_at", -1).to_list(limit)
+    # Stats
+    awaiting = [d for d in docs if d.get("status") == "awaiting"]
+    confirmed = [d for d in docs if d.get("status") == "confirmed"]
+    return {
+        "queue": docs,
+        "awaiting_count": len(awaiting),
+        "confirmed_count": len(confirmed),
+        "awaiting_expected_portions": sum(float(d.get("expected_portions") or 0) for d in awaiting),
+    }
+
+
+class ConfirmPortionnementBody(BaseModel):
+    actual_portions: float
+    notes: Optional[str] = ""
+    confirmed_by: Optional[str] = None
+    # Si True, l'écart entre théorique et réel est journalisé comme un
+    # mouvement d'ajustement (positif si actual > expected, négatif sinon).
+    log_adjustment: Optional[bool] = True
+
+
+@router.post("/portionnement/queue/{queue_id}/confirm")
+async def confirm_portionnement_queue(queue_id: str, body: ConfirmPortionnementBody):
+    """Confirme le portionnement physique d'un article en attente.
+
+    Enregistre le nombre RÉEL de portions obtenues (peut différer du théorique
+    à cause du gras, des chutes, du calibrage…). Si `log_adjustment=True` et
+    qu'il existe un écart, un mouvement d'ajustement est créé pour tracer la
+    perte/gain.
+    """
+    entry = await db.stock_portionnement_queue.find_one({"id": queue_id}, {"_id": 0})
+    if not entry:
+        raise HTTPException(404, "Entrée de file introuvable")
+    if entry.get("status") != "awaiting":
+        raise HTTPException(400, f"Déjà '{entry.get('status')}'")
+
+    now_iso = datetime.now(timezone.utc).isoformat()
+    expected = float(entry.get("expected_portions") or 0)
+    actual = float(body.actual_portions or 0)
+    variance = actual - expected
+    variance_pct = (variance / expected * 100.0) if expected > 0 else None
+
+    await db.stock_portionnement_queue.update_one(
+        {"id": queue_id},
+        {"$set": {
+            "actual_portions": actual,
+            "variance": variance,
+            "variance_pct": variance_pct,
+            "notes": body.notes or "",
+            "status": "confirmed",
+            "confirmed_at": now_iso,
+            "confirmed_by": body.confirmed_by or "Magasinier",
+        }},
+    )
+
+    adjustment_movement = None
+    if body.log_adjustment and abs(variance) > 0.001:
+        # Journalise l'écart avec un mouvement d'ajustement informatif.
+        # Attention : ne modifie PAS la quantité de stock (elle reste en unité
+        # d'achat). Ce mouvement sert de trace de portionnement uniquement.
+        adjustment_movement = {
+            "id": str(uuid.uuid4()),
+            "product_id": entry.get("product_id"),
+            "product_name": entry.get("product_name"),
+            "product_code": entry.get("product_code", ""),
+            "movement_type": "portionnement_ajustement",
+            "quantity": abs(variance),
+            "previous_quantity": expected,
+            "new_quantity": actual,
+            "unit": "portion",
+            "unit_price": 0,
+            "total_value": 0,
+            "reason": (
+                f"Portionnement confirmé : "
+                f"{entry.get('purchase_qty')} {entry.get('purchase_unit')} "
+                f"→ {actual:g} portions "
+                f"(théorique {expected:g}, écart {variance:+g})"
+            ),
+            "user_name": body.confirmed_by or "Magasinier",
+            "expense_id": entry.get("expense_id"),
+            "queue_id": queue_id,
+            "source": "portionnement_queue",
+            "created_at": now_iso,
+        }
+        await db.stock_movements.insert_one(adjustment_movement)
+        adjustment_movement.pop("_id", None)
+
+    updated = await db.stock_portionnement_queue.find_one({"id": queue_id}, {"_id": 0})
+    return {
+        "success": True,
+        "queue_entry": updated,
+        "adjustment_movement": adjustment_movement,
+        "variance": variance,
+        "variance_pct": variance_pct,
+    }
+
+
+@router.post("/portionnement/queue/{queue_id}/cancel")
+async def cancel_portionnement_queue(queue_id: str, body: dict = Body(default={})):
+    """Annule une entrée en file d'attente (ex: erreur de saisie)."""
+    entry = await db.stock_portionnement_queue.find_one({"id": queue_id}, {"_id": 0})
+    if not entry:
+        raise HTTPException(404, "Entrée de file introuvable")
+    if entry.get("status") != "awaiting":
+        raise HTTPException(400, f"Déjà '{entry.get('status')}'")
+    await db.stock_portionnement_queue.update_one(
+        {"id": queue_id},
+        {"$set": {
+            "status": "cancelled",
+            "confirmed_at": datetime.now(timezone.utc).isoformat(),
+            "confirmed_by": (body or {}).get("actor_name") or "Utilisateur",
+            "notes": (body or {}).get("notes") or "",
+        }},
+    )
+    return {"success": True}
+
+
+# ==================== RÉCEPTIONS EN ATTENTE (Fév 2026) ====================
+# Vue synthétique des achats validés en Caisse Pro qui n'ont pas encore été
+# physiquement réceptionnés en stock. Alimente la file "À réceptionner" du
+# nouveau menu Stock (section Entrées).
+
+@router.get("/receptions/awaiting")
+async def list_awaiting_receptions(limit: int = 500):
+    """Liste des achats Caisse validés mais pas encore réceptionnés en stock.
+
+    Critères :
+      - expense_type != 'paiement'
+      - to_stock == True
+      - status ∈ {'approved','completed'}
+      - stock_reception_status != 'received' AND stock_received != True
+      - archived != True
+    """
+    query = {
+        "archived": {"$ne": True},
+        "expense_type": {"$ne": "paiement"},
+        "to_stock": True,
+        "status": {"$in": ["approved", "completed"]},
+        "$and": [
+            {"stock_reception_status": {"$ne": "received"}},
+            {"stock_received": {"$ne": True}},
+        ],
+    }
+    docs = await db.expenses.find(query, {"_id": 0}).sort("created_at", -1).to_list(limit)
+
+    total_amount = sum(float(d.get("amount") or 0) for d in docs)
+    return {
+        "expenses": docs,
+        "count": len(docs),
+        "total_amount": total_amount,
+    }
 
 
 @router.post("/movements")
