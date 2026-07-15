@@ -522,6 +522,12 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - **P4** : Refactoring des autres fichiers monolithiques (StockPage, BookingPage, DeliveryPage)
 
 ## Changelog récent
+- **Feb 15, 2026 — Bulles produits & mouvements (Iter 146)** :
+  - Nouvelle classe CSS `.bubbles-table` : tables avec `border-collapse: separate` + `border-spacing 0 8px` → chaque ligne devient une **bulle arrondie détachée** avec hover-lift 1px et shadow verte douce.
+  - **Liseré coloré à gauche** selon le statut : `.is-rupture` (rouge), `.is-low` (orange), `.is-selected` (emerald).
+  - Numériques en `font-mono` + `tabular-nums` (colonnes chiffres alignées au pixel).
+  - Appliqué à 3 vues : **Catalogue › Produits**, **Stock › Magasin (produits + mouvements)**, **Stock › Mouvements**.
+
 - **Feb 15, 2026 — Design "Stock Pro" (Iter 144)** :
   - Chargement de **Inter** (font principale ERP/business) + `font-feature-settings` (cv02, tnum).
   - Classe scopée `.stock-pro` : typographie resserrée (letter-spacing -0.005em, weight 500 par défaut), palette raffinée.

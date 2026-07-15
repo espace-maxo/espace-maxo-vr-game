@@ -2495,12 +2495,12 @@ export default function StockPage() {
 
             {/* Product Table — refined presentation */}
             {products.length > 0 && (
-            <Card className="bg-slate-900/80 border-slate-800 overflow-hidden">
+            <Card className="bg-transparent border-0 shadow-none overflow-hidden">
               <CardContent className="p-0">
                 <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
+                  <table className="w-full text-sm bubbles-table">
                     <thead className="sticky top-0 z-10">
-                      <tr className="text-left text-slate-400 border-b border-slate-800 bg-slate-900">
+                      <tr className="text-left text-slate-400">
                         {isAdmin && <th className="p-3 w-8"><input type="checkbox" className="rounded bg-slate-800 border-slate-600" checked={sortedProducts.length > 0 && sortedProducts.every(p => selectedItems.includes(p.id))} onChange={() => toggleSelectAll(sortedProducts.map(p => p.id))} /></th>}
                         <th className="p-3 font-semibold uppercase text-[11px] tracking-wider">Produit</th>
                         <th className="p-3 font-semibold uppercase text-[11px] tracking-wider">Catégorie</th>
@@ -2525,7 +2525,11 @@ export default function StockPage() {
                         return (
                           <tr
                             key={p.id}
-                            className={`border-b border-slate-800/60 transition-colors ${selected ? 'bg-emerald-900/10' : (idx % 2 === 0 ? 'bg-slate-900/40' : 'bg-slate-900/10')} hover:bg-slate-800/50 ${isEmpty ? 'opacity-60' : ''}`}
+                            className={`transition-all ${
+                              selected ? 'is-selected' :
+                              p.quantity <= 0 ? 'is-rupture' :
+                              p.quantity <= p.stock_min ? 'is-low' : ''
+                            } ${isEmpty ? 'opacity-50' : ''}`}
                             data-testid={`product-row-${p.id}`}
                           >
                             {isAdmin && <td className="p-3"><input type="checkbox" className="rounded bg-slate-800 border-slate-600" checked={selected} onChange={() => toggleSelect(p.id)} /></td>}
@@ -2772,15 +2776,15 @@ export default function StockPage() {
                   </div>
                 ) : (
                   <div className="overflow-x-auto">
-                    <table className="w-full text-sm">
+                    <table className="w-full text-sm bubbles-table">
                       <thead>
-                        <tr className="text-left text-slate-400 border-b border-slate-800 bg-slate-900/50">
-                          <th className="p-3">Produit</th>
-                          <th className="p-3">Catégorie</th>
-                          <th className="p-3 text-right">Quantité</th>
-                          <th className="p-3 text-right">Seuil min</th>
-                          <th className="p-3 text-right">Valeur achat</th>
-                          <th className="p-3 text-center">Statut</th>
+                        <tr className="text-left text-slate-400">
+                          <th className="p-3 font-semibold uppercase text-[11px] tracking-wider">Produit</th>
+                          <th className="p-3 font-semibold uppercase text-[11px] tracking-wider">Catégorie</th>
+                          <th className="p-3 font-semibold uppercase text-[11px] tracking-wider text-right">Quantité</th>
+                          <th className="p-3 font-semibold uppercase text-[11px] tracking-wider text-right">Seuil min</th>
+                          <th className="p-3 font-semibold uppercase text-[11px] tracking-wider text-right">Valeur achat</th>
+                          <th className="p-3 font-semibold uppercase text-[11px] tracking-wider text-center">Statut</th>
                           <th className="p-3"></th>
                         </tr>
                       </thead>
@@ -2793,17 +2797,19 @@ export default function StockPage() {
                             const statut = qty <= 0 ? "rupture" : (qty <= smin ? "faible" : "normal");
                             const catName = categories.find(c => c.id === p.category_id)?.name || "—";
                             return (
-                              <tr key={p.id} className="border-b border-slate-800/50 hover:bg-slate-800/30">
-                                <td className="p-3 text-white font-medium">{p.name} <span className="text-slate-500 text-xs">{p.code || ""}</span></td>
-                                <td className="p-3 text-slate-400">{catName}</td>
-                                <td className="p-3 text-right font-bold text-amber-300">{parseFloat(qty.toFixed(3))} {p.unit}</td>
-                                <td className="p-3 text-right text-slate-500">{smin}</td>
-                                <td className="p-3 text-right text-slate-300">{Math.round(qty * (p.purchase_price || 0)).toLocaleString('fr-FR')} F</td>
+                              <tr key={p.id} className={`transition-all ${statut === 'rupture' ? 'is-rupture' : statut === 'faible' ? 'is-low' : ''}`}>
+                                <td className="p-3 text-white font-medium">{p.name} <span className="text-slate-500 text-xs font-mono ml-1">{p.code || ""}</span></td>
+                                <td className="p-3">
+                                  <Badge className="bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 text-[10px]">{catName}</Badge>
+                                </td>
+                                <td className="p-3 text-right font-bold text-amber-300 font-mono">{parseFloat(qty.toFixed(3))} <span className="text-slate-500 text-xs">{p.unit}</span></td>
+                                <td className="p-3 text-right text-slate-500 font-mono">{smin}</td>
+                                <td className="p-3 text-right text-slate-300 font-mono">{Math.round(qty * (p.purchase_price || 0)).toLocaleString('fr-FR')} <span className="text-slate-500 text-xs">F</span></td>
                                 <td className="p-3 text-center">
-                                  <Badge className={`text-xs ${
-                                    statut === "rupture" ? "bg-red-500/20 text-red-400" :
-                                    statut === "faible" ? "bg-orange-500/20 text-orange-400" :
-                                    "bg-emerald-500/20 text-emerald-400"
+                                  <Badge className={`text-xs px-2 py-0.5 ${
+                                    statut === "rupture" ? "bg-red-500/20 text-red-300 border border-red-500/40" :
+                                    statut === "faible" ? "bg-orange-500/20 text-orange-300 border border-orange-500/40" :
+                                    "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
                                   }`}>{statut}</Badge>
                                 </td>
                                 <td className="p-3 text-right">
@@ -2894,17 +2900,17 @@ export default function StockPage() {
               </CardHeader>
               <CardContent className="p-0">
                 <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
+                  <table className="w-full text-sm bubbles-table">
                     <thead>
-                      <tr className="text-left text-slate-400 border-b border-slate-800 bg-slate-900/50">
-                        <th className="p-3">Date</th>
-                        <th className="p-3">Produit</th>
-                        <th className="p-3">Type</th>
-                        <th className="p-3 text-right">Quantité</th>
-                        <th className="p-3 text-right">Avant</th>
-                        <th className="p-3 text-right">Après</th>
-                        <th className="p-3">Motif</th>
-                        <th className="p-3">Utilisateur</th>
+                      <tr className="text-left text-slate-400">
+                        <th className="p-3 font-semibold uppercase text-[11px] tracking-wider">Date</th>
+                        <th className="p-3 font-semibold uppercase text-[11px] tracking-wider">Produit</th>
+                        <th className="p-3 font-semibold uppercase text-[11px] tracking-wider">Type</th>
+                        <th className="p-3 font-semibold uppercase text-[11px] tracking-wider text-right">Quantité</th>
+                        <th className="p-3 font-semibold uppercase text-[11px] tracking-wider text-right">Avant</th>
+                        <th className="p-3 font-semibold uppercase text-[11px] tracking-wider text-right">Après</th>
+                        <th className="p-3 font-semibold uppercase text-[11px] tracking-wider">Motif</th>
+                        <th className="p-3 font-semibold uppercase text-[11px] tracking-wider">Utilisateur</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -2914,26 +2920,26 @@ export default function StockPage() {
                         if (rows.length === 0) {
                           return (
                             <tr>
-                              <td colSpan="8" className="p-8 text-center text-slate-500">
+                              <td colSpan="8" className="p-8 text-center text-slate-500 rounded-xl bg-slate-900/40">
                                 Aucun mouvement enregistré sur le stock magasin pour l'instant.
                               </td>
                             </tr>
                           );
                         }
                         return rows.map(m => (
-                          <tr key={m.id} className="border-b border-slate-800/50 hover:bg-slate-800/30">
-                            <td className="p-3 text-slate-400 text-xs">
+                          <tr key={m.id} className="transition-all">
+                            <td className="p-3 text-slate-400 text-xs whitespace-nowrap">
                               {new Date(m.created_at).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' })}
                             </td>
-                            <td className="p-3 text-white">{m.product_name}</td>
+                            <td className="p-3 text-white font-medium">{m.product_name}</td>
                             <td className="p-3">
-                              <Badge className={`text-xs ${m.movement_type === 'entree' || m.movement_type === 'retour_fournisseur' ? 'bg-emerald-500/20 text-emerald-400' : m.movement_type === 'ajustement' ? 'bg-blue-500/20 text-blue-400' : 'bg-red-500/20 text-red-400'}`}>
+                              <Badge className={`text-xs ${m.movement_type === 'entree' || m.movement_type === 'retour_fournisseur' ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' : m.movement_type === 'ajustement' ? 'bg-blue-500/20 text-blue-300 border border-blue-500/30' : 'bg-red-500/20 text-red-300 border border-red-500/30'}`}>
                                 {MOVEMENT_TYPES.find(t => t.value === m.movement_type)?.label || m.movement_type}
                               </Badge>
                             </td>
-                            <td className="p-3 text-right text-white font-medium">{m.quantity} {m.unit}</td>
-                            <td className="p-3 text-right text-slate-500">{typeof m.previous_quantity === 'number' ? parseFloat(m.previous_quantity.toFixed(2)) : m.previous_quantity}</td>
-                            <td className="p-3 text-right text-slate-300">{typeof m.new_quantity === 'number' ? parseFloat(m.new_quantity.toFixed(2)) : m.new_quantity}</td>
+                            <td className="p-3 text-right text-white font-semibold font-mono">{m.quantity} <span className="text-slate-500 text-xs">{m.unit}</span></td>
+                            <td className="p-3 text-right text-slate-500 font-mono">{typeof m.previous_quantity === 'number' ? parseFloat(m.previous_quantity.toFixed(2)) : m.previous_quantity}</td>
+                            <td className="p-3 text-right text-slate-300 font-mono">{typeof m.new_quantity === 'number' ? parseFloat(m.new_quantity.toFixed(2)) : m.new_quantity}</td>
                             <td className="p-3 text-slate-400 text-xs max-w-[200px] truncate">{m.reason}</td>
                             <td className="p-3 text-slate-500 text-xs">{m.user_name}</td>
                           </tr>
@@ -3323,26 +3329,26 @@ export default function StockPage() {
             )}
 
             {isAdmin && <BulkBar count={selectedItems.filter(id => visibleMovements.some(m => m.id === id)).length} label="mouvement(s)" endpoint="movements/delete-bulk" ids={selectedItems.filter(id => visibleMovements.some(m => m.id === id))} refreshFn={fetchMovements} />}
-            <Card className="bg-slate-900/80 border-slate-800"><CardContent className="p-0"><div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead><tr className="text-left text-slate-400 border-b border-slate-800 bg-slate-900/50">
+            <Card className="bg-transparent border-0 shadow-none"><CardContent className="p-0"><div className="overflow-x-auto">
+              <table className="w-full text-sm bubbles-table">
+                <thead><tr className="text-left text-slate-400">
                   {isAdmin && <th className="p-4 w-8"><input type="checkbox" className="rounded bg-slate-800 border-slate-600" checked={visibleMovements.length > 0 && visibleMovements.every(m => selectedItems.includes(m.id))} onChange={() => toggleSelectAll(visibleMovements.map(m => m.id))} /></th>}
-                  <th className="p-4 font-medium">Date</th>
-                  <th className="p-4 font-medium">Produit</th>
-                  <th className="p-4 font-medium">Type</th>
-                  <th className="p-4 font-medium text-right">Quantité</th>
-                  <th className="p-4 font-medium text-right hidden lg:table-cell">Avant</th>
-                  <th className="p-4 font-medium text-right hidden lg:table-cell">Après</th>
-                  <th className="p-4 font-medium hidden md:table-cell">Motif</th>
-                  <th className="p-4 font-medium hidden xl:table-cell">Utilisateur</th>
-                  {isAdmin && <th className="p-4 w-10"></th>}
+                  <th className="p-3 font-semibold uppercase text-[11px] tracking-wider">Date</th>
+                  <th className="p-3 font-semibold uppercase text-[11px] tracking-wider">Produit</th>
+                  <th className="p-3 font-semibold uppercase text-[11px] tracking-wider">Type</th>
+                  <th className="p-3 font-semibold uppercase text-[11px] tracking-wider text-right">Quantité</th>
+                  <th className="p-3 font-semibold uppercase text-[11px] tracking-wider text-right hidden lg:table-cell">Avant</th>
+                  <th className="p-3 font-semibold uppercase text-[11px] tracking-wider text-right hidden lg:table-cell">Après</th>
+                  <th className="p-3 font-semibold uppercase text-[11px] tracking-wider hidden md:table-cell">Motif</th>
+                  <th className="p-3 font-semibold uppercase text-[11px] tracking-wider hidden xl:table-cell">Utilisateur</th>
+                  {isAdmin && <th className="p-3 w-10"></th>}
                 </tr></thead>
                 <tbody>
                   {visibleMovements.map(m => {
                     const trackedProd = (allProducts.find(p => p.id === m.product_id) || products.find(p => p.id === m.product_id));
                     const isTracked = !!trackedProd?.is_tracked;
                     return (
-                    <tr key={m.id} className={`border-b border-slate-800/50 hover:bg-slate-800/30 ${selectedItems.includes(m.id) ? 'bg-slate-800/50' : ''}`}>
+                    <tr key={m.id} className={`transition-all ${selectedItems.includes(m.id) ? 'is-selected' : ''}`}>
                       {isAdmin && <td className="p-4"><input type="checkbox" className="rounded bg-slate-800 border-slate-600" checked={selectedItems.includes(m.id)} onChange={() => toggleSelect(m.id)} /></td>}
                       <td className="p-4 text-slate-400 text-xs whitespace-nowrap">{new Date(m.created_at).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' })}</td>
                       <td className="p-4 text-white">
