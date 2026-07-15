@@ -507,6 +507,20 @@ async def get_sales_stats_by_product(
             if price > 0:
                 bucket["min_price"] = price if bucket["min_price"] is None else min(bucket["min_price"], price)
                 bucket["max_price"] = max(bucket["max_price"] or 0, price)
+            # Détail jour par jour (agrégation par YYYY-MM-DD)
+            day = (inv_date or "")[:10]
+            if day:
+                days = bucket.setdefault("by_day", {})
+                d_bucket = days.setdefault(day, {
+                    "day": day,
+                    "quantity": 0.0,
+                    "revenue": 0.0,
+                    "invoice_ids": set(),
+                })
+                d_bucket["quantity"] += qty
+                d_bucket["revenue"] += revenue
+                if inv_id:
+                    d_bucket["invoice_ids"].add(inv_id)
 
     # Flatten + compute derived fields
     rows = []
@@ -531,6 +545,17 @@ async def get_sales_stats_by_product(
             "max_price": round(b["max_price"], 2) if b["max_price"] is not None else None,
             "first_sold_at": b["first_sold_at"],
             "last_sold_at": b["last_sold_at"],
+            # Détail jour par jour (trié chronologiquement)
+            "by_day": sorted([
+                {
+                    "day": d["day"],
+                    "quantity": round(d["quantity"], 3),
+                    "revenue": round(d["revenue"], 2),
+                    "invoice_count": len(d["invoice_ids"]),
+                    "avg_price": round(d["revenue"] / d["quantity"], 2) if d["quantity"] > 0 else 0,
+                }
+                for d in (b.get("by_day") or {}).values()
+            ], key=lambda x: x["day"]),
         })
 
     # Share of revenue

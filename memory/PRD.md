@@ -11,6 +11,17 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 2026)
+- **🆕 Détail jour par jour des ventes par produit (Feb 2026)** :
+  - **Demande utilisateur** : "Dans Statistiques → Caisse Pro, je veux pouvoir trier les ventes par produit dans le détail jour par jour, quantité, montant, nombre de bons, etc."
+  - **Backend `invoices.py` `/invoices/stats/by-product`** : chaque produit renvoyé contient maintenant un tableau `by_day: [{ day, quantity, revenue, invoice_count, avg_price }]` trié chronologiquement (agrégation Mongo côté serveur).
+  - **Frontend `ProductSalesTab.jsx`** :
+    - Chaque ligne produit est désormais **cliquable** (chevron d'expand). Un `React.Fragment` avec `<tr>` détail apparaît juste dessous.
+    - Sous-table détail avec **5 colonnes triables** : Jour · Quantité · Montant · Nb bons · Prix moyen (tri asc/desc via clic sur l'entête, icône `ArrowUpDown` mise en amber sur la colonne active).
+    - Format jour lisible : `lun. 20 mai · 2026-05-20`.
+    - `tfoot` avec totaux période cumulés (récapitulatif au bas).
+    - État `expandedKey` = 1 seul produit ouvert à la fois — clic sur un autre → ferme le précédent.
+  - **Validation** : test curl OK — endpoint retourne bien `by_day` pour chaque produit avec les 5 champs attendus. Lint OK.
+
 - **🆕 Workflow validation Planning hebdo : Resp. Op. compose → Admin valide (Feb 2026)** :
   - **Demande utilisateur** : "Le Responsable Op. modifie et l'Administrateur valide."
   - **Backend `schedules.py`** :

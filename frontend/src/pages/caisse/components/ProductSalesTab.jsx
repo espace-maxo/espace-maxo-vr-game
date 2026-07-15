@@ -15,7 +15,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import {
-  Package, TrendingUp, BarChart3, FileText, Search, RefreshCw, ArrowUpDown,
+  Package, TrendingUp, BarChart3, FileText, Search, RefreshCw, ArrowUpDown, ChevronDown, ChevronRight,
 } from 'lucide-react';
 
 const BACKEND = process.env.REACT_APP_BACKEND_URL;
@@ -66,6 +66,29 @@ const ProductSalesTab = () => {
   const [loading, setLoading] = useState(false);
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
+  // ── Expand / tri "détail jour par jour" par produit ─────────────────
+  const [expandedKey, setExpandedKey] = useState(null); // clé (name::dept) du produit ouvert
+  const [daySortKey, setDaySortKey] = useState("day"); // day | quantity | revenue | invoice_count | avg_price
+  const [daySortDir, setDaySortDir] = useState("desc"); // desc = jour le plus récent en 1er
+  const toggleDaySort = (k) => {
+    if (daySortKey === k) setDaySortDir((d) => (d === "asc" ? "desc" : "asc"));
+    else { setDaySortKey(k); setDaySortDir(k === "day" ? "desc" : "desc"); }
+  };
+  const sortedDays = (byDay) => {
+    const arr = [...(byDay || [])];
+    const dir = daySortDir === "asc" ? 1 : -1;
+    arr.sort((a, b) => {
+      if (daySortKey === "day") return String(a.day || "").localeCompare(String(b.day || "")) * dir;
+      return ((a[daySortKey] || 0) - (b[daySortKey] || 0)) * dir;
+    });
+    return arr;
+  };
+  const formatDayFr = (iso) => {
+    if (!iso) return "—";
+    try {
+      return new Date(iso).toLocaleDateString("fr-FR", { weekday: "short", day: "2-digit", month: "short" });
+    } catch { return iso; }
+  };
 
   const fetchStats = useCallback(async () => {
     setLoading(true);
@@ -349,6 +372,7 @@ const ProductSalesTab = () => {
                 <thead>
                   <tr className="text-left border-b border-slate-800 bg-slate-900/50 text-slate-400">
                     <th className="p-3 w-10">#</th>
+                    <th className="p-3 w-8"></th>
                     <th className="p-3"><SortBtn k="name">Produit</SortBtn></th>
                     <th className="p-3">Dépt.</th>
                     <th className="p-3 text-right"><SortBtn k="quantity_sold">Quantité</SortBtn></th>
@@ -363,9 +387,22 @@ const ProductSalesTab = () => {
                 <tbody>
                   {filteredSortedProducts.map((p, idx) => {
                     const pct = maxRevenue > 0 ? (p.revenue / maxRevenue) * 100 : 0;
+                    const key = `${p.name}::${p.department}`;
+                    const isExpanded = expandedKey === key;
+                    const byDay = sortedDays(p.by_day);
                     return (
-                      <tr key={`${p.name}-${p.department}-${idx}`} className="border-b border-slate-800/50 hover:bg-slate-800/40" data-testid="product-sales-row">
+                      <React.Fragment key={key}>
+                      <tr
+                        className={`border-b border-slate-800/50 hover:bg-slate-800/40 cursor-pointer ${isExpanded ? "bg-slate-800/50" : ""}`}
+                        onClick={() => setExpandedKey(isExpanded ? null : key)}
+                        data-testid={`product-sales-row-${idx}`}
+                      >
                         <td className="p-3 text-slate-500">{idx + 1}</td>
+                        <td className="p-3 text-slate-400">
+                          {isExpanded
+                            ? <ChevronDown className="w-4 h-4 text-amber-400" />
+                            : <ChevronRight className="w-4 h-4" />}
+                        </td>
                         <td className="p-3 text-white font-medium">{p.name}</td>
                         <td className="p-3">
                           <Badge className={`text-[10px] ${DEPT_COLORS[p.department] || DEPT_COLORS.autres}`}>
@@ -392,6 +429,73 @@ const ProductSalesTab = () => {
                         </td>
                         <td className="p-3 text-slate-500 text-xs">{(p.last_sold_at || "").slice(0, 10)}</td>
                       </tr>
+                      {isExpanded && (
+                        <tr className="bg-slate-950/60" data-testid={`product-sales-detail-${idx}`}>
+                          <td colSpan={11} className="p-0">
+                            <div className="px-6 py-3">
+                              <div className="flex items-center gap-2 mb-2">
+                                <div className="text-[11px] font-bold uppercase tracking-wider text-amber-300">
+                                  Détail jour par jour
+                                </div>
+                                <div className="text-slate-500 text-[11px]">
+                                  · {byDay.length} jour{byDay.length > 1 ? "s" : ""} avec ventes de <b className="text-white">{p.name}</b>
+                                </div>
+                              </div>
+                              {byDay.length === 0 ? (
+                                <div className="text-slate-500 text-xs italic py-3">Aucun détail disponible.</div>
+                              ) : (
+                                <div className="overflow-x-auto rounded-lg border border-slate-800">
+                                  <table className="w-full text-[12px]">
+                                    <thead>
+                                      <tr className="bg-slate-900/70 text-slate-300 text-[10px] uppercase tracking-wider">
+                                        <th className="text-left px-3 py-2 font-bold cursor-pointer hover:text-white" onClick={() => toggleDaySort("day")} data-testid="day-sort-day">
+                                          <span className="inline-flex items-center gap-1">Jour <ArrowUpDown className={`w-3 h-3 ${daySortKey === "day" ? "text-amber-400" : "text-slate-600"}`} /></span>
+                                        </th>
+                                        <th className="text-right px-3 py-2 font-bold cursor-pointer hover:text-white" onClick={() => toggleDaySort("quantity")} data-testid="day-sort-quantity">
+                                          <span className="inline-flex items-center gap-1 justify-end w-full">Quantité <ArrowUpDown className={`w-3 h-3 ${daySortKey === "quantity" ? "text-amber-400" : "text-slate-600"}`} /></span>
+                                        </th>
+                                        <th className="text-right px-3 py-2 font-bold cursor-pointer hover:text-white" onClick={() => toggleDaySort("revenue")} data-testid="day-sort-revenue">
+                                          <span className="inline-flex items-center gap-1 justify-end w-full">Montant <ArrowUpDown className={`w-3 h-3 ${daySortKey === "revenue" ? "text-amber-400" : "text-slate-600"}`} /></span>
+                                        </th>
+                                        <th className="text-right px-3 py-2 font-bold cursor-pointer hover:text-white" onClick={() => toggleDaySort("invoice_count")} data-testid="day-sort-invoice_count">
+                                          <span className="inline-flex items-center gap-1 justify-end w-full">Nb bons <ArrowUpDown className={`w-3 h-3 ${daySortKey === "invoice_count" ? "text-amber-400" : "text-slate-600"}`} /></span>
+                                        </th>
+                                        <th className="text-right px-3 py-2 font-bold cursor-pointer hover:text-white" onClick={() => toggleDaySort("avg_price")} data-testid="day-sort-avg_price">
+                                          <span className="inline-flex items-center gap-1 justify-end w-full">Prix moyen <ArrowUpDown className={`w-3 h-3 ${daySortKey === "avg_price" ? "text-amber-400" : "text-slate-600"}`} /></span>
+                                        </th>
+                                      </tr>
+                                    </thead>
+                                    <tbody>
+                                      {byDay.map((d) => (
+                                        <tr key={d.day} className="border-t border-slate-800/50 hover:bg-slate-800/30" data-testid={`day-row-${d.day}`}>
+                                          <td className="px-3 py-2 text-slate-200 font-medium">
+                                            {formatDayFr(d.day)}
+                                            <span className="text-slate-600 text-[10px] ml-1 font-mono">{d.day}</span>
+                                          </td>
+                                          <td className="px-3 py-2 text-right text-emerald-300 font-mono font-bold">{formatQty(d.quantity)}<span className="text-slate-500 text-[10px] ml-1">{p.unit}</span></td>
+                                          <td className="px-3 py-2 text-right text-amber-300 font-mono font-bold">{formatPrice(d.revenue)} F</td>
+                                          <td className="px-3 py-2 text-right text-slate-300 font-mono">{d.invoice_count}</td>
+                                          <td className="px-3 py-2 text-right text-slate-400 font-mono">{formatPrice(d.avg_price)} F</td>
+                                        </tr>
+                                      ))}
+                                    </tbody>
+                                    <tfoot>
+                                      <tr className="border-t-2 border-slate-700 bg-slate-900/60 font-bold">
+                                        <td className="px-3 py-2 text-slate-300 uppercase text-[10px] tracking-wider">Total période</td>
+                                        <td className="px-3 py-2 text-right font-mono text-emerald-300">{formatQty(p.quantity_sold)}</td>
+                                        <td className="px-3 py-2 text-right font-mono text-amber-300">{formatPrice(p.revenue)} F</td>
+                                        <td className="px-3 py-2 text-right font-mono text-slate-200">{p.invoice_count}</td>
+                                        <td className="px-3 py-2 text-right font-mono text-slate-400">{formatPrice(p.avg_price)} F</td>
+                                      </tr>
+                                    </tfoot>
+                                  </table>
+                                </div>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                      </React.Fragment>
                     );
                   })}
                 </tbody>
