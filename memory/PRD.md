@@ -522,6 +522,18 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - **P4** : Refactoring des autres fichiers monolithiques (StockPage, BookingPage, DeliveryPage)
 
 ## Changelog récent
+- **Feb 15, 2026 — Fiche Technique Cuisinier (Iter 147)** :
+  - Nouveau menu **Fiche Technique** dans le profil Cuisinier : bons de commande cuisine avec workflow complet.
+  - Idée **A** : auto-remplissage des ingrédients depuis la recette (multipliés par batch_size).
+  - Idée **E** : batch cooking (préparer N portions en une fois).
+  - Idée **F** : chronomètre auto (temps de préparation stocké en `prep_time_seconds`, stats `/kitchen-orders/stats/productivity`).
+  - Idée **G** : photo QC (base64 data URL) envoyée à la validation.
+  - Workflow : pending → in_progress (start) → completed (décrément stock immédiat via `stock_movements` source='kitchen_order'). Réversible admin via `cancel-completed` (mouvements inverses source='kitchen_cancel').
+  - Écart théorique/réel journalisé dans le motif du mouvement (waste tracking).
+  - **Tests** : 7/7 pytest backend (Iter147), 1 bug critique corrigé (`db.recipes` → `db.stock_recipes`).
+  - Backend : `/app/backend/routers/kitchen_orders.py` (8 endpoints).
+  - Frontend : `/app/frontend/src/pages/cuisine/FicheTechniqueTab.jsx` + 6ème onglet dans CuisinePage.
+
 - **Feb 15, 2026 — Bulles produits & mouvements (Iter 146)** :
   - Nouvelle classe CSS `.bubbles-table` : tables avec `border-collapse: separate` + `border-spacing 0 8px` → chaque ligne devient une **bulle arrondie détachée** avec hover-lift 1px et shadow verte douce.
   - **Liseré coloré à gauche** selon le statut : `.is-rupture` (rouge), `.is-low` (orange), `.is-selected` (emerald).
