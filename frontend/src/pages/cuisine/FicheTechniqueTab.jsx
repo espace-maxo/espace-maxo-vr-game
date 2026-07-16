@@ -220,8 +220,18 @@ const FicheTechniqueTab = ({ currentUser }) => {
       <OrderDetailDialog
         order={openOrder}
         onClose={() => setOpenOrder(null)}
-        onChanged={() => { fetchOrders(); }}
+        onChanged={async () => {
+          fetchOrders();
+          // Rafraîchit également l'openOrder pour que le dialog se mette à jour
+          if (openOrder?.id) {
+            try {
+              const r = await axios.get(`${API}/kitchen-orders/${openOrder.id}`);
+              if (r.data?.order) setOpenOrder(r.data.order);
+            } catch { /* silent */ }
+          }
+        }}
         currentUser={currentUser}
+        products={products}
       />
 
       {/* Dialog nouveau bon */}
@@ -404,10 +414,13 @@ const OrderCard = ({ order, onOpen }) => {
 
 
 // ==================== DETAIL DIALOG ====================
-const OrderDetailDialog = ({ order, onClose, onChanged, currentUser }) => {
+const OrderDetailDialog = ({ order, onClose, onChanged, currentUser, products = [] }) => {
   const [busy, setBusy] = useState(false);
   const [photoData, setPhotoData] = useState(null); // base64
   const fileInputRef = useRef(null);
+  const [addOpen, setAddOpen] = useState(false);
+  const [addForm, setAddForm] = useState({ product_id: "", quantity: "1", check_now: false });
+  const [addSearch, setAddSearch] = useState("");
   const elapsed = useLiveElapsed(order?.status === "in_progress" ? order.started_at : null);
 
   if (!order) return null;
@@ -415,6 +428,7 @@ const OrderDetailDialog = ({ order, onClose, onChanged, currentUser }) => {
   const isCancelled = order.status === "cancelled";
   const isPending = order.status === "pending";
   const isAdmin = currentUser?.role === "admin";
+  const canEdit = !isCompleted && !isCancelled;
 
   const startOrder = async () => {
     setBusy(true);
@@ -438,6 +452,43 @@ const OrderDetailDialog = ({ order, onClose, onChanged, currentUser }) => {
       await axios.patch(`${API}/kitchen-orders/${order.id}/toggle-ingredient`, {
         index: idx, checked, actual_qty: actualQty !== undefined ? parseFloat(actualQty) : undefined,
       });
+      onChanged();
+    } catch (e) {
+      toast.error(e?.response?.data?.detail || "Erreur");
+    }
+  };
+
+  const removeIngredient = async (idx) => {
+    const ing = order.ingredients?.[idx];
+    if (!ing) return;
+    if (!window.confirm(`Retirer "${ing.product_name}" du bon ?`)) return;
+    try {
+      await axios.delete(`${API}/kitchen-orders/${order.id}/ingredient/${idx}`);
+      toast.success("Ingrédient retiré");
+      onChanged();
+    } catch (e) {
+      toast.error(e?.response?.data?.detail || "Erreur");
+    }
+  };
+
+  const addIngredient = async () => {
+    const qty = parseFloat(String(addForm.quantity).replace(",", "."));
+    if (!addForm.product_id) { toast.error("Sélectionne un produit"); return; }
+    if (isNaN(qty) || qty <= 0) { toast.error("Quantité invalide"); return; }
+    const product = products.find((p) => p.id === addForm.product_id);
+    if (!product) { toast.error("Produit introuvable"); return; }
+    try {
+      await axios.post(`${API}/kitchen-orders/${order.id}/add-ingredient`, {
+        product_id: addForm.product_id,
+        product_name: product.name,
+        quantity: qty,
+        unit: product.unit || "",
+        check_now: addForm.check_now,
+      });
+      toast.success(`✓ ${product.name} ajouté (${qty} ${product.unit || ""})`);
+      setAddOpen(false);
+      setAddForm({ product_id: "", quantity: "1", check_now: false });
+      setAddSearch("");
       onChanged();
     } catch (e) {
       toast.error(e?.response?.data?.detail || "Erreur");
@@ -515,6 +566,7 @@ const OrderDetailDialog = ({ order, onClose, onChanged, currentUser }) => {
   };
 
   return (
+    <>
     <Dialog open={!!order} onOpenChange={(v) => !v && onClose()}>
       <DialogContent className="bg-slate-900 border-amber-500/40 max-w-2xl max-h-[85vh] overflow-y-auto">
         <DialogHeader>
@@ -547,18 +599,31 @@ const OrderDetailDialog = ({ order, onClose, onChanged, currentUser }) => {
         {/* Ingrédients */}
         <div className="space-y-1.5" data-testid="ingredients-list">
           {(order.ingredients || []).length === 0 ? (
-            <p className="text-slate-500 text-sm text-center py-6">
-              Aucun ingrédient — cette recette n&apos;a pas de fiche technique liée.
-            </p>
+            <div className="text-slate-500 text-sm text-center py-8 border border-dashed border-slate-700 rounded-lg">
+              <Package className="w-8 h-8 mx-auto mb-2 opacity-50" />
+              Aucun ingrédient — utilise le bouton <strong className="text-emerald-300">« Ajouter »</strong> ci-dessous.
+            </div>
           ) : (order.ingredients || []).map((ing, idx) => (
             <IngredientRow
               key={idx}
               ing={ing}
               idx={idx}
-              disabled={isCompleted || isCancelled}
+              disabled={!canEdit}
               onToggle={(checked, actual) => toggleIngredient(idx, checked, actual)}
+              onRemove={canEdit ? removeIngredient : null}
             />
           ))}
+          {canEdit && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setAddOpen(true)}
+              className="w-full mt-2 border-dashed border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/10 hover:border-emerald-500/60"
+              data-testid="add-ingredient-btn"
+            >
+              <Plus className="w-4 h-4 mr-1" /> Ajouter un ingrédient
+            </Button>
+          )}
         </div>
 
         {/* Photo QC (G) — visible si terminé OU si on est sur le point de terminer */}
@@ -633,50 +698,165 @@ const OrderDetailDialog = ({ order, onClose, onChanged, currentUser }) => {
         </div>
       </DialogContent>
     </Dialog>
+
+    {/* 🆕 Dialog secondaire : Ajout d'un ingrédient (Fév 2026) */}
+    <Dialog open={addOpen} onOpenChange={setAddOpen}>
+      <DialogContent className="bg-slate-900 border-emerald-500/40 max-w-md">
+        <DialogHeader>
+          <DialogTitle className="text-emerald-200 flex items-center gap-2">
+            <Plus className="w-5 h-5" /> Ajouter un ingrédient
+          </DialogTitle>
+          <DialogDescription className="text-slate-400">
+            Choisis un produit du stock et la quantité utilisée.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-3 py-2">
+          <div>
+            <Label className="text-slate-300 text-xs uppercase font-bold">Rechercher un produit</Label>
+            <Input
+              value={addSearch}
+              onChange={(e) => setAddSearch(e.target.value)}
+              placeholder="Ex: tomate, poulet…"
+              className="bg-slate-800 border-slate-700 text-white mt-1"
+              autoFocus
+              data-testid="add-ingredient-search"
+            />
+          </div>
+          <div className="max-h-52 overflow-y-auto rounded-lg border border-slate-800 bg-slate-950/50">
+            {products
+              .filter((p) => !addSearch || (p.name || "").toLowerCase().includes(addSearch.toLowerCase()))
+              .slice(0, 40)
+              .map((p) => {
+                const active = p.id === addForm.product_id;
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => setAddForm((f) => ({ ...f, product_id: p.id }))}
+                    className={`w-full text-left px-3 py-1.5 text-sm border-b border-slate-800/50 last:border-b-0 transition-colors ${
+                      active ? "bg-emerald-500/20 text-emerald-100" : "text-slate-300 hover:bg-slate-800/70"
+                    }`}
+                    data-testid={`add-product-${p.id}`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate flex-1">{p.name}</span>
+                      <span className="text-[10px] text-slate-500 font-mono whitespace-nowrap">
+                        stock {p.quantity ?? 0} {p.unit}
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
+            {products.length === 0 && (
+              <p className="text-slate-500 text-xs text-center py-4">Aucun produit chargé</p>
+            )}
+          </div>
+          <div className="grid grid-cols-2 gap-2 items-end">
+            <div>
+              <Label className="text-slate-300 text-xs uppercase font-bold">Quantité utilisée</Label>
+              <Input
+                type="number"
+                step="0.01"
+                min="0"
+                value={addForm.quantity}
+                onChange={(e) => setAddForm((f) => ({ ...f, quantity: e.target.value }))}
+                className="bg-slate-800 border-slate-700 text-white mt-1 font-mono"
+                data-testid="add-quantity-input"
+              />
+            </div>
+            <label className="flex items-center gap-2 text-slate-300 text-xs bg-slate-800/40 border border-slate-700 rounded-lg p-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={addForm.check_now}
+                onChange={(e) => setAddForm((f) => ({ ...f, check_now: e.target.checked }))}
+                className="rounded"
+                data-testid="add-check-now"
+              />
+              Cocher tout de suite
+            </label>
+          </div>
+        </div>
+        <div className="flex gap-2 pt-1">
+          <Button variant="outline" onClick={() => setAddOpen(false)} className="flex-1 border-slate-600 text-slate-300">
+            Annuler
+          </Button>
+          <Button
+            onClick={addIngredient}
+            disabled={!addForm.product_id}
+            className="flex-1 bg-emerald-600 hover:bg-emerald-700"
+            data-testid="add-ingredient-submit"
+          >
+            <Plus className="w-4 h-4 mr-1" /> Ajouter
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+    </>
   );
 };
 
 
 // ==================== INGREDIENT ROW ====================
-const IngredientRow = ({ ing, idx, disabled, onToggle }) => {
+const IngredientRow = ({ ing, idx, disabled, onToggle, onRemove }) => {
   const [actualQty, setActualQty] = useState(String(ing.actual_qty ?? ing.expected_qty ?? 0));
   useEffect(() => { setActualQty(String(ing.actual_qty ?? ing.expected_qty ?? 0)); }, [ing.actual_qty, ing.expected_qty]);
 
   const expected = parseFloat(ing.expected_qty) || 0;
   const actual = parseFloat(actualQty) || 0;
   const variance = actual - expected;
+  const isManuallyAdded = ing.added_manually;
+
+  const handleRowClick = (e) => {
+    // Ignore les clics dans l'input (édition qty)
+    if (e.target.tagName === "INPUT" || e.target.closest("button, input")) return;
+    if (disabled) return;
+    onToggle(!ing.checked, actual);
+  };
 
   return (
-    <div className={`flex items-center gap-2.5 p-2 rounded-lg border transition-all ${
-      ing.checked
-        ? "bg-emerald-500/10 border-emerald-500/40"
-        : "bg-slate-800/40 border-slate-700 hover:border-slate-600"
-    } ${disabled ? "opacity-70" : ""}`}
-    data-testid={`ingredient-${idx}`}>
+    <div
+      onClick={handleRowClick}
+      role="button"
+      tabIndex={disabled ? -1 : 0}
+      onKeyDown={(e) => { if (!disabled && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); onToggle(!ing.checked, actual); } }}
+      className={`flex items-center gap-2.5 p-3 rounded-lg border transition-all select-none ${
+        ing.checked
+          ? "bg-emerald-500/10 border-emerald-500/40 shadow-inner"
+          : "bg-slate-800/40 border-slate-700 hover:border-emerald-500/50 hover:bg-slate-800/70"
+      } ${disabled ? "opacity-70 cursor-not-allowed" : "cursor-pointer active:scale-[0.99]"}`}
+      data-testid={`ingredient-${idx}`}
+    >
       <button
         type="button"
-        onClick={() => !disabled && onToggle(!ing.checked, actual)}
+        onClick={(e) => { e.stopPropagation(); if (!disabled) onToggle(!ing.checked, actual); }}
         disabled={disabled}
-        className={`w-6 h-6 rounded-full border-2 flex items-center justify-center flex-shrink-0 transition-all ${
+        className={`w-7 h-7 rounded-full border-2 flex items-center justify-center flex-shrink-0 transition-all ${
           ing.checked
             ? "bg-emerald-500 border-emerald-500 text-white"
             : "border-slate-500 hover:border-emerald-400"
         }`}
         data-testid={`toggle-ingredient-${idx}`}
+        aria-label={ing.checked ? "Décocher" : "Cocher"}
       >
-        {ing.checked && <CheckCircle2 className="w-3.5 h-3.5" />}
+        {ing.checked && <CheckCircle2 className="w-4 h-4" />}
       </button>
       <div className="flex-1 min-w-0">
-        <div className={`text-sm ${ing.checked ? "text-emerald-100" : "text-white"} truncate font-medium`}>
+        <div className={`text-sm ${ing.checked ? "text-emerald-50" : "text-white"} truncate font-medium flex items-center gap-1.5`}>
           {ing.product_name}
+          {isManuallyAdded && (
+            <Badge className="bg-violet-500/25 text-violet-100 border border-violet-500/50 text-[9px] px-1.5 py-0" title="Ajouté manuellement">
+              + Manuel
+            </Badge>
+          )}
         </div>
       </div>
-      <div className="flex items-center gap-1.5 flex-shrink-0">
+      <div className="flex items-center gap-1.5 flex-shrink-0" onClick={(e) => e.stopPropagation()}>
         <Input
           type="number"
           step="0.01"
           value={actualQty}
           onChange={(e) => setActualQty(e.target.value)}
+          onClick={(e) => e.stopPropagation()}
           onBlur={() => {
             if (parseFloat(actualQty) !== parseFloat(ing.actual_qty) && ing.checked) {
               onToggle(true, parseFloat(actualQty));
@@ -695,6 +875,17 @@ const IngredientRow = ({ ing, idx, disabled, onToggle }) => {
           }`}>
             {variance > 0 ? "+" : ""}{variance.toFixed(2)}
           </Badge>
+        )}
+        {!disabled && onRemove && (
+          <button
+            type="button"
+            onClick={(e) => { e.stopPropagation(); onRemove(idx); }}
+            className="w-7 h-7 rounded-full flex items-center justify-center text-slate-500 hover:text-rose-300 hover:bg-rose-500/10 transition-colors"
+            title="Retirer cet ingrédient"
+            data-testid={`remove-ingredient-${idx}`}
+          >
+            <X className="w-4 h-4" />
+          </button>
         )}
       </div>
     </div>

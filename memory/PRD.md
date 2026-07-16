@@ -522,6 +522,15 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - **P4** : Refactoring des autres fichiers monolithiques (StockPage, BookingPage, DeliveryPage)
 
 ## Changelog récent
+- **Feb 15, 2026 — Fiche Technique : Ajout/Suppression ingrédients + fix touch (Iter 148)** :
+  - 🆕 **POST `/api/kitchen-orders/{id}/add-ingredient`** — le cuisinier ajoute un produit à tout moment (bon en attente OU en cours). Trace `added_manually=true`.
+  - 🆕 **DELETE `/api/kitchen-orders/{id}/ingredient/{index}`** — retrait d'une ligne. Bloqué après complete/cancel.
+  - 🎯 **Fix ergonomie clic** : TOUTE la ligne d'ingrédient est cliquable (pas seulement la pastille) — plus tolérant au toucher, essentiel mobile.
+  - Nouveau bouton **"+ Ajouter un ingrédient"** en bas de la liste (dashed emerald), ouvre un picker avec recherche stock + quantité + option "cocher tout de suite".
+  - Icône **🗑️** sur chaque ligne pour retirer.
+  - Le dialog détail se rafraîchit automatiquement après chaque mutation (fetch de l'order complet).
+  - Badge **"+ Manuel"** violet sur les ingrédients ajoutés manuellement.
+
 - **Feb 15, 2026 — Fiche Technique Cuisinier (Iter 147)** :
   - Nouveau menu **Fiche Technique** dans le profil Cuisinier : bons de commande cuisine avec workflow complet.
   - Idée **A** : auto-remplissage des ingrédients depuis la recette (multipliés par batch_size).

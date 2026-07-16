@@ -190,6 +190,80 @@ class ToggleIngredientBody(BaseModel):
     actual_qty: Optional[float] = None  # écart possible vs théorique
 
 
+class AddIngredientBody(BaseModel):
+    product_id: Optional[str] = None
+    product_name: str
+    quantity: float = 0                 # quantité qui sera utilisée
+    unit: Optional[str] = ""
+    check_now: Optional[bool] = False   # si True, la case est déjà cochée
+
+
+@router.post("/{order_id}/add-ingredient")
+async def add_ingredient(order_id: str, body: AddIngredientBody):
+    """(Fév 2026) Ajoute un ingrédient à un bon existant.
+
+    Utile quand la fiche technique était incomplète ou que le cuisinier utilise
+    un produit non prévu par la recette. Autorisé tant que le bon n'est pas
+    complété ou annulé.
+    """
+    order = await db.kitchen_orders.find_one({"id": order_id}, {"_id": 0})
+    if not order:
+        raise HTTPException(404, "Bon cuisine introuvable")
+    if order.get("status") in ("completed", "cancelled"):
+        raise HTTPException(400, f"Bon déjà '{order.get('status')}'")
+
+    # Récupère les infos produit si un product_id est fourni
+    unit = body.unit or ""
+    name = body.product_name
+    if body.product_id:
+        sp = await db.stock_products.find_one({"id": body.product_id}, {"_id": 0})
+        if sp:
+            name = sp.get("name") or name
+            unit = unit or sp.get("unit", "")
+
+    now_iso = datetime.now(timezone.utc).isoformat()
+    new_ing = {
+        "product_id": body.product_id,
+        "product_name": name,
+        "expected_qty": float(body.quantity or 0),
+        "actual_qty": float(body.quantity or 0),
+        "unit": unit,
+        "checked": bool(body.check_now),
+        "checked_at": now_iso if body.check_now else None,
+        "added_manually": True,     # trace pour l'admin
+    }
+    ings = order.get("ingredients", []) or []
+    ings.append(new_ing)
+    await db.kitchen_orders.update_one(
+        {"id": order_id},
+        {"$set": {"ingredients": ings}},
+    )
+    return {"success": True, "ingredient": new_ing, "index": len(ings) - 1}
+
+
+@router.delete("/{order_id}/ingredient/{index}")
+async def remove_ingredient(order_id: str, index: int):
+    """(Fév 2026) Retire un ingrédient d'un bon existant.
+
+    Autorisé tant que le bon n'est pas complété ou annulé.
+    """
+    order = await db.kitchen_orders.find_one({"id": order_id}, {"_id": 0})
+    if not order:
+        raise HTTPException(404, "Bon cuisine introuvable")
+    if order.get("status") in ("completed", "cancelled"):
+        raise HTTPException(400, f"Bon déjà '{order.get('status')}'")
+
+    ings = order.get("ingredients", []) or []
+    if index < 0 or index >= len(ings):
+        raise HTTPException(400, f"Index invalide (0-{len(ings)-1})")
+    removed = ings.pop(index)
+    await db.kitchen_orders.update_one(
+        {"id": order_id},
+        {"$set": {"ingredients": ings}},
+    )
+    return {"success": True, "removed": removed}
+
+
 @router.patch("/{order_id}/toggle-ingredient")
 async def toggle_ingredient(order_id: str, body: ToggleIngredientBody):
     """Coche/décoche un ingrédient. Ajuste éventuellement la quantité réelle."""
