@@ -1,0 +1,461 @@
+"""
+Kitchen Orders (Fiches Techniques) — Fév 2026
+=============================================
+Système de bons de commande cuisine avec :
+  A) Auto-remplissage via la fiche technique (recette) du plat
+  E) Batch cooking (préparer N portions en une fois)
+  F) Chronomètre auto (temps de préparation)
+  G) Photo QC du plat fini
+
+Workflow :
+  1. Un bon est créé (POST /kitchen-orders) — par un manager/admin ou par la caisse.
+  2. Le cuisinier voit le bon dans son écran "Fiche Technique" (GET status=pending).
+  3. Il clique "Commencer" (POST /start) → status='in_progress', started_at, chrono démarre.
+  4. Il coche/décoche chaque ingrédient au fur et à mesure (PATCH /toggle-ingredient).
+     Il peut ajuster la quantité réelle utilisée (2 tomates au lieu de 1 prévue).
+  5. Il valide en fin (POST /complete) avec photo optionnelle → décrément stock immédiat,
+     status='completed', completed_at, prep_time_seconds.
+  6. L'admin peut ANNULER un bon complété (POST /cancel-completed) → mouvements
+     inverses créés dans stock (traçabilité règle 3-c).
+"""
+from fastapi import APIRouter, HTTPException, Body
+from pydantic import BaseModel, Field
+from typing import Optional, List
+from datetime import datetime, timezone
+import uuid
+import logging
+
+router = APIRouter(prefix="/kitchen-orders", tags=["kitchen-orders"])
+logger = logging.getLogger(__name__)
+
+db = None
+def set_db(database):
+    global db
+    db = database
+
+
+# ==================== MODELS ====================
+class KitchenIngredient(BaseModel):
+    product_id: Optional[str] = None
+    product_name: str
+    expected_qty: float = 0            # depuis la fiche technique
+    actual_qty: float = 0              # ce que le cuisinier a réellement utilisé
+    unit: str = ""
+    checked: bool = False              # coché ↔ prêt à décrémenter
+    checked_at: Optional[str] = None
+
+
+class KitchenOrderCreate(BaseModel):
+    dish_name: str
+    recipe_id: Optional[str] = None    # si liée à une fiche technique
+    batch_size: int = 1                # (E) nombre de portions à préparer
+    invoice_id: Optional[str] = None   # si issu d'une facture Caisse Pro
+    table_no: Optional[str] = None
+    notes: Optional[str] = None
+    created_by_role: Optional[str] = None
+    created_by_name: Optional[str] = None
+    # Priorité affichée dans la file cuisinier
+    priority: Optional[str] = "normal"  # "urgent" | "normal" | "low"
+
+
+# ==================== HELPERS ====================
+async def _load_recipe_ingredients(recipe_id: str, batch_size: int = 1) -> List[dict]:
+    """Auto-remplit les ingrédients depuis la recette (idée A)."""
+    if not recipe_id:
+        return []
+    recipe = await db.stock_recipes.find_one({"id": recipe_id}, {"_id": 0})
+    if not recipe:
+        return []
+    out = []
+    for ing in recipe.get("ingredients", []) or []:
+        expected = float(ing.get("quantity") or 0) * max(1, int(batch_size))
+        out.append({
+            "product_id": ing.get("stock_product_id") or ing.get("product_id"),
+            "product_name": ing.get("stock_product_name") or ing.get("product_name") or ing.get("name", "—"),
+            "expected_qty": expected,
+            "actual_qty": expected,          # préremplit avec le théorique
+            "unit": ing.get("unit", ""),
+            "checked": False,
+            "checked_at": None,
+        })
+    return out
+
+
+async def _get_product_stock(product_id: str) -> Optional[dict]:
+    """Retourne les infos de stock du produit (idée D — non implémentée MVP mais utile)."""
+    if not product_id:
+        return None
+    return await db.stock_products.find_one({"id": product_id}, {"_id": 0})
+
+
+# ==================== ROUTES ====================
+@router.post("")
+async def create_kitchen_order(order: KitchenOrderCreate):
+    """Crée un bon de commande cuisine.
+
+    Si `recipe_id` est fourni, les ingrédients sont AUTO-remplis depuis la fiche
+    technique (multipliés par batch_size). Sinon, la liste est vide et le
+    cuisinier ajoutera à la main.
+    """
+    now_iso = datetime.now(timezone.utc).isoformat()
+    ingredients = await _load_recipe_ingredients(order.recipe_id, order.batch_size)
+    doc = {
+        "id": str(uuid.uuid4()),
+        "dish_name": order.dish_name,
+        "recipe_id": order.recipe_id,
+        "batch_size": max(1, int(order.batch_size)),
+        "invoice_id": order.invoice_id,
+        "table_no": order.table_no,
+        "notes": order.notes,
+        "priority": order.priority or "normal",
+        "ingredients": ingredients,
+        "status": "pending",           # pending | in_progress | completed | cancelled
+        "created_at": now_iso,
+        "created_by_role": order.created_by_role,
+        "created_by_name": order.created_by_name,
+        "started_at": None,
+        "completed_at": None,
+        "cancelled_at": None,
+        "prep_time_seconds": None,
+        "cook_name": None,
+        "photo_url": None,
+        "stock_movements": [],         # ids des mouvements créés au complete
+    }
+    await db.kitchen_orders.insert_one(doc)
+    doc.pop("_id", None)
+    return {"success": True, "order": doc}
+
+
+@router.get("")
+async def list_kitchen_orders(
+    status: Optional[str] = None,
+    limit: int = 100,
+    date_from: Optional[str] = None,
+):
+    """Liste des bons cuisine.
+
+    - status: 'pending' | 'in_progress' | 'completed' | 'cancelled' | None (tout)
+    - date_from: ISO date (par défaut : ne pas filtrer)
+    """
+    q = {}
+    if status:
+        q["status"] = status
+    if date_from:
+        q["created_at"] = {"$gte": date_from}
+    docs = await db.kitchen_orders.find(q, {"_id": 0}).sort("created_at", -1).to_list(limit)
+    # Compteurs
+    all_docs = await db.kitchen_orders.find({}, {"_id": 0, "status": 1}).to_list(1000)
+    counts = {"pending": 0, "in_progress": 0, "completed": 0, "cancelled": 0}
+    for d in all_docs:
+        s = d.get("status")
+        if s in counts:
+            counts[s] += 1
+    return {"orders": docs, "counts": counts, "total": sum(counts.values())}
+
+
+@router.get("/{order_id}")
+async def get_kitchen_order(order_id: str):
+    d = await db.kitchen_orders.find_one({"id": order_id}, {"_id": 0})
+    if not d:
+        raise HTTPException(404, "Bon cuisine introuvable")
+    return {"order": d}
+
+
+class StartBody(BaseModel):
+    cook_name: str
+    cook_id: Optional[str] = None
+
+
+@router.post("/{order_id}/start")
+async def start_kitchen_order(order_id: str, body: StartBody):
+    """Le cuisinier commence la préparation → démarre le chrono (F)."""
+    order = await db.kitchen_orders.find_one({"id": order_id}, {"_id": 0})
+    if not order:
+        raise HTTPException(404, "Bon cuisine introuvable")
+    if order.get("status") not in ("pending", "in_progress"):
+        raise HTTPException(400, f"Bon déjà '{order.get('status')}'")
+    now_iso = datetime.now(timezone.utc).isoformat()
+    if order.get("status") == "pending":
+        await db.kitchen_orders.update_one(
+            {"id": order_id},
+            {"$set": {"status": "in_progress", "started_at": now_iso, "cook_name": body.cook_name, "cook_id": body.cook_id}},
+        )
+    updated = await db.kitchen_orders.find_one({"id": order_id}, {"_id": 0})
+    return {"success": True, "order": updated}
+
+
+class ToggleIngredientBody(BaseModel):
+    index: int                          # position de l'ingrédient dans le tableau
+    checked: bool
+    actual_qty: Optional[float] = None  # écart possible vs théorique
+
+
+@router.patch("/{order_id}/toggle-ingredient")
+async def toggle_ingredient(order_id: str, body: ToggleIngredientBody):
+    """Coche/décoche un ingrédient. Ajuste éventuellement la quantité réelle."""
+    order = await db.kitchen_orders.find_one({"id": order_id}, {"_id": 0})
+    if not order:
+        raise HTTPException(404, "Bon cuisine introuvable")
+    if order.get("status") in ("completed", "cancelled"):
+        raise HTTPException(400, f"Bon déjà '{order.get('status')}'")
+
+    ings = order.get("ingredients", [])
+    if body.index < 0 or body.index >= len(ings):
+        raise HTTPException(400, f"Index ingrédient invalide (0-{len(ings)-1})")
+
+    ings[body.index]["checked"] = bool(body.checked)
+    ings[body.index]["checked_at"] = datetime.now(timezone.utc).isoformat() if body.checked else None
+    if body.actual_qty is not None:
+        ings[body.index]["actual_qty"] = float(body.actual_qty)
+
+    await db.kitchen_orders.update_one(
+        {"id": order_id},
+        {"$set": {"ingredients": ings}},
+    )
+    return {"success": True, "ingredient": ings[body.index]}
+
+
+class CompleteBody(BaseModel):
+    cook_name: Optional[str] = None
+    photo_url: Optional[str] = None    # (G) photo QC du plat fini
+    force: Optional[bool] = False      # valider même si tous les ingrédients ne sont pas cochés
+    notes: Optional[str] = None
+
+
+@router.post("/{order_id}/complete")
+async def complete_kitchen_order(order_id: str, body: CompleteBody):
+    """Valide le bon cuisine → décrément stock immédiat pour chaque ingrédient coché.
+
+    Idée F : calcule automatiquement `prep_time_seconds` (started_at → completed_at).
+    Idée G : enregistre `photo_url` si fournie.
+    """
+    order = await db.kitchen_orders.find_one({"id": order_id}, {"_id": 0})
+    if not order:
+        raise HTTPException(404, "Bon cuisine introuvable")
+    if order.get("status") == "completed":
+        raise HTTPException(400, "Bon déjà complété")
+    if order.get("status") == "cancelled":
+        raise HTTPException(400, "Bon annulé — impossible à compléter")
+
+    ings = order.get("ingredients", []) or []
+    checked_ings = [i for i in ings if i.get("checked") and (i.get("actual_qty") or 0) > 0]
+    if not checked_ings and not body.force:
+        raise HTTPException(400, "Aucun ingrédient coché — cochez au moins un ingrédient utilisé ou utilisez force=true")
+
+    now = datetime.now(timezone.utc)
+    now_iso = now.isoformat()
+
+    # Prep time (F)
+    prep_time = None
+    started = order.get("started_at")
+    if started:
+        try:
+            started_dt = datetime.fromisoformat(started.replace("Z", "+00:00"))
+            prep_time = int((now - started_dt).total_seconds())
+        except Exception:
+            pass
+
+    # Décrémente le stock (idée 3c : immédiat mais réversible)
+    created_movement_ids = []
+    for ing in checked_ings:
+        pid = ing.get("product_id")
+        actual = float(ing.get("actual_qty") or 0)
+        if not pid or actual <= 0:
+            continue
+        sp = await db.stock_products.find_one({"id": pid})
+        if not sp:
+            logger.warning(f"kitchen-order.complete: produit {pid} introuvable, skip")
+            continue
+        old_qty = float(sp.get("quantity") or 0)
+        new_qty = max(0.0, old_qty - actual)
+        # variance vs théorique
+        expected = float(ing.get("expected_qty") or 0)
+        variance = actual - expected
+
+        mov = {
+            "id": str(uuid.uuid4()),
+            "product_id": pid,
+            "product_name": sp.get("name", ing.get("product_name")),
+            "product_code": sp.get("code", ""),
+            "movement_type": "sortie",
+            "quantity": actual,
+            "previous_quantity": old_qty,
+            "new_quantity": new_qty,
+            "unit": sp.get("unit", ing.get("unit", "")),
+            "unit_price": float(sp.get("purchase_price") or 0),
+            "total_value": actual * float(sp.get("purchase_price") or 0),
+            "reason": (
+                f"Cuisine — {order.get('dish_name')} "
+                f"(x{order.get('batch_size', 1)})"
+                + (f" · écart {variance:+.2f}" if abs(variance) > 0.001 else "")
+            ),
+            "user_name": body.cook_name or order.get("cook_name") or "Cuisinier",
+            "kitchen_order_id": order_id,
+            "invoice_id": order.get("invoice_id"),
+            "source": "kitchen_order",
+            "created_at": now_iso,
+        }
+        await db.stock_movements.insert_one(mov)
+        await db.stock_products.update_one(
+            {"id": pid},
+            {"$set": {"quantity": new_qty, "updated_at": now_iso}},
+        )
+        created_movement_ids.append(mov["id"])
+
+    await db.kitchen_orders.update_one(
+        {"id": order_id},
+        {"$set": {
+            "status": "completed",
+            "completed_at": now_iso,
+            "prep_time_seconds": prep_time,
+            "photo_url": body.photo_url,
+            "stock_movements": created_movement_ids,
+            "cook_name": body.cook_name or order.get("cook_name"),
+            "notes": body.notes if body.notes is not None else order.get("notes"),
+        }},
+    )
+    updated = await db.kitchen_orders.find_one({"id": order_id}, {"_id": 0})
+    return {
+        "success": True,
+        "order": updated,
+        "decremented_count": len(created_movement_ids),
+        "prep_time_seconds": prep_time,
+    }
+
+
+class CancelBody(BaseModel):
+    actor_role: str
+    actor_name: str
+    reason: Optional[str] = ""
+
+
+@router.post("/{order_id}/cancel-completed")
+async def cancel_completed_order(order_id: str, body: CancelBody):
+    """(3c) Annulation d'un bon COMPLÉTÉ par l'admin → crée les mouvements inverses.
+
+    Traçable dans Stock › Mouvements comme "entree" avec source='kitchen_cancel'.
+    """
+    if body.actor_role != "admin":
+        raise HTTPException(403, "Seul l'administrateur peut annuler un bon complété")
+    order = await db.kitchen_orders.find_one({"id": order_id}, {"_id": 0})
+    if not order:
+        raise HTTPException(404, "Bon cuisine introuvable")
+    if order.get("status") != "completed":
+        raise HTTPException(400, f"Le bon n'est pas complété (status={order.get('status')})")
+
+    now_iso = datetime.now(timezone.utc).isoformat()
+    mov_ids = order.get("stock_movements") or []
+    restored_count = 0
+    for mid in mov_ids:
+        mov = await db.stock_movements.find_one({"id": mid}, {"_id": 0})
+        if not mov:
+            continue
+        # Mouvement inverse (entrée)
+        pid = mov.get("product_id")
+        qty = float(mov.get("quantity") or 0)
+        sp = await db.stock_products.find_one({"id": pid})
+        if not sp or qty <= 0:
+            continue
+        old_qty = float(sp.get("quantity") or 0)
+        new_qty = old_qty + qty
+        reverse_mov = {
+            "id": str(uuid.uuid4()),
+            "product_id": pid,
+            "product_name": sp.get("name", mov.get("product_name")),
+            "product_code": sp.get("code", ""),
+            "movement_type": "entree",
+            "quantity": qty,
+            "previous_quantity": old_qty,
+            "new_quantity": new_qty,
+            "unit": mov.get("unit", ""),
+            "unit_price": mov.get("unit_price", 0),
+            "total_value": qty * float(mov.get("unit_price") or 0),
+            "reason": f"ANNULATION bon cuisine — {order.get('dish_name')} · {body.reason or 'sans motif'}",
+            "user_name": body.actor_name or "Admin",
+            "kitchen_order_id": order_id,
+            "source": "kitchen_cancel",
+            "reverses_movement_id": mid,
+            "created_at": now_iso,
+        }
+        await db.stock_movements.insert_one(reverse_mov)
+        await db.stock_products.update_one(
+            {"id": pid},
+            {"$set": {"quantity": new_qty, "updated_at": now_iso}},
+        )
+        restored_count += 1
+
+    await db.kitchen_orders.update_one(
+        {"id": order_id},
+        {"$set": {
+            "status": "cancelled",
+            "cancelled_at": now_iso,
+            "cancelled_by": body.actor_name,
+            "cancel_reason": body.reason,
+        }},
+    )
+    updated = await db.kitchen_orders.find_one({"id": order_id}, {"_id": 0})
+    return {
+        "success": True,
+        "order": updated,
+        "restored_movements": restored_count,
+    }
+
+
+@router.delete("/{order_id}")
+async def delete_kitchen_order(order_id: str, actor_role: str = "admin"):
+    """Suppression pure — réservée admin, uniquement si `pending` ou `cancelled`."""
+    if actor_role != "admin":
+        raise HTTPException(403, "Seul l'administrateur peut supprimer un bon")
+    order = await db.kitchen_orders.find_one({"id": order_id}, {"_id": 0})
+    if not order:
+        raise HTTPException(404, "Bon introuvable")
+    if order.get("status") in ("in_progress", "completed"):
+        raise HTTPException(400, "Impossible de supprimer un bon en cours ou complété (annuler d'abord)")
+    await db.kitchen_orders.delete_one({"id": order_id})
+    return {"success": True}
+
+
+# ==================== STATS (F : chronomètre / productivité) ====================
+@router.get("/stats/productivity")
+async def kitchen_productivity_stats(
+    date_from: Optional[str] = None,
+    cook_name: Optional[str] = None,
+):
+    """Stats de productivité (idée F) : temps moyen par plat, par cuisinier."""
+    q = {"status": "completed"}
+    if date_from:
+        q["completed_at"] = {"$gte": date_from}
+    if cook_name:
+        q["cook_name"] = cook_name
+    docs = await db.kitchen_orders.find(q, {"_id": 0}).to_list(500)
+    if not docs:
+        return {"avg_prep_time": 0, "count": 0, "by_dish": [], "by_cook": []}
+
+    times = [d.get("prep_time_seconds") for d in docs if d.get("prep_time_seconds")]
+    avg = sum(times) / len(times) if times else 0
+
+    by_dish = {}
+    by_cook = {}
+    for d in docs:
+        dish = d.get("dish_name", "—")
+        cook = d.get("cook_name", "—")
+        t = d.get("prep_time_seconds") or 0
+        by_dish.setdefault(dish, {"count": 0, "total_time": 0})
+        by_dish[dish]["count"] += 1
+        by_dish[dish]["total_time"] += t
+        by_cook.setdefault(cook, {"count": 0, "total_time": 0})
+        by_cook[cook]["count"] += 1
+        by_cook[cook]["total_time"] += t
+
+    return {
+        "avg_prep_time": int(avg),
+        "count": len(docs),
+        "by_dish": [
+            {"dish": k, "count": v["count"], "avg_prep_time": int(v["total_time"] / v["count"]) if v["count"] else 0}
+            for k, v in sorted(by_dish.items(), key=lambda x: -x[1]["count"])
+        ],
+        "by_cook": [
+            {"cook": k, "count": v["count"], "avg_prep_time": int(v["total_time"] / v["count"]) if v["count"] else 0}
+            for k, v in sorted(by_cook.items(), key=lambda x: -x[1]["count"])
+        ],
+    }

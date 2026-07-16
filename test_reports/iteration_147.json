@@ -1,0 +1,61 @@
+{
+  "summary": "Iter 147 — Kitchen Orders (Fiches Techniques cuisinier). Backend only. 7/7 pytest tests PASS après correction d'un bug critique de collection Mongo dans kitchen_orders.py. Couverture : router monté /api/kitchen-orders, GET list + counts, POST create (avec + sans recipe_id, auto-fill x batch_size), start (in_progress + started_at), toggle-ingredient (checked + actual_qty + index invalide → 400), complete (photo base64 ~20KB, prep_time_seconds calculé, décrément stock réel vérifié en DB, mouvements 'sortie' + source='kitchen_order'), cancel-completed (non-admin → 403, admin → mouvements 'entree' + source='kitchen_cancel' + stock restauré à la valeur initiale), re-complete/re-start/re-cancel → 400, stats/productivity retourne avg_prep_time/count/by_dish/by_cook.",
+  "backend_issues": {
+    "critical": [
+      {
+        "endpoint": "POST /api/kitchen-orders",
+        "issue": "AVANT FIX : auto-remplissage via recipe_id ne fonctionnait pas — le helper _load_recipe_ingredients() interrogeait la collection Mongo 'db.recipes' au lieu de 'db.stock_recipes' (où les fiches sont réellement stockées). Résultat : POST avec recipe_id valide retournait toujours ingredients=[] (feature A cassée). FIX APPLIQUÉ ligne 66 de /app/backend/routers/kitchen_orders.py : db.recipes → db.stock_recipes. Vérifié : batch_size=3 sur recette à 5 ingrédients renvoie bien 5 ingrédients avec expected_qty = recipe.quantity * 3.",
+        "priority": "CRITICAL"
+      }
+    ],
+    "minor": [
+      {
+        "endpoint": "POST /api/kitchen-orders/{id}/complete",
+        "issue": "prep_time_seconds peut être calculé à ~0-1s si le cuisinier complete très vite — pas un bug mais à noter pour l'UX (afficher 'moins d'une minute')."
+      },
+      {
+        "endpoint": "DELETE /api/kitchen-orders/{id}",
+        "issue": "actor_role est passé en query param (?actor_role=admin) — pas via header/JWT. N'importe qui peut donc supprimer un bon pending/cancelled en connaissant l'URL. Cohérent avec le reste du projet Caisse Pro (rôles côté client) mais à durcir si on ajoute un token JWT cuisinier."
+      },
+      {
+        "endpoint": "POST /api/kitchen-orders/{id}/cancel-completed",
+        "issue": "Même remarque que ci-dessus : actor_role='admin' est envoyé dans le body sans authentification serveur. Aujourd'hui c'est côté frontend que la sécu est faite (LockScreen admin). Non bloquant pour l'itération 147."
+      }
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_kitchen_orders_iter147.py",
+    "/app/test_reports/pytest/kitchen_orders_iter147.xml"
+  ],
+  "action_items": [
+    "Fix critique déjà appliqué par le testing agent : ligne 66 kitchen_orders.py — db.recipes → db.stock_recipes. Le main agent doit vérifier qu'il n'a pas dupliqué cette erreur ailleurs (grep déjà fait : seule occurrence).",
+    "(Non bloquant) Ajouter une garde serveur d'authentification sur DELETE /kitchen-orders/{id} et POST /kitchen-orders/{id}/cancel-completed au lieu de se fier au champ actor_role dans le payload/query."
+  ],
+  "critical_code_review_comments": [
+    "kitchen_orders.py:66 — BUG CRITIQUE FIXÉ : `db.recipes.find_one(...)` alors que le module stock.py (ligne 3227) lit `db.stock_recipes`. Sans le fix, la feature auto-fill (idée A du user) était totalement inopérante en production : un bon créé depuis une fiche technique avait ingredients=[] et rien à décrémenter en fin de préparation. RCA : le développeur a probablement copié le nom de collection depuis un ancien prototype avant que stock.py ne renomme en stock_recipes.",
+    "kitchen_orders.py:71 — expected = recipe.quantity * batch_size donne des floats imprécis (0.05 * 3 = 0.15000000000000002). Fonctionne mais valeurs pas jolies à afficher. Suggestion : round(expected, 4) au stockage.",
+    "kitchen_orders.py:175-176 — Le message 400 dans start_kitchen_order dit 'Bon déjà \\'{status}\\'' même quand status='in_progress' (idempotent). Or ligne 178 le code idempotent-early-return existe mais la vérification 175 rejette déjà tout status hors {pending, in_progress}. Cohérent, à noter juste que le test test_full_workflow bloque start après complete → renvoie bien 400.",
+    "kitchen_orders.py:241 — `checked_ings = [i for i in ings if i.get('checked') and (i.get('actual_qty') or 0) > 0]`. Si un cuisinier coche un ingrédient mais oublie actual_qty (=0), il ne sera pas décrémenté silencieusement. Ok car actual_qty pré-remplie à expected_qty au create, mais si le cuisinier remet 0 il perd silencieusement l'ingrédient. Pas critique.",
+    "kitchen_orders.py:311 — `photo_url` stockée telle quelle (base64 data URL de 20KB testé, fonctionne). ATTENTION : à grande échelle, stocker des images en base64 dans Mongo va gonfler la collection. Envisager S3/GridFS futur.",
+    "kitchen_orders.py:346-385 — cancel-completed itère sur order['stock_movements'] pour créer les inverses. Si un mouvement a été supprimé manuellement en base entre-temps, il est simplement ignoré (continue ligne 352). Robuste.",
+    "kitchen_orders.py:404-414 — DELETE accepte n'importe quel status pending/cancelled ; c'est OK. Mais actor_role='admin' comme query default = piège : un GET est encore plus laxiste.",
+    "kitchen_orders.py:145-152 — GET liste : les counts sont calculés sur les 1000 premiers docs seulement (to_list(1000)). Si l'app dépasse 1000 bons cumulés, les compteurs seront tronqués. À monitor ou passer par une agrégation $group.",
+    "Nommage collection : le module utilise `db.kitchen_orders` (cohérent). Le fix qu'on a appliqué garantit maintenant que tous les liens vers stock_recipes sont corrects."
+  ],
+  "updated_files": [
+    "/app/backend/routers/kitchen_orders.py (BUG FIX ligne 66 : db.recipes → db.stock_recipes pour que l'auto-fill via recipe_id fonctionne)",
+    "/app/backend/tests/test_kitchen_orders_iter147.py (NOUVEAU, 7 tests pytest couvrant l'E2E complet)"
+  ],
+  "success_rate": {"backend": "100% (7/7 après fix)", "frontend": "N/A (backend only per request)"},
+  "test_credentials": "N/A — les endpoints kitchen-orders sont non authentifiés (actor_role en payload). Aucun credential nécessaire pour les tests backend.",
+  "seed_data_creation": "Fixture pytest 'seed' crée 2 stock_products (TEST_iter147_prodA/B, kg, dans première catégorie disponible) + 1 stock_recipe (TEST_iter147_recipe_XXXX) avec 2 ingrédients. Cleanup best-effort au teardown. Aucun orphelin détecté après run (bon E2E supprimé manuellement post-run).",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Feature Kitchen Orders opérationnelle après fix critique appliqué. E2E validé : create-with-recipe → start → toggle × 2 → complete (photo b64 20KB, décrément stock vérifié en base) → cancel-completed admin (mouvements inverses vérifiés, stock restauré à la qty initiale à ±0.001 près). Le pattern seed (créer 2 stock_products + 1 stock_recipe) est réutilisable pour d'autres tests cuisine/recettes. Endpoints notables : /api/stock/recipes (pas /api/cuisine/recipes qui n'existe pas), /api/stock/products (requiert category_id !), /api/stock/movements pour vérifier les mouvements générés. Le bon existant 8cc11caf-... reste en 'in_progress' — s'il est à nettoyer, main agent peut appeler cancel-completed après complete forcé ou DELETE via manipulation directe DB (le DELETE endpoint refuse in_progress). L'endpoint DELETE /kitchen-orders/{id} accepte actor_role en query param uniquement.",
+  "rca of the issue": "Bug auto-fill recette : le helper `_load_recipe_ingredients` de /app/backend/routers/kitchen_orders.py ligne 66 requêtait la collection Mongo `db.recipes`, mais toutes les fiches techniques sont stockées dans `db.stock_recipes` (créées par POST /api/stock/recipes du router stock.py ligne 3263). Résultat : `recipe = None` pour tout recipe_id valide → la fonction renvoyait [] silencieusement → l'ingrédients array du bon cuisine restait vide → la feature (A) auto-fill était totalement inopérante. Reproduction : POST /api/kitchen-orders {dish_name, recipe_id: <id d'une recette existante à 5 ingrédients>, batch_size: 3} → retournait ingredients=[]. Fix : remplacer `db.recipes` par `db.stock_recipes` (1 ligne). Après fix : le POST renvoie bien 5 ingrédients avec expected_qty = recipe.quantity × 3, actual_qty pré-rempli, checked=false. Vérifié en pytest et en curl direct."
+}

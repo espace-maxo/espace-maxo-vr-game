@@ -23,7 +23,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   ChefHat, CheckCircle2, Clock, Bell, Camera, Upload, Loader2,
   RefreshCw, LogOut, Hash, Volume2, VolumeX, History, Flame, MessageSquare, Send, BellRing, FileText, Boxes, ClipboardCheck,
-  Lock, Archive,
+  Lock, Archive, BookOpen,
 } from "lucide-react";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription,
@@ -31,6 +31,7 @@ import {
 import { beepNewOrder, playBeep } from "../lib/notificationBeep";
 import DailyReportPanel from "../components/DailyReportPanel";
 import CuisineStockTab from "./cuisine/CuisineStockTab";
+import FicheTechniqueTab from "./cuisine/FicheTechniqueTab";
 import FieldStockReportModal from "./caisse/components/FieldStockReportModal";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
@@ -558,6 +559,7 @@ const CuisinePage = ({ currentUser, onLogout }) => {
           {(() => {
             const MENU = [
               { id: "orders",      label: "Commandes",     short: "Cmd",  icon: Clock,           color: "amber",   testid: "cuisine-tab-orders",       badge: pendingCount,   badgePulse: pendingCount > 0 },
+              { id: "fiche_technique", label: "Fiche Technique", short: "Fiche", icon: BookOpen,   color: "emerald", testid: "cuisine-tab-ft" },
               { id: "scan",        label: "Scanner",       short: "Scan", icon: Camera,          color: "cyan",    testid: "cuisine-tab-scan" },
               { id: "messages",    label: "Messages",      short: "Msg",  icon: MessageSquare,   color: "rose",    testid: "cuisine-tab-messages",     badge: unreadMessages, badgePulse: unreadMessages > 0 },
               { id: "history",     label: "Historique",    short: "Hist", icon: History,         color: "purple",  testid: "cuisine-tab-history" },
@@ -572,7 +574,7 @@ const CuisinePage = ({ currentUser, onLogout }) => {
             };
             return (
               <div className="mb-5 -mx-1 px-1 overflow-x-auto scrollbar-thin">
-                <TabsList className="bg-transparent border-0 grid grid-cols-3 md:grid-cols-5 gap-2 h-auto p-0 w-full">
+                <TabsList className="bg-transparent border-0 grid grid-cols-3 md:grid-cols-6 gap-2 h-auto p-0 w-full">
                   {MENU.map((m) => {
                     const Icon = m.icon;
                     const isActive = activeTab === m.id;
@@ -726,6 +728,11 @@ const CuisinePage = ({ currentUser, onLogout }) => {
                 );
               })}
             </div>
+          </TabsContent>
+
+          {/* 🆕 FICHE TECHNIQUE (Fév 2026) */}
+          <TabsContent value="fiche_technique" className="mt-3">
+            <FicheTechniqueTab currentUser={currentUser} />
           </TabsContent>
 
           {/* SCAN */}
