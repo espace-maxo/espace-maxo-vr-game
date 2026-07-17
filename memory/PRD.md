@@ -522,6 +522,16 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - **P4** : Refactoring des autres fichiers monolithiques (StockPage, BookingPage, DeliveryPage)
 
 ## Changelog récent
+- **Feb 15, 2026 — Fiche Technique : auto-création depuis Caisse (Iter 149)** :
+  - 🎯 Les bons cuisine sont maintenant **auto-créés/synchronisés** depuis les tables Caisse Pro (endpoint `POST/PUT /api/caisse/tables`) — 1 bon = 1 table active.
+  - Nouvelle fonction `sync_kitchen_order_from_caisse_table` : filtre les items cuisine (via `_is_cuisine_item`), aggrège les ingrédients de chaque plat via sa recette (produit → recipe_id → fiche technique).
+  - **Préserve les états `checked`** déjà validés côté cuisinier lors des mises à jour de table (le cuisinier ne perd rien).
+  - **Préserve les ingrédients ajoutés manuellement** (`added_manually=true`) lors des re-syncs.
+  - **Delete-if-empty** : si tous les items cuisine sont retirés d'une table, le bon pending correspondant est supprimé automatiquement.
+  - 🔒 Bouton "Nouveau bon" **masqué au cuisinier** (visible admin/manager uniquement) — les bons proviennent obligatoirement des commandes.
+  - Nouvelles infos sur le OrderCard : badges 🍽 Table N · 👤 Serveur · ⚡ Auto + summary "3× Chawarma".
+  - Tests : sync + idempotence + filtrage boissons + préservation checked → tous OK.
+
 - **Feb 15, 2026 — Fiche Technique : Ajout/Suppression ingrédients + fix touch (Iter 148)** :
   - 🆕 **POST `/api/kitchen-orders/{id}/add-ingredient`** — le cuisinier ajoute un produit à tout moment (bon en attente OU en cours). Trace `added_manually=true`.
   - 🆕 **DELETE `/api/kitchen-orders/{id}/ingredient/{index}`** — retrait d'une ligne. Bloqué après complete/cancel.

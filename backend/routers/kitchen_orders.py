@@ -34,6 +34,162 @@ def set_db(database):
     db = database
 
 
+# ==================== SYNC AUTO DEPUIS CAISSE (Fév 2026) ====================
+# Les bons cuisine SONT auto-créés/mis à jour à partir des tables Caisse Pro
+# (`caisse_tables`). Un bon = une table active. Les items "cuisine" y sont
+# aggrégés et leurs ingrédients pré-remplis via les fiches techniques liées
+# aux produits (product.recipe_id).
+
+async def _merge_ingredients_from_dishes(dishes: List[dict]) -> List[dict]:
+    """Fusionne les ingrédients de plusieurs plats (chaque plat multiplié par sa qty).
+
+    Chaque `dish` = {name, quantity, product_id, recipe_id}.
+    Retourne une liste d'ingrédients aggrégés (regroupés par product_id).
+    """
+    merged = {}  # key=product_id, val=ingredient dict
+    for dish in dishes:
+        qty_dish = float(dish.get("quantity") or 1)
+        recipe_id = dish.get("recipe_id")
+        if not recipe_id:
+            # Essayer de retrouver la recette via le product_id lié
+            pid = dish.get("product_id")
+            if pid:
+                prod = await db.stock_products.find_one({"id": pid}, {"_id": 0})
+                if prod:
+                    recipe_id = prod.get("recipe_id")
+        if not recipe_id:
+            continue
+        recipe = await db.stock_recipes.find_one({"id": recipe_id}, {"_id": 0})
+        if not recipe:
+            continue
+        for ing in recipe.get("ingredients", []) or []:
+            pid = ing.get("stock_product_id") or ing.get("product_id")
+            expected = float(ing.get("quantity") or 0) * qty_dish
+            if pid and pid in merged:
+                merged[pid]["expected_qty"] += expected
+                merged[pid]["actual_qty"] = merged[pid]["expected_qty"]
+            else:
+                key = pid or f"noid-{ing.get('product_name', 'x')}-{len(merged)}"
+                merged[key] = {
+                    "product_id": pid,
+                    "product_name": ing.get("stock_product_name") or ing.get("product_name") or ing.get("name", "—"),
+                    "expected_qty": expected,
+                    "actual_qty": expected,
+                    "unit": ing.get("unit", ""),
+                    "checked": False,
+                    "checked_at": None,
+                }
+    return list(merged.values())
+
+
+async def sync_kitchen_order_from_caisse_table(table: dict) -> Optional[dict]:
+    """Crée ou met à jour le bon cuisine associé à une table Caisse.
+
+    - Filtre uniquement les items "cuisine" (plats, grillades, sauces, etc.)
+    - Aggrège les ingrédients de chaque plat via sa recette liée
+    - Préserve les états 'checked' déjà validés côté cuisine
+    - Retourne le bon (créé ou mis à jour) ou None si aucun item cuisine
+    """
+    try:
+        from routers.cuisine import _is_cuisine_item  # noqa
+    except Exception:
+        _is_cuisine_item = lambda it: True  # fallback : tout est cuisine
+    items = table.get("items") or []
+    cui_items = [it for it in items if _is_cuisine_item(it)]
+
+    existing = await db.kitchen_orders.find_one(
+        {"caisse_table_id": table.get("id"), "status": {"$in": ["pending", "in_progress"]}},
+        {"_id": 0},
+    )
+    if not cui_items:
+        # Si un bon existait mais qu'il n'y a plus d'items cuisine, on annule doucement
+        if existing and existing.get("status") == "pending":
+            await db.kitchen_orders.delete_one({"id": existing["id"]})
+        return None
+
+    # Construit les plats (dishes)
+    dishes = []
+    for it in cui_items:
+        dishes.append({
+            "name": it.get("name") or it.get("product_name") or "Plat",
+            "quantity": float(it.get("quantity") or 1),
+            "product_id": it.get("product_id"),
+            "recipe_id": it.get("recipe_id"),
+        })
+    # Merge ingredients
+    new_ingredients = await _merge_ingredients_from_dishes(dishes)
+
+    dish_label = " · ".join([f"{int(d['quantity'])}× {d['name']}" for d in dishes[:3]])
+    if len(dishes) > 3:
+        dish_label += f" · +{len(dishes) - 3}"
+    table_no = table.get("table_number")
+    title = f"Bon Table {table_no}" if table_no else "Bon direct"
+
+    now_iso = datetime.now(timezone.utc).isoformat()
+
+    if existing:
+        # UPDATE : préserve les 'checked' des ingrédients qui existent déjà par product_id
+        checked_map = {ing.get("product_id"): ing for ing in (existing.get("ingredients") or []) if ing.get("checked")}
+        for ing in new_ingredients:
+            pid = ing.get("product_id")
+            if pid and pid in checked_map:
+                # Garde le checked, mais actualise expected_qty (peut avoir changé)
+                ing["checked"] = True
+                ing["checked_at"] = checked_map[pid].get("checked_at")
+                # Si l'utilisateur avait déjà mis un actual_qty custom, garde-le
+                if abs(float(checked_map[pid].get("actual_qty") or 0) - float(checked_map[pid].get("expected_qty") or 0)) > 0.001:
+                    ing["actual_qty"] = float(checked_map[pid].get("actual_qty") or 0)
+        # Ajoute les ingrédients "manuels" ajoutés hors recette
+        manual_ings = [ing for ing in (existing.get("ingredients") or []) if ing.get("added_manually")]
+        new_ingredients.extend(manual_ings)
+
+        await db.kitchen_orders.update_one(
+            {"id": existing["id"]},
+            {"$set": {
+                "dish_name": title,
+                "dishes": dishes,
+                "dish_summary": dish_label,
+                "ingredients": new_ingredients,
+                "table_no": str(table_no) if table_no else None,
+                "server_name": table.get("server_name"),
+                "customer_name": table.get("client_name"),
+                "updated_at": now_iso,
+            }},
+        )
+        return await db.kitchen_orders.find_one({"id": existing["id"]}, {"_id": 0})
+
+    # CREATE
+    order_doc = {
+        "id": str(uuid.uuid4()),
+        "dish_name": title,
+        "dish_summary": dish_label,
+        "dishes": dishes,
+        "caisse_table_id": table.get("id"),
+        "table_no": str(table_no) if table_no else None,
+        "server_name": table.get("server_name"),
+        "customer_name": table.get("client_name"),
+        "batch_size": 1,
+        "recipe_id": None,
+        "priority": "normal",
+        "ingredients": new_ingredients,
+        "status": "pending",
+        "created_at": now_iso,
+        "created_by_role": "server",
+        "created_by_name": table.get("server_name"),
+        "auto_created": True,
+        "started_at": None,
+        "completed_at": None,
+        "cancelled_at": None,
+        "prep_time_seconds": None,
+        "cook_name": None,
+        "photo_url": None,
+        "stock_movements": [],
+    }
+    await db.kitchen_orders.insert_one(order_doc)
+    order_doc.pop("_id", None)
+    return order_doc
+
+
 # ==================== MODELS ====================
 class KitchenIngredient(BaseModel):
     product_id: Optional[str] = None

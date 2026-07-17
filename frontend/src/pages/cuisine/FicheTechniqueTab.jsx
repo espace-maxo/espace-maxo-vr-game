@@ -142,14 +142,17 @@ const FicheTechniqueTab = ({ currentUser }) => {
               Fiche Technique — Bons de commande cuisine
             </span>
             <div className="flex items-center gap-2">
-              <Button
-                onClick={() => setNewOrderOpen(true)}
-                size="sm"
-                className="bg-emerald-600 hover:bg-emerald-700"
-                data-testid="new-kitchen-order-btn"
-              >
-                <Plus className="w-4 h-4 mr-1" /> Nouveau bon
-              </Button>
+              {(currentUser?.role === "admin" || currentUser?.role === "manager") && (
+                <Button
+                  onClick={() => setNewOrderOpen(true)}
+                  size="sm"
+                  className="bg-emerald-600 hover:bg-emerald-700"
+                  data-testid="new-kitchen-order-btn"
+                  title="Création manuelle — réservé admin/manager"
+                >
+                  <Plus className="w-4 h-4 mr-1" /> Nouveau bon
+                </Button>
+              )}
               <Button
                 variant="outline"
                 size="sm"
@@ -358,7 +361,25 @@ const OrderCard = ({ order, onOpen }) => {
       <div className="flex items-start justify-between gap-2 mb-2">
         <div className="min-w-0 flex-1">
           <h3 className="text-white font-bold text-base truncate">{order.dish_name}</h3>
-          <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
+          {order.dish_summary && (
+            <p className="text-slate-300 text-xs truncate mt-0.5">{order.dish_summary}</p>
+          )}
+          <div className="flex items-center gap-1.5 mt-1 flex-wrap">
+            {order.table_no && (
+              <Badge className="bg-blue-500/20 text-blue-200 border border-blue-500/40 text-[10px]">
+                🍽 Table {order.table_no}
+              </Badge>
+            )}
+            {order.server_name && (
+              <Badge className="bg-slate-700/60 text-slate-300 border border-slate-600 text-[10px] truncate max-w-[110px]" title={order.server_name}>
+                {order.server_name}
+              </Badge>
+            )}
+            {order.auto_created && (
+              <Badge className="bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[9px]" title="Auto-créé depuis la Caisse">
+                ⚡ Auto
+              </Badge>
+            )}
             {order.batch_size > 1 && (
               <Badge className="bg-indigo-500/20 text-indigo-200 border border-indigo-500/40 text-[10px]">
                 <Copy className="w-2.5 h-2.5 mr-0.5" /> x{order.batch_size}

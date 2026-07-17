@@ -79,6 +79,12 @@ async def create_caisse_table(table_data: CaisseTableCreate):
         await db.caisse_tables.insert_one(table_doc)
         if "_id" in table_doc:
             del table_doc["_id"]
+        # 🆕 Auto-crée le bon cuisine associé (Fév 2026)
+        try:
+            from routers.kitchen_orders import sync_kitchen_order_from_caisse_table
+            await sync_kitchen_order_from_caisse_table(table_doc)
+        except Exception as _e:
+            logger.warning(f"sync kitchen order failed on create: {_e}")
         return {"success": True, "table": table_doc}
     except HTTPException:
         raise
@@ -123,6 +129,14 @@ async def update_caisse_table(
             raise HTTPException(status_code=404, detail="Table non trouvée")
         
         updated_table = await db.caisse_tables.find_one({"id": table_id}, {"_id": 0})
+
+        # 🆕 Auto-sync du bon cuisine associé (items peuvent avoir changé)
+        try:
+            from routers.kitchen_orders import sync_kitchen_order_from_caisse_table
+            if updated_table:
+                await sync_kitchen_order_from_caisse_table(updated_table)
+        except Exception as _e:
+            logger.warning(f"sync kitchen order failed on update: {_e}")
 
         # Audit only meaningful changes (skip pure timestamp/items length parity)
         if before:
