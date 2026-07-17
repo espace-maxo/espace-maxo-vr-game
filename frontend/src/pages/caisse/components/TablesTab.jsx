@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
-import { LayoutGrid, RefreshCw, Clock, Timer, X, User, ShoppingCart, Eye, Zap } from "lucide-react";
+import { LayoutGrid, RefreshCw, Clock, Timer, X, User, ShoppingCart, Eye, Zap, ChefHat, Utensils } from "lucide-react";
 import { toast } from "sonner";
 
 const TablesTab = ({ 
@@ -13,6 +13,7 @@ const TablesTab = ({
   stopTableService, 
   formatPrice,
   openTables = [],  // Add openTables prop for order details
+  kitchenStatusByTable = {},  // 🆕 (Fév 2026) — état cuisine par caisse_table_id
   onTakeOrder,      // Callback to navigate to order tab with selected table
   currentUser,      // Current user for role-based features
   onPrintClientReceipt  // (22/05/2026) — Crée la facture en BDD + imprime le ticket client
@@ -175,7 +176,11 @@ const TablesTab = ({
 
       {/* Tables Grid */}
       <div className="grid grid-cols-4 sm:grid-cols-5 md:grid-cols-10 gap-2">
-        {tablesStatus.tables?.map(table => (
+        {tablesStatus.tables?.map(table => {
+          // 🆕 Trouve le bon cuisine associé à cette table (via caisse_table_id)
+          const tableDetail = openTables.find(t => t.table_number === table.table_number);
+          const kitchen = tableDetail ? kitchenStatusByTable[tableDetail.id] : null;
+          return (
           <div 
             key={table.table_number}
             onClick={() => handleTableClick(table)}
@@ -226,8 +231,26 @@ const TablesTab = ({
                 <Eye className="w-3 h-3 absolute bottom-1 right-1 text-white/50" />
               </>
             )}
+            {/* 🆕 Badge état cuisine (Fév 2026) — visible si un bon cuisine est en cours */}
+            {kitchen && (
+              <span
+                className={`absolute top-0.5 left-0.5 flex items-center gap-0.5 text-[8px] font-bold px-1 py-px rounded ${
+                  kitchen.status === "in_progress"
+                    ? "bg-orange-500 text-white animate-pulse"
+                    : "bg-slate-700/90 text-amber-200 border border-amber-500/40"
+                }`}
+                title={
+                  kitchen.status === "in_progress"
+                    ? `🍳 En préparation par ${kitchen.cook_name || "cuisinier"}`
+                    : `⏳ Bon cuisine en attente (${kitchen.dishes_count} plat${kitchen.dishes_count > 1 ? "s" : ""})`
+                }
+                data-testid={`kitchen-badge-${table.table_number}`}
+              >
+                {kitchen.status === "in_progress" ? <ChefHat className="w-2.5 h-2.5" /> : <Utensils className="w-2.5 h-2.5" />}
+              </span>
+            )}
           </div>
-        ))}
+        );})}
       </div>
 
       {/* Detailed List of Occupied Tables */}

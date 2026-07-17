@@ -323,7 +323,22 @@ const CaissePage = () => {
   const [catalog, setCatalog] = useState(DEFAULT_CATALOG);
   
   // Multi-table system
-  const [openTables, setOpenTables] = useState([]); // All open tables from DB
+  const [openTables, setOpenTables] = useState([]);
+  // 🆕 (Fév 2026) Map des états cuisine par table_id — { [caisse_table_id]: {status, cook_name, ...} }
+  const [kitchenStatusByTable, setKitchenStatusByTable] = useState({});
+
+  // Fetch régulier de l'état cuisine (30s) pour afficher un badge par table
+  useEffect(() => {
+    const fetchKitchenStatus = async () => {
+      try {
+        const r = await axios.get(`${API}/kitchen-orders/by-table`);
+        setKitchenStatusByTable(r.data?.by_table || {});
+      } catch { /* silent */ }
+    };
+    fetchKitchenStatus();
+    const t = setInterval(fetchKitchenStatus, 30000);
+    return () => clearInterval(t);
+  }, []); // All open tables from DB
   const [activeTableId, setActiveTableId] = useState(null); // Currently active table ID
   // ── Notifications "Plats prêts" depuis la cuisine ──
   const readyNotif = useReadyNotifications(currentUser);
@@ -6830,6 +6845,7 @@ _Responsable Op. & Log - Espace Maxo_
               stopTableService={stopTableService}
               formatPrice={formatPrice}
               openTables={openTables}
+              kitchenStatusByTable={kitchenStatusByTable}
               currentUser={currentUser}
               onPrintClientReceipt={printClientReceiptAndCreateInvoice}
               onTakeOrder={(tableNumber) => {

@@ -522,6 +522,14 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - **P4** : Refactoring des autres fichiers monolithiques (StockPage, BookingPage, DeliveryPage)
 
 ## Changelog récent
+- **Feb 17, 2026 — Badge "🍳 En cuisine" sur les tables Caisse (Iter 150)** :
+  - Nouveau endpoint `GET /api/kitchen-orders/by-table` — retourne un map `{caisse_table_id: {status, cook_name, dishes_count}}` pour tous les bons pending/in_progress.
+  - Fetch régulier (30s) côté CaissePage, propagé à `TablesTab`.
+  - **Badge visuel** en haut à gauche de chaque case table :
+    - 🍽 slate = bon en attente (pas encore démarré)
+    - 🍳 orange pulsant = en préparation (avec nom cuisinier au tooltip)
+  - Le serveur voit en 1 coup d'œil quelles tables sont en préparation cuisine, sans quitter la page tables.
+
 - **Feb 15, 2026 — Fiche Technique : auto-création depuis Caisse (Iter 149)** :
   - 🎯 Les bons cuisine sont maintenant **auto-créés/synchronisés** depuis les tables Caisse Pro (endpoint `POST/PUT /api/caisse/tables`) — 1 bon = 1 table active.
   - Nouvelle fonction `sync_kitchen_order_from_caisse_table` : filtre les items cuisine (via `_is_cuisine_item`), aggrège les ingrédients de chaque plat via sa recette (produit → recipe_id → fiche technique).

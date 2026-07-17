@@ -309,6 +309,33 @@ async def list_kitchen_orders(
     return {"orders": docs, "counts": counts, "total": sum(counts.values())}
 
 
+@router.get("/by-table")
+async def kitchen_orders_by_table():
+    """Retourne un map `{caisse_table_id: {status, dishes_count, cook_name, started_at}}`
+    utilisable côté serveur/caissière pour afficher l'état cuisine sur chaque table.
+    """
+    docs = await db.kitchen_orders.find(
+        {
+            "caisse_table_id": {"$exists": True, "$ne": None},
+            "status": {"$in": ["pending", "in_progress"]},
+        },
+        {"_id": 0, "caisse_table_id": 1, "status": 1, "dishes": 1, "cook_name": 1, "started_at": 1, "id": 1},
+    ).to_list(500)
+    out = {}
+    for d in docs:
+        tid = d.get("caisse_table_id")
+        if not tid:
+            continue
+        out[tid] = {
+            "kitchen_order_id": d.get("id"),
+            "status": d.get("status"),
+            "dishes_count": len(d.get("dishes") or []),
+            "cook_name": d.get("cook_name"),
+            "started_at": d.get("started_at"),
+        }
+    return {"by_table": out, "count": len(out)}
+
+
 @router.get("/{order_id}")
 async def get_kitchen_order(order_id: str):
     d = await db.kitchen_orders.find_one({"id": order_id}, {"_id": 0})
@@ -645,7 +672,6 @@ async def delete_kitchen_order(order_id: str, actor_role: str = "admin"):
     return {"success": True}
 
 
-# ==================== STATS (F : chronomètre / productivité) ====================
 @router.get("/stats/productivity")
 async def kitchen_productivity_stats(
     date_from: Optional[str] = None,
