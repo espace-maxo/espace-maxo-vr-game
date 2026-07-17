@@ -522,6 +522,14 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - **P4** : Refactoring des autres fichiers monolithiques (StockPage, BookingPage, DeliveryPage)
 
 ## Changelog récent
+- **Feb 17, 2026 — Fusion Commandes ↔ Fiche Technique (Iter 153)** :
+  - 🔗 Le bouton "**Terminer (prêt + stock)**" dans l'onglet Commandes déclenche maintenant **les 2 actions** en 1 clic :
+    1. Marque tout le bon comme prêt côté serveur (`PATCH /cuisine/orders/{id}/ready`).
+    2. Décrémente automatiquement le stock via le kitchen_order lié (`POST /kitchen-orders/{id}/complete?force=true`).
+  - Toast enrichi : `"Bon marqué prêt · 3 produits du stock décrémentés"`.
+  - Bouton **"Voir ingrédients (Fiche Technique)"** ajouté sur chaque card pour un accès rapide à la vue détaillée d'ingrédients — bascule sur l'onglet Fiche Technique.
+  - Le cuisinier peut toujours cocher ses ingrédients dans Fiche Technique AVANT de terminer, ou juste cliquer "Terminer" et laisser le système décrémenter tout ce qui est théorique (`force=true`).
+
 - **Feb 17, 2026 — Fiche Technique : auto-transition Démarrage + fallback (Iter 152)** :
   - 🎯 **Auto-transition** : quand le cuisinier clique "Démarrer" sur un item de l'onglet **Commandes**, le kitchen_order lié bascule automatiquement en `in_progress` avec le nom du cuisinier. Le bon apparaît **immédiatement** dans "Fiche Technique › En cours".
   - 🩹 **Fallback rattrapage** : si aucun kitchen_order n'existe (table créée avant Iter 149), il est créé à la volée dans `mark_item_in_progress` via `sync_kitchen_order_from_caisse_table`.

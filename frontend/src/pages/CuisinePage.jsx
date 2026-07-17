@@ -332,13 +332,32 @@ const CuisinePage = ({ currentUser, onLogout }) => {
   };
 
   const markAllReady = async (tableId) => {
-    if (!window.confirm("Marquer TOUT le bon comme prêt ?")) return;
+    if (!window.confirm("Marquer TOUT le bon comme prêt ?\n\n" +
+      "Cela va aussi valider la Fiche Technique liée (si elle existe) et décrémenter les ingrédients cochés du stock.")) return;
     try {
       await axios.patch(`${API}/cuisine/orders/${tableId}/ready`, null, {
         params: { actor_role: currentUser?.role, actor_name: currentUser?.full_name || currentUser?.username },
         timeout: 10000,
       });
-      toast.success("Bon entier marqué prêt");
+      // 🆕 (Fév 2026) Fusion Commandes ↔ Fiche Technique :
+      // trouve le kitchen_order lié et complète-le pour décrémenter le stock automatiquement.
+      let decrementedInfo = "";
+      try {
+        const byTable = await axios.get(`${API}/kitchen-orders/by-table`);
+        const ko = byTable.data?.by_table?.[tableId];
+        if (ko?.kitchen_order_id) {
+          const completeRes = await axios.post(
+            `${API}/kitchen-orders/${ko.kitchen_order_id}/complete`,
+            {
+              cook_name: currentUser?.full_name || currentUser?.username || "Cuisinier",
+              force: true, // termine même si certains ingrédients ne sont pas cochés
+            }
+          );
+          const dec = completeRes.data?.decremented_count || 0;
+          if (dec > 0) decrementedInfo = ` · ${dec} produit${dec > 1 ? "s" : ""} du stock décrémenté${dec > 1 ? "s" : ""}`;
+        }
+      } catch (_e) { /* silencieux — n'empêche pas la validation du bon */ }
+      toast.success(`Bon entier marqué prêt${decrementedInfo}`);
       fetchOrders(true);
     } catch (e) {
       toast.error(e.response?.data?.detail || "Erreur");
@@ -738,15 +757,27 @@ const CuisinePage = ({ currentUser, onLogout }) => {
                         );
                       })}
                       {!allReady && (
-                        <Button
-                          size="sm"
-                          onClick={() => markAllReady(o.id)}
-                          className="w-full mt-2 bg-emerald-600 hover:bg-emerald-700 text-white h-7 text-xs"
-                          data-testid={`cuisine-mark-all-${o.id}`}
-                        >
-                          <CheckCircle2 className="w-3.5 h-3.5 mr-1" />
-                          Tout marquer prêt
-                        </Button>
+                        <>
+                          {/* 🆕 (Fév 2026) Lien direct vers la Fiche Technique du bon */}
+                          <button
+                            type="button"
+                            onClick={() => setActiveTab("fiche_technique")}
+                            className="w-full mt-2 flex items-center justify-center gap-1 text-[10px] text-violet-300 hover:text-violet-200 bg-violet-500/10 hover:bg-violet-500/20 border border-violet-500/30 rounded px-2 py-1 transition-colors"
+                            data-testid={`open-fiche-${o.id}`}
+                            title="Ouvrir la Fiche Technique pour cocher les ingrédients"
+                          >
+                            <BookOpen className="w-3 h-3" /> Voir ingrédients (Fiche Technique)
+                          </button>
+                          <Button
+                            size="sm"
+                            onClick={() => markAllReady(o.id)}
+                            className="w-full mt-1.5 bg-emerald-600 hover:bg-emerald-700 text-white h-7 text-xs"
+                            data-testid={`cuisine-mark-all-${o.id}`}
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5 mr-1" />
+                            Terminer (prêt + stock)
+                          </Button>
+                        </>
                       )}
                     </CardContent>
                   </Card>
