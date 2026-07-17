@@ -11,6 +11,12 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 2026)
+- **🐛 FIX Bug Fiche Technique invisible (Feb 17, 2026)** :
+  - **Symptôme** : L'onglet "Fiche Technique" dans le profil Cuisinier ne s'affichait pas (écran blanc / composant crashé).
+  - **Cause racine** : Dans `/app/frontend/src/pages/cuisine/FicheTechniqueTab.jsx`, un `useEffect` référençait `counts.pending` et `counts.in_progress` AVANT la déclaration `const [counts, setCounts] = useState(...)`. Ceci produisait un `ReferenceError` TDZ (Temporal Dead Zone) qui plantait tout le composant React.
+  - **Fix** : Ré-ordonnancement — toutes les déclarations `useState` en premier, puis le `useEffect` d'auto-bascule.
+  - **Validation** : Screenshot login cuisinier → clic sur onglet "Fiche Technique" → composant affiché avec en-tête, 3 sous-onglets (En attente/En cours/Terminés) et cartes bons visibles. Lint OK.
+
 - **🆕 Détail jour par jour des ventes par produit (Feb 2026)** :
   - **Demande utilisateur** : "Dans Statistiques → Caisse Pro, je veux pouvoir trier les ventes par produit dans le détail jour par jour, quantité, montant, nombre de bons, etc."
   - **Backend `invoices.py` `/invoices/stats/by-product`** : chaque produit renvoyé contient maintenant un tableau `by_day: [{ day, quantity, revenue, invoice_count, avg_price }]` trié chronologiquement (agrégation Mongo côté serveur).
