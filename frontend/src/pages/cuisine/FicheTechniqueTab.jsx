@@ -219,9 +219,15 @@ const FicheTechniqueTab = ({ currentUser }) => {
           </CardContent>
         </Card>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {orders.map((o) => (
-            <OrderCard key={o.id} order={o} onOpen={() => setOpenOrder(o)} />
+            <OrderCard
+              key={o.id}
+              order={o}
+              onOpen={() => setOpenOrder(o)}
+              currentUser={currentUser}
+              onDeleted={fetchOrders}
+            />
           ))}
         </div>
       )}
@@ -335,13 +341,16 @@ const FicheTechniqueTab = ({ currentUser }) => {
 
 
 // ==================== CARD ====================
-const OrderCard = ({ order, onOpen }) => {
+const OrderCard = ({ order, onOpen, currentUser, onDeleted }) => {
   const elapsed = useLiveElapsed(order.status === "in_progress" ? order.started_at : null);
   const checkedCount = (order.ingredients || []).filter((i) => i.checked).length;
   const totalCount = (order.ingredients || []).length;
   const isCompleted = order.status === "completed";
   const isCancelled = order.status === "cancelled";
   const isInProgress = order.status === "in_progress";
+  const isPending = order.status === "pending";
+  const canDelete = isPending || isCancelled;
+  const [deleting, setDeleting] = useState(false);
 
   const priorityMap = {
     urgent: { label: "🔥 Urgent", cls: "bg-rose-500/30 text-rose-100 border-rose-500/50" },
@@ -350,22 +359,53 @@ const OrderCard = ({ order, onOpen }) => {
   };
   const p = priorityMap[order.priority] || priorityMap.normal;
 
+  const handleDelete = async (e) => {
+    e.stopPropagation();
+    if (!window.confirm(
+      `Supprimer définitivement ce bon ?\n\n${order.dish_name}\n\n` +
+      (order.caisse_table_id
+        ? "⚠️ Le bon associé côté Caisse sera AUSSI supprimé (cascade)."
+        : "Le bon sera retiré de la liste.")
+    )) return;
+    setDeleting(true);
+    try {
+      const cascade = !!order.caisse_table_id;
+      await axios.delete(`${API}/kitchen-orders/${order.id}`, {
+        params: {
+          actor_role: currentUser?.role || "cuisinier",
+          cascade_table: cascade,
+        },
+      });
+      toast.success(cascade ? "Bon supprimé (Cuisine + Caisse)" : "Bon supprimé");
+      if (onDeleted) onDeleted();
+    } catch (err) {
+      toast.error(err?.response?.data?.detail || "Erreur");
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   return (
-    <button
-      type="button"
-      onClick={onOpen}
+    <div
       data-testid={`kitchen-order-card-${order.id}`}
-      className={`text-left rounded-2xl border p-4 transition-all hover:-translate-y-0.5 hover:shadow-lg
+      className={`relative rounded-3xl border-2 p-5 transition-all duration-200 hover:-translate-y-1 hover:shadow-2xl group
         ${isCompleted
-          ? "bg-emerald-900/15 border-emerald-500/30 hover:border-emerald-500/50 hover:shadow-emerald-500/20"
+          ? "bg-gradient-to-br from-emerald-950/60 via-emerald-900/30 to-slate-900/90 border-emerald-500/40 hover:border-emerald-400/70 hover:shadow-emerald-500/30"
           : isCancelled
-            ? "bg-slate-900/50 border-slate-700 opacity-70"
+            ? "bg-slate-900/70 border-slate-700 opacity-70"
             : isInProgress
-              ? "bg-gradient-to-br from-cyan-900/30 to-slate-900/80 border-cyan-500/40 hover:border-cyan-500/60 hover:shadow-cyan-500/20"
-              : "bg-gradient-to-br from-amber-900/25 to-slate-900/80 border-amber-500/40 hover:border-amber-500/60 hover:shadow-amber-500/20"
+              ? "bg-gradient-to-br from-cyan-950/60 via-cyan-900/25 to-slate-900/90 border-cyan-500/50 hover:border-cyan-400/70 hover:shadow-cyan-500/30 ring-2 ring-cyan-500/10"
+              : "bg-gradient-to-br from-amber-950/60 via-amber-900/25 to-slate-900/90 border-amber-500/50 hover:border-amber-400/70 hover:shadow-amber-500/30 ring-2 ring-amber-500/10"
         }`}
     >
-      <div className="flex items-start justify-between gap-2 mb-2">
+      {/* Zone cliquable principale (tout sauf le bouton delete) */}
+      <button
+        type="button"
+        onClick={onOpen}
+        className="w-full text-left cursor-pointer"
+        data-testid={`kitchen-order-open-${order.id}`}
+      >
+      <div className="flex items-start justify-between gap-2 mb-2 pr-8">
         <div className="min-w-0 flex-1">
           <h3 className="text-white font-bold text-base truncate">{order.dish_name}</h3>
           {order.dish_summary && (
@@ -436,7 +476,22 @@ const OrderCard = ({ order, onOpen }) => {
           </div>
         )}
       </div>
-    </button>
+      </button>
+
+      {/* Bouton Supprimer — en haut à droite, distinct de la zone cliquable */}
+      {canDelete && (
+        <button
+          type="button"
+          onClick={handleDelete}
+          disabled={deleting}
+          className="absolute top-3 right-3 w-8 h-8 rounded-full bg-rose-500/15 hover:bg-rose-500/40 border border-rose-500/40 hover:border-rose-400 text-rose-300 hover:text-white flex items-center justify-center transition-all opacity-70 group-hover:opacity-100 shadow-lg"
+          title={order.caisse_table_id ? "Supprimer (cascade sur la Caisse)" : "Supprimer ce bon"}
+          data-testid={`kitchen-order-delete-${order.id}`}
+        >
+          {deleting ? <Loader2 className="w-4 h-4 animate-spin" /> : <X className="w-4 h-4" strokeWidth={2.5} />}
+        </button>
+      )}
+    </div>
   );
 };
 
