@@ -522,6 +522,12 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - **P4** : Refactoring des autres fichiers monolithiques (StockPage, BookingPage, DeliveryPage)
 
 ## Changelog récent
+- **Feb 17, 2026 — Fiche Technique : auto-transition Démarrage + fallback (Iter 152)** :
+  - 🎯 **Auto-transition** : quand le cuisinier clique "Démarrer" sur un item de l'onglet **Commandes**, le kitchen_order lié bascule automatiquement en `in_progress` avec le nom du cuisinier. Le bon apparaît **immédiatement** dans "Fiche Technique › En cours".
+  - 🩹 **Fallback rattrapage** : si aucun kitchen_order n'existe (table créée avant Iter 149), il est créé à la volée dans `mark_item_in_progress` via `sync_kitchen_order_from_caisse_table`.
+  - 🎨 **UX** : l'onglet Fiche Technique bascule automatiquement de "En attente" à "En cours" si `pending=0` et `in_progress>0` — plus besoin de cliquer.
+  - Hook backend dans `PATCH /api/cuisine/orders/{table_id}/items/{item_index}/start`.
+
 - **Feb 17, 2026 — Suppression bons cuisine synchronisée (Iter 151)** :
   - 🔗 **Cascade Caisse → Cuisine** : quand l'admin/Resp. Op. supprime une table Caisse (`DELETE /caisse/tables/{id}`), le kitchen_order associé (status pending/in_progress) est aussi supprimé automatiquement. Le cuisinier ne voit plus le bon fantôme.
   - 🔐 **Suppression côté cuisinier** — le rôle `cuisinier` peut désormais supprimer un bon :

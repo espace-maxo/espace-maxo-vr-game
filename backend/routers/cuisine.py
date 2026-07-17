@@ -361,6 +361,39 @@ async def mark_item_in_progress(table_id: str, item_index: int, actor_role: str 
         })
     except Exception as e:
         logger.error(f"cuisine event log fail: {e}")
+    # 🆕 (Fév 2026) Auto-transition du kitchen_order lié en 'in_progress'.
+    # Quand le cuisinier démarre un plat depuis l'onglet Commandes, le bon
+    # apparaît immédiatement dans "Fiche Technique › En cours".
+    try:
+        ko = await db.kitchen_orders.find_one(
+            {"caisse_table_id": table_id, "status": {"$in": ["pending", "in_progress"]}},
+            {"_id": 0, "id": 1, "status": 1},
+        )
+        if not ko:
+            # Aucun kitchen_order → en créer un (rattrapage des anciens bons
+            # créés avant la mise en place de l'auto-sync Iter 149).
+            try:
+                from routers.kitchen_orders import sync_kitchen_order_from_caisse_table
+                # Recharge la table à jour pour avoir tous les items
+                fresh_table = await db.caisse_tables.find_one({"id": table_id}, {"_id": 0})
+                if fresh_table:
+                    ko = await sync_kitchen_order_from_caisse_table(fresh_table)
+                    logger.info(f"kitchen_order créé à la volée pour table {table_id}")
+            except Exception as _e:
+                logger.warning(f"kitchen_order fallback creation failed: {_e}")
+        if ko and ko.get("status") == "pending":
+            await db.kitchen_orders.update_one(
+                {"id": ko["id"]},
+                {"$set": {
+                    "status": "in_progress",
+                    "started_at": now_iso,
+                    "cook_name": actor_name or "Cuisinier",
+                    "auto_started": True,
+                }},
+            )
+            logger.info(f"kitchen_order {ko['id']} auto-started via item start")
+    except Exception as _e:
+        logger.warning(f"kitchen_order auto-start failed: {_e}")
     return {"success": True, "item": items[item_index]}
 
 

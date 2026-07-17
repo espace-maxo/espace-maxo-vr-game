@@ -57,6 +57,13 @@ const useLiveElapsed = (startedIso) => {
 
 const FicheTechniqueTab = ({ currentUser }) => {
   const [tab, setTab] = useState("pending"); // pending | in_progress | completed
+
+  // 🆕 (Fév 2026) Auto-bascule sur "En cours" si aucun bon en attente MAIS bon en cours
+  useEffect(() => {
+    if (tab === "pending" && (counts.pending || 0) === 0 && (counts.in_progress || 0) > 0) {
+      setTab("in_progress");
+    }
+  }, [counts.pending, counts.in_progress, tab]);
   const [orders, setOrders] = useState([]);
   const [counts, setCounts] = useState({ pending: 0, in_progress: 0, completed: 0 });
   const [loading, setLoading] = useState(false);
