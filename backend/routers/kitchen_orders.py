@@ -659,17 +659,29 @@ async def cancel_completed_order(order_id: str, body: CancelBody):
 
 
 @router.delete("/{order_id}")
-async def delete_kitchen_order(order_id: str, actor_role: str = "admin"):
-    """Suppression pure — réservée admin, uniquement si `pending` ou `cancelled`."""
-    if actor_role != "admin":
-        raise HTTPException(403, "Seul l'administrateur peut supprimer un bon")
+async def delete_kitchen_order(order_id: str, actor_role: str = "admin", cascade_table: bool = False):
+    """Suppression d'un bon cuisine.
+
+    Autorisé pour : cuisinier, manager, admin (sur bons `pending` ou `cancelled`).
+    Un bon `in_progress` ou `completed` doit d'abord être annulé.
+
+    Si `cascade_table=true`, la caisse_table liée est aussi supprimée.
+    """
+    if actor_role not in ("admin", "manager", "cuisinier", "chef"):
+        raise HTTPException(403, "Rôle non autorisé à supprimer un bon cuisine")
     order = await db.kitchen_orders.find_one({"id": order_id}, {"_id": 0})
     if not order:
         raise HTTPException(404, "Bon introuvable")
     if order.get("status") in ("in_progress", "completed"):
         raise HTTPException(400, "Impossible de supprimer un bon en cours ou complété (annuler d'abord)")
     await db.kitchen_orders.delete_one({"id": order_id})
-    return {"success": True}
+    # Cascade optionnelle : retirer aussi la caisse_table associée
+    if cascade_table and order.get("caisse_table_id"):
+        try:
+            await db.caisse_tables.delete_one({"id": order.get("caisse_table_id")})
+        except Exception:
+            pass
+    return {"success": True, "cascaded_table": bool(cascade_table and order.get("caisse_table_id"))}
 
 
 @router.get("/stats/productivity")

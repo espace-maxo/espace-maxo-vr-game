@@ -187,6 +187,15 @@ async def delete_caisse_table(
         result = await db.caisse_tables.delete_one({"id": table_id})
         if result.deleted_count == 0:
             raise HTTPException(status_code=404, detail="Table non trouvée")
+        # 🆕 Cascade : supprime aussi le bon cuisine lié (pending ou in_progress)
+        # afin que le cuisinier ne voie plus un bon supprimé côté Caisse (Fév 2026).
+        try:
+            await db.kitchen_orders.delete_many({
+                "caisse_table_id": table_id,
+                "status": {"$in": ["pending", "in_progress"]},
+            })
+        except Exception as _e:
+            logger.warning(f"Failed to cascade delete kitchen_orders for table {table_id}: {_e}")
         # Only log explicit cancellations (manual delete from UI), not the silent
         # cleanup that follows an invoice conversion — caller passes reason='cancelled'.
         if existing and (reason or "").lower() == "cancelled":

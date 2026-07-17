@@ -656,13 +656,38 @@ const CuisinePage = ({ currentUser, onLogout }) => {
                           <Hash className="w-4 h-4 text-amber-400" />
                           Table {o.table_number}
                         </span>
-                        {allReady ? (
-                          <Badge className="bg-emerald-500/30 text-emerald-200 border border-emerald-500/50">
-                            <CheckCircle2 className="w-3 h-3 mr-1" /> Prêt
-                          </Badge>
-                        ) : (
-                          <Badge className="bg-amber-500/30 text-amber-200">{o.items.filter(i => !i.ready).length} en cours</Badge>
-                        )}
+                        <div className="flex items-center gap-1.5">
+                          {allReady ? (
+                            <Badge className="bg-emerald-500/30 text-emerald-200 border border-emerald-500/50">
+                              <CheckCircle2 className="w-3 h-3 mr-1" /> Prêt
+                            </Badge>
+                          ) : (
+                            <Badge className="bg-amber-500/30 text-amber-200">{o.items.filter(i => !i.ready).length} en cours</Badge>
+                          )}
+                          {/* 🆕 (Fév 2026) Cuisinier peut supprimer un bon sur demande */}
+                          <button
+                            type="button"
+                            onClick={async (e) => {
+                              e.stopPropagation();
+                              if (!window.confirm(
+                                `Supprimer le bon de la Table ${o.table_number} ?\n\n` +
+                                `Cette action retire le bon de ta liste ET côté Caisse Pro.`
+                              )) return;
+                              try {
+                                await axios.delete(`${API}/caisse/tables/${o.id}?actor_name=${encodeURIComponent(currentUser?.full_name || "Cuisinier")}&actor_role=cuisinier&reason=cancelled`);
+                                toast.success(`Bon Table ${o.table_number} supprimé`);
+                                fetchOrders();
+                              } catch (err) {
+                                toast.error(err?.response?.data?.detail || "Erreur");
+                              }
+                            }}
+                            className="w-6 h-6 rounded-full flex items-center justify-center text-slate-500 hover:text-rose-300 hover:bg-rose-500/10 transition-colors"
+                            title="Supprimer ce bon"
+                            data-testid={`cuisine-delete-order-${o.id}`}
+                          >
+                            <Archive className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       </CardTitle>
                       <p className="text-[10px] text-slate-400">
                         Agent: {o.server_name || "—"} · {o.client_name ? `Client: ${o.client_name}` : ""}

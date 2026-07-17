@@ -586,6 +586,31 @@ const OrderDetailDialog = ({ order, onClose, onChanged, currentUser, products = 
     } finally { setBusy(false); }
   };
 
+  // 🆕 (Fév 2026) Suppression d'un bon par le cuisinier (ou tout rôle habilité)
+  const deleteOrder = async () => {
+    if (!window.confirm(
+      `Supprimer définitivement ce bon ?\n\n${order.dish_name}\n\n` +
+      (order.caisse_table_id
+        ? "⚠️ Le bon associé côté Caisse sera AUSSI supprimé (cascade)."
+        : "Le bon sera retiré de la liste.")
+    )) return;
+    setBusy(true);
+    try {
+      const cascade = !!order.caisse_table_id;
+      await axios.delete(`${API}/kitchen-orders/${order.id}`, {
+        params: {
+          actor_role: currentUser?.role || "cuisinier",
+          cascade_table: cascade,
+        },
+      });
+      toast.success(cascade ? "Bon supprimé (côté Cuisine + Caisse)" : "Bon supprimé");
+      onChanged();
+      onClose();
+    } catch (e) {
+      toast.error(e?.response?.data?.detail || "Erreur");
+    } finally { setBusy(false); }
+  };
+
   return (
     <>
     <Dialog open={!!order} onOpenChange={(v) => !v && onClose()}>
@@ -698,6 +723,19 @@ const OrderDetailDialog = ({ order, onClose, onChanged, currentUser, products = 
           <Button variant="outline" onClick={onClose} className="border-slate-600 text-slate-300">
             Fermer
           </Button>
+          {/* 🆕 Supprimer (dispo cuisinier + admin/manager) — pending ou cancelled uniquement */}
+          {(isPending || isCancelled) && (
+            <Button
+              variant="outline"
+              onClick={deleteOrder}
+              disabled={busy}
+              className="border-rose-500/40 text-rose-300 hover:bg-rose-500/10"
+              data-testid="delete-order-btn"
+              title={order.caisse_table_id ? "Supprime aussi le bon côté Caisse" : "Retire ce bon de la liste"}
+            >
+              <X className="w-4 h-4 mr-1" /> Supprimer
+            </Button>
+          )}
           <div className="flex-1" />
           {isPending && (
             <Button onClick={startOrder} disabled={busy} className="bg-cyan-600 hover:bg-cyan-700" data-testid="start-order-btn">

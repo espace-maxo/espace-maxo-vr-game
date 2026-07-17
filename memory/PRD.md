@@ -522,6 +522,15 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - **P4** : Refactoring des autres fichiers monolithiques (StockPage, BookingPage, DeliveryPage)
 
 ## Changelog récent
+- **Feb 17, 2026 — Suppression bons cuisine synchronisée (Iter 151)** :
+  - 🔗 **Cascade Caisse → Cuisine** : quand l'admin/Resp. Op. supprime une table Caisse (`DELETE /caisse/tables/{id}`), le kitchen_order associé (status pending/in_progress) est aussi supprimé automatiquement. Le cuisinier ne voit plus le bon fantôme.
+  - 🔐 **Suppression côté cuisinier** — le rôle `cuisinier` peut désormais supprimer un bon :
+    - Depuis l'onglet **Commandes** : icône 🗄 en haut à droite de chaque card (cascade → supprime la caisse_table côté serveur).
+    - Depuis l'onglet **Fiche Technique** : bouton "Supprimer" dans le dialog détail (pending/cancelled uniquement) avec option cascade.
+  - Backend : `DELETE /kitchen-orders/{id}` accepte maintenant les rôles cuisinier/manager/admin/chef + paramètre `cascade_table=true`.
+  - Bons **in_progress** ou **completed** doivent être annulés avant suppression (garde-fou métier).
+  - Test cascade validé : create → cascade delete → kitchen_order supprimé.
+
 - **Feb 17, 2026 — Badge "🍳 En cuisine" sur les tables Caisse (Iter 150)** :
   - Nouveau endpoint `GET /api/kitchen-orders/by-table` — retourne un map `{caisse_table_id: {status, cook_name, dishes_count}}` pour tous les bons pending/in_progress.
   - Fetch régulier (30s) côté CaissePage, propagé à `TablesTab`.
