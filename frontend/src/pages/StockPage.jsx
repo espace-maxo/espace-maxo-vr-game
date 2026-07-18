@@ -3329,74 +3329,125 @@ export default function StockPage() {
             )}
 
             {isAdmin && <BulkBar count={selectedItems.filter(id => visibleMovements.some(m => m.id === id)).length} label="mouvement(s)" endpoint="movements/delete-bulk" ids={selectedItems.filter(id => visibleMovements.some(m => m.id === id))} refreshFn={fetchMovements} />}
-            <Card className="bg-transparent border-0 shadow-none"><CardContent className="p-0"><div className="overflow-x-auto">
-              <table className="w-full text-sm bubbles-table">
-                <thead><tr className="text-left text-slate-400">
-                  {isAdmin && <th className="p-4 w-8"><input type="checkbox" className="rounded bg-slate-800 border-slate-600" checked={visibleMovements.length > 0 && visibleMovements.every(m => selectedItems.includes(m.id))} onChange={() => toggleSelectAll(visibleMovements.map(m => m.id))} /></th>}
-                  <th className="p-3 font-semibold uppercase text-[11px] tracking-wider">Date</th>
-                  <th className="p-3 font-semibold uppercase text-[11px] tracking-wider">Produit</th>
-                  <th className="p-3 font-semibold uppercase text-[11px] tracking-wider">Type</th>
-                  <th className="p-3 font-semibold uppercase text-[11px] tracking-wider text-right">Quantité</th>
-                  <th className="p-3 font-semibold uppercase text-[11px] tracking-wider text-right hidden lg:table-cell">Avant</th>
-                  <th className="p-3 font-semibold uppercase text-[11px] tracking-wider text-right hidden lg:table-cell">Après</th>
-                  <th className="p-3 font-semibold uppercase text-[11px] tracking-wider hidden md:table-cell">Motif</th>
-                  <th className="p-3 font-semibold uppercase text-[11px] tracking-wider hidden xl:table-cell">Utilisateur</th>
-                  {isAdmin && <th className="p-3 w-10"></th>}
-                </tr></thead>
-                <tbody>
-                  {visibleMovements.map(m => {
-                    const trackedProd = (allProducts.find(p => p.id === m.product_id) || products.find(p => p.id === m.product_id));
-                    const isTracked = !!trackedProd?.is_tracked;
-                    return (
-                    <tr key={m.id} className={`transition-all ${selectedItems.includes(m.id) ? 'is-selected' : ''}`}>
-                      {isAdmin && <td className="p-4"><input type="checkbox" className="rounded bg-slate-800 border-slate-600" checked={selectedItems.includes(m.id)} onChange={() => toggleSelect(m.id)} /></td>}
-                      <td className="p-4 text-slate-400 text-xs whitespace-nowrap">{new Date(m.created_at).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' })}</td>
-                      <td className="p-4 text-white">
-                        <div className="flex items-center gap-1.5">
-                          {trackedProd && (
-                            <button
-                              type="button"
-                              onClick={() => toggleProductTracking(m.product_id, isTracked)}
-                              title={isTracked ? "Retirer du suivi prévisionnel" : "Suivre pour Prévisions d'épuisement"}
-                              className={`shrink-0 p-1 rounded hover:bg-emerald-500/10 transition ${isTracked ? 'text-emerald-400' : 'text-slate-600 hover:text-emerald-300'}`}
-                              data-testid={`movement-track-${m.id}`}
-                            >
-                              <Target className={`w-3.5 h-3.5 ${isTracked ? 'fill-current' : ''}`} />
-                            </button>
-                          )}
-                          <span>{m.product_name}</span>
-                        </div>
-                      </td>
-                      <td className="p-4"><Badge className={`text-xs ${m.movement_type === 'entree' || m.movement_type === 'retour_fournisseur' || m.movement_type === 'transfert_entree' ? 'bg-emerald-500/20 text-emerald-400' : m.movement_type === 'ajustement' ? 'bg-blue-500/20 text-blue-400' : 'bg-red-500/20 text-red-400'}`}>{MOVEMENT_TYPES.find(t => t.value === m.movement_type)?.label || m.movement_type}</Badge></td>
-                      <td className="p-4 text-right text-white font-medium whitespace-nowrap">{m.quantity} {m.unit}</td>
-                      <td className="p-4 text-right text-slate-500 hidden lg:table-cell">{typeof m.previous_quantity === 'number' ? parseFloat(m.previous_quantity.toFixed(2)) : m.previous_quantity}</td>
-                      <td className="p-4 text-right text-slate-300 hidden lg:table-cell">{typeof m.new_quantity === 'number' ? parseFloat(m.new_quantity.toFixed(2)) : m.new_quantity}</td>
-                      <td className="p-4 text-slate-400 text-xs max-w-[220px] truncate hidden md:table-cell">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="truncate">{m.reason}</span>
-                          {m.expense_id && (
-                            <Badge
-                              className="bg-cyan-500/15 text-cyan-300 border border-cyan-500/40 text-[9px] cursor-help whitespace-nowrap"
-                              title={`Provenance : Achat Caisse Pro #${m.expense_id.slice(0, 8)}`}
-                            >
-                              🛒 Caisse
-                            </Badge>
-                          )}
-                          {m.source === "portionnement_queue" && (
-                            <Badge className="bg-violet-500/15 text-violet-300 border border-violet-500/40 text-[9px] whitespace-nowrap">
-                              ⚖️ Portion.
-                            </Badge>
-                          )}
-                        </div>
-                      </td>
-                      <td className="p-4 text-slate-500 text-xs hidden xl:table-cell">{m.user_name}</td>
-                      {isAdmin && <td className="p-4"><Button variant="ghost" size="sm" className="h-7 w-7 p-0 text-slate-400 hover:text-red-400" onClick={() => deleteMovement(m.id)}><Trash2 className="w-3.5 h-3.5" /></Button></td>}
+            {/* 🆕 (Fév 2026) — Journal comptable pro : lignes denses, code couleur par type,
+                barre latérale colorée, delta visible, hover discret, header sticky. NO bulles. */}
+            <div className="rounded-xl border border-slate-800 bg-slate-900/60 overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm" data-testid="movements-journal-table">
+                  <thead className="bg-slate-950/70 border-b border-slate-800 sticky top-0 z-10">
+                    <tr className="text-left text-slate-400">
+                      {isAdmin && <th className="py-2.5 px-3 w-8"><input type="checkbox" className="rounded bg-slate-800 border-slate-600" checked={visibleMovements.length > 0 && visibleMovements.every(m => selectedItems.includes(m.id))} onChange={() => toggleSelectAll(visibleMovements.map(m => m.id))} /></th>}
+                      <th className="py-2.5 px-3 font-semibold uppercase text-[10px] tracking-widest whitespace-nowrap">Date</th>
+                      <th className="py-2.5 px-3 font-semibold uppercase text-[10px] tracking-widest">Type</th>
+                      <th className="py-2.5 px-3 font-semibold uppercase text-[10px] tracking-widest">Produit</th>
+                      <th className="py-2.5 px-3 font-semibold uppercase text-[10px] tracking-widest text-right">Mouvement</th>
+                      <th className="py-2.5 px-3 font-semibold uppercase text-[10px] tracking-widest text-right hidden lg:table-cell">Avant → Après</th>
+                      <th className="py-2.5 px-3 font-semibold uppercase text-[10px] tracking-widest hidden md:table-cell">Motif</th>
+                      <th className="py-2.5 px-3 font-semibold uppercase text-[10px] tracking-widest hidden xl:table-cell">Utilisateur</th>
+                      {isAdmin && <th className="py-2.5 px-3 w-10"></th>}
                     </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div></CardContent></Card>
+                  </thead>
+                  <tbody className="divide-y divide-slate-800/80">
+                    {visibleMovements.map((m, idx) => {
+                      const trackedProd = (allProducts.find(p => p.id === m.product_id) || products.find(p => p.id === m.product_id));
+                      const isTracked = !!trackedProd?.is_tracked;
+                      const isEntry = m.movement_type === 'entree' || m.movement_type === 'retour_fournisseur' || m.movement_type === 'transfert_entree';
+                      const isAdj = m.movement_type === 'ajustement';
+                      const isSel = selectedItems.includes(m.id);
+                      const typeLabel = MOVEMENT_TYPES.find(t => t.value === m.movement_type)?.label || m.movement_type;
+                      // Style ligne : barre latérale gauche + fond léger
+                      const rowAccent = isEntry
+                        ? "border-l-2 border-l-emerald-500 hover:bg-emerald-500/5"
+                        : isAdj
+                          ? "border-l-2 border-l-blue-500 hover:bg-blue-500/5"
+                          : "border-l-2 border-l-rose-500 hover:bg-rose-500/5";
+                      const zebra = idx % 2 === 1 ? "bg-slate-900/40" : "bg-slate-900/20";
+                      const selCls = isSel ? "ring-1 ring-amber-500/50 bg-amber-500/10" : "";
+                      const qtyColor = isEntry ? "text-emerald-300" : isAdj ? "text-blue-300" : "text-rose-300";
+                      const sign = isEntry ? "+" : isAdj ? "±" : "−";
+                      const dt = new Date(m.created_at);
+                      const dateStr = dt.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: '2-digit' });
+                      const timeStr = dt.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+                      return (
+                        <tr key={m.id} className={`transition-colors ${rowAccent} ${zebra} ${selCls}`} data-testid={`movement-row-${m.id}`}>
+                          {isAdmin && <td className="py-2 px-3"><input type="checkbox" className="rounded bg-slate-800 border-slate-600" checked={isSel} onChange={() => toggleSelect(m.id)} /></td>}
+                          <td className="py-2 px-3 text-slate-400 font-mono text-[11px] whitespace-nowrap">
+                            <div className="text-white font-semibold">{dateStr}</div>
+                            <div className="text-slate-500 text-[10px]">{timeStr}</div>
+                          </td>
+                          <td className="py-2 px-3 whitespace-nowrap">
+                            <div className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded font-bold uppercase text-[10px] tracking-wider ${
+                              isEntry ? "bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"
+                                : isAdj ? "bg-blue-500/15 text-blue-300 border border-blue-500/30"
+                                : "bg-rose-500/15 text-rose-300 border border-rose-500/30"
+                            }`}>
+                              {isEntry ? <ArrowDown className="w-3 h-3" strokeWidth={2.8} /> : isAdj ? <ArrowUpDown className="w-3 h-3" strokeWidth={2.8} /> : <ArrowUp className="w-3 h-3" strokeWidth={2.8} />}
+                              {typeLabel}
+                            </div>
+                          </td>
+                          <td className="py-2 px-3 text-white">
+                            <div className="flex items-center gap-1.5">
+                              {trackedProd && (
+                                <button
+                                  type="button"
+                                  onClick={() => toggleProductTracking(m.product_id, isTracked)}
+                                  title={isTracked ? "Retirer du suivi prévisionnel" : "Suivre pour Prévisions d'épuisement"}
+                                  className={`shrink-0 p-1 rounded hover:bg-emerald-500/10 transition ${isTracked ? 'text-emerald-400' : 'text-slate-600 hover:text-emerald-300'}`}
+                                  data-testid={`movement-track-${m.id}`}
+                                >
+                                  <Target className={`w-3.5 h-3.5 ${isTracked ? 'fill-current' : ''}`} />
+                                </button>
+                              )}
+                              <span className="font-medium truncate">{m.product_name}</span>
+                            </div>
+                          </td>
+                          <td className={`py-2 px-3 text-right font-mono font-bold whitespace-nowrap ${qtyColor}`}>
+                            {sign}{m.quantity} <span className="text-slate-500 font-normal text-[11px]">{m.unit}</span>
+                          </td>
+                          <td className="py-2 px-3 text-right hidden lg:table-cell whitespace-nowrap">
+                            <span className="text-slate-500 font-mono text-[11px]">
+                              {typeof m.previous_quantity === 'number' ? parseFloat(m.previous_quantity.toFixed(2)) : m.previous_quantity}
+                            </span>
+                            <span className="text-slate-600 mx-1.5">→</span>
+                            <span className="text-white font-mono font-semibold">
+                              {typeof m.new_quantity === 'number' ? parseFloat(m.new_quantity.toFixed(2)) : m.new_quantity}
+                            </span>
+                          </td>
+                          <td className="py-2 px-3 text-slate-400 text-xs max-w-[240px] hidden md:table-cell">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="truncate" title={m.reason}>{m.reason}</span>
+                              {m.expense_id && (
+                                <Badge
+                                  className="bg-cyan-500/15 text-cyan-300 border border-cyan-500/40 text-[9px] cursor-help whitespace-nowrap"
+                                  title={`Provenance : Achat Caisse Pro #${m.expense_id.slice(0, 8)}`}
+                                >
+                                  🛒 Caisse
+                                </Badge>
+                              )}
+                              {m.source === "portionnement_queue" && (
+                                <Badge className="bg-violet-500/15 text-violet-300 border border-violet-500/40 text-[9px] whitespace-nowrap">
+                                  ⚖️ Portion.
+                                </Badge>
+                              )}
+                            </div>
+                          </td>
+                          <td className="py-2 px-3 text-slate-500 text-xs hidden xl:table-cell whitespace-nowrap">{m.user_name}</td>
+                          {isAdmin && <td className="py-2 px-3"><Button variant="ghost" size="sm" className="h-7 w-7 p-0 text-slate-400 hover:text-red-400" onClick={() => deleteMovement(m.id)}><Trash2 className="w-3.5 h-3.5" /></Button></td>}
+                        </tr>
+                      );
+                    })}
+                    {visibleMovements.length === 0 && (
+                      <tr>
+                        <td colSpan={isAdmin ? 9 : 8} className="py-12 text-center text-slate-500 text-sm">
+                          <ArrowUpDown className="w-8 h-8 mx-auto mb-2 opacity-30" />
+                          Aucun mouvement pour ces filtres.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
           </div>
           );
         })()}

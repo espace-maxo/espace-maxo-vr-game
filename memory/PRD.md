@@ -11,6 +11,20 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 2026)
+- **✨ Refonte "Mouvements de Stock" — Journal comptable pro (Feb 18, 2026)** :
+  - **Demande utilisateur** : "ameliore moi la presentation des mouvements dans stock. je ne veux pas de lignes a bulles"
+  - **Frontend `/app/frontend/src/pages/StockPage.jsx`** :
+    - Remplacement de `bubbles-table` par une table dense type journal comptable.
+    - **Barre latérale colorée** (border-l-2) sur chaque ligne : vert = entrées / rouge = sorties / bleu = ajustements.
+    - **Badge Type** avec icône directionnelle (↓ ENTREE vert, ↑ SORTIE rouge, ↕ AJUSTEMENT bleu).
+    - **Colonne Mouvement** : signe + couleur cohérents (+2.5 kg vert, −2.5 kg rouge, ±7 portion bleu) en font mono pour alignement.
+    - **Colonne "Avant → Après"** compacte (fusion des 2 colonnes précédentes) avec chevron sobre.
+    - **Date en 2 lignes** (jour au-dessus, heure en dessous, style compact).
+    - Zebrage subtil (`bg-slate-900/40` alterné), header sombre uni, sticky top.
+    - Empty state quand aucun mouvement.
+    - Motif conserve les badges "🛒 Caisse" et "⚖️ Portion." pour la traçabilité.
+  - **Validation** : Screenshot Admin Stock → 200 mouvements affichés en journal dense, code couleur cohérent, chaque ligne identifiable en un coup d'œil.
+
 - **🐛 FIX Bug bon archivé qui réapparaît + suppression cockpit (Feb 18, 2026)** :
   - **Symptôme utilisateur** : "quand on archive ça disparaît et ça reapparait plus tard. les bons dans le menu En cuisine n'arrive pas a être supprimes"
   - **Cause racine** : L'endpoint `POST /api/kitchen-orders/{id}/abort` archivait le bon (status=aborted) mais NE supprimait PAS la table Caisse liée. Le sync auto `POST /kitchen-orders/sync-active-tables` (appelé toutes les 5s par le cockpit) recréait un nouveau kitchen_order car sa requête `existing` filtrait uniquement `pending/in_progress`.
