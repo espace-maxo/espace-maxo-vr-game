@@ -32,6 +32,7 @@ import { beepNewOrder, playBeep } from "../lib/notificationBeep";
 import DailyReportPanel from "../components/DailyReportPanel";
 import CuisineStockTab from "./cuisine/CuisineStockTab";
 import FicheTechniqueTab from "./cuisine/FicheTechniqueTab";
+import KitchenCockpit from "./cuisine/KitchenCockpit";
 import FieldStockReportModal from "./caisse/components/FieldStockReportModal";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
@@ -577,8 +578,8 @@ const CuisinePage = ({ currentUser, onLogout }) => {
               par couleur signature de l'onglet. */}
           {(() => {
             const MENU = [
-              { id: "orders",      label: "Commandes",     short: "Cmd",  icon: Clock,           color: "amber",   testid: "cuisine-tab-orders",       badge: pendingCount,   badgePulse: pendingCount > 0 },
-              { id: "fiche_technique", label: "Fiche Technique", short: "Fiche", icon: BookOpen,   color: "emerald", testid: "cuisine-tab-ft" },
+              { id: "orders",      label: "En cuisine",    short: "Cuis", icon: ChefHat,         color: "amber",   testid: "cuisine-tab-orders",       badge: pendingCount,   badgePulse: pendingCount > 0 },
+              { id: "fiche_technique", label: "Recettes",  short: "Rec.", icon: BookOpen,        color: "emerald", testid: "cuisine-tab-ft" },
               { id: "scan",        label: "Scanner",       short: "Scan", icon: Camera,          color: "cyan",    testid: "cuisine-tab-scan" },
               { id: "messages",    label: "Messages",      short: "Msg",  icon: MessageSquare,   color: "rose",    testid: "cuisine-tab-messages",     badge: unreadMessages, badgePulse: unreadMessages > 0 },
               { id: "history",     label: "Historique",    short: "Hist", icon: History,         color: "purple",  testid: "cuisine-tab-history" },
@@ -635,155 +636,19 @@ const CuisinePage = ({ currentUser, onLogout }) => {
             );
           })()}
 
-          {/* COMMANDES */}
-          <TabsContent value="orders" className="mt-3 space-y-3">
-            {orders.length === 0 && !loading && (
-              <div className="text-center py-16 px-4" data-testid="cuisine-orders-empty">
-                <div className="relative mx-auto w-32 h-32 mb-6">
-                  <div className="absolute inset-0 bg-amber-500/5 rounded-full blur-2xl" />
-                  <div className="relative w-full h-full rounded-full bg-slate-900/80 ring-2 ring-amber-500/20 flex items-center justify-center">
-                    <ChefHat className="w-16 h-16 text-amber-400/70" />
-                  </div>
-                </div>
-                <h3 className="text-2xl sm:text-3xl font-black text-slate-200 tracking-tight">Cuisine calme</h3>
-                <p className="text-slate-500 text-sm mt-2 max-w-md mx-auto">
-                  Aucun bon en cours. Les commandes apparaîtront automatiquement dès qu&apos;elles arrivent de la salle.
-                </p>
-                <Button
-                  variant="outline"
-                  onClick={() => fetchOrders(true)}
-                  className="mt-6 border-slate-700 text-slate-300 hover:bg-slate-800 h-11 px-6"
-                  data-testid="cuisine-orders-empty-refresh"
-                >
-                  <RefreshCw className="w-4 h-4 mr-2" /> Rafraîchir
-                </Button>
-              </div>
-            )}
-
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-              {orders.map((o) => {
-                const allReady = o.all_ready;
-                return (
-                  <Card
-                    key={o.id}
-                    className={`border ${allReady ? "bg-emerald-900/20 border-emerald-500/40" : "bg-slate-800/60 border-amber-500/30"}`}
-                    data-testid={`cuisine-order-${o.id}`}
-                  >
-                    <CardHeader className="pb-2">
-                      <CardTitle className="text-base flex items-center justify-between">
-                        <span className="flex items-center gap-1.5">
-                          <Hash className="w-4 h-4 text-amber-400" />
-                          Table {o.table_number}
-                        </span>
-                        <div className="flex items-center gap-1.5">
-                          {allReady ? (
-                            <Badge className="bg-emerald-500/30 text-emerald-200 border border-emerald-500/50">
-                              <CheckCircle2 className="w-3 h-3 mr-1" /> Prêt
-                            </Badge>
-                          ) : (
-                            <Badge className="bg-amber-500/30 text-amber-200">{o.items.filter(i => !i.ready).length} en cours</Badge>
-                          )}
-                          {/* 🆕 (Fév 2026) Cuisinier peut supprimer un bon sur demande */}
-                          <button
-                            type="button"
-                            onClick={async (e) => {
-                              e.stopPropagation();
-                              if (!window.confirm(
-                                `Supprimer le bon de la Table ${o.table_number} ?\n\n` +
-                                `Cette action retire le bon de ta liste ET côté Caisse Pro.`
-                              )) return;
-                              try {
-                                await axios.delete(`${API}/caisse/tables/${o.id}?actor_name=${encodeURIComponent(currentUser?.full_name || "Cuisinier")}&actor_role=cuisinier&reason=cancelled`);
-                                toast.success(`Bon Table ${o.table_number} supprimé`);
-                                fetchOrders();
-                              } catch (err) {
-                                toast.error(err?.response?.data?.detail || "Erreur");
-                              }
-                            }}
-                            className="w-6 h-6 rounded-full flex items-center justify-center text-slate-500 hover:text-rose-300 hover:bg-rose-500/10 transition-colors"
-                            title="Supprimer ce bon"
-                            data-testid={`cuisine-delete-order-${o.id}`}
-                          >
-                            <Archive className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </CardTitle>
-                      <p className="text-[10px] text-slate-400">
-                        Agent: {o.server_name || "—"} · {o.client_name ? `Client: ${o.client_name}` : ""}
-                      </p>
-                    </CardHeader>
-                    <CardContent className="space-y-1.5 text-xs">
-                      {o.items.map((it) => {
-                        const isInProgress = !!it.started_at && !it.ready;
-                        return (
-                        <div
-                          key={it.index}
-                          className={`flex items-center gap-2 p-1.5 rounded ${it.ready ? "bg-emerald-900/25" : isInProgress ? "bg-amber-900/30" : "bg-slate-900/50 hover:bg-slate-700/40"}`}
-                        >
-                          <input
-                            type="checkbox"
-                            checked={!!it.ready}
-                            disabled={it.ready}
-                            onChange={() => markItem(o.id, it.index)}
-                            className="w-4 h-4 accent-emerald-500 cursor-pointer"
-                            data-testid={`cuisine-item-check-${o.id}-${it.index}`}
-                          />
-                          <span className={`flex-1 ${it.ready ? "line-through text-slate-500" : "text-slate-100"}`}>
-                            {it.name}
-                          </span>
-                          <Badge className="bg-slate-700 text-slate-300 text-[9px]">x{it.quantity}</Badge>
-                          {!it.ready && !isInProgress && (
-                            <Button
-                              size="sm"
-                              onClick={() => markItemInProgress(o.id, it.index)}
-                              className="bg-amber-600/40 hover:bg-amber-600/70 text-amber-100 border border-amber-500/50 h-6 text-[10px] px-2"
-                              data-testid={`cuisine-item-start-${o.id}-${it.index}`}
-                              title="Marquer en préparation"
-                            >
-                              <Flame className="w-3 h-3 mr-0.5" /> Démarrer
-                            </Button>
-                          )}
-                          {isInProgress && (
-                            <Badge className="bg-amber-500/30 text-amber-200 text-[9px] border border-amber-500/50">
-                              <Flame className="w-2.5 h-2.5 mr-0.5" /> En cours
-                            </Badge>
-                          )}
-                          {it.ready && (
-                            <span className="text-[9px] text-emerald-400">
-                              ✓ {it.ready_at ? format(new Date(it.ready_at), "HH:mm") : ""}
-                            </span>
-                          )}
-                        </div>
-                        );
-                      })}
-                      {!allReady && (
-                        <>
-                          {/* 🆕 (Fév 2026) Lien direct vers la Fiche Technique du bon */}
-                          <button
-                            type="button"
-                            onClick={() => setActiveTab("fiche_technique")}
-                            className="w-full mt-2 flex items-center justify-center gap-1 text-[10px] text-violet-300 hover:text-violet-200 bg-violet-500/10 hover:bg-violet-500/20 border border-violet-500/30 rounded px-2 py-1 transition-colors"
-                            data-testid={`open-fiche-${o.id}`}
-                            title="Ouvrir la Fiche Technique pour cocher les ingrédients"
-                          >
-                            <BookOpen className="w-3 h-3" /> Voir ingrédients (Fiche Technique)
-                          </button>
-                          <Button
-                            size="sm"
-                            onClick={() => markAllReady(o.id)}
-                            className="w-full mt-1.5 bg-emerald-600 hover:bg-emerald-700 text-white h-7 text-xs"
-                            data-testid={`cuisine-mark-all-${o.id}`}
-                          >
-                            <CheckCircle2 className="w-3.5 h-3.5 mr-1" />
-                            Terminer (prêt + stock)
-                          </Button>
-                        </>
-                      )}
-                    </CardContent>
-                  </Card>
-                );
-              })}
-            </div>
+          {/* 🆕 EN CUISINE (Cockpit unifié — Fév 2026) */}
+          <TabsContent value="orders" className="mt-3">
+            <KitchenCockpit
+              currentUser={currentUser}
+              orders={orders}
+              loading={loading}
+              fetchOrders={fetchOrders}
+              onMarkItem={markItem}
+              onMarkItemStart={markItemInProgress}
+              onMarkAllReady={markAllReady}
+              servedTodayCount={servedTodayCount}
+              unreadMessages={unreadMessages}
+            />
           </TabsContent>
 
           {/* 🆕 FICHE TECHNIQUE (Fév 2026) */}

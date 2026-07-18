@@ -1,0 +1,49 @@
+{
+  "summary": "Iter 148 — Cockpit unifié cuisinier (KitchenCockpit). Backend 7/7 pytest PASS. Frontend E2E via Playwright : login PIN 1357 OK, onglet 'En cuisine' rend bien <kitchen-cockpit>, Timeline SLA (4 bandes urgent/attention/fresh/ready) affichée, KPI Dashboard (kpi-avg/sla/top/served) affiché, méga-bulle Table 5 rendue avec badge SLA 'EN RETARD' (bon ancien), bouton delete-table présent, checkbox item déclenche PATCH /api/cuisine/orders/{id}/items/0/ready → 200, boutons start-all + complete-all présents, onglet 'RECETTES' (cuisine-tab-ft) rend FicheTechniqueTab avec liste 'En attente/En cours/Terminés'. Tous les data-testid demandés dans la review sont bien câblés.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {
+        "flow": "Accordéon Ingrédients (toggle-ingredients-{orderId})",
+        "issue": "Non visible actuellement pour la Table 5 (Salade César) — GET /api/kitchen-orders/by-table retourne {by_table:{}, count:0}. Aucun kitchen_order n'est lié à cette table car (a) aucune action 'start' n'a été effectuée avant ce test (le hook auto-sync se déclenche sur PATCH .../items/{idx}/start via cuisine.py L376-397) ou (b) le produit 'Salade César' n'a pas de product_id/recipe_id, donc _merge_ingredients_from_dishes renvoie [] et l'accordéon reste caché par la garde `{kitchenOrder && totalIng > 0 && ...}` — comportement conforme au code. Le composant KitchenCockpit lui-même est correct. Recommandation : au chargement du cockpit, si des tables actives n'ont PAS de kitchen_order associé, déclencher un sync côté backend (ex: nouvel endpoint POST /api/kitchen-orders/sync-active-tables) pour hydrater by_table sans attendre un 'start' explicite.",
+        "affected_selectors": ["[data-testid^='toggle-ingredients-']", "[data-testid^='ing-']"]
+      }
+    ],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_cockpit_iter148.py",
+    "/app/test_reports/pytest/cockpit_iter148.xml"
+  ],
+  "action_items": [
+    "(Optionnel) Ajouter un endpoint ou un hook au démarrage du cockpit qui appelle sync_kitchen_order_from_caisse_table pour toutes les tables actives cuisine, afin que l'accordéon 'Ingrédients' s'affiche sans attendre un clic 'Démarrer' explicite du cuisinier. Aujourd'hui, l'accordéon reste absent tant que le PATCH /items/{idx}/start n'a pas hydraté un kitchen_order (voir cuisine.py L376-397).",
+    "(Optionnel) Le produit 'Salade César' de la Table 5 semble ne pas avoir de recipe_id lié — si l'on veut valider visuellement le flow accordéon ingrédients cliquables, seeder une recette et lier le product_id du plat au recipe_id via POST /api/stock/recipes."
+  ],
+  "critical_code_review_comments": [
+    "KitchenCockpit.jsx L472-476 : polling toutes les 5s de fetchKitchenOrders + polling 60s pour stats + polling 5s pour orders dans CuisinePage. Total ~3 requêtes/5s en foreground. Vérifier qu'un cleanup se fait bien au démontage (les clearInterval sont là, OK). Attention si l'onglet reste ouvert des heures : consommation réseau non négligeable.",
+    "KitchenCockpit.jsx L462 : `catch { /* silent */ }` masque toutes les erreurs de /kitchen-orders. Si l'API tombe en erreur 500, l'UI le reste silencieusement sans indicateur → l'accordéon disparaît sans explication. Suggestion : log console.warn au minimum.",
+    "KitchenCockpit.jsx L232-236 : startAll boucle séquentielle await items.map. Sur un bon à 10 items, cela génère 10 requêtes PATCH séquentielles (latence cumulée). Pourrait être remplacé par Promise.all pour un feedback plus rapide (les endpoints /start sont idempotents).",
+    "KitchenCockpit.jsx L228 : hasNoStarted = inProgressItems === 0 && readyItems === 0. Correct pour le premier démarrage, mais si un cuisinier a déjà marqué 1/3 items ready, il n'aura plus le bouton 'Démarrer tout' pour les 2 restants. Comportement UX à valider (voulu ou non).",
+    "cuisine.py L376 (auto-sync): `from routers.kitchen_orders import sync_kitchen_order_from_caisse_table` est fait à l'intérieur de la fonction — import lazy. OK, mais génère un warning static-analysis. Envisager import au niveau du module.",
+    "kitchen_orders.py L336 (/by-table) : ne renvoie QUE les caisse_table_id NON null, donc les bons cuisine créés en direct (dish_name 'Bon direct') sont exclus. Cohérent avec l'usage frontend, mais à documenter.",
+    "CuisinePage.jsx L347-360 : quand markAllReady est appelé, le code enchaîne PATCH /cuisine/orders/{id}/ready puis POST /kitchen-orders/{ko_id}/complete. Si le premier réussit et le second échoue, on a une désync (bon marqué prêt côté caisse, mais stock non décrémenté). Aucun rollback. Non bloquant en pratique (force=true), mais à monitorer.",
+    "Le KitchenCockpit reçoit `onMarkAllReady` = markAllReady de CuisinePage qui affiche déjà `window.confirm`. Bien, mais confirm bloque le thread UI. Envisager un Dialog shadcn plus tard."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_cockpit_iter148.py (NEW — 7 tests pytest cockpit endpoints)"
+  ],
+  "success_rate": {
+    "backend": "100% (7/7)",
+    "frontend": "~92% (12/13 features vérifiées ; l'accordéon ingrédients est data-dependent, code OK)"
+  },
+  "test_credentials": "Cuisinier PIN=1357 (profil Agent). OK.",
+  "seed_data_creation": "Aucun. Utilisation du bon existant Table 5 · Salade César.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "KitchenCockpit fonctionne. Pour tester l'accordéon 'Ingrédients' visible sur bulle : 1) créer une recette via POST /api/stock/recipes avec ≥2 ingrédients ; 2) lier le product de la table (via product.recipe_id) ; 3) ouvrir le cockpit + attendre 5s pour le poll fetchKitchenOrders ; OU cliquer 'Démarrer tout' → cuisine.py auto-crée le kitchen_order via sync_kitchen_order_from_caisse_table. Les tests pytest sont dans /app/backend/tests/test_cockpit_iter148.py, réutilisables. Le bon existant Table 5 reste actif avec chrono 'EN RETARD' (95j+ car ancien). L'API /api/kitchen-orders/by-table est actuellement vide {} — ce n'est pas un bug si aucun 'start' n'a été fait.",
+  "rca of the issue": "L'accordéon ingrédients (data-testid=toggle-ingredients-{orderId}) est absent pour Table 5 car il n'y a AUCUN kitchen_order lié (by_table={}). Reproduction : GET /api/kitchen-orders/by-table → {by_table:{}, count:0} alors qu'un bon Salade César actif existe. Cause : le hook auto-sync (routers/cuisine.py L376 mark_item_in_progress) ne se déclenche qu'au PATCH /cuisine/orders/{id}/items/{idx}/start. Comme la Table 5 n'a jamais été 'démarrée' par un cuisinier (elle a été créée directement en actif), aucun kitchen_order n'est en base. Mitigation : soit démarrer le plat via l'UI (bouton 'Démarrer tout'), soit ajouter un endpoint idempotent POST /api/kitchen-orders/sync/{table_id} appelé par KitchenCockpit à chaque poll pour créer/mettre à jour le kitchen_order même sans 'start' explicite. Le composant KitchenCockpit lui-même applique correctement la garde conditionnelle L361 `{kitchenOrder && totalIng > 0 && ...}` — pas de bug frontend."
+}
