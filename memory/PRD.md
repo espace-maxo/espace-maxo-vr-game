@@ -11,6 +11,15 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 2026)
+- **✨ Unification Journal comptable — Catalogue + Stock Magasin (Feb 18, 2026)** :
+  - **Demande utilisateur** : "je veux que la l'affichage du menu catalogue et du stock magasin soient identique a celle de mouvements dans stock"
+  - **Frontend `/app/frontend/src/pages/StockPage.jsx`** :
+    - Table **Catalogue → Produits** (data-testid=catalog-journal-table) : suppression du `bubbles-table`, wrapper `rounded-xl border`, header sticky bg-slate-950/70 uppercase tracking-widest, divide-y, **barre latérale colorée** par état stock (vert normal, orange faible, rouge rupture), zebrage alterné, hover discret.
+    - Table **Stock Magasin → Produits** (data-testid=magasin-journal-table) : idem, avec barre latérale colorée par statut (rupture/faible/normal).
+    - Table **Stock Magasin → Historique des mouvements** (data-testid=magasin-movements-journal-table) : refonte identique à Mouvements avec badges Type ↓↑↕, colonne `Avant → Après`, signe + couleur cohérents.
+  - Toutes les 4 tables Stock partagent maintenant le même design "livre comptable" cohérent.
+  - **Validation** : Screenshot admin stock → catalogue avec bordures latérales colorées visibles, style aligné sur Mouvements.
+
 - **📱 Refonte mobile "Point de stock terrain" — Cards responsive + lecture améliorée (Feb 18, 2026)** :
   - **Demande utilisateur** : "audite moi Point stock de terrain, la vue est pénible sur telephone et la lecture des rapports n'est pas aisée"
   - **Onglet Historique** (`/app/frontend/src/pages/caisse/components/FieldStockReportModal.jsx`) :

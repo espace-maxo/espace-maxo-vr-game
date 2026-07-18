@@ -2500,45 +2500,49 @@ export default function StockPage() {
               </Card>
             )}
 
-            {/* Product Table — refined presentation */}
+            {/* Product Table — Journal comptable pro (identique aux Mouvements) */}
             {products.length > 0 && (
-            <Card className="bg-transparent border-0 shadow-none overflow-hidden">
-              <CardContent className="p-0">
-                <div className="overflow-x-auto">
-                  <table className="w-full text-sm bubbles-table">
-                    <thead className="sticky top-0 z-10">
-                      <tr className="text-left text-slate-400">
-                        {isAdmin && <th className="p-3 w-8"><input type="checkbox" className="rounded bg-slate-800 border-slate-600" checked={sortedProducts.length > 0 && sortedProducts.every(p => selectedItems.includes(p.id))} onChange={() => toggleSelectAll(sortedProducts.map(p => p.id))} /></th>}
-                        <th className="p-3 font-semibold uppercase text-[11px] tracking-wider">Produit</th>
-                        <th className="p-3 font-semibold uppercase text-[11px] tracking-wider">Catégorie</th>
-                        <th className="p-3 font-semibold uppercase text-[11px] tracking-wider w-[200px]">Stock</th>
-                        <th className="p-3 font-semibold uppercase text-[11px] tracking-wider text-right">Prix achat</th>
-                        <th className="p-3 font-semibold uppercase text-[11px] tracking-wider text-right">Prix vente</th>
-                        <th className="p-3 font-semibold uppercase text-[11px] tracking-wider text-right">Valeur achat</th>
-                        <th className="p-3 font-semibold uppercase text-[11px] tracking-wider text-right">Valeur vente</th>
-                        <th className="p-3 font-semibold uppercase text-[11px] tracking-wider">Statut</th>
-                        <th className="p-3 font-semibold uppercase text-[11px] tracking-wider">Lieu</th>
-                        <th className="p-3 font-semibold uppercase text-[11px] tracking-wider"></th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {paginatedProducts.map((p, idx) => {
-                        const status = stockStatus(p);
-                        const isEmpty = !(p.quantity > 0) && !(p.purchase_price > 0);
-                        const stockMax = Math.max(p.stock_max || 0, p.stock_min * 4 || 20, p.quantity || 0);
-                        const stockPct = stockMax > 0 ? Math.min(100, (p.quantity / stockMax) * 100) : 0;
-                        const barColor = p.quantity <= 0 ? 'bg-red-500' : p.quantity <= p.stock_min ? 'bg-orange-500' : 'bg-emerald-500';
-                        const selected = selectedItems.includes(p.id);
-                        return (
-                          <tr
-                            key={p.id}
-                            className={`transition-all ${
-                              selected ? 'is-selected' :
-                              p.quantity <= 0 ? 'is-rupture' :
-                              p.quantity <= p.stock_min ? 'is-low' : ''
-                            } ${isEmpty ? 'opacity-50' : ''}`}
-                            data-testid={`product-row-${p.id}`}
-                          >
+            <div className="rounded-xl border border-slate-800 bg-slate-900/60 overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm" data-testid="catalog-journal-table">
+                  <thead className="bg-slate-950/70 border-b border-slate-800 sticky top-0 z-10">
+                    <tr className="text-left text-slate-400">
+                      {isAdmin && <th className="py-2.5 px-3 w-8"><input type="checkbox" className="rounded bg-slate-800 border-slate-600" checked={sortedProducts.length > 0 && sortedProducts.every(p => selectedItems.includes(p.id))} onChange={() => toggleSelectAll(sortedProducts.map(p => p.id))} /></th>}
+                      <th className="py-2.5 px-3 font-semibold uppercase text-[10px] tracking-widest">Produit</th>
+                      <th className="py-2.5 px-3 font-semibold uppercase text-[10px] tracking-widest">Catégorie</th>
+                      <th className="py-2.5 px-3 font-semibold uppercase text-[10px] tracking-widest w-[200px]">Stock</th>
+                      <th className="py-2.5 px-3 font-semibold uppercase text-[10px] tracking-widest text-right">Prix achat</th>
+                      <th className="py-2.5 px-3 font-semibold uppercase text-[10px] tracking-widest text-right">Prix vente</th>
+                      <th className="py-2.5 px-3 font-semibold uppercase text-[10px] tracking-widest text-right">Valeur achat</th>
+                      <th className="py-2.5 px-3 font-semibold uppercase text-[10px] tracking-widest text-right">Valeur vente</th>
+                      <th className="py-2.5 px-3 font-semibold uppercase text-[10px] tracking-widest">Statut</th>
+                      <th className="py-2.5 px-3 font-semibold uppercase text-[10px] tracking-widest">Lieu</th>
+                      <th className="py-2.5 px-3 font-semibold uppercase text-[10px] tracking-widest"></th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-800/80">
+                    {paginatedProducts.map((p, idx) => {
+                      const status = stockStatus(p);
+                      const isEmpty = !(p.quantity > 0) && !(p.purchase_price > 0);
+                      const stockMax = Math.max(p.stock_max || 0, p.stock_min * 4 || 20, p.quantity || 0);
+                      const stockPct = stockMax > 0 ? Math.min(100, (p.quantity / stockMax) * 100) : 0;
+                      const barColor = p.quantity <= 0 ? 'bg-red-500' : p.quantity <= p.stock_min ? 'bg-orange-500' : 'bg-emerald-500';
+                      const selected = selectedItems.includes(p.id);
+                      // Style ligne : barre latérale gauche colorée + zebrage + hover discret
+                      const rowAccent = p.quantity <= 0
+                        ? "border-l-2 border-l-rose-500 hover:bg-rose-500/5"
+                        : p.quantity <= p.stock_min
+                          ? "border-l-2 border-l-orange-500 hover:bg-orange-500/5"
+                          : "border-l-2 border-l-emerald-500 hover:bg-emerald-500/5";
+                      const zebra = idx % 2 === 1 ? "bg-slate-900/40" : "bg-slate-900/20";
+                      const selCls = selected ? "ring-1 ring-amber-500/50 bg-amber-500/10" : "";
+                      const dimCls = isEmpty ? "opacity-60" : "";
+                      return (
+                        <tr
+                          key={p.id}
+                          className={`transition-colors ${rowAccent} ${zebra} ${selCls} ${dimCls}`}
+                          data-testid={`product-row-${p.id}`}
+                        >
                             {isAdmin && <td className="p-3"><input type="checkbox" className="rounded bg-slate-800 border-slate-600" checked={selected} onChange={() => toggleSelect(p.id)} /></td>}
                             {/* Produit: photo + code + nom */}
                             <td className="p-3">
@@ -2683,8 +2687,7 @@ export default function StockPage() {
                     </div>
                   </div>
                 )}
-              </CardContent>
-            </Card>
+              </div>
             )}
           </div>
         )}
@@ -2782,110 +2785,123 @@ export default function StockPage() {
                     <p className="text-xs mt-1">Cliquez sur <strong>"Produit magasin"</strong> en haut pour en créer un.</p>
                   </div>
                 ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-sm bubbles-table">
-                      <thead>
-                        <tr className="text-left text-slate-400">
-                          <th className="p-3 font-semibold uppercase text-[11px] tracking-wider">Produit</th>
-                          <th className="p-3 font-semibold uppercase text-[11px] tracking-wider">Catégorie</th>
-                          <th className="p-3 font-semibold uppercase text-[11px] tracking-wider text-right">Quantité</th>
-                          <th className="p-3 font-semibold uppercase text-[11px] tracking-wider text-right">Seuil min</th>
-                          <th className="p-3 font-semibold uppercase text-[11px] tracking-wider text-right">Valeur achat</th>
-                          <th className="p-3 font-semibold uppercase text-[11px] tracking-wider text-center">Statut</th>
-                          <th className="p-3"></th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {magasinProducts
-                          .filter(p => !magasinSearch || (p.name || "").toLowerCase().includes(magasinSearch.toLowerCase()))
-                          .map(p => {
-                            const qty = Number(p.quantity) || 0;
-                            const smin = Number(p.stock_min) || 0;
-                            const statut = qty <= 0 ? "rupture" : (qty <= smin ? "faible" : "normal");
-                            const catName = categories.find(c => c.id === p.category_id)?.name || "—";
-                            return (
-                              <tr key={p.id} className={`transition-all ${statut === 'rupture' ? 'is-rupture' : statut === 'faible' ? 'is-low' : ''}`}>
-                                <td className="p-3 text-white font-medium">{p.name} <span className="text-slate-500 text-xs font-mono ml-1">{p.code || ""}</span></td>
-                                <td className="p-3">
-                                  <Badge className="bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 text-[10px]">{catName}</Badge>
-                                </td>
-                                <td className="p-3 text-right font-bold text-amber-300 font-mono">{parseFloat(qty.toFixed(3))} <span className="text-slate-500 text-xs">{p.unit}</span></td>
-                                <td className="p-3 text-right text-slate-500 font-mono">{smin}</td>
-                                <td className="p-3 text-right text-slate-300 font-mono">{Math.round(qty * (p.purchase_price || 0)).toLocaleString('fr-FR')} <span className="text-slate-500 text-xs">F</span></td>
-                                <td className="p-3 text-center">
-                                  <Badge className={`text-xs px-2 py-0.5 ${
-                                    statut === "rupture" ? "bg-red-500/20 text-red-300 border border-red-500/40" :
-                                    statut === "faible" ? "bg-orange-500/20 text-orange-300 border border-orange-500/40" :
-                                    "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
-                                  }`}>{statut}</Badge>
-                                </td>
-                                <td className="p-3 text-right">
-                                  <div className="flex gap-1 justify-end">
-                                    <Button
-                                      size="sm"
-                                      variant="outline"
-                                      onClick={() => {
-                                        setTransferForm({
-                                          source_product_id: p.id,
-                                          source_product_name: p.name,
-                                          source_quantity: p.quantity,
-                                          source_unit: p.unit,
-                                          target_mode: "existing",
-                                          target_product_id: "",
-                                          target_name: p.name,
-                                          quantity: "",
-                                          reason: "",
-                                        });
-                                        setShowTransferModal(true);
-                                      }}
-                                      className="border-blue-500/40 text-blue-300 hover:bg-blue-500/10 h-7 px-2 text-xs"
-                                      title="Transférer vers le restau (sera déstocké auto par les ventes)"
-                                      data-testid={`magasin-transfer-${p.id}`}
-                                    >
-                                      → Restau
-                                    </Button>
-                                    <Button
-                                      size="sm"
-                                      variant="outline"
-                                      onClick={() => {
-                                        setMovementForm({ product_id: p.id, movement_type: "entree", quantity: 0, unit_price: p.purchase_price || 0, reason: "Entrée magasin" });
-                                        setShowMovementModal(true);
-                                      }}
-                                      className="border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/10 h-7 px-2 text-xs"
-                                      title="Enregistrer une entrée (réapprovisionnement magasin)"
-                                    >
-                                      Entrée
-                                    </Button>
-                                    {isAdmin && (
+                  <div className="rounded-xl border border-slate-800 bg-slate-900/60 overflow-hidden">
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-sm" data-testid="magasin-journal-table">
+                        <thead className="bg-slate-950/70 border-b border-slate-800 sticky top-0 z-10">
+                          <tr className="text-left text-slate-400">
+                            <th className="py-2.5 px-3 font-semibold uppercase text-[10px] tracking-widest">Produit</th>
+                            <th className="py-2.5 px-3 font-semibold uppercase text-[10px] tracking-widest">Catégorie</th>
+                            <th className="py-2.5 px-3 font-semibold uppercase text-[10px] tracking-widest text-right">Quantité</th>
+                            <th className="py-2.5 px-3 font-semibold uppercase text-[10px] tracking-widest text-right">Seuil min</th>
+                            <th className="py-2.5 px-3 font-semibold uppercase text-[10px] tracking-widest text-right">Valeur achat</th>
+                            <th className="py-2.5 px-3 font-semibold uppercase text-[10px] tracking-widest text-center">Statut</th>
+                            <th className="py-2.5 px-3"></th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-800/80">
+                          {magasinProducts
+                            .filter(p => !magasinSearch || (p.name || "").toLowerCase().includes(magasinSearch.toLowerCase()))
+                            .map((p, idx) => {
+                              const qty = Number(p.quantity) || 0;
+                              const smin = Number(p.stock_min) || 0;
+                              const statut = qty <= 0 ? "rupture" : (qty <= smin ? "faible" : "normal");
+                              const catName = categories.find(c => c.id === p.category_id)?.name || "—";
+                              const rowAccent = statut === "rupture"
+                                ? "border-l-2 border-l-rose-500 hover:bg-rose-500/5"
+                                : statut === "faible"
+                                  ? "border-l-2 border-l-orange-500 hover:bg-orange-500/5"
+                                  : "border-l-2 border-l-emerald-500 hover:bg-emerald-500/5";
+                              const zebra = idx % 2 === 1 ? "bg-slate-900/40" : "bg-slate-900/20";
+                              return (
+                                <tr key={p.id} className={`transition-colors ${rowAccent} ${zebra}`} data-testid={`magasin-row-${p.id}`}>
+                                  <td className="py-2 px-3 text-white font-medium">
+                                    <div className="flex flex-col">
+                                      <span>{p.name}</span>
+                                      {p.code && <span className="text-slate-500 text-[10px] font-mono">{p.code}</span>}
+                                    </div>
+                                  </td>
+                                  <td className="py-2 px-3">
+                                    <Badge className="bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 text-[10px]">{catName}</Badge>
+                                  </td>
+                                  <td className="py-2 px-3 text-right font-bold text-amber-300 font-mono whitespace-nowrap">{parseFloat(qty.toFixed(3))} <span className="text-slate-500 text-xs font-normal">{p.unit}</span></td>
+                                  <td className="py-2 px-3 text-right text-slate-500 font-mono">{smin}</td>
+                                  <td className="py-2 px-3 text-right text-slate-300 font-mono whitespace-nowrap">{Math.round(qty * (p.purchase_price || 0)).toLocaleString('fr-FR')} <span className="text-slate-500 text-xs font-normal">F</span></td>
+                                  <td className="py-2 px-3 text-center">
+                                    <Badge className={`text-[10px] px-2 py-0.5 font-bold uppercase ${
+                                      statut === "rupture" ? "bg-rose-500/20 text-rose-300 border border-rose-500/40" :
+                                      statut === "faible" ? "bg-orange-500/20 text-orange-300 border border-orange-500/40" :
+                                      "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
+                                    }`}>{statut}</Badge>
+                                  </td>
+                                  <td className="py-2 px-3 text-right">
+                                    <div className="flex gap-1 justify-end">
                                       <Button
                                         size="sm"
                                         variant="outline"
-                                        onClick={async () => {
-                                          if (!confirm(`Supprimer définitivement "${p.name}" du stock magasin ?\n\nCette action est irréversible.`)) return;
-                                          try {
-                                            await axios.delete(`${API}/products/${p.id}`);
-                                            toast.success("Produit supprimé");
-                                            fetchMagasinProducts();
-                                            fetchMagasinMovements();
-                                            fetchProducts();
-                                          } catch (e) {
-                                            toast.error(e?.response?.data?.detail || "Erreur de suppression");
-                                          }
+                                        onClick={() => {
+                                          setTransferForm({
+                                            source_product_id: p.id,
+                                            source_product_name: p.name,
+                                            source_quantity: p.quantity,
+                                            source_unit: p.unit,
+                                            target_mode: "existing",
+                                            target_product_id: "",
+                                            target_name: p.name,
+                                            quantity: "",
+                                            reason: "",
+                                          });
+                                          setShowTransferModal(true);
                                         }}
-                                        className="border-rose-500/40 text-rose-300 hover:bg-rose-500/10 h-7 w-7 p-0"
-                                        title="Supprimer ce produit"
-                                        data-testid={`magasin-delete-${p.id}`}
+                                        className="border-blue-500/40 text-blue-300 hover:bg-blue-500/10 h-7 px-2 text-xs"
+                                        title="Transférer vers le restau (sera déstocké auto par les ventes)"
+                                        data-testid={`magasin-transfer-${p.id}`}
                                       >
-                                        <Trash2 className="w-3.5 h-3.5" />
+                                        → Restau
                                       </Button>
-                                    )}
-                                  </div>
-                                </td>
-                              </tr>
-                            );
-                          })}
-                      </tbody>
-                    </table>
+                                      <Button
+                                        size="sm"
+                                        variant="outline"
+                                        onClick={() => {
+                                          setMovementForm({ product_id: p.id, movement_type: "entree", quantity: 0, unit_price: p.purchase_price || 0, reason: "Entrée magasin" });
+                                          setShowMovementModal(true);
+                                        }}
+                                        className="border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/10 h-7 px-2 text-xs"
+                                        title="Enregistrer une entrée (réapprovisionnement magasin)"
+                                      >
+                                        Entrée
+                                      </Button>
+                                      {isAdmin && (
+                                        <Button
+                                          size="sm"
+                                          variant="outline"
+                                          onClick={async () => {
+                                            if (!confirm(`Supprimer définitivement "${p.name}" du stock magasin ?\n\nCette action est irréversible.`)) return;
+                                            try {
+                                              await axios.delete(`${API}/products/${p.id}`);
+                                              toast.success("Produit supprimé");
+                                              fetchMagasinProducts();
+                                              fetchMagasinMovements();
+                                              fetchProducts();
+                                            } catch (e) {
+                                              toast.error(e?.response?.data?.detail || "Erreur de suppression");
+                                            }
+                                          }}
+                                          className="border-rose-500/40 text-rose-300 hover:bg-rose-500/10 h-7 w-7 p-0"
+                                          title="Supprimer ce produit"
+                                          data-testid={`magasin-delete-${p.id}`}
+                                        >
+                                          <Trash2 className="w-3.5 h-3.5" />
+                                        </Button>
+                                      )}
+                                    </div>
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                        </tbody>
+                      </table>
+                    </div>
                   </div>
                 )}
               </CardContent>
@@ -2906,54 +2922,87 @@ export default function StockPage() {
                 </CardTitle>
               </CardHeader>
               <CardContent className="p-0">
-                <div className="overflow-x-auto">
-                  <table className="w-full text-sm bubbles-table">
-                    <thead>
-                      <tr className="text-left text-slate-400">
-                        <th className="p-3 font-semibold uppercase text-[11px] tracking-wider">Date</th>
-                        <th className="p-3 font-semibold uppercase text-[11px] tracking-wider">Produit</th>
-                        <th className="p-3 font-semibold uppercase text-[11px] tracking-wider">Type</th>
-                        <th className="p-3 font-semibold uppercase text-[11px] tracking-wider text-right">Quantité</th>
-                        <th className="p-3 font-semibold uppercase text-[11px] tracking-wider text-right">Avant</th>
-                        <th className="p-3 font-semibold uppercase text-[11px] tracking-wider text-right">Après</th>
-                        <th className="p-3 font-semibold uppercase text-[11px] tracking-wider">Motif</th>
-                        <th className="p-3 font-semibold uppercase text-[11px] tracking-wider">Utilisateur</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {(() => {
-                        const magIds = new Set(magasinProducts.map(p => p.id));
-                        const rows = magasinMovements.filter(m => magIds.has(m.product_id));
-                        if (rows.length === 0) {
-                          return (
-                            <tr>
-                              <td colSpan="8" className="p-8 text-center text-slate-500 rounded-xl bg-slate-900/40">
-                                Aucun mouvement enregistré sur le stock magasin pour l'instant.
-                              </td>
-                            </tr>
-                          );
-                        }
-                        return rows.map(m => (
-                          <tr key={m.id} className="transition-all">
-                            <td className="p-3 text-slate-400 text-xs whitespace-nowrap">
-                              {new Date(m.created_at).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' })}
-                            </td>
-                            <td className="p-3 text-white font-medium">{m.product_name}</td>
-                            <td className="p-3">
-                              <Badge className={`text-xs ${m.movement_type === 'entree' || m.movement_type === 'retour_fournisseur' ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' : m.movement_type === 'ajustement' ? 'bg-blue-500/20 text-blue-300 border border-blue-500/30' : 'bg-red-500/20 text-red-300 border border-red-500/30'}`}>
-                                {MOVEMENT_TYPES.find(t => t.value === m.movement_type)?.label || m.movement_type}
-                              </Badge>
-                            </td>
-                            <td className="p-3 text-right text-white font-semibold font-mono">{m.quantity} <span className="text-slate-500 text-xs">{m.unit}</span></td>
-                            <td className="p-3 text-right text-slate-500 font-mono">{typeof m.previous_quantity === 'number' ? parseFloat(m.previous_quantity.toFixed(2)) : m.previous_quantity}</td>
-                            <td className="p-3 text-right text-slate-300 font-mono">{typeof m.new_quantity === 'number' ? parseFloat(m.new_quantity.toFixed(2)) : m.new_quantity}</td>
-                            <td className="p-3 text-slate-400 text-xs max-w-[200px] truncate">{m.reason}</td>
-                            <td className="p-3 text-slate-500 text-xs">{m.user_name}</td>
-                          </tr>
-                        ));
-                      })()}
-                    </tbody>
-                  </table>
+                <div className="rounded-xl border border-slate-800 bg-slate-900/60 overflow-hidden m-3">
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-sm" data-testid="magasin-movements-journal-table">
+                      <thead className="bg-slate-950/70 border-b border-slate-800 sticky top-0 z-10">
+                        <tr className="text-left text-slate-400">
+                          <th className="py-2.5 px-3 font-semibold uppercase text-[10px] tracking-widest whitespace-nowrap">Date</th>
+                          <th className="py-2.5 px-3 font-semibold uppercase text-[10px] tracking-widest">Type</th>
+                          <th className="py-2.5 px-3 font-semibold uppercase text-[10px] tracking-widest">Produit</th>
+                          <th className="py-2.5 px-3 font-semibold uppercase text-[10px] tracking-widest text-right">Mouvement</th>
+                          <th className="py-2.5 px-3 font-semibold uppercase text-[10px] tracking-widest text-right hidden lg:table-cell">Avant → Après</th>
+                          <th className="py-2.5 px-3 font-semibold uppercase text-[10px] tracking-widest hidden md:table-cell">Motif</th>
+                          <th className="py-2.5 px-3 font-semibold uppercase text-[10px] tracking-widest hidden xl:table-cell">Utilisateur</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-800/80">
+                        {(() => {
+                          const magIds = new Set(magasinProducts.map(p => p.id));
+                          const rows = magasinMovements.filter(m => magIds.has(m.product_id));
+                          if (rows.length === 0) {
+                            return (
+                              <tr>
+                                <td colSpan="7" className="py-12 text-center text-slate-500 text-sm">
+                                  <ArrowUpDown className="w-8 h-8 mx-auto mb-2 opacity-30" />
+                                  Aucun mouvement enregistré sur le stock magasin pour l&apos;instant.
+                                </td>
+                              </tr>
+                            );
+                          }
+                          return rows.map((m, idx) => {
+                            const isEntry = m.movement_type === 'entree' || m.movement_type === 'retour_fournisseur' || m.movement_type === 'transfert_entree';
+                            const isAdj = m.movement_type === 'ajustement';
+                            const typeLabel = MOVEMENT_TYPES.find(t => t.value === m.movement_type)?.label || m.movement_type;
+                            const rowAccent = isEntry
+                              ? "border-l-2 border-l-emerald-500 hover:bg-emerald-500/5"
+                              : isAdj
+                                ? "border-l-2 border-l-blue-500 hover:bg-blue-500/5"
+                                : "border-l-2 border-l-rose-500 hover:bg-rose-500/5";
+                            const zebra = idx % 2 === 1 ? "bg-slate-900/40" : "bg-slate-900/20";
+                            const qtyColor = isEntry ? "text-emerald-300" : isAdj ? "text-blue-300" : "text-rose-300";
+                            const sign = isEntry ? "+" : isAdj ? "±" : "−";
+                            const dt = new Date(m.created_at);
+                            const dateStr = dt.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: '2-digit' });
+                            const timeStr = dt.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+                            return (
+                              <tr key={m.id} className={`transition-colors ${rowAccent} ${zebra}`}>
+                                <td className="py-2 px-3 text-slate-400 font-mono text-[11px] whitespace-nowrap">
+                                  <div className="text-white font-semibold">{dateStr}</div>
+                                  <div className="text-slate-500 text-[10px]">{timeStr}</div>
+                                </td>
+                                <td className="py-2 px-3 whitespace-nowrap">
+                                  <div className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded font-bold uppercase text-[10px] tracking-wider ${
+                                    isEntry ? "bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"
+                                      : isAdj ? "bg-blue-500/15 text-blue-300 border border-blue-500/30"
+                                      : "bg-rose-500/15 text-rose-300 border border-rose-500/30"
+                                  }`}>
+                                    {isEntry ? <ArrowDown className="w-3 h-3" strokeWidth={2.8} /> : isAdj ? <ArrowUpDown className="w-3 h-3" strokeWidth={2.8} /> : <ArrowUp className="w-3 h-3" strokeWidth={2.8} />}
+                                    {typeLabel}
+                                  </div>
+                                </td>
+                                <td className="py-2 px-3 text-white font-medium truncate max-w-[220px]">{m.product_name}</td>
+                                <td className={`py-2 px-3 text-right font-mono font-bold whitespace-nowrap ${qtyColor}`}>
+                                  {sign}{m.quantity} <span className="text-slate-500 font-normal text-[11px]">{m.unit}</span>
+                                </td>
+                                <td className="py-2 px-3 text-right hidden lg:table-cell whitespace-nowrap">
+                                  <span className="text-slate-500 font-mono text-[11px]">
+                                    {typeof m.previous_quantity === 'number' ? parseFloat(m.previous_quantity.toFixed(2)) : m.previous_quantity}
+                                  </span>
+                                  <span className="text-slate-600 mx-1.5">→</span>
+                                  <span className="text-white font-mono font-semibold">
+                                    {typeof m.new_quantity === 'number' ? parseFloat(m.new_quantity.toFixed(2)) : m.new_quantity}
+                                  </span>
+                                </td>
+                                <td className="py-2 px-3 text-slate-400 text-xs max-w-[220px] truncate hidden md:table-cell">{m.reason}</td>
+                                <td className="py-2 px-3 text-slate-500 text-xs hidden xl:table-cell whitespace-nowrap">{m.user_name}</td>
+                              </tr>
+                            );
+                          });
+                        })()}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
               </CardContent>
             </Card>
