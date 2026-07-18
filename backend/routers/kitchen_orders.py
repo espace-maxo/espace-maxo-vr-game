@@ -624,6 +624,7 @@ class AbortBody(BaseModel):
     actor_role: str = "cuisinier"
     actor_name: str
     reason: str  # obligatoire — motif d'archivage
+    cascade_table: bool = True  # 🆕 par défaut : supprime aussi la table Caisse liée pour éviter la ré-création par le sync
 
 
 @router.post("/{order_id}/abort")
@@ -634,6 +635,9 @@ async def abort_kitchen_order(order_id: str, body: AbortBody):
     Contrairement à `/cancel-completed` : le bon n'a pas besoin d'être 'completed'.
     Statuts acceptés : pending, in_progress.
     Le bon est archivé en status='aborted' avec le motif et l'auteur.
+
+    Par défaut, la table Caisse liée est SUPPRIMÉE (cascade) pour éviter que le
+    sync automatique ne recrée un nouveau bon cuisine à la prochaine hydratation.
     """
     if not (body.reason or "").strip():
         raise HTTPException(400, "Un motif d'archivage est obligatoire")
@@ -655,8 +659,16 @@ async def abort_kitchen_order(order_id: str, body: AbortBody):
             "updated_at": now_iso,
         }},
     )
+    # 🆕 Cascade : supprime la table Caisse liée pour empêcher la ré-hydratation
+    cascade_deleted = False
+    if body.cascade_table and order.get("caisse_table_id"):
+        try:
+            r = await db.caisse_tables.delete_one({"id": order["caisse_table_id"]})
+            cascade_deleted = r.deleted_count > 0
+        except Exception:
+            pass
     updated = await db.kitchen_orders.find_one({"id": order_id}, {"_id": 0})
-    return {"success": True, "order": updated}
+    return {"success": True, "order": updated, "caisse_table_deleted": cascade_deleted}
 
 
 @router.post("/{order_id}/cancel-completed")

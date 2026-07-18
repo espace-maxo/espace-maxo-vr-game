@@ -11,6 +11,14 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 2026)
+- **🐛 FIX Bug bon archivé qui réapparaît + suppression cockpit (Feb 18, 2026)** :
+  - **Symptôme utilisateur** : "quand on archive ça disparaît et ça reapparait plus tard. les bons dans le menu En cuisine n'arrive pas a être supprimes"
+  - **Cause racine** : L'endpoint `POST /api/kitchen-orders/{id}/abort` archivait le bon (status=aborted) mais NE supprimait PAS la table Caisse liée. Le sync auto `POST /kitchen-orders/sync-active-tables` (appelé toutes les 5s par le cockpit) recréait un nouveau kitchen_order car sa requête `existing` filtrait uniquement `pending/in_progress`.
+  - **Fix backend** (`/app/backend/routers/kitchen_orders.py`) : Ajout paramètre `cascade_table: bool = True` (par défaut) dans `AbortBody`. L'endpoint `/abort` supprime maintenant la table Caisse liée en cascade, empêchant la re-hydratation.
+  - **Réponse enrichie** : `{success, order, caisse_table_deleted: bool}`.
+  - **Nettoyage** : Migration one-off pour supprimer les tables orphelines déjà créées par le bug avant le fix.
+  - **Validation** : Test playwright end-to-end — abort d'un bon → 8s d'attente → bon n'est PAS ré-créé. Suppression depuis "En cuisine" via bouton delete-table → OK toast "Bon supprimé", 1 bulle → 0 bulle. Le bug 2 (suppression cockpit) n'était pas reproductible seul — il était en fait le symptôme du bug 1 (le bon supprimé réapparaissait via sync).
+
 - **🆕 Menu Recettes — Bulles par plat + Arrêter/Archiver avec motif (Feb 18, 2026)** :
   - **Demande utilisateur** : "dans le menu recettes, je veux une bulle pour chaque plat de chaque bon. je veux aussi un bouton pour arrêter la préparation sans déstocker et archiver avec un motif".
   - **Frontend `/app/frontend/src/pages/cuisine/FicheTechniqueTab.jsx`** :
