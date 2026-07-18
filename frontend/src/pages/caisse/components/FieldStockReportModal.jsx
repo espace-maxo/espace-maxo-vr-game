@@ -71,6 +71,13 @@ export default function FieldStockReportModal({ open, onClose, currentUser, inli
   // Tri (Admin uniquement — pour repérer rapidement les stocks importants/faibles)
   const [sortMode, setSortMode] = useState("name_asc"); // name_asc | qty_desc | qty_asc | category
 
+  // 🆕 (Fév 2026) — "Stock de démarrage" : reprend automatiquement le dernier rapport
+  // (n'importe quel statut) du même utilisateur/kind. Le cuisinier retrouve ses
+  // qty comptées la veille et n'a plus qu'à ajuster (décrémenter via ce qui a été
+  // consommé le matin/soir) avant d'envoyer son rapport officiel à 10h ou 16h.
+  const [startingStockInfo, setStartingStockInfo] = useState(null); // { fromReportDate, count } | null
+  const [loadingStarting, setLoadingStarting] = useState(false);
+
   // ----- Création express de produit -----
   const [showAddProd, setShowAddProd] = useState(false);
   const [newProdName, setNewProdName] = useState("");
@@ -151,6 +158,56 @@ export default function FieldStockReportModal({ open, onClose, currentUser, inli
     fetchProducts();
     fetchReports();
   }, [open, inline, fetchCategories, fetchProducts, fetchReports]);
+
+  // 🆕 Charge le dernier rapport de ce user/kind et pré-remplit les quantités comptées.
+  // Appelé au chargement + accessible manuellement via bouton "Reprendre stock de la veille".
+  const loadStartingStock = useCallback(async (silent = false) => {
+    setLoadingStarting(true);
+    try {
+      const params = new URLSearchParams();
+      params.set("kind", kind);
+      params.set("user_id", userId);
+      // On inclut les archivés pour retrouver le dernier point même s'il a été archivé
+      params.set("include_archived", "true");
+      const r = await axios.get(`${API}/field-stock/reports?${params.toString()}`);
+      const list = r.data?.reports || [];
+      if (list.length === 0) {
+        if (!silent) toast.info("Aucun rapport précédent trouvé — commencez à zéro.");
+        setStartingStockInfo(null);
+        return;
+      }
+      // Prendre le plus récent (list est déjà triée par created_at desc côté backend)
+      const last = list[0];
+      // GET le détail pour avoir items[]
+      const dr = await axios.get(`${API}/field-stock/reports/${last.id}`);
+      const items = dr.data?.report?.items || [];
+      const newCounts = {};
+      for (const it of items) {
+        if (it.product_id && it.counted_qty !== undefined && it.counted_qty !== null) {
+          newCounts[it.product_id] = String(it.counted_qty);
+        }
+      }
+      setCounts(newCounts);
+      setStartingStockInfo({
+        fromReportDate: last.created_at,
+        count: Object.keys(newCounts).length,
+        byUser: last.created_by_name,
+      });
+      if (!silent) toast.success(`${Object.keys(newCounts).length} qty reprises du dernier rapport ✅`);
+    } catch (e) {
+      if (!silent) toast.error("Impossible de charger le stock de démarrage");
+    } finally {
+      setLoadingStarting(false);
+    }
+  }, [kind, userId]);
+
+  // Auto-chargement du "stock de démarrage" à l'ouverture (kitchen uniquement pour l'instant)
+  useEffect(() => {
+    if ((open || inline) && kind === "kitchen") {
+      loadStartingStock(true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, inline, kind]);
 
   // ----------------------------------------------------------------
   // Catégories sélectionnées → produits filtrés affichés
@@ -504,6 +561,89 @@ export default function FieldStockReportModal({ open, onClose, currentUser, inli
           {/* === Nouveau relevé === */}
           {tab === "new" && (
             <div className="space-y-4">
+              {/* 🆕 (Fév 2026) — Créneaux de rapport (Cuisine uniquement) + Stock de démarrage */}
+              {kind === "kitchen" && (() => {
+                const now = new Date();
+                const hour = now.getHours();
+                const min = now.getMinutes();
+                // Créneaux officiels : 10h (matin) et 16h (après-midi)
+                // On considère qu'un créneau est "actif" ±60 min autour de l'heure cible
+                const slotMorning = { hour: 10, label: "Rapport matin", key: "morning" };
+                const slotAfternoon = { hour: 16, label: "Rapport après-midi", key: "afternoon" };
+                const activeSlot = (hour >= 9 && hour < 11) ? slotMorning
+                                 : (hour >= 15 && hour < 17) ? slotAfternoon
+                                 : null;
+                // Prochain créneau
+                const nextSlot = (hour < 10) ? slotMorning
+                                : (hour < 16) ? slotAfternoon
+                                : { hour: 10, label: "Rapport matin (demain)", key: "morning_tomorrow" };
+                const isActiveNow = !!activeSlot;
+                return (
+                  <div className={`rounded-2xl border-2 p-4 ${
+                    isActiveNow
+                      ? "bg-gradient-to-br from-emerald-950/60 via-emerald-900/25 to-slate-900/90 border-emerald-500/50"
+                      : "bg-slate-900/70 border-slate-700"
+                  }`} data-testid="field-stock-slot-banner">
+                    <div className="flex items-start justify-between gap-3 flex-wrap">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className={`w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 ${
+                          isActiveNow ? "bg-emerald-500/25 border border-emerald-500/50" : "bg-slate-800 border border-slate-700"
+                        }`}>
+                          <ClipboardCheck className={`w-5 h-5 ${isActiveNow ? "text-emerald-300" : "text-slate-500"}`} />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-[10px] uppercase tracking-widest font-bold text-slate-400">
+                            {isActiveNow ? "Créneau ouvert" : "Prochain créneau"}
+                          </p>
+                          <h3 className={`font-black text-base sm:text-lg leading-tight ${isActiveNow ? "text-emerald-200" : "text-white"}`}>
+                            {activeSlot?.label || nextSlot.label} · {String(nextSlot.hour).padStart(2, "0")}:00
+                          </h3>
+                          <p className="text-slate-400 text-[11px] mt-0.5">
+                            Il est actuellement <span className="text-white font-mono font-bold">{String(hour).padStart(2, "0")}:{String(min).padStart(2, "0")}</span>
+                            {isActiveNow && <span className="text-emerald-300 ml-1">· Envoi conseillé maintenant</span>}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <Badge className={`text-[10px] font-bold border ${
+                          activeSlot?.key === "morning" ? "bg-amber-500/20 text-amber-200 border-amber-500/40" :
+                          activeSlot?.key === "afternoon" ? "bg-cyan-500/20 text-cyan-200 border-cyan-500/40" :
+                          "bg-slate-700/60 text-slate-300 border-slate-600"
+                        }`}>
+                          🌅 10h · 🌇 16h
+                        </Badge>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => loadStartingStock(false)}
+                          disabled={loadingStarting}
+                          className="border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/10 h-9 text-xs font-bold"
+                          data-testid="field-stock-load-starting"
+                          title="Recharge les quantités du dernier rapport pour repartir de la veille"
+                        >
+                          {loadingStarting ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <RefreshCw className="w-4 h-4 mr-1" />}
+                          Reprendre stock de la veille
+                        </Button>
+                      </div>
+                    </div>
+                    {startingStockInfo && (
+                      <div className="mt-3 pt-3 border-t border-slate-700/60 flex items-center gap-2 flex-wrap text-[11px]">
+                        <Badge className="bg-violet-500/20 text-violet-200 border border-violet-500/40 text-[10px] font-bold">
+                          📦 Stock de démarrage repris
+                        </Badge>
+                        <span className="text-slate-400">
+                          {startingStockInfo.count} produit{startingStockInfo.count > 1 ? "s" : ""} pré-remplis du rapport du{" "}
+                          <span className="text-white font-mono">{new Date(startingStockInfo.fromReportDate).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" })}</span>
+                        </span>
+                        <span className="text-slate-500 italic">
+                          → ajustez (+/−) les qty puis envoyez votre rapport.
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
+
               {/* Recherche + saisie quantités */}
               <div>
                 <p className="text-slate-300 text-xs uppercase tracking-wider mb-2">1. Saisissez les quantités comptées</p>
@@ -602,17 +742,40 @@ export default function FieldStockReportModal({ open, onClose, currentUser, inli
                                 </td>
                                 {isAdmin && <td className="px-3 py-2 text-right text-slate-500 text-xs">{p.quantity ?? 0}</td>}
                                 <td className="px-3 py-2 text-right">
-                                  <Input
-                                    type="number"
-                                    inputMode="decimal"
-                                    step="0.01"
-                                    min="0"
-                                    value={val}
-                                    onChange={(e) => updateCount(p.id, e.target.value)}
-                                    className={`bg-slate-900 border-slate-700 text-white h-7 w-24 text-right ml-auto ${isRupture ? "border-rose-500/50" : ""}`}
-                                    placeholder="—"
-                                    data-testid={`field-stock-input-${p.id}`}
-                                  />
+                                  {/* 🆕 (Fév 2026) — Boutons ± pour décrémenter/incrémenter rapidement (utile cuisinier) */}
+                                  <div className="flex items-center gap-1 justify-end">
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        const cur = parseFloat(val || "0") || 0;
+                                        updateCount(p.id, Math.max(0, cur - 1).toString());
+                                      }}
+                                      className="w-7 h-7 rounded bg-rose-500/15 hover:bg-rose-500/35 border border-rose-500/40 text-rose-200 text-sm leading-none flex items-center justify-center transition-colors"
+                                      title="Décrémenter (−1)"
+                                      data-testid={`field-stock-desk-minus-${p.id}`}
+                                    >−</button>
+                                    <Input
+                                      type="number"
+                                      inputMode="decimal"
+                                      step="0.01"
+                                      min="0"
+                                      value={val}
+                                      onChange={(e) => updateCount(p.id, e.target.value)}
+                                      className={`bg-slate-900 border-slate-700 text-white h-7 w-20 text-center font-mono ${isRupture ? "border-rose-500/50" : ""}`}
+                                      placeholder="—"
+                                      data-testid={`field-stock-input-${p.id}`}
+                                    />
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        const cur = parseFloat(val || "0") || 0;
+                                        updateCount(p.id, (cur + 1).toString());
+                                      }}
+                                      className="w-7 h-7 rounded bg-emerald-500/15 hover:bg-emerald-500/35 border border-emerald-500/40 text-emerald-200 text-sm leading-none flex items-center justify-center transition-colors"
+                                      title="Incrémenter (+1)"
+                                      data-testid={`field-stock-desk-plus-${p.id}`}
+                                    >+</button>
+                                  </div>
                                 </td>
                                 <td className="px-3 py-2 text-right text-slate-500 text-xs">{p.unit || "—"}</td>
                               </tr>

@@ -11,6 +11,19 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 2026)
+- **🆕 Point de stock cuisinier — Stock de démarrage + créneaux 10h/16h + décrémentation ± (Feb 18, 2026)** :
+  - **Demande utilisateur** : "dans point de stock chez le cuisinier, permet au cuisinier de décrémenter manuellement son stock de sorte a retrouver le lendemain le stock de démarrage de la journée qu'il peut ajuster avant d'envoyer son rapport le matin a 10h et l'après-midi a 16h"
+  - **Frontend `/app/frontend/src/pages/caisse/components/FieldStockReportModal.jsx`** :
+    - **Auto-chargement du "stock de démarrage"** (kind="kitchen") — fetch du dernier rapport de l'utilisateur (archivés inclus), pré-remplissage des `counts` avec les `counted_qty` de la veille. Bandeau violet "Stock de démarrage repris — N produits pré-remplis du rapport du [date]".
+    - **Bouton "🔁 Reprendre stock de la veille"** manuel (icône RefreshCw) — permet au cuisinier de recharger le stock initial en cours de saisie.
+    - **Bandeau "Créneaux de rapport"** (visible cuisinier uniquement) :
+      - Affiche l'heure actuelle vs prochain créneau (10h ou 16h)
+      - Si l'heure est dans une fenêtre ±60 min autour du créneau → bandeau émeraude "CRÉNEAU OUVERT · Envoi conseillé maintenant"
+      - Sinon → bandeau gris "PROCHAIN CRÉNEAU · [Rapport matin/après-midi]"
+      - Badge "🌅 10h · 🌇 16h" en récap
+    - **Boutons ± visibles sur desktop** (auparavant mobile uniquement) — chaque ligne produit a maintenant `−` (rose, décrémente −1) + input central + `+` (émeraude, incrémente +1). Le cuisinier peut ajuster en 1 tap sans clavier.
+  - **Validation** : Screenshot desktop 1440px + mobile 390px → bandeau créneau vert affiché à 16:26 avec titre "Rapport après-midi · 10:00", 465 boutons ± prêts, auto-load silencieux fonctionne.
+
 - **✨ Unification Journal comptable — Catalogue + Stock Magasin (Feb 18, 2026)** :
   - **Demande utilisateur** : "je veux que la l'affichage du menu catalogue et du stock magasin soient identique a celle de mouvements dans stock"
   - **Frontend `/app/frontend/src/pages/StockPage.jsx`** :
