@@ -11,6 +11,17 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 2026)
+- **🆕 Recherche rapide "Historique par produit" (Feb 18, 2026)** :
+  - **Demande utilisateur** : "dans mouvements dans stock donne la possibilite de trouver tous les mouvements d'un produit"
+  - **Barre de recherche produit permanente** (`data-testid=movements-quick-product-search`) au-dessus du journal — plus besoin d'ouvrir le panneau Filtres. Autocomplete sur nom + code, sélection instantanée.
+  - **Auto-refetch** : dès qu'un produit est sélectionné, la liste se recalcule sans clic "Appliquer".
+  - **Nom du produit cliquable** dans chaque ligne du journal (icône loupe au hover, texte souligné vert) → applique le filtre en 1 clic.
+  - **Bandeau récap "Historique produit"** affiché quand un filtre est actif :
+    - Card émeraude proéminent avec nom + code
+    - Totaux calculés : Entrées (+X), Sorties (−X), Ajustements (±X), Solde (net) + nombre de mouvements
+    - Bouton "× Tout voir" pour réinitialiser
+  - **Validation** : Screenshot admin Stock → recherche "abats" → bandeau + 14 lignes filtrées ; clic sur nom d'une ligne → filtre instantané.
+
 - **✨ Refonte "Mouvements de Stock" — Journal comptable pro (Feb 18, 2026)** :
   - **Demande utilisateur** : "ameliore moi la presentation des mouvements dans stock. je ne veux pas de lignes a bulles"
   - **Frontend `/app/frontend/src/pages/StockPage.jsx`** :

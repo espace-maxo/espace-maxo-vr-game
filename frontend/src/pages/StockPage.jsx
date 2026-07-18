@@ -789,6 +789,13 @@ export default function StockPage() {
     } catch {}
   }, [movementFilters]);
 
+  // 🆕 (Fév 2026) — Auto-refetch dès que le filtre produit change (recherche instantanée).
+  useEffect(() => {
+    if (activeSection !== "movements") return;
+    fetchMovements();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [movementFilters.product_id]);
+
   const fetchPurchases = useCallback(async () => {
     try { const r = await axios.get(`${API}/purchases`); setPurchases(r.data.purchases); } catch {}  }, []);
 
@@ -3172,6 +3179,69 @@ export default function StockPage() {
 
               <div className="flex-1" />
 
+              {/* 🆕 (Fév 2026) — Barre de recherche produit toujours visible pour trouver
+                  rapidement tous les mouvements d'un produit précis. */}
+              <div className="relative w-72 max-w-full">
+                {(() => {
+                  const q = (movementFilters._product_search || "").toLowerCase().trim();
+                  const filtered = q
+                    ? allProducts.filter(p =>
+                        (p.name || "").toLowerCase().includes(q) ||
+                        (p.code || "").toLowerCase().includes(q)
+                      )
+                    : [];
+                  const selected = allProducts.find(p => p.id === movementFilters.product_id);
+                  const isSearching = movementFilters._product_search !== undefined && movementFilters._product_search !== null && movementFilters._product_search !== "";
+                  return (
+                    <>
+                      <div className="relative">
+                        <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none" />
+                        <Input
+                          value={selected ? selected.name : (movementFilters._product_search || "")}
+                          onChange={e => setMovementFilters(p => ({ ...p, _product_search: e.target.value, product_id: "" }))}
+                          onFocus={() => { if (!selected) setMovementFilters(p => ({ ...p, _product_search: p._product_search ?? "" })); }}
+                          placeholder="🔍 Filtrer par produit…"
+                          className={`bg-slate-900 border-slate-700 text-white h-9 text-sm pl-8 pr-7 ${selected ? "border-emerald-500/60 bg-emerald-500/5" : ""}`}
+                          data-testid="movements-quick-product-search"
+                          readOnly={!!selected}
+                        />
+                        {(isSearching || selected) && (
+                          <button
+                            type="button"
+                            onClick={() => setMovementFilters(p => ({ ...p, _product_search: "", product_id: "" }))}
+                            className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-500 hover:text-white text-xs w-4 h-4 rounded-full hover:bg-slate-700 flex items-center justify-center"
+                            title="Effacer"
+                            data-testid="movements-quick-clear"
+                          >✕</button>
+                        )}
+                      </div>
+                      {isSearching && !selected && (
+                        <div className="absolute z-30 mt-1 w-full max-h-72 overflow-y-auto bg-slate-800 border border-slate-700 rounded-lg shadow-2xl">
+                          {filtered.length === 0 ? (
+                            <div className="px-3 py-3 text-slate-500 text-sm text-center">Aucun produit</div>
+                          ) : (
+                            filtered.slice(0, 50).map(p => (
+                              <button
+                                key={p.id}
+                                type="button"
+                                onClick={() => setMovementFilters(f => ({ ...f, product_id: p.id, _product_search: "" }))}
+                                className="w-full text-left px-3 py-2 hover:bg-emerald-500/10 border-b border-slate-700/50 last:border-b-0 text-sm text-white transition-colors"
+                                data-testid={`movements-quick-pick-${p.id}`}
+                              >
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="truncate">{p.name}</span>
+                                  {p.code && <span className="text-[10px] text-slate-500 font-mono flex-shrink-0">{p.code}</span>}
+                                </div>
+                              </button>
+                            ))
+                          )}
+                        </div>
+                      )}
+                    </>
+                  );
+                })()}
+              </div>
+
               {/* Bouton repli / déploi filtres */}
               <Button
                 size="sm"
@@ -3329,6 +3399,72 @@ export default function StockPage() {
             )}
 
             {isAdmin && <BulkBar count={selectedItems.filter(id => visibleMovements.some(m => m.id === id)).length} label="mouvement(s)" endpoint="movements/delete-bulk" ids={selectedItems.filter(id => visibleMovements.some(m => m.id === id))} refreshFn={fetchMovements} />}
+
+            {/* 🆕 (Fév 2026) — Bandeau récap quand un produit est filtré. Affiche
+                le produit ciblé + entrées/sorties/solde cumulés sur le résultat courant. */}
+            {movementFilters.product_id && (() => {
+              const prod = allProducts.find(p => p.id === movementFilters.product_id);
+              if (!prod) return null;
+              const inTypes = new Set(["entree", "retour_fournisseur", "transfert_entree"]);
+              let totalIn = 0, totalOut = 0, adjSum = 0;
+              for (const m of visibleMovements) {
+                const q = Number(m.quantity || 0);
+                if (inTypes.has(m.movement_type)) totalIn += q;
+                else if (m.movement_type === "ajustement") adjSum += q;
+                else totalOut += q;
+              }
+              const solde = totalIn - totalOut + adjSum;
+              return (
+                <div className="rounded-xl border-2 border-emerald-500/40 bg-gradient-to-r from-emerald-950/60 via-emerald-900/20 to-slate-900/80 p-4 flex items-center gap-4 flex-wrap" data-testid="movement-filter-banner">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <div className="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center flex-shrink-0">
+                      <Package className="w-5 h-5 text-emerald-300" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-[10px] uppercase tracking-widest text-emerald-300 font-bold">Historique produit</p>
+                      <h3 className="text-white font-black text-lg truncate">{prod.name}</h3>
+                      {prod.code && <p className="text-[10px] text-slate-500 font-mono">Code : {prod.code}</p>}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3 sm:gap-5 flex-wrap flex-1 justify-end">
+                    <div className="text-right">
+                      <p className="text-[9px] uppercase tracking-wider text-slate-500">Entrées</p>
+                      <p className="text-emerald-300 font-mono font-black text-lg">+{parseFloat(totalIn.toFixed(2))} <span className="text-xs text-slate-500 font-normal">{prod.unit}</span></p>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-[9px] uppercase tracking-wider text-slate-500">Sorties</p>
+                      <p className="text-rose-300 font-mono font-black text-lg">−{parseFloat(totalOut.toFixed(2))} <span className="text-xs text-slate-500 font-normal">{prod.unit}</span></p>
+                    </div>
+                    {Math.abs(adjSum) > 0.001 && (
+                      <div className="text-right">
+                        <p className="text-[9px] uppercase tracking-wider text-slate-500">Ajust.</p>
+                        <p className="text-blue-300 font-mono font-black text-lg">{adjSum > 0 ? "+" : ""}{parseFloat(adjSum.toFixed(2))} <span className="text-xs text-slate-500 font-normal">{prod.unit}</span></p>
+                      </div>
+                    )}
+                    <div className="text-right border-l border-slate-700 pl-3 sm:pl-5">
+                      <p className="text-[9px] uppercase tracking-wider text-slate-500">Solde</p>
+                      <p className={`font-mono font-black text-lg ${solde > 0 ? "text-emerald-300" : solde < 0 ? "text-rose-300" : "text-slate-300"}`}>
+                        {solde > 0 ? "+" : ""}{parseFloat(solde.toFixed(2))} <span className="text-xs text-slate-500 font-normal">{prod.unit}</span>
+                      </p>
+                    </div>
+                    <div className="text-right border-l border-slate-700 pl-3 sm:pl-5">
+                      <p className="text-[9px] uppercase tracking-wider text-slate-500">Nombre</p>
+                      <p className="text-white font-mono font-black text-lg">{visibleMovements.length}</p>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setMovementFilters(f => ({ ...f, product_id: "", _product_search: "" }))}
+                      className="border-slate-600 text-slate-300 hover:bg-slate-800 h-9"
+                      data-testid="movement-filter-clear"
+                    >
+                      ✕ Tout voir
+                    </Button>
+                  </div>
+                </div>
+              );
+            })()}
+
             {/* 🆕 (Fév 2026) — Journal comptable pro : lignes denses, code couleur par type,
                 barre latérale colorée, delta visible, hover discret, header sticky. NO bulles. */}
             <div className="rounded-xl border border-slate-800 bg-slate-900/60 overflow-hidden">
@@ -3398,7 +3534,17 @@ export default function StockPage() {
                                   <Target className={`w-3.5 h-3.5 ${isTracked ? 'fill-current' : ''}`} />
                                 </button>
                               )}
-                              <span className="font-medium truncate">{m.product_name}</span>
+                              {/* 🆕 Nom cliquable — applique le filtre par ce produit (voir tous ses mouvements) */}
+                              <button
+                                type="button"
+                                onClick={() => setMovementFilters(f => ({ ...f, product_id: m.product_id, _product_search: "" }))}
+                                className="font-medium truncate text-left hover:text-emerald-300 hover:underline decoration-emerald-500/40 underline-offset-2 transition-colors group/pname flex items-center gap-1"
+                                title={`Voir tous les mouvements de : ${m.product_name}`}
+                                data-testid={`movement-product-link-${m.id}`}
+                              >
+                                <span className="truncate">{m.product_name}</span>
+                                <Search className="w-3 h-3 opacity-0 group-hover/pname:opacity-70 transition-opacity flex-shrink-0" />
+                              </button>
                             </div>
                           </td>
                           <td className={`py-2 px-3 text-right font-mono font-bold whitespace-nowrap ${qtyColor}`}>
