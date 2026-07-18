@@ -301,7 +301,7 @@ async def list_kitchen_orders(
     docs = await db.kitchen_orders.find(q, {"_id": 0}).sort("created_at", -1).to_list(limit)
     # Compteurs
     all_docs = await db.kitchen_orders.find({}, {"_id": 0, "status": 1}).to_list(1000)
-    counts = {"pending": 0, "in_progress": 0, "completed": 0, "cancelled": 0}
+    counts = {"pending": 0, "in_progress": 0, "completed": 0, "cancelled": 0, "aborted": 0}
     for d in all_docs:
         s = d.get("status")
         if s in counts:
@@ -618,6 +618,45 @@ class CancelBody(BaseModel):
     actor_role: str
     actor_name: str
     reason: Optional[str] = ""
+
+
+class AbortBody(BaseModel):
+    actor_role: str = "cuisinier"
+    actor_name: str
+    reason: str  # obligatoire — motif d'archivage
+
+
+@router.post("/{order_id}/abort")
+async def abort_kitchen_order(order_id: str, body: AbortBody):
+    """🆕 (Fév 2026) — Arrêter la préparation SANS déstocker et archiver avec motif.
+
+    Contrairement à `/complete` : aucun mouvement de stock n'est créé.
+    Contrairement à `/cancel-completed` : le bon n'a pas besoin d'être 'completed'.
+    Statuts acceptés : pending, in_progress.
+    Le bon est archivé en status='aborted' avec le motif et l'auteur.
+    """
+    if not (body.reason or "").strip():
+        raise HTTPException(400, "Un motif d'archivage est obligatoire")
+    order = await db.kitchen_orders.find_one({"id": order_id}, {"_id": 0})
+    if not order:
+        raise HTTPException(404, "Bon cuisine introuvable")
+    if order.get("status") not in ("pending", "in_progress"):
+        raise HTTPException(400, f"Le bon ne peut être arrêté (status={order.get('status')})")
+
+    now_iso = datetime.now(timezone.utc).isoformat()
+    await db.kitchen_orders.update_one(
+        {"id": order_id},
+        {"$set": {
+            "status": "aborted",
+            "aborted_at": now_iso,
+            "aborted_by": body.actor_name,
+            "aborted_by_role": body.actor_role,
+            "abort_reason": body.reason.strip(),
+            "updated_at": now_iso,
+        }},
+    )
+    updated = await db.kitchen_orders.find_one({"id": order_id}, {"_id": 0})
+    return {"success": True, "order": updated}
 
 
 @router.post("/{order_id}/cancel-completed")

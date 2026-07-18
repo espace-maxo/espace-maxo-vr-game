@@ -22,7 +22,7 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   ChefHat, PlayCircle, CheckCircle2, Clock, Camera, Package,
   Loader2, RefreshCw, Timer, Utensils, X, Plus, AlertCircle,
-  Trophy, Copy,
+  Trophy, Copy, Archive, StopCircle,
 } from "lucide-react";
 import {
   Dialog,
@@ -136,6 +136,7 @@ const FicheTechniqueTab = ({ currentUser }) => {
     { key: "pending", label: "En attente", icon: Clock, color: "amber", count: counts.pending || 0 },
     { key: "in_progress", label: "En cours", icon: PlayCircle, color: "cyan", count: counts.in_progress || 0 },
     { key: "completed", label: "Terminés", icon: CheckCircle2, color: "emerald", count: counts.completed || 0 },
+    { key: "aborted", label: "Archivés", icon: Archive, color: "slate", count: counts.aborted || 0 },
   ];
 
   return (
@@ -211,24 +212,39 @@ const FicheTechniqueTab = ({ currentUser }) => {
             <p className="text-slate-500">
               {tab === "pending" ? "Aucun bon en attente 🎉"
                 : tab === "in_progress" ? "Aucun bon en cours"
+                : tab === "aborted" ? "Aucun bon archivé"
                 : "Aucun bon terminé pour le moment"}
             </p>
             <p className="text-slate-600 text-xs mt-2">
-              {tab === "pending" ? "Créez un nouveau bon ou attendez qu'un manager en crée." : "Passez à un autre onglet."}
+              {tab === "pending" ? "Créez un nouveau bon ou attendez qu'un manager en crée."
+                : tab === "aborted" ? "Les bons arrêtés en cours de préparation apparaîtront ici."
+                : "Passez à un autre onglet."}
             </p>
           </CardContent>
         </Card>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {orders.map((o) => (
-            <OrderCard
-              key={o.id}
-              order={o}
-              onOpen={() => setOpenOrder(o)}
-              currentUser={currentUser}
-              onDeleted={fetchOrders}
-            />
-          ))}
+          {orders.flatMap((o) => {
+            // 🆕 (Fév 2026) Éclatement : une bulle par plat (dish) du bon.
+            // Si le bon a plusieurs dishes, chaque plat devient sa propre carte.
+            // Toutes les actions (start, complete, abort, delete) s'appliquent au bon parent.
+            const dishes = Array.isArray(o.dishes) && o.dishes.length > 0
+              ? o.dishes
+              : [{ name: o.dish_name || "Plat", quantity: 1 }];
+            return dishes.map((dish, dishIdx) => (
+              <DishBubble
+                key={`${o.id}-${dishIdx}`}
+                order={o}
+                dish={dish}
+                dishIndex={dishIdx}
+                totalDishes={dishes.length}
+                onOpen={() => setOpenOrder(o)}
+                currentUser={currentUser}
+                onDeleted={fetchOrders}
+                onAborted={fetchOrders}
+              />
+            ));
+          })}
         </div>
       )}
 
@@ -335,6 +351,224 @@ const FicheTechniqueTab = ({ currentUser }) => {
           </div>
         </DialogContent>
       </Dialog>
+    </div>
+  );
+};
+
+
+// ==================== DISH BUBBLE (🆕 Fév 2026 — une bulle par plat) ====================
+const DishBubble = ({ order, dish, dishIndex, totalDishes, onOpen, currentUser, onDeleted, onAborted }) => {
+  const elapsed = useLiveElapsed(order.status === "in_progress" ? order.started_at : null);
+  const checkedCount = (order.ingredients || []).filter((i) => i.checked).length;
+  const totalCount = (order.ingredients || []).length;
+  const isCompleted = order.status === "completed";
+  const isCancelled = order.status === "cancelled";
+  const isAborted = order.status === "aborted";
+  const isInProgress = order.status === "in_progress";
+  const isPending = order.status === "pending";
+  const canDelete = isPending || isCancelled || isAborted;
+  const canAbort = isPending || isInProgress;
+  const [busy, setBusy] = useState(false);
+
+  const priorityMap = {
+    urgent: { label: "🔥 Urgent", cls: "bg-rose-500/30 text-rose-100 border-rose-500/50" },
+    normal: { label: "Normale", cls: "bg-slate-700/60 text-slate-300 border-slate-600" },
+    low: { label: "Basse", cls: "bg-slate-800/80 text-slate-400 border-slate-700" },
+  };
+  const p = priorityMap[order.priority] || priorityMap.normal;
+
+  const handleDelete = async (e) => {
+    e.stopPropagation();
+    if (!window.confirm(
+      `Supprimer définitivement ce bon ?\n\n${order.dish_name}\n\n` +
+      (order.caisse_table_id ? "⚠️ Le bon associé côté Caisse sera AUSSI supprimé (cascade)." : "")
+    )) return;
+    setBusy(true);
+    try {
+      const cascade = !!order.caisse_table_id;
+      await axios.delete(`${API}/kitchen-orders/${order.id}`, {
+        params: { actor_role: currentUser?.role || "cuisinier", cascade_table: cascade },
+      });
+      toast.success(cascade ? "Bon supprimé (Cuisine + Caisse)" : "Bon supprimé");
+      onDeleted?.();
+    } catch (err) {
+      toast.error(err?.response?.data?.detail || "Erreur");
+    } finally { setBusy(false); }
+  };
+
+  const handleAbort = async (e) => {
+    e.stopPropagation();
+    const reason = window.prompt(
+      `Arrêter la préparation de ce bon SANS déstocker ?\n\n${order.dish_name}\n\n` +
+      `Motif d'archivage (obligatoire) :`,
+      "",
+    );
+    if (reason === null) return; // annulé
+    if (!reason.trim()) {
+      toast.error("Motif obligatoire");
+      return;
+    }
+    setBusy(true);
+    try {
+      await axios.post(`${API}/kitchen-orders/${order.id}/abort`, {
+        actor_role: currentUser?.role || "cuisinier",
+        actor_name: currentUser?.full_name || currentUser?.username || "Cuisinier",
+        reason: reason.trim(),
+      });
+      toast.success("Bon arrêté et archivé (stock inchangé)");
+      onAborted?.();
+    } catch (err) {
+      toast.error(err?.response?.data?.detail || "Erreur");
+    } finally { setBusy(false); }
+  };
+
+  const dishQty = Number(dish.quantity || 1);
+  const batchInfo = order.batch_size > 1 ? ` × ${order.batch_size}` : "";
+  const showBonTag = totalDishes > 1;
+
+  return (
+    <div
+      data-testid={`dish-bubble-${order.id}-${dishIndex}`}
+      className={`relative rounded-3xl border-2 p-5 transition-all duration-200 hover:-translate-y-1 hover:shadow-2xl group
+        ${isCompleted
+          ? "bg-gradient-to-br from-emerald-950/60 via-emerald-900/30 to-slate-900/90 border-emerald-500/40 hover:border-emerald-400/70"
+          : isCancelled
+            ? "bg-slate-900/70 border-slate-700 opacity-70"
+            : isAborted
+              ? "bg-gradient-to-br from-slate-900/80 to-slate-900/60 border-slate-600 opacity-80"
+              : isInProgress
+                ? "bg-gradient-to-br from-cyan-950/60 via-cyan-900/25 to-slate-900/90 border-cyan-500/50 hover:border-cyan-400/70 ring-2 ring-cyan-500/10"
+                : "bg-gradient-to-br from-amber-950/60 via-amber-900/25 to-slate-900/90 border-amber-500/50 hover:border-amber-400/70 ring-2 ring-amber-500/10"
+        }`}
+    >
+      {/* Zone cliquable principale */}
+      <button
+        type="button"
+        onClick={onOpen}
+        className="w-full text-left cursor-pointer"
+        data-testid={`dish-open-${order.id}-${dishIndex}`}
+      >
+        <div className="flex items-start justify-between gap-2 mb-2 pr-20">
+          <div className="min-w-0 flex-1">
+            {/* Nom du plat (dish) */}
+            <h3 className="text-white font-bold text-base truncate flex items-center gap-1.5">
+              <Utensils className="w-4 h-4 text-slate-400 flex-shrink-0" />
+              <span className="truncate">{dish.name}</span>
+              <span className="text-slate-400 font-mono text-sm flex-shrink-0">×{dishQty}{batchInfo}</span>
+            </h3>
+
+            {/* Badges contextuels */}
+            <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
+              {showBonTag && (
+                <Badge className="bg-violet-500/25 text-violet-100 border border-violet-500/50 text-[10px] font-bold">
+                  Bon #{(order.id || "").slice(-4)} · Plat {dishIndex + 1}/{totalDishes}
+                </Badge>
+              )}
+              {order.table_no && (
+                <Badge className="bg-blue-500/20 text-blue-200 border border-blue-500/40 text-[10px]">
+                  🍽 Table {order.table_no}
+                </Badge>
+              )}
+              {order.server_name && (
+                <Badge className="bg-slate-700/60 text-slate-300 border border-slate-600 text-[10px] truncate max-w-[100px]" title={order.server_name}>
+                  {order.server_name}
+                </Badge>
+              )}
+              {order.auto_created && (
+                <Badge className="bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[9px]" title="Auto-créé depuis la Caisse">
+                  ⚡ Auto
+                </Badge>
+              )}
+              <Badge className={`text-[10px] border ${p.cls}`}>{p.label}</Badge>
+              {isAborted && (
+                <Badge className="bg-rose-500/20 text-rose-200 border border-rose-500/40 text-[10px] font-bold">
+                  <Archive className="w-2.5 h-2.5 mr-0.5" /> Archivé
+                </Badge>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Ingrédients progress (partagé au niveau du bon) */}
+        {totalCount > 0 && (
+          <div className="mt-2">
+            <div className="flex items-center justify-between text-[11px] text-slate-400 mb-1">
+              <span>Ingrédients (bon)</span>
+              <span className="font-mono">{checkedCount}/{totalCount}</span>
+            </div>
+            <div className="h-1.5 bg-slate-800/80 rounded-full overflow-hidden">
+              <div
+                className={`h-full transition-all ${
+                  isCompleted ? "bg-emerald-500" : isAborted ? "bg-slate-500" : checkedCount === totalCount ? "bg-cyan-500" : "bg-amber-500"
+                }`}
+                style={{ width: `${totalCount > 0 ? (checkedCount / totalCount) * 100 : 0}%` }}
+              />
+            </div>
+          </div>
+        )}
+
+        {/* Chrono ou motif d'archivage */}
+        <div className="mt-3 flex items-center justify-between text-[11px]">
+          <div className="text-slate-400 flex items-center gap-1">
+            <Timer className="w-3 h-3" />
+            {isInProgress && elapsed !== null ? (
+              <span className="text-cyan-300 font-mono font-bold animate-pulse">{formatTime(elapsed)}</span>
+            ) : isCompleted && order.prep_time_seconds ? (
+              <span className="text-emerald-300 font-mono">{formatTime(order.prep_time_seconds)}</span>
+            ) : (
+              <span className="text-slate-500">—</span>
+            )}
+          </div>
+          {order.cook_name && (
+            <div className="text-slate-400 flex items-center gap-1 truncate max-w-[50%]">
+              <ChefHat className="w-3 h-3 flex-shrink-0" /> {order.cook_name}
+            </div>
+          )}
+        </div>
+
+        {/* 🆕 Motif d'archivage visible pour bons aborted */}
+        {isAborted && order.abort_reason && (
+          <div className="mt-3 p-2 bg-rose-500/10 border border-rose-500/30 rounded-lg text-[11px] text-rose-100" data-testid={`abort-reason-${order.id}-${dishIndex}`}>
+            <div className="flex items-center gap-1 text-rose-300 font-bold uppercase tracking-wider text-[9px] mb-1">
+              <Archive className="w-3 h-3" /> Motif d&apos;archivage
+            </div>
+            <p className="italic">« {order.abort_reason} »</p>
+            {order.aborted_by && (
+              <p className="text-rose-300/70 text-[9px] mt-1">— {order.aborted_by}</p>
+            )}
+          </div>
+        )}
+      </button>
+
+      {/* Boutons flottants — s'affichent une seule fois par bon (sur le 1er plat uniquement pour éviter la duplication) */}
+      {dishIndex === 0 && (
+        <div className="absolute top-3 right-3 flex items-center gap-1.5 z-10">
+          {canAbort && (
+            <button
+              type="button"
+              onClick={handleAbort}
+              disabled={busy}
+              className="w-8 h-8 rounded-full bg-amber-500/15 hover:bg-amber-500/40 border border-amber-500/40 hover:border-amber-400 text-amber-300 hover:text-white flex items-center justify-center transition-all opacity-80 group-hover:opacity-100 shadow-lg"
+              title="Arrêter la préparation et archiver (sans déstocker)"
+              data-testid={`abort-order-${order.id}`}
+            >
+              {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <StopCircle className="w-4 h-4" strokeWidth={2.5} />}
+            </button>
+          )}
+          {canDelete && (
+            <button
+              type="button"
+              onClick={handleDelete}
+              disabled={busy}
+              className="w-8 h-8 rounded-full bg-rose-500/15 hover:bg-rose-500/40 border border-rose-500/40 hover:border-rose-400 text-rose-300 hover:text-white flex items-center justify-center transition-all opacity-70 group-hover:opacity-100 shadow-lg"
+              title={order.caisse_table_id ? "Supprimer (cascade Caisse)" : "Supprimer ce bon"}
+              data-testid={`kitchen-order-delete-${order.id}`}
+            >
+              {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <X className="w-4 h-4" strokeWidth={2.5} />}
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 };
@@ -509,9 +743,12 @@ const OrderDetailDialog = ({ order, onClose, onChanged, currentUser, products = 
   if (!order) return null;
   const isCompleted = order.status === "completed";
   const isCancelled = order.status === "cancelled";
+  const isAborted = order.status === "aborted";
   const isPending = order.status === "pending";
+  const isInProgress = order.status === "in_progress";
   const isAdmin = currentUser?.role === "admin";
-  const canEdit = !isCompleted && !isCancelled;
+  const canEdit = !isCompleted && !isCancelled && !isAborted;
+  const canAbort = isPending || isInProgress;
 
   const startOrder = async () => {
     setBusy(true);
@@ -673,6 +910,33 @@ const OrderDetailDialog = ({ order, onClose, onChanged, currentUser, products = 
     } finally { setBusy(false); }
   };
 
+  // 🆕 (Fév 2026) Arrêter la préparation SANS déstocker + archiver avec motif
+  const abortOrder = async () => {
+    const reason = window.prompt(
+      `Arrêter la préparation de ce bon SANS déstocker ?\n\n${order.dish_name}\n\n` +
+      `Motif d'archivage (obligatoire) :`,
+      "",
+    );
+    if (reason === null) return;
+    if (!reason.trim()) {
+      toast.error("Motif obligatoire");
+      return;
+    }
+    setBusy(true);
+    try {
+      await axios.post(`${API}/kitchen-orders/${order.id}/abort`, {
+        actor_role: currentUser?.role || "cuisinier",
+        actor_name: currentUser?.full_name || currentUser?.username || "Cuisinier",
+        reason: reason.trim(),
+      });
+      toast.success("Bon arrêté et archivé (stock inchangé)");
+      onChanged();
+      onClose();
+    } catch (e) {
+      toast.error(e?.response?.data?.detail || "Erreur");
+    } finally { setBusy(false); }
+  };
+
   return (
     <>
     <Dialog open={!!order} onOpenChange={(v) => !v && onClose()}>
@@ -785,8 +1049,8 @@ const OrderDetailDialog = ({ order, onClose, onChanged, currentUser, products = 
           <Button variant="outline" onClick={onClose} className="border-slate-600 text-slate-300">
             Fermer
           </Button>
-          {/* 🆕 Supprimer (dispo cuisinier + admin/manager) — pending ou cancelled uniquement */}
-          {(isPending || isCancelled) && (
+          {/* 🆕 Supprimer (dispo cuisinier + admin/manager) — pending ou cancelled/aborted uniquement */}
+          {(isPending || isCancelled || isAborted) && (
             <Button
               variant="outline"
               onClick={deleteOrder}
@@ -796,6 +1060,20 @@ const OrderDetailDialog = ({ order, onClose, onChanged, currentUser, products = 
               title={order.caisse_table_id ? "Supprime aussi le bon côté Caisse" : "Retire ce bon de la liste"}
             >
               <X className="w-4 h-4 mr-1" /> Supprimer
+            </Button>
+          )}
+          {/* 🆕 Arrêter la préparation SANS déstocker + archiver avec motif */}
+          {canAbort && (
+            <Button
+              variant="outline"
+              onClick={abortOrder}
+              disabled={busy}
+              className="border-amber-500/40 text-amber-300 hover:bg-amber-500/10"
+              data-testid="abort-order-btn"
+              title="Arrêter la préparation et archiver — le stock n'est PAS décrémenté"
+            >
+              {busy ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <StopCircle className="w-4 h-4 mr-1" />}
+              Arrêter et archiver
             </Button>
           )}
           <div className="flex-1" />

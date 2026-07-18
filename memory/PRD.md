@@ -11,6 +11,19 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 2026)
+- **🆕 Menu Recettes — Bulles par plat + Arrêter/Archiver avec motif (Feb 18, 2026)** :
+  - **Demande utilisateur** : "dans le menu recettes, je veux une bulle pour chaque plat de chaque bon. je veux aussi un bouton pour arrêter la préparation sans déstocker et archiver avec un motif".
+  - **Frontend `/app/frontend/src/pages/cuisine/FicheTechniqueTab.jsx`** :
+    - Nouveau composant **`DishBubble`** — éclate `order.dishes[]` en bulles individuelles (une bulle par plat au lieu d'une par bon). Badge violet "Bon #XXXX · Plat 1/N" quand un bon contient plusieurs plats.
+    - Nouveau sous-onglet **"Archivés"** (data-testid=ft-tab-aborted) avec compteur.
+    - Nouveau bouton flottant **"Arrêter"** (StopCircle ambre) sur les bulles pending/in_progress, en plus du bouton "×" rouge de suppression.
+    - Motif d'archivage affiché en encart rouge visible sur les bulles archivées (« motif » — auteur).
+    - Bouton "Arrêter et archiver" ajouté dans `OrderDetailDialog` (canAbort).
+  - **Backend `/app/backend/routers/kitchen_orders.py`** :
+    - Nouveau endpoint `POST /api/kitchen-orders/{id}/abort` avec body `{actor_role, actor_name, reason}` — motif obligatoire. Passe le status en `aborted` **SANS** créer de mouvement de stock (contrairement à `/complete`). Enregistre `aborted_at`, `aborted_by`, `aborted_by_role`, `abort_reason`.
+    - `counts` du GET `/kitchen-orders` inclut maintenant `aborted`.
+  - **Validation** : Test curl end-to-end OK — POST /abort → order.status=aborted + reason persistée. Screenshot cuisinier onglet Recettes → 4 sous-onglets + bulles éclatées par plat + boutons Arrêter/Supprimer + encart motif affiché. Lint OK.
+
 - **🚀 Cockpit Cuisinier unifié — Fusion Commandes ↔ Fiche Technique (Feb 18, 2026)** :
   - **Demande utilisateur** : "audite moi les menus commandes et fiche technique du profil du cuisinier et propose moi une amélioration pro" → choix option (a) : cockpit unifié complet.
   - **Nouveau composant** `/app/frontend/src/pages/cuisine/KitchenCockpit.jsx` :
