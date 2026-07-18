@@ -336,6 +336,40 @@ async def kitchen_orders_by_table():
     return {"by_table": out, "count": len(out)}
 
 
+@router.post("/sync-active-tables")
+async def sync_kitchen_orders_from_active_tables():
+    """🆕 (Fév 2026) — Cockpit Cuisinier.
+
+    Hydrate les kitchen_orders pour toutes les tables Caisse actives qui n'ont
+    pas encore de bon cuisine lié. Idempotent — appelé au chargement du cockpit
+    pour rendre l'accordéon 'Ingrédients' visible sans attendre un 'Démarrer' explicite.
+    """
+    # Récupère toutes les tables Caisse ouvertes/actives (non facturées et non annulées)
+    tables = await db.caisse_tables.find(
+        {"status": {"$nin": ["invoiced", "cancelled", "closed"]}},
+        {"_id": 0},
+    ).to_list(500)
+
+    synced = 0
+    skipped = 0
+    errors = 0
+    for t in tables:
+        try:
+            ko = await sync_kitchen_order_from_caisse_table(t)
+            if ko:
+                synced += 1
+            else:
+                skipped += 1
+        except Exception:
+            errors += 1
+    return {
+        "synced": synced,
+        "skipped": skipped,
+        "errors": errors,
+        "total_tables": len(tables),
+    }
+
+
 @router.get("/{order_id}")
 async def get_kitchen_order(order_id: str):
     d = await db.kitchen_orders.find_one({"id": order_id}, {"_id": 0})

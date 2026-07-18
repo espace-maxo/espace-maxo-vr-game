@@ -455,6 +455,9 @@ const KitchenCockpit = ({
   const fetchKitchenOrders = useCallback(async () => {
     setKoLoading(true);
     try {
+      // 🆕 Sync auto : hydrate les kitchen_orders pour les tables actives sans FT liée.
+      // Idempotent, silencieux — permet d'afficher l'accordéon Ingrédients dès l'ouverture.
+      try { await axios.post(`${API}/kitchen-orders/sync-active-tables`); } catch { /* silent */ }
       const [p, ip] = await Promise.all([
         axios.get(`${API}/kitchen-orders`, { params: { status: "pending" } }),
         axios.get(`${API}/kitchen-orders`, { params: { status: "in_progress" } }),

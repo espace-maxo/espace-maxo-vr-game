@@ -11,6 +11,17 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 2026)
+- **🚀 Cockpit Cuisinier unifié — Fusion Commandes ↔ Fiche Technique (Feb 18, 2026)** :
+  - **Demande utilisateur** : "audite moi les menus commandes et fiche technique du profil du cuisinier et propose moi une amélioration pro" → choix option (a) : cockpit unifié complet.
+  - **Nouveau composant** `/app/frontend/src/pages/cuisine/KitchenCockpit.jsx` :
+    - **Bandeau Timeline SLA** (4 bandes) : En retard / En cours / Nouveaux / Prêts — code couleur signature + ring pulsant sur urgent.
+    - **KPI Dashboard enrichi** (4 cartes) : Temps moyen préparation, SLA 15 min respecté (avec barre progression), Plat n°1 du jour, Plats servis aujourd'hui.
+    - **Méga-bulles par table** : chrono live, badge SLA dynamique (fresh/attention/urgent/ready), progression items, ingrédients FT en **accordéon inline** (plus besoin de switch d'onglet), actions groupées "Démarrer tout" + "Terminer (+ stock)", bouton delete flottant avec cascade Caisse.
+    - Tri automatique par ancienneté + priorité SLA.
+  - **Backend** : nouvel endpoint idempotent `POST /api/kitchen-orders/sync-active-tables` qui hydrate les kitchen_orders pour toutes les tables Caisse actives sans FT liée (appelé automatiquement au chargement du cockpit).
+  - **CuisinePage** : onglet "Commandes" renommé "En cuisine" (rend `<KitchenCockpit>`), onglet "Fiche Technique" renommé "Recettes" (garde `<FicheTechniqueTab>` pour création manuelle admin/manager).
+  - **Validation** : testing_agent iter 148 → 100% backend (7/7 pytest), 92% frontend (12/13, seul l'accordéon ingrédients était data-dependent, résolu ensuite par l'endpoint sync). Lint OK.
+
 - **🐛 FIX Bug Fiche Technique invisible (Feb 17, 2026)** :
   - **Symptôme** : L'onglet "Fiche Technique" dans le profil Cuisinier ne s'affichait pas (écran blanc / composant crashé).
   - **Cause racine** : Dans `/app/frontend/src/pages/cuisine/FicheTechniqueTab.jsx`, un `useEffect` référençait `counts.pending` et `counts.in_progress` AVANT la déclaration `const [counts, setCounts] = useState(...)`. Ceci produisait un `ReferenceError` TDZ (Temporal Dead Zone) qui plantait tout le composant React.
