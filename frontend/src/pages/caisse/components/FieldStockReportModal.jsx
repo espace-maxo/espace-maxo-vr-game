@@ -815,42 +815,85 @@ export default function FieldStockReportModal({ open, onClose, currentUser, inli
                     const st = STATUS_LABELS[r.status] || STATUS_LABELS.submitted;
                     const StIcon = st.icon;
                     return (
-                    <Card key={r.id} className={`bg-slate-950/40 border-slate-800 hover:border-slate-700 transition cursor-pointer ${r.status === "archived" ? "opacity-70" : ""}`} onClick={() => openReport(r.id)} data-testid={`field-stock-report-${r.id}`}>
-                      <CardContent className="p-3 flex items-center gap-3">
-                        <div className={`shrink-0 w-10 h-10 rounded-lg flex items-center justify-center ${st.iconClass}`}>
+                    <button
+                      key={r.id}
+                      type="button"
+                      onClick={() => openReport(r.id)}
+                      data-testid={`field-stock-report-${r.id}`}
+                      className={`w-full text-left rounded-2xl border-2 transition-all p-3 sm:p-4 group hover:-translate-y-0.5 hover:shadow-xl
+                        ${r.status === "archived"
+                          ? "bg-slate-950/50 border-slate-800 opacity-70 hover:opacity-100"
+                          : r.status === "reconciled"
+                            ? "bg-gradient-to-br from-emerald-950/50 via-slate-900 to-slate-900/60 border-emerald-500/40 hover:border-emerald-400/70"
+                            : r.status === "to_modify" || r.status === "discrepancies_review"
+                              ? "bg-gradient-to-br from-amber-950/50 via-slate-900 to-slate-900/60 border-amber-500/50 hover:border-amber-400/70"
+                              : r.status === "correct"
+                                ? "bg-gradient-to-br from-cyan-950/50 via-slate-900 to-slate-900/60 border-cyan-500/40 hover:border-cyan-400/70"
+                                : "bg-slate-950/50 border-slate-700 hover:border-slate-600"}`}
+                    >
+                      {/* Ligne 1 : Auteur + Statut badge proéminent */}
+                      <div className="flex items-start gap-3">
+                        <div className={`shrink-0 w-11 h-11 rounded-xl flex items-center justify-center ${st.iconClass}`}>
                           <StIcon className="w-5 h-5" />
                         </div>
                         <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="text-white font-medium text-sm">{r.created_by_name}</span>
-                            {r.kind === "kitchen" ? (
-                              <Badge className="text-[10px] bg-amber-500/15 text-amber-300">🍳 Cuisine</Badge>
-                            ) : (
-                              <Badge className="text-[10px] bg-cyan-500/15 text-cyan-300">📋 Resp. Op.</Badge>
-                            )}
-                            <Badge className={`text-[10px] ring-1 ${st.badgeClass}`} data-testid={`field-stock-status-badge-${r.id}`}>
+                          <div className="flex items-center gap-2 flex-wrap mb-1">
+                            <span className="text-white font-bold text-sm sm:text-base truncate">{r.created_by_name}</span>
+                            <Badge className={`text-[10px] font-bold ring-1 ${st.badgeClass}`} data-testid={`field-stock-status-badge-${r.id}`}>
                               {st.short}
                             </Badge>
-                            <span className="text-slate-500 text-xs">
-                              {new Date(r.created_at).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" })}
+                          </div>
+                          {/* Ligne 2 : Kind + Date */}
+                          <div className="flex items-center gap-2 flex-wrap text-[11px] mb-2">
+                            {r.kind === "kitchen" ? (
+                              <Badge className="bg-amber-500/20 text-amber-200 border border-amber-500/40">🍳 Cuisine</Badge>
+                            ) : (
+                              <Badge className="bg-cyan-500/20 text-cyan-200 border border-cyan-500/40">📋 Resp. Op.</Badge>
+                            )}
+                            <span className="text-slate-400 font-mono">
+                              {new Date(r.created_at).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", year: "2-digit" })}
+                              <span className="text-slate-600 mx-1">·</span>
+                              {new Date(r.created_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}
                             </span>
                           </div>
-                          <div className="flex items-center gap-3 mt-0.5 text-[11px] text-slate-400 flex-wrap">
-                            <span>{r.items_count} ligne{r.items_count > 1 ? "s" : ""}</span>
-                            {r.rupture_count > 0 && <span className="text-rose-400">• {r.rupture_count} rupture(s) constatées</span>}
-                            {isAdmin && r.total_ecart_positif > 0 && <span className="text-emerald-400">• +{r.total_ecart_positif}</span>}
-                            {isAdmin && r.total_ecart_negatif < 0 && <span className="text-rose-400">• {r.total_ecart_negatif}</span>}
-                            {r.last_status_by && r.status !== "submitted" && (
-                              <span className="text-slate-500" title={r.last_status_notes || ""}>
-                                • {st.short} par <b className="text-slate-400">{r.last_status_by}</b>
+                          {/* Ligne 3 : Chips métriques */}
+                          <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-800/80 border border-slate-700 text-slate-200 font-mono font-semibold">
+                              <FileText className="w-3 h-3" />
+                              {r.items_count} <span className="text-slate-500 font-normal">ligne{r.items_count > 1 ? "s" : ""}</span>
+                            </span>
+                            {r.rupture_count > 0 && (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-rose-500/15 border border-rose-500/40 text-rose-200 font-mono font-semibold">
+                                <AlertTriangle className="w-3 h-3" />
+                                {r.rupture_count} <span className="text-rose-300/70 font-normal">rupt.</span>
                               </span>
                             )}
-                            {r.notes && <span className="text-slate-500 truncate max-w-[260px]">— {r.notes}</span>}
+                            {isAdmin && r.total_ecart_positif > 0 && (
+                              <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/40 text-emerald-200 font-mono font-semibold">
+                                +{r.total_ecart_positif}
+                              </span>
+                            )}
+                            {isAdmin && r.total_ecart_negatif < 0 && (
+                              <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-md bg-rose-500/15 border border-rose-500/40 text-rose-200 font-mono font-semibold">
+                                {r.total_ecart_negatif}
+                              </span>
+                            )}
+                            {r.last_status_by && r.status !== "submitted" && (
+                              <span className="text-slate-500 truncate max-w-full text-[10px]" title={r.last_status_notes || ""}>
+                                par <b className="text-slate-400">{r.last_status_by}</b>
+                              </span>
+                            )}
                           </div>
+                          {/* Notes en dernière ligne (mobile OK, wrap) */}
+                          {r.notes && (
+                            <p className="mt-2 pt-2 border-t border-slate-800/70 text-[11px] text-slate-400 italic line-clamp-2">
+                              « {r.notes} »
+                            </p>
+                          )}
                         </div>
-                        <ChevronRight className="w-4 h-4 text-slate-500 shrink-0" />
-                      </CardContent>
-                    </Card>
+                        <ChevronRight className="w-4 h-4 text-slate-500 shrink-0 self-center group-hover:text-emerald-400 group-hover:translate-x-0.5 transition-all" />
+                      </div>
+                    </button>
                     );
                   })}
                 </div>
@@ -864,69 +907,71 @@ export default function FieldStockReportModal({ open, onClose, currentUser, inli
             const DetailStIcon = detailSt.icon;
             return (
             <div className="space-y-3">
-              {/* Header detail */}
-              <div className="flex items-start justify-between gap-3 flex-wrap">
-                <div className="flex items-center gap-2">
-                  <Button variant="ghost" size="sm" onClick={() => { setSelectedReport(null); setTab("history"); }} className="text-slate-400" data-testid="field-stock-back">
-                    <ChevronLeft className="w-4 h-4 mr-1" /> Retour
+              {/* Header detail — reflow responsive : titre + statut prominent + actions en dessous sur mobile */}
+              <div className="space-y-3">
+                {/* Ligne 1 : Retour + auteur/statut */}
+                <div className="flex items-start gap-2">
+                  <Button variant="ghost" size="sm" onClick={() => { setSelectedReport(null); setTab("history"); }} className="text-slate-400 flex-shrink-0 -ml-2" data-testid="field-stock-back">
+                    <ChevronLeft className="w-4 h-4 mr-0.5" /> Retour
                   </Button>
-                  <div>
+                  <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <p className="text-white font-medium text-sm">{selectedReport.created_by_name}</p>
+                      <p className="text-white font-bold text-base truncate">{selectedReport.created_by_name}</p>
                       <Badge
-                        className={`text-[10px] ring-1 inline-flex items-center gap-1 ${detailSt.badgeClass}`}
+                        className={`text-[10px] font-bold ring-1 inline-flex items-center gap-1 ${detailSt.badgeClass}`}
                         data-testid="field-stock-status-badge-detail"
                       >
                         <DetailStIcon className="w-3 h-3" />
                         {detailSt.label}
                       </Badge>
-                    </div>
-                    <p className="text-slate-500 text-xs">
-                      {new Date(selectedReport.created_at).toLocaleString("fr-FR")}
-                      {selectedReport.reconciled_at && (
-                        <span className="text-emerald-400 ml-2">• Rapproché par {selectedReport.reconciled_by} le {new Date(selectedReport.reconciled_at).toLocaleString("fr-FR")}</span>
+                      {selectedReport.kind === "kitchen" ? (
+                        <Badge className="bg-amber-500/20 text-amber-200 border border-amber-500/40 text-[10px]">🍳 Cuisine</Badge>
+                      ) : (
+                        <Badge className="bg-cyan-500/20 text-cyan-200 border border-cyan-500/40 text-[10px]">📋 Resp. Op.</Badge>
                       )}
-                      {selectedReport.last_status_by && selectedReport.status !== "submitted" && (
-                        <span className="text-slate-400 ml-2">
-                          • Statut « {detailSt.short} » par <b>{selectedReport.last_status_by}</b>
-                          {selectedReport.last_status_at && (
-                            <> le {new Date(selectedReport.last_status_at).toLocaleString("fr-FR")}</>
-                          )}
-                          {selectedReport.last_status_notes && (
-                            <span className="italic text-slate-500"> — « {selectedReport.last_status_notes} »</span>
-                          )}
-                        </span>
+                    </div>
+                    <p className="text-slate-500 text-xs mt-1 flex items-center gap-1.5 flex-wrap">
+                      <span className="font-mono">{new Date(selectedReport.created_at).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" })}</span>
+                      {selectedReport.reconciled_at && (
+                        <span className="text-emerald-400">· Rapproché par <b>{selectedReport.reconciled_by}</b></span>
+                      )}
+                      {selectedReport.last_status_by && selectedReport.status !== "submitted" && !selectedReport.reconciled_at && (
+                        <span className="text-slate-400">· « {detailSt.short} » par <b>{selectedReport.last_status_by}</b></span>
                       )}
                     </p>
+                    {selectedReport.last_status_notes && selectedReport.status !== "submitted" && (
+                      <p className="text-slate-500 text-[11px] italic mt-1">« {selectedReport.last_status_notes} »</p>
+                    )}
                   </div>
                 </div>
-                <div className="flex items-center gap-2 flex-wrap">
+
+                {/* Ligne 2 : Actions — grid responsive au lieu de flex qui déborde */}
+                <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
                   {isAdmin && (
                     <Button
                       onClick={printReport}
                       variant="outline"
                       size="sm"
-                      className="border-slate-700 text-slate-300 hover:bg-slate-800"
+                      className="border-slate-700 text-slate-300 hover:bg-slate-800 h-9 text-xs sm:text-sm"
                       data-testid="field-stock-print-pdf"
                     >
-                      <FileText className="w-4 h-4 mr-1" /> Imprimer / PDF
+                      <FileText className="w-4 h-4 mr-1" /> PDF
                     </Button>
                   )}
-                  {/* Dropdown Changer le statut — Admin uniquement */}
                   {isAdmin && (
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
                         <Button
                           variant="outline"
                           size="sm"
-                          className="border-slate-700 text-slate-200 hover:bg-slate-800"
+                          className="border-slate-700 text-slate-200 hover:bg-slate-800 h-9 text-xs sm:text-sm"
                           disabled={statusUpdating}
                           data-testid="field-stock-status-menu"
                         >
                           {statusUpdating
                             ? <Loader2 className="w-4 h-4 animate-spin mr-1" />
                             : <PenSquare className="w-4 h-4 mr-1" />}
-                          Changer le statut
+                          Statut
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent
@@ -974,7 +1019,7 @@ export default function FieldStockReportModal({ open, onClose, currentUser, inli
                             className="text-slate-400 hover:bg-slate-700/70 focus:bg-slate-700/70 cursor-pointer text-[12px] flex items-center gap-2"
                             data-testid="field-stock-status-archive"
                           >
-                            <Archive className="w-3.5 h-3.5" /> Archiver le rapport
+                            <Archive className="w-3.5 h-3.5" /> Archiver
                           </DropdownMenuItem>
                         )}
                       </DropdownMenuContent>
@@ -985,7 +1030,7 @@ export default function FieldStockReportModal({ open, onClose, currentUser, inli
                       onClick={() => reconcile(selectedReport.id)}
                       disabled={reconciling}
                       size="sm"
-                      className="bg-emerald-600 hover:bg-emerald-700 text-white"
+                      className="bg-emerald-600 hover:bg-emerald-700 text-white h-9 text-xs sm:text-sm col-span-2 sm:col-span-1 font-bold"
                       data-testid="field-stock-reconcile"
                     >
                       {reconciling ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : <BadgeCheck className="w-4 h-4 mr-1" />}
@@ -993,7 +1038,7 @@ export default function FieldStockReportModal({ open, onClose, currentUser, inli
                     </Button>
                   )}
                   {selectedReport.status === "submitted" && (
-                    <Button onClick={() => deleteReport(selectedReport.id)} variant="outline" size="sm" className="border-rose-500/30 text-rose-300 hover:bg-rose-500/10" data-testid="field-stock-delete">
+                    <Button onClick={() => deleteReport(selectedReport.id)} variant="outline" size="sm" className="border-rose-500/30 text-rose-300 hover:bg-rose-500/10 h-9 text-xs sm:text-sm" data-testid="field-stock-delete">
                       <Trash2 className="w-4 h-4 mr-1" /> Supprimer
                     </Button>
                   )}
@@ -1009,35 +1054,39 @@ export default function FieldStockReportModal({ open, onClose, currentUser, inli
                 </Card>
               )}
 
-              {/* Stats */}
-              <div className={`grid grid-cols-2 ${isAdmin ? 'md:grid-cols-4' : 'md:grid-cols-2'} gap-2`}>
-                <Card className="bg-slate-950/40 border-slate-800">
-                  <CardContent className="p-3">
-                    <p className="text-slate-400 text-[10px] uppercase">Lignes</p>
-                    <p className="text-white font-bold text-lg">{selectedReport.items_count}</p>
-                  </CardContent>
-                </Card>
-                <Card className="bg-rose-500/5 border-rose-500/20">
-                  <CardContent className="p-3">
-                    <p className="text-rose-300 text-[10px] uppercase">Ruptures constatées</p>
-                    <p className="text-white font-bold text-lg">{selectedReport.rupture_count || 0}</p>
-                  </CardContent>
-                </Card>
+              {/* Stats — Cards plus visuelles */}
+              <div className={`grid grid-cols-2 ${isAdmin ? 'sm:grid-cols-4' : 'sm:grid-cols-2'} gap-2`}>
+                <div className="rounded-xl bg-slate-950/60 border border-slate-800 p-3">
+                  <div className="flex items-center gap-1.5 mb-1">
+                    <FileText className="w-3.5 h-3.5 text-slate-500" />
+                    <p className="text-slate-500 text-[10px] uppercase tracking-wider font-bold">Lignes</p>
+                  </div>
+                  <p className="text-white font-black text-2xl leading-tight">{selectedReport.items_count}</p>
+                </div>
+                <div className="rounded-xl bg-rose-500/10 border border-rose-500/30 p-3">
+                  <div className="flex items-center gap-1.5 mb-1">
+                    <AlertTriangle className="w-3.5 h-3.5 text-rose-400" />
+                    <p className="text-rose-300 text-[10px] uppercase tracking-wider font-bold">Ruptures</p>
+                  </div>
+                  <p className="text-white font-black text-2xl leading-tight">{selectedReport.rupture_count || 0}</p>
+                </div>
                 {isAdmin && (
-                  <Card className="bg-emerald-500/5 border-emerald-500/20">
-                    <CardContent className="p-3">
-                      <p className="text-emerald-300 text-[10px] uppercase">Écart positif</p>
-                      <p className="text-white font-bold text-lg">+{selectedReport.total_ecart_positif || 0}</p>
-                    </CardContent>
-                  </Card>
+                  <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/30 p-3">
+                    <div className="flex items-center gap-1.5 mb-1">
+                      <ArrowUpDown className="w-3.5 h-3.5 text-emerald-400 rotate-180" />
+                      <p className="text-emerald-300 text-[10px] uppercase tracking-wider font-bold">Écart positif</p>
+                    </div>
+                    <p className="text-emerald-200 font-black font-mono text-2xl leading-tight">+{selectedReport.total_ecart_positif || 0}</p>
+                  </div>
                 )}
                 {isAdmin && (
-                  <Card className="bg-amber-500/5 border-amber-500/20">
-                    <CardContent className="p-3">
-                      <p className="text-amber-300 text-[10px] uppercase">Écart négatif</p>
-                      <p className="text-white font-bold text-lg">{selectedReport.total_ecart_negatif || 0}</p>
-                    </CardContent>
-                  </Card>
+                  <div className="rounded-xl bg-amber-500/10 border border-amber-500/30 p-3">
+                    <div className="flex items-center gap-1.5 mb-1">
+                      <ArrowUpDown className="w-3.5 h-3.5 text-amber-400" />
+                      <p className="text-amber-300 text-[10px] uppercase tracking-wider font-bold">Écart négatif</p>
+                    </div>
+                    <p className="text-amber-200 font-black font-mono text-2xl leading-tight">{selectedReport.total_ecart_negatif || 0}</p>
+                  </div>
                 )}
               </div>
 
@@ -1066,41 +1115,103 @@ export default function FieldStockReportModal({ open, onClose, currentUser, inli
                 </div>
               )}
 
-              {/* Items */}
-              <div className="border border-slate-800 rounded-md max-h-[50vh] overflow-auto bg-slate-950/40">
-                <table className="w-full text-sm">
-                  <thead className="sticky top-0 bg-slate-900 z-10">
-                    <tr className="border-b border-slate-800 text-xs uppercase text-slate-500">
-                      <th className="px-3 py-2 text-left">Produit</th>
-                      {isAdmin && <th className="px-3 py-2 text-right">Sys. au moment</th>}
-                      <th className="px-3 py-2 text-right">Compté</th>
-                      {isAdmin && <th className="px-3 py-2 text-right">Écart</th>}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {visibleItems.length === 0 ? (
-                      <tr><td colSpan={isAdmin ? 4 : 2} className="p-4 text-center text-slate-500 text-xs">Aucune ligne ne correspond au filtre</td></tr>
-                    ) : visibleItems.map((it) => {
-                      const e = it.ecart || 0;
-                      const cls = e > 0 ? "text-emerald-400" : e < 0 ? "text-rose-400" : "text-slate-500";
-                      return (
-                        <tr key={it.product_id} className="border-b border-slate-800/60">
-                          <td className="px-3 py-2 text-slate-200">
-                            {it.product_name}
-                            {it.counted_qty <= 0 && <Badge className="ml-2 bg-rose-500/15 text-rose-300 text-[10px]">Rupture</Badge>}
-                          </td>
-                          {isAdmin && <td className="px-3 py-2 text-right text-slate-400 text-xs">{it.system_qty_at_submit} <span className="text-slate-600">{it.unit}</span></td>}
-                          <td className="px-3 py-2 text-right text-white">{it.counted_qty} <span className="text-slate-500 text-xs">{it.unit}</span></td>
-                          {isAdmin && (
-                            <td className={`px-3 py-2 text-right font-bold ${cls}`}>
-                              {e > 0 ? "+" : ""}{e}
-                            </td>
+              {/* Items — Cards sur mobile, tableau sur desktop */}
+              <div>
+                {/* Vue MOBILE (< md) — Cards par ligne */}
+                <div className="md:hidden space-y-2" data-testid="field-stock-items-mobile">
+                  {visibleItems.length === 0 ? (
+                    <div className="p-6 text-center text-slate-500 text-sm bg-slate-950/40 border border-slate-800 rounded-xl">
+                      Aucune ligne ne correspond au filtre
+                    </div>
+                  ) : visibleItems.map((it) => {
+                    const e = it.ecart || 0;
+                    const isRupture = it.counted_qty <= 0;
+                    const accent = e > 0
+                      ? "border-l-4 border-l-emerald-500"
+                      : e < 0
+                        ? "border-l-4 border-l-rose-500"
+                        : isRupture
+                          ? "border-l-4 border-l-rose-500"
+                          : "border-l-4 border-l-slate-700";
+                    return (
+                      <div
+                        key={it.product_id}
+                        className={`bg-slate-950/60 border border-slate-800 rounded-xl p-3 ${accent}`}
+                        data-testid={`field-stock-item-card-${it.product_id}`}
+                      >
+                        <div className="flex items-start justify-between gap-2 mb-2">
+                          <p className="text-white font-semibold text-sm flex-1 min-w-0 leading-tight">{it.product_name}</p>
+                          {isRupture && (
+                            <Badge className="bg-rose-500/20 text-rose-200 border border-rose-500/40 text-[10px] font-bold flex-shrink-0">
+                              🚨 Rupture
+                            </Badge>
                           )}
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+                        </div>
+                        <div className={`grid ${isAdmin ? 'grid-cols-3' : 'grid-cols-1'} gap-2 pt-2 border-t border-slate-800/60`}>
+                          {isAdmin && (
+                            <div className="text-center">
+                              <p className="text-[9px] uppercase tracking-wider text-slate-500 font-bold">Système</p>
+                              <p className="text-slate-300 font-mono font-bold text-base">
+                                {it.system_qty_at_submit}
+                              </p>
+                              <p className="text-[9px] text-slate-500">{it.unit}</p>
+                            </div>
+                          )}
+                          <div className="text-center">
+                            <p className="text-[9px] uppercase tracking-wider text-emerald-400 font-bold">Compté</p>
+                            <p className="text-white font-mono font-bold text-base">{it.counted_qty}</p>
+                            <p className="text-[9px] text-slate-500">{it.unit}</p>
+                          </div>
+                          {isAdmin && (
+                            <div className="text-center">
+                              <p className="text-[9px] uppercase tracking-wider text-slate-500 font-bold">Écart</p>
+                              <p className={`font-mono font-black text-base ${e > 0 ? "text-emerald-300" : e < 0 ? "text-rose-300" : "text-slate-500"}`}>
+                                {e > 0 ? "+" : ""}{e}
+                              </p>
+                              <p className="text-[9px] text-slate-500">{it.unit}</p>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+                {/* Vue DESKTOP (md+) — Tableau classique */}
+                <div className="hidden md:block border border-slate-800 rounded-md max-h-[50vh] overflow-auto bg-slate-950/40">
+                  <table className="w-full text-sm">
+                    <thead className="sticky top-0 bg-slate-900 z-10">
+                      <tr className="border-b border-slate-800 text-xs uppercase text-slate-500">
+                        <th className="px-3 py-2 text-left">Produit</th>
+                        {isAdmin && <th className="px-3 py-2 text-right">Sys. au moment</th>}
+                        <th className="px-3 py-2 text-right">Compté</th>
+                        {isAdmin && <th className="px-3 py-2 text-right">Écart</th>}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {visibleItems.length === 0 ? (
+                        <tr><td colSpan={isAdmin ? 4 : 2} className="p-4 text-center text-slate-500 text-xs">Aucune ligne ne correspond au filtre</td></tr>
+                      ) : visibleItems.map((it) => {
+                        const e = it.ecart || 0;
+                        const cls = e > 0 ? "text-emerald-400" : e < 0 ? "text-rose-400" : "text-slate-500";
+                        return (
+                          <tr key={it.product_id} className="border-b border-slate-800/60 hover:bg-slate-900/40">
+                            <td className="px-3 py-2 text-slate-200">
+                              {it.product_name}
+                              {it.counted_qty <= 0 && <Badge className="ml-2 bg-rose-500/15 text-rose-300 text-[10px]">Rupture</Badge>}
+                            </td>
+                            {isAdmin && <td className="px-3 py-2 text-right text-slate-400 text-xs">{it.system_qty_at_submit} <span className="text-slate-600">{it.unit}</span></td>}
+                            <td className="px-3 py-2 text-right text-white font-mono">{it.counted_qty} <span className="text-slate-500 text-xs">{it.unit}</span></td>
+                            {isAdmin && (
+                              <td className={`px-3 py-2 text-right font-mono font-bold ${cls}`}>
+                                {e > 0 ? "+" : ""}{e}
+                              </td>
+                            )}
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             </div>
           );

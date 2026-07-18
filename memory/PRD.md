@@ -11,6 +11,20 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 2026)
+- **📱 Refonte mobile "Point de stock terrain" — Cards responsive + lecture améliorée (Feb 18, 2026)** :
+  - **Demande utilisateur** : "audite moi Point stock de terrain, la vue est pénible sur telephone et la lecture des rapports n'est pas aisée"
+  - **Onglet Historique** (`/app/frontend/src/pages/caisse/components/FieldStockReportModal.jsx`) :
+    - Cards des rapports refondues en hiérarchie claire : ligne 1 = Auteur + Badge STATUT proéminent, ligne 2 = Kind badge + date, ligne 3 = chips métriques (📄 lignes, 🚨 ruptures, +écarts, -écarts), notes en italique séparées par border-top
+    - Bordure gauche colorée par statut (émeraude reconciled, ambre à revoir, cyan correct, gris archivé)
+    - Effet hover translate + shadow
+  - **Onglet Détail rapport** :
+    - **Table des items dupliquée en cards mobile-first** (`.md:hidden`) — chaque produit dans sa propre card avec nom en gros + grid 3 colonnes (Système · Compté · Écart) avec code couleur et unités
+    - Barre latérale colorée par état d'écart (vert positif, rouge négatif/rupture)
+    - Tableau desktop (`.hidden md:block`) préservé
+    - **Header responsive** : retour + auteur + badges empilés proprement, actions en grid 2 colonnes sur mobile (plus de débordement)
+    - **Stats cards refaites** : icônes + labels uppercase + gros nombres, grid 2x2 sur mobile, 4x1 sur desktop
+  - **Validation** : Screenshots desktop + mobile 390px → cards historique lisibles, détail avec 3 colonnes proprement alignées, boutons ne débordent plus.
+
 - **🆕 Recherche rapide "Historique par produit" (Feb 18, 2026)** :
   - **Demande utilisateur** : "dans mouvements dans stock donne la possibilite de trouver tous les mouvements d'un produit"
   - **Barre de recherche produit permanente** (`data-testid=movements-quick-product-search`) au-dessus du journal — plus besoin d'ouvrir le panneau Filtres. Autocomplete sur nom + code, sélection instantanée.
