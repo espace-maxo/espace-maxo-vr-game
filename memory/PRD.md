@@ -11,6 +11,23 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 2026)
+- **✏️ Modification d'une autorisation de remise en cours (Feb 19, 2026 — dernier)** :
+  - **Demande utilisateur** : "permet une modification des remises deja en cours" — écraser silencieusement, permettre d'élargir la liste des articles concernés.
+  - **Backend `/app/backend/routers/discounts.py`** :
+    - Nouveau modèle `PatchAuthBody` (tous champs optionnels : plafonds, listes autorisées, notes, `extend_minutes`)
+    - Nouvel endpoint `PATCH /api/discounts/authorizations/{auth_id}` — écrasement silencieux des champs fournis, extension optionnelle de `valid_until` de `extend_minutes` minutes. Métadonnées `last_updated_at` + `last_updated_by` posées côté doc (aucun log séparé).
+    - Refus si autorisation révoquée / rôle non-admin.
+  - **Frontend `/app/frontend/src/pages/caisse/components/DiscountAuthPanel.jsx`** :
+    - État `editing` + `extendMinutes`
+    - Bouton **"✏️ Modifier"** (cyan) affiché à côté de "Révoquer" quand une auth est active
+    - `startEdit()` pré-remplit le formulaire avec les valeurs actives (plafonds, notes, restriction, groupes détectés via `detectSelectedGroups()`)
+    - Formulaire affiché aussi quand `editing=true` — remplace la sélection Durée/Fenêtre par un bloc "**Prolonger la fenêtre (optionnel)**" (préréglages Aucune/+15m/+30m/+1h/+2h + input libre)
+    - Bouton final devient bleu cyan **"Enregistrer les modifications"** → appelle `PATCH /discounts/authorizations/:id`
+    - Bouton **"Annuler édition"** pour ressortir sans persister
+  - **Validation** :
+    - curl : création auth avec `allowed_departments=[bar]` → PATCH `allowed_departments=[bar,jeux]` + `extend_minutes=30` + `notes=élargi` → refetch : les 3 champs mis à jour, `valid_until` prolongé de 30 min ✅
+    - Screenshot admin : cycle Ouvrir → Modifier → formulaire pré-rempli avec prolongation → Annuler édition → OK ✅
+
 - **🎯 Groupes de restrictions métier (Feb 19, 2026)** :
   - **Demande utilisateur** : Groupes métier prédéfinis Bar / Fast Food / Restauration / Entrées & Salades / Desserts / Jeux & Simulateur ; cumul multiple possible ; remplace les chips par catégorie fine.
   - **Backend `discounts.py`** : nouveau champ `allowed_departments: List[str]` dans `GrantAuthBody` + `department` dans `LogDiscountBody`. Vérification à 3 niveaux (OU logique) : product_id / category_id / department.

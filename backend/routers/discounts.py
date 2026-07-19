@@ -56,6 +56,21 @@ class RevokeBody(BaseModel):
     reason: Optional[str] = ""
 
 
+# 🆕 (Fév 2026) — Modification d'une autorisation active (élargissement des articles éligibles).
+# Tous les champs sont optionnels : seuls les champs fournis sont mis à jour (écrasement silencieux).
+class PatchAuthBody(BaseModel):
+    updated_by: str
+    updated_by_role: str = "admin"
+    max_percent: Optional[float] = None
+    max_amount: Optional[float] = None
+    allowed_product_ids: Optional[List[str]] = None
+    allowed_category_ids: Optional[List[str]] = None
+    allowed_departments: Optional[List[str]] = None
+    notes: Optional[str] = None
+    # Extension optionnelle de la fenêtre (minutes ajoutées à valid_until)
+    extend_minutes: Optional[int] = None
+
+
 class LogDiscountBody(BaseModel):
     applied_by: str
     applied_by_role: str  # manager / admin
@@ -153,6 +168,52 @@ async def revoke_authorization(auth_id: str, body: RevokeBody):
         {"$set": {"revoked_at": _now_iso(), "revoked_by": body.revoked_by, "revoke_reason": body.reason or ""}},
     )
     return {"success": True}
+
+
+@router.patch("/authorizations/{auth_id}")
+async def update_authorization(auth_id: str, body: PatchAuthBody):
+    """Admin — met à jour silencieusement une autorisation active
+    (élargissement des articles, ajustement des plafonds, extension de durée).
+
+    Écrase les champs fournis sans historiser (pas de log).
+    """
+    if body.updated_by_role not in ("admin",):
+        raise HTTPException(403, "Seul un administrateur peut modifier une autorisation")
+
+    auth = await db.discount_authorizations.find_one({"id": auth_id}, {"_id": 0})
+    if not auth:
+        raise HTTPException(404, "Autorisation introuvable")
+    if auth.get("revoked_at"):
+        raise HTTPException(400, "Cette autorisation est déjà révoquée")
+
+    updates = {}
+    if body.max_percent is not None:
+        updates["max_percent"] = body.max_percent
+    if body.max_amount is not None:
+        updates["max_amount"] = body.max_amount
+    if body.allowed_product_ids is not None:
+        updates["allowed_product_ids"] = body.allowed_product_ids
+    if body.allowed_category_ids is not None:
+        updates["allowed_category_ids"] = body.allowed_category_ids
+    if body.allowed_departments is not None:
+        updates["allowed_departments"] = body.allowed_departments
+    if body.notes is not None:
+        updates["notes"] = body.notes
+    # Extension éventuelle de la fenêtre
+    if body.extend_minutes and body.extend_minutes > 0:
+        cur_until = datetime.fromisoformat(auth["valid_until"].replace("Z", "+00:00"))
+        new_until = cur_until + timedelta(minutes=body.extend_minutes)
+        updates["valid_until"] = new_until.isoformat()
+
+    if not updates:
+        return {"success": True, "no_changes": True, "authorization": auth}
+
+    updates["last_updated_at"] = _now_iso()
+    updates["last_updated_by"] = body.updated_by
+
+    await db.discount_authorizations.update_one({"id": auth_id}, {"$set": updates})
+    fresh = await db.discount_authorizations.find_one({"id": auth_id}, {"_id": 0})
+    return {"success": True, "authorization": fresh}
 
 
 @router.get("/authorizations/active")
