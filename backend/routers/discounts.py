@@ -46,6 +46,8 @@ class GrantAuthBody(BaseModel):
     # 🆕 (Fév 2026) Restriction catégories — si non vide, les items de ces catégories sont éligibles.
     # La règle est un OU logique avec allowed_product_ids.
     allowed_category_ids: Optional[List[str]] = None
+    # 🆕 (Fév 2026) Restriction par département Caisse (bar, jeux, salle_jardin, etc.)
+    allowed_departments: Optional[List[str]] = None
     notes: Optional[str] = ""
 
 
@@ -63,6 +65,7 @@ class LogDiscountBody(BaseModel):
     product_id: Optional[str] = None  # requis pour scope=item si autorisation restreinte
     product_name: Optional[str] = None
     category_id: Optional[str] = None  # 🆕 pour vérifier la restriction catégorie
+    department: Optional[str] = None   # 🆕 pour vérifier la restriction département
     discount_type: str  # "percent" | "amount" | "fixed_price"
     discount_value: float
     original_price: float
@@ -126,6 +129,7 @@ async def grant_authorization(body: GrantAuthBody):
         "max_amount": body.max_amount,
         "allowed_product_ids": body.allowed_product_ids or [],
         "allowed_category_ids": body.allowed_category_ids or [],
+        "allowed_departments": body.allowed_departments or [],
         "notes": body.notes or "",
         "revoked_at": None,
         "revoked_by": None,
@@ -203,17 +207,19 @@ async def log_discount(body: LogDiscountBody):
                 saved_pct = (saved / body.original_price) * 100
                 if saved_pct > max_pct:
                     raise HTTPException(400, f"Économie ({saved_pct:.1f}%) dépasse le taux max autorisé ({max_pct}%)")
-        # Vérifie la restriction produits/catégories (OU logique)
+        # Vérifie la restriction produits/catégories/départements (OU logique)
         allowed_p = auth.get("allowed_product_ids") or []
         allowed_c = auth.get("allowed_category_ids") or []
-        has_restriction = bool(allowed_p) or bool(allowed_c)
+        allowed_d = auth.get("allowed_departments") or []
+        has_restriction = bool(allowed_p) or bool(allowed_c) or bool(allowed_d)
         if has_restriction and body.scope == "item":
             product_ok = bool(body.product_id and body.product_id in allowed_p)
             category_ok = bool(body.category_id and body.category_id in allowed_c)
-            if not (product_ok or category_ok):
+            department_ok = bool(body.department and body.department in allowed_d)
+            if not (product_ok or category_ok or department_ok):
                 raise HTTPException(
                     403,
-                    "Ce produit ne fait pas partie des articles/catégories autorisés. "
+                    "Ce produit ne fait pas partie des articles/catégories/groupes autorisés. "
                     "Contactez l'administrateur pour élargir l'autorisation."
                 )
         if has_restriction and body.scope == "order":
@@ -233,6 +239,7 @@ async def log_discount(body: LogDiscountBody):
         "product_id": body.product_id,
         "product_name": body.product_name,
         "category_id": body.category_id,
+        "department": body.department,
         "discount_type": body.discount_type,
         "discount_value": body.discount_value,
         "original_price": body.original_price,

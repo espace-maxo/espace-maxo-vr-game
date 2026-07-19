@@ -11,6 +11,20 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 2026)
+- **🎯 Groupes de restrictions métier (Feb 19, 2026)** :
+  - **Demande utilisateur** : Groupes métier prédéfinis Bar / Fast Food / Restauration / Entrées & Salades / Desserts / Jeux & Simulateur ; cumul multiple possible ; remplace les chips par catégorie fine.
+  - **Backend `discounts.py`** : nouveau champ `allowed_departments: List[str]` dans `GrantAuthBody` + `department` dans `LogDiscountBody`. Vérification à 3 niveaux (OU logique) : product_id / category_id / department.
+  - **Frontend `DiscountAuthPanel.jsx`** :
+    - Constante `RESTRICTION_GROUPS` avec 6 groupes prédéfinis (emoji, label, matcher department+keywords, hint métier)
+    - Fonction `resolveGroups()` — depuis les groupes sélectionnés + le catalogue, calcule `{departments, category_ids}` par matching keywords (case+accent-insensitive)
+    - UI : grid 3 colonnes de 6 chips toggleables (Bar 🍺, Fast Food 🍔, Restauration 🍽, Entrées & Salades 🥗, Desserts 🍰, Jeux & Simulateur 🎮)
+    - **Encart "✅ Éligibilité résolue"** en direct — affiche les départements + catégories matchées quand des groupes sont sélectionnés (transparence pour l'admin)
+    - Ancien sélecteur "articles précis + catégories fines" supprimé
+  - **Frontend `CaissePage.jsx`** : `applyItemDiscount` envoie désormais `department` dans le body du log
+  - **Validation** :
+    - curl `allowed_departments: ["bar"]` → item `department=bar` OK ✅ / `department=jeux` → 403 ✅
+    - Screenshot admin : 6 chips visibles, sélection Bar+Fast Food+Desserts → encart montre `Départements: bar` + `Catégories matchées: Burgers, Frites, Pizzas, Sandwichs, Desserts, Jus`
+
 - **✨ Remise Prix Fixe + Restriction par Catégorie (Feb 19, 2026)** :
   - **Demande utilisateur** : "je veux pouvoir faire des remises a prix fixe (exemple 1.000 f au lieu de 1500 f ou remise avec %). Je veux pouvoir appliquer la règle de remise sur toute une catégorie de produits (bar, fast food, pizza)"
   - **Backend `/app/backend/routers/discounts.py`** :

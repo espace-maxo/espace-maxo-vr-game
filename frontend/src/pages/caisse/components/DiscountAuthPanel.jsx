@@ -23,6 +23,48 @@ import {
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
+// 🆕 (Fév 2026) — Groupes de restrictions métier prédéfinis.
+// Chaque groupe mappe soit un `department` Caisse, soit un matcher de category_id
+// (keywords case+accent-insensitive). Le frontend résout ces groupes en
+// `allowed_departments` + `allowed_category_ids` avant l'envoi backend.
+const RESTRICTION_GROUPS = [
+  { key: "bar",             label: "Bar",                emoji: "🍺", match: { departments: ["bar"] },
+    hint: "Tous les produits du département Bar (bières, sodas, cocktails, jus, eau…)" },
+  { key: "fastfood",        label: "Fast Food",          emoji: "🍔",
+    match: { keywords: ["burger", "sandwich", "chawarma", "pizza", "frite", "fastfood"] },
+    hint: "Burgers, Chawarma/Sandwichs, Pizzas, Frites" },
+  { key: "restauration",    label: "Restauration",       emoji: "🍽",
+    match: { keywords: ["grillade", "plat", "pate", "riz", "feculent", "traditionnel"] },
+    hint: "Grillades, Plats, Pâtes, Riz, Féculents, Traditionnel" },
+  { key: "entrees_salades", label: "Entrées & Salades",  emoji: "🥗",
+    match: { keywords: ["entree", "salade"] },
+    hint: "Entrées + Salades" },
+  { key: "desserts",        label: "Desserts",           emoji: "🍰",
+    match: { keywords: ["dessert", "jus"] },
+    hint: "Desserts + Jus" },
+  { key: "jeux",            label: "Jeux & Simulateur",  emoji: "🎮",
+    match: { departments: ["jeux"], keywords: ["jeux vr", "simulateur", "vr"] },
+    hint: "Jeux VR, Simulateur" },
+];
+
+const norm = (s) => (s || "").toString().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+
+const resolveGroups = (groupKeys, availableCategories) => {
+  const departments = new Set();
+  const category_ids = new Set();
+  for (const key of groupKeys) {
+    const g = RESTRICTION_GROUPS.find(x => x.key === key);
+    if (!g) continue;
+    for (const d of (g.match.departments || [])) departments.add(d);
+    const kws = (g.match.keywords || []).map(norm);
+    for (const c of availableCategories) {
+      const cname = norm(c.name);
+      if (kws.some(k => cname.includes(k))) category_ids.add(c.id);
+    }
+  }
+  return { departments: [...departments], category_ids: [...category_ids] };
+};
+
 const fmtRemaining = (s) => {
   if (!s || s <= 0) return "—";
   const h = Math.floor(s / 3600);
@@ -49,6 +91,7 @@ export default function DiscountAuthPanel({ currentUser }) {
   const [allowedProductIds, setAllowedProductIds] = useState([]);
   const [allowedCategoryIds, setAllowedCategoryIds] = useState([]);
   const [availableCategories, setAvailableCategories] = useState([]);
+  const [selectedGroups, setSelectedGroups] = useState([]); // 🆕 clés RESTRICTION_GROUPS
   const [productSearch, setProductSearch] = useState("");
   const [availableProducts, setAvailableProducts] = useState([]);
   // Log
@@ -110,6 +153,10 @@ export default function DiscountAuthPanel({ currentUser }) {
   const grant = async () => {
     setBusy(true);
     try {
+      // 🆕 Résout les groupes sélectionnés → departments + category_ids
+      const resolved = restrictProducts
+        ? resolveGroups(selectedGroups, availableCategories)
+        : { departments: [], category_ids: [] };
       const body = {
         granted_by: currentUser?.full_name || currentUser?.username || "Admin",
         granted_by_role: "admin",
@@ -117,7 +164,8 @@ export default function DiscountAuthPanel({ currentUser }) {
         max_amount: parseFloat(maxAmt) || null,
         notes,
         allowed_product_ids: restrictProducts ? allowedProductIds : [],
-        allowed_category_ids: restrictProducts ? allowedCategoryIds : [],
+        allowed_category_ids: resolved.category_ids,
+        allowed_departments: resolved.departments,
       };
       if (mode === "duration") {
         body.duration_minutes = parseInt(durationMin) || 60;
@@ -136,6 +184,7 @@ export default function DiscountAuthPanel({ currentUser }) {
       setRestrictProducts(false);
       setAllowedProductIds([]);
       setAllowedCategoryIds([]);
+      setSelectedGroups([]);
       setProductSearch("");
       fetchActive();
     } catch (e) {
@@ -392,116 +441,74 @@ export default function DiscountAuthPanel({ currentUser }) {
 
               {restrictProducts && (
                 <div className="mt-3 space-y-3" data-testid="discount-auth-products-selector">
-                  {/* 🆕 Sélecteur de catégories (rapide) */}
-                  {availableCategories.length > 0 && (
-                    <div>
-                      <p className="text-[10px] uppercase tracking-widest text-slate-400 font-bold mb-1.5">Catégories entières (rapide)</p>
-                      <div className="flex flex-wrap gap-1.5">
-                        {availableCategories.map(c => {
-                          const selected = allowedCategoryIds.includes(c.id);
-                          return (
-                            <button
-                              key={c.id}
-                              type="button"
-                              onClick={() => setAllowedCategoryIds(a => selected ? a.filter(x => x !== c.id) : [...a, c.id])}
-                              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-colors ${
-                                selected
-                                  ? "bg-cyan-500/25 text-cyan-100 border-cyan-500/60"
-                                  : "bg-slate-900/50 text-slate-400 border-slate-700 hover:border-slate-600"
-                              }`}
-                              data-testid={`discount-auth-cat-toggle-${c.id}`}
-                            >
-                              {selected ? "✓ " : ""}{c.name}
-                            </button>
-                          );
-                        })}
+                  {/* 🆕 (Fév 2026) — 6 groupes de restrictions métier prédéfinis */}
+                  <p className="text-[10px] uppercase tracking-widest text-slate-400 font-bold mb-1.5">
+                    Groupes autorisés (cochez ceux à autoriser)
+                  </p>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    {RESTRICTION_GROUPS.map(g => {
+                      const selected = selectedGroups.includes(g.key);
+                      return (
+                        <button
+                          key={g.key}
+                          type="button"
+                          onClick={() => setSelectedGroups(a => selected ? a.filter(x => x !== g.key) : [...a, g.key])}
+                          className={`p-2.5 rounded-xl border-2 text-left transition-all ${
+                            selected
+                              ? "bg-emerald-500/15 border-emerald-500/60 text-white shadow-lg shadow-emerald-500/10"
+                              : "bg-slate-900/50 border-slate-700 text-slate-300 hover:border-slate-500"
+                          }`}
+                          data-testid={`discount-auth-group-${g.key}`}
+                          title={g.hint}
+                        >
+                          <div className="flex items-center gap-1.5 mb-0.5">
+                            <span className="text-lg leading-none">{g.emoji}</span>
+                            <span className="font-bold text-sm">{selected ? "✓ " : ""}{g.label}</span>
+                          </div>
+                          <p className="text-[10px] text-slate-400 leading-tight">{g.hint}</p>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Résumé résolu — transparence : ce que ces groupes couvriront */}
+                  {selectedGroups.length > 0 && (() => {
+                    const resolved = resolveGroups(selectedGroups, availableCategories);
+                    return (
+                      <div className="p-2.5 bg-emerald-500/5 border border-emerald-500/30 rounded-lg text-[11px] text-slate-300">
+                        <p className="text-emerald-300 uppercase tracking-widest text-[10px] font-bold mb-1">
+                          ✅ Éligibilité résolue
+                        </p>
+                        {resolved.departments.length > 0 && (
+                          <p>
+                            <span className="text-slate-400">Départements :</span>{" "}
+                            <span className="font-mono text-emerald-200">{resolved.departments.join(", ")}</span>
+                          </p>
+                        )}
+                        {resolved.category_ids.length > 0 && (
+                          <p>
+                            <span className="text-slate-400">Catégories matchées :</span>{" "}
+                            <span className="text-emerald-200">
+                              {resolved.category_ids
+                                .map(id => availableCategories.find(c => c.id === id)?.name)
+                                .filter(Boolean)
+                                .join(", ") || "—"}
+                            </span>
+                          </p>
+                        )}
+                        {resolved.departments.length === 0 && resolved.category_ids.length === 0 && (
+                          <p className="text-amber-400 italic">
+                            Aucune catégorie du catalogue ne matche ces groupes — vérifiez que vos produits ont les bons libellés.
+                          </p>
+                        )}
                       </div>
-                    </div>
-                  )}
+                    );
+                  })()}
 
-                  <div>
-                    <p className="text-[10px] uppercase tracking-widest text-slate-400 font-bold mb-1.5">Articles précis (en plus des catégories)</p>
-                    {/* Search bar */}
-                    <div className="relative">
-                      <Input
-                        value={productSearch}
-                        onChange={e => setProductSearch(e.target.value)}
-                        placeholder="🔍 Rechercher un article…"
-                        className="bg-slate-900 border-slate-700 text-white h-9"
-                        data-testid="discount-auth-product-search"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Selected chips */}
-                  {allowedProductIds.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5 p-2 bg-emerald-500/5 border border-emerald-500/30 rounded-lg">
-                      <span className="text-[10px] uppercase tracking-widest text-emerald-300 font-bold w-full mb-1">
-                        Articles éligibles ({allowedProductIds.length})
-                      </span>
-                      {allowedProductIds.map(id => {
-                        const p = availableProducts.find(x => x.id === id);
-                        return (
-                          <button
-                            key={id}
-                            type="button"
-                            onClick={() => setAllowedProductIds(a => a.filter(x => x !== id))}
-                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-200 border border-emerald-500/40 text-[11px] hover:bg-rose-500/20 hover:text-rose-200 hover:border-rose-500/40 transition-colors"
-                            title="Retirer"
-                          >
-                            {p?.name || id.slice(0, 6)}
-                            <span className="opacity-70">×</span>
-                          </button>
-                        );
-                      })}
-                      <button
-                        type="button"
-                        onClick={() => setAllowedProductIds([])}
-                        className="text-[10px] text-slate-500 hover:text-rose-300 underline ml-auto"
-                      >
-                        Tout retirer
-                      </button>
-                    </div>
-                  )}
-
-                  {/* List of products (filtered) */}
-                  <div className="max-h-56 overflow-y-auto border border-slate-800 rounded-lg divide-y divide-slate-800/70">
-                    {(() => {
-                      const q = productSearch.toLowerCase().trim();
-                      const filtered = availableProducts
-                        .filter(p => !q || (p.name || "").toLowerCase().includes(q) || (p.code || "").toLowerCase().includes(q));
-                      if (filtered.length === 0) {
-                        return <p className="p-3 text-center text-slate-500 text-xs">Aucun article trouvé</p>;
-                      }
-                      return filtered.slice(0, 80).map(p => {
-                        const selected = allowedProductIds.includes(p.id);
-                        return (
-                          <button
-                            key={p.id}
-                            type="button"
-                            onClick={() => setAllowedProductIds(a => selected ? a.filter(x => x !== p.id) : [...a, p.id])}
-                            className={`w-full flex items-center gap-2 px-3 py-1.5 text-left transition-colors text-xs ${
-                              selected ? "bg-emerald-500/10 text-emerald-100" : "bg-slate-900/40 text-slate-300 hover:bg-slate-800/60"
-                            }`}
-                            data-testid={`discount-auth-product-toggle-${p.id}`}
-                          >
-                            <input
-                              type="checkbox"
-                              checked={selected}
-                              readOnly
-                              className="w-4 h-4 accent-emerald-500 pointer-events-none"
-                            />
-                            <span className="flex-1 truncate">{p.name}</span>
-                            {p.price !== undefined && (
-                              <span className="text-slate-500 font-mono text-[10px]">{Number(p.price).toLocaleString("fr-FR")} F</span>
-                            )}
-                          </button>
-                        );
-                      });
-                    })()}
-                  </div>
-                  {restrictProducts && allowedProductIds.length === 0 && allowedCategoryIds.length === 0 && (
-                    <p className="text-[11px] text-amber-400 italic">⚠ Aucune catégorie ni article sélectionné — le Resp. Op. ne pourra rien remiser.</p>
+                  {restrictProducts && selectedGroups.length === 0 && (
+                    <p className="text-[11px] text-amber-400 italic">
+                      ⚠ Aucun groupe sélectionné — le Resp. Op. ne pourra rien remiser.
+                    </p>
                   )}
                 </div>
               )}

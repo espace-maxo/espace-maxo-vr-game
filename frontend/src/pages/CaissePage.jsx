@@ -3967,6 +3967,7 @@ _Responsable Op. & Log - Espace Maxo_
         product_id: item.product_id || item.id || null,
         product_name: item.name,
         category_id: item.category_id || item.category || null,
+        department: item.department || null,
         discount_type: type,
         discount_value: value,
         original_price: unit,
