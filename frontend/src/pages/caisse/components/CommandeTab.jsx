@@ -650,7 +650,9 @@ const CommandeTab = ({ ctx }) => {
                           const effectiveUnit = hasDiscount
                             ? (item.discount.type === "percent"
                                 ? unitPrice * (1 - Number(item.discount.value || 0) / 100)
-                                : Math.max(0, unitPrice - Number(item.discount.value || 0)))
+                                : item.discount.type === "fixed_price"
+                                  ? Math.max(0, Number(item.discount.value || 0))
+                                  : Math.max(0, unitPrice - Number(item.discount.value || 0)))
                             : unitPrice;
                           const lineTotal = effectiveUnit * item.quantity;
                           return (
@@ -661,7 +663,11 @@ const CommandeTab = ({ ctx }) => {
                                   <p className={`text-xs ${config.color}`}>{config.label}</p>
                                   {hasDiscount && (
                                     <span className="text-[10px] font-bold text-emerald-300 bg-emerald-500/15 border border-emerald-500/40 rounded px-1">
-                                      {item.discount.type === "percent" ? `-${item.discount.value}%` : `-${formatPrice(item.discount.value)}F`}
+                                      {item.discount.type === "percent"
+                                        ? `-${item.discount.value}%`
+                                        : item.discount.type === "fixed_price"
+                                          ? `= ${Number(item.discount.value).toLocaleString('fr-FR')} F`
+                                          : `-${Number(item.discount.value).toLocaleString('fr-FR')} F`}
                                     </span>
                                   )}
                                 </div>

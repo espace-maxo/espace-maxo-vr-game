@@ -3910,6 +3910,10 @@ _Responsable Op. & Log - Espace Maxo_
   };
 
   // 🆕 (Fév 2026) — Applique une remise ligne sur l'item (avec vérif autorisation via /discounts/log)
+  // Formats acceptés :
+  //   • "10%"    → 10 % de réduction
+  //   • "500"    → 500 F de réduction fixe
+  //   • "=1000"  → nouveau prix fixe = 1000 F (au lieu du prix d'origine)
   const applyItemDiscount = async (index, item) => {
     // Toggle : si déjà une remise, on propose de la retirer
     if (item.discount) {
@@ -3920,30 +3924,40 @@ _Responsable Op. & Log - Espace Maxo_
       }
       return;
     }
-    // Saisie : format "10%" = 10% OU "500" = 500 F
+    const unit = Number(item.price) || 0;
     const raw = window.prompt(
-      `Remise sur "${item.name}" (prix unitaire : ${(Number(item.price)||0).toLocaleString('fr-FR')} F)\n\n` +
-      `Saisir :\n  • "10%" pour 10% de réduction\n  • "500" pour 500 F de réduction fixe`,
+      `Remise sur "${item.name}" (prix unitaire actuel : ${unit.toLocaleString('fr-FR')} F)\n\n` +
+      `Saisir :\n` +
+      `  • "10%"      → 10% de réduction\n` +
+      `  • "500"      → 500 F de réduction\n` +
+      `  • "=1000"    → prix fixe à 1000 F au lieu de ${unit} F`,
       ""
     );
     if (!raw) return;
     const s = String(raw).trim();
-    let type = "amount", value = 0;
-    if (s.endsWith("%")) {
+    let type = "amount", value = 0, final = 0;
+    if (s.startsWith("=")) {
+      type = "fixed_price";
+      value = parseFloat(s.slice(1));
+      final = value;
+    } else if (s.endsWith("%")) {
       type = "percent";
       value = parseFloat(s.slice(0, -1));
+      final = unit * (1 - value / 100);
     } else {
       type = "amount";
       value = parseFloat(s);
+      final = Math.max(0, unit - value);
     }
-    if (!Number.isFinite(value) || value <= 0) {
+    if (!Number.isFinite(value) || value < 0) {
       toast.error("Valeur invalide");
       return;
     }
-    // Vérif backend (autorisation active, plafond, produit autorisé) via /discounts/log
+    if (type === "fixed_price" && value >= unit) {
+      toast.error(`Le prix fixe (${value} F) doit être inférieur au prix d'origine (${unit} F)`);
+      return;
+    }
     try {
-      const unit = Number(item.price) || 0;
-      const final = type === "percent" ? unit * (1 - value/100) : Math.max(0, unit - value);
       await axios.post(`${API}/discounts/log`, {
         applied_by: currentUser?.full_name || currentUser?.username || "User",
         applied_by_role: currentUser?.role || "manager",
@@ -3952,13 +3966,13 @@ _Responsable Op. & Log - Espace Maxo_
         item_index: index,
         product_id: item.product_id || item.id || null,
         product_name: item.name,
+        category_id: item.category_id || item.category || null,
         discount_type: type,
         discount_value: value,
         original_price: unit,
         final_price: final,
         reason: "",
       });
-      // Applique en local
       const updated = [...currentBill];
       updated[index] = { ...updated[index], discount: { type, value } };
       setCurrentBill(updated);
@@ -3980,6 +3994,7 @@ _Responsable Op. & Log - Espace Maxo_
     const p = Number(item.price) || 0;
     if (!item.discount) return p;
     if (item.discount.type === "percent") return p * (1 - Number(item.discount.value || 0) / 100);
+    if (item.discount.type === "fixed_price") return Math.max(0, Number(item.discount.value || 0));
     return Math.max(0, p - Number(item.discount.value || 0));
   };
   const lineTotal = (item) => effectiveUnitPrice(item) * (item.quantity || 0);

@@ -11,6 +11,32 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 2026)
+- **✨ Remise Prix Fixe + Restriction par Catégorie (Feb 19, 2026)** :
+  - **Demande utilisateur** : "je veux pouvoir faire des remises a prix fixe (exemple 1.000 f au lieu de 1500 f ou remise avec %). Je veux pouvoir appliquer la règle de remise sur toute une catégorie de produits (bar, fast food, pizza)"
+  - **Backend `/app/backend/routers/discounts.py`** :
+    - Nouveau `discount_type: "fixed_price"` (value = prix cible)
+    - Validations : prix négatif interdit, prix >= original interdit, économie contrôlée par max_percent ET max_amount
+    - `GrantAuthBody` accepte `allowed_category_ids: List[str]` en complément de `allowed_product_ids`
+    - `LogDiscountBody` accepte `category_id` pour vérification
+    - Règle : autorisation par catégorie OU par produit (union logique). Toutes les 2 vides = tout autorisé
+  - **Frontend `DiscountAuthPanel.jsx`** :
+    - Déduction auto des catégories depuis les produits
+    - Section "**CATÉGORIES ENTIÈRES (RAPIDE)**" avec 18+ chips toggleables (Burgers, Desserts, Frites, Pizzas, Pâtes, etc.)
+    - Section "**ARTICLES PRÉCIS (en plus des catégories)**" reste disponible
+    - Badges bandeau OUVERTE : "🎯 N articles" et "📁 N catégories"
+  - **Frontend `CaissePage.jsx` (prompt de remise)** — 3 formats reconnus :
+    - `"10%"` → 10% de réduction
+    - `"500"` → 500 F de réduction
+    - `"=1000"` → **prix fixe à 1000 F** au lieu du prix d'origine
+    - `effectiveUnitPrice` gère les 3 cas ; badge item affiche `-10%` / `-500 F` / `= 1000 F`
+  - **Validation curl** : 
+    - Grant avec catégories ["bar","pizza"] OK ✅
+    - Fixed price =1000 sur item 1500 (cat bar) → OK, saved 500 ✅
+    - Fixed price sur cat "legumes" → 403 "articles/catégories autorisés" ✅
+    - Économie 9900 F > forfait 5000 F → 400 "dépasse forfait" ✅
+    - Économie 66.7% > taux 50% → 400 "dépasse taux" ✅
+  - **Validation UI** : Screenshots panel avec 2 catégories sélectionnées (Burgers, Desserts) + liste 18 chips visible.
+
 - **✨ Réductions ligne par ligne + suppression Remise globale (Feb 19, 2026)** :
   - **Demande utilisateur** : "Je veux que la réduction exceptionnelle s'applique ligne par ligne. Fais disparaître l'affichage remise (Sous-total → Remise → Total)"
   - **Suppression UI Remise globale** :

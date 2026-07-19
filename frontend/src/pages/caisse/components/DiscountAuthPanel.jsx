@@ -47,6 +47,8 @@ export default function DiscountAuthPanel({ currentUser }) {
   // 🆕 Restriction produits
   const [restrictProducts, setRestrictProducts] = useState(false);
   const [allowedProductIds, setAllowedProductIds] = useState([]);
+  const [allowedCategoryIds, setAllowedCategoryIds] = useState([]);
+  const [availableCategories, setAvailableCategories] = useState([]);
   const [productSearch, setProductSearch] = useState("");
   const [availableProducts, setAvailableProducts] = useState([]);
   // Log
@@ -77,6 +79,15 @@ export default function DiscountAuthPanel({ currentUser }) {
       const r = await axios.get(`${API}/caisse/products`);
       const list = Array.isArray(r.data) ? r.data : (r.data.products || []);
       setAvailableProducts(list);
+      // Déduit les catégories depuis les produits (name unique par category_id)
+      const catMap = {};
+      for (const p of list) {
+        const cid = p.category_id || p.category;
+        if (cid && !catMap[cid]) {
+          catMap[cid] = { id: cid, name: p.category_name || p.category_label || cid };
+        }
+      }
+      setAvailableCategories(Object.values(catMap).sort((a, b) => (a.name || "").localeCompare(b.name || "")));
     } catch { /* silent */ }
   }, []);
 
@@ -106,6 +117,7 @@ export default function DiscountAuthPanel({ currentUser }) {
         max_amount: parseFloat(maxAmt) || null,
         notes,
         allowed_product_ids: restrictProducts ? allowedProductIds : [],
+        allowed_category_ids: restrictProducts ? allowedCategoryIds : [],
       };
       if (mode === "duration") {
         body.duration_minutes = parseInt(durationMin) || 60;
@@ -123,6 +135,7 @@ export default function DiscountAuthPanel({ currentUser }) {
       setNotes("");
       setRestrictProducts(false);
       setAllowedProductIds([]);
+      setAllowedCategoryIds([]);
       setProductSearch("");
       fetchActive();
     } catch (e) {
@@ -186,6 +199,11 @@ export default function DiscountAuthPanel({ currentUser }) {
                     {active.allowed_product_ids && active.allowed_product_ids.length > 0 && (
                       <Badge className="bg-violet-500/20 text-violet-200 border border-violet-500/40 text-[10px] font-bold" title={active.allowed_product_ids.map(id => availableProducts.find(p => p.id === id)?.name).filter(Boolean).join(", ")}>
                         🎯 {active.allowed_product_ids.length} article{active.allowed_product_ids.length > 1 ? "s" : ""} éligible{active.allowed_product_ids.length > 1 ? "s" : ""}
+                      </Badge>
+                    )}
+                    {active.allowed_category_ids && active.allowed_category_ids.length > 0 && (
+                      <Badge className="bg-cyan-500/20 text-cyan-200 border border-cyan-500/40 text-[10px] font-bold" title={active.allowed_category_ids.map(id => availableCategories.find(c => c.id === id)?.name).filter(Boolean).join(", ")}>
+                        📁 {active.allowed_category_ids.length} catégorie{active.allowed_category_ids.length > 1 ? "s" : ""}
                       </Badge>
                     )}
                     <span className="text-slate-500 text-[10px]">par <b className="text-slate-400">{active.granted_by}</b></span>
@@ -373,16 +391,46 @@ export default function DiscountAuthPanel({ currentUser }) {
               </p>
 
               {restrictProducts && (
-                <div className="mt-3 space-y-2" data-testid="discount-auth-products-selector">
-                  {/* Search bar */}
-                  <div className="relative">
-                    <Input
-                      value={productSearch}
-                      onChange={e => setProductSearch(e.target.value)}
-                      placeholder="🔍 Rechercher un article…"
-                      className="bg-slate-900 border-slate-700 text-white h-9"
-                      data-testid="discount-auth-product-search"
-                    />
+                <div className="mt-3 space-y-3" data-testid="discount-auth-products-selector">
+                  {/* 🆕 Sélecteur de catégories (rapide) */}
+                  {availableCategories.length > 0 && (
+                    <div>
+                      <p className="text-[10px] uppercase tracking-widest text-slate-400 font-bold mb-1.5">Catégories entières (rapide)</p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {availableCategories.map(c => {
+                          const selected = allowedCategoryIds.includes(c.id);
+                          return (
+                            <button
+                              key={c.id}
+                              type="button"
+                              onClick={() => setAllowedCategoryIds(a => selected ? a.filter(x => x !== c.id) : [...a, c.id])}
+                              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-colors ${
+                                selected
+                                  ? "bg-cyan-500/25 text-cyan-100 border-cyan-500/60"
+                                  : "bg-slate-900/50 text-slate-400 border-slate-700 hover:border-slate-600"
+                              }`}
+                              data-testid={`discount-auth-cat-toggle-${c.id}`}
+                            >
+                              {selected ? "✓ " : ""}{c.name}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  <div>
+                    <p className="text-[10px] uppercase tracking-widest text-slate-400 font-bold mb-1.5">Articles précis (en plus des catégories)</p>
+                    {/* Search bar */}
+                    <div className="relative">
+                      <Input
+                        value={productSearch}
+                        onChange={e => setProductSearch(e.target.value)}
+                        placeholder="🔍 Rechercher un article…"
+                        className="bg-slate-900 border-slate-700 text-white h-9"
+                        data-testid="discount-auth-product-search"
+                      />
+                    </div>
                   </div>
 
                   {/* Selected chips */}
@@ -452,8 +500,8 @@ export default function DiscountAuthPanel({ currentUser }) {
                       });
                     })()}
                   </div>
-                  {restrictProducts && allowedProductIds.length === 0 && (
-                    <p className="text-[11px] text-amber-400 italic">⚠ Aucun article sélectionné — le Resp. Op. ne pourra rien remiser.</p>
+                  {restrictProducts && allowedProductIds.length === 0 && allowedCategoryIds.length === 0 && (
+                    <p className="text-[11px] text-amber-400 italic">⚠ Aucune catégorie ni article sélectionné — le Resp. Op. ne pourra rien remiser.</p>
                   )}
                 </div>
               )}
