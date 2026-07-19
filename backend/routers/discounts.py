@@ -40,6 +40,9 @@ class GrantAuthBody(BaseModel):
     # Plafonds optionnels de sécurité
     max_percent: Optional[float] = 50.0  # % max autorisé (par défaut 50%)
     max_amount: Optional[float] = None   # F CFA max par réduction (None = illimité)
+    # 🆕 Restriction produits — si vide/None : tous les produits sont éligibles.
+    # Si liste non vide : seuls ces product_id peuvent recevoir une remise.
+    allowed_product_ids: Optional[List[str]] = None
     notes: Optional[str] = ""
 
 
@@ -54,6 +57,7 @@ class LogDiscountBody(BaseModel):
     scope: str  # "item" | "order"
     order_id: Optional[str] = None  # table_id / facture_id
     item_index: Optional[int] = None
+    product_id: Optional[str] = None  # requis pour scope=item si autorisation restreinte
     product_name: Optional[str] = None
     discount_type: str  # "percent" | "amount"
     discount_value: float
@@ -116,6 +120,7 @@ async def grant_authorization(body: GrantAuthBody):
         "valid_until": valid_until,
         "max_percent": body.max_percent,
         "max_amount": body.max_amount,
+        "allowed_product_ids": body.allowed_product_ids or [],
         "notes": body.notes or "",
         "revoked_at": None,
         "revoked_by": None,
@@ -180,6 +185,22 @@ async def log_discount(body: LogDiscountBody):
             raise HTTPException(400, f"Taux maximum autorisé : {max_pct}%")
         if body.discount_type == "amount" and max_amt is not None and body.discount_value > max_amt:
             raise HTTPException(400, f"Forfait maximum autorisé : {max_amt} F")
+        # 🆕 Vérifie la restriction produits — s'applique uniquement au scope 'item'
+        allowed = auth.get("allowed_product_ids") or []
+        if allowed and body.scope == "item":
+            if not body.product_id or body.product_id not in allowed:
+                raise HTTPException(
+                    403,
+                    f"Ce produit ne fait pas partie des articles autorisés à recevoir une remise. "
+                    f"Contactez l'administrateur pour élargir l'autorisation."
+                )
+        # Si scope='order' (facture entière) ET restriction active : refus
+        if allowed and body.scope == "order":
+            raise HTTPException(
+                403,
+                "L'autorisation active est restreinte à des articles spécifiques — "
+                "les remises sur facture entière sont désactivées."
+            )
     # Log
     doc = {
         "id": str(uuid.uuid4()),
@@ -189,6 +210,7 @@ async def log_discount(body: LogDiscountBody):
         "scope": body.scope,
         "order_id": body.order_id,
         "item_index": body.item_index,
+        "product_id": body.product_id,
         "product_name": body.product_name,
         "discount_type": body.discount_type,
         "discount_value": body.discount_value,

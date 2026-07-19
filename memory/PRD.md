@@ -11,6 +11,20 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 2026)
+- **🎯 Restriction Remises sur articles identifiés (Feb 18, 2026)** :
+  - **Demande utilisateur** : "Donne la possibilité d'appliquer la réduction uniquement sur des articles identifiés"
+  - **Backend `discounts.py`** : ajout `allowed_product_ids: List[str]` dans `GrantAuthBody` et le document. Validation lors du log :
+    - Si `allowed_product_ids` non vide + scope='item' + `product_id` absent de la liste → **HTTP 403** "Ce produit ne fait pas partie des articles autorisés"
+    - Si `allowed_product_ids` non vide + scope='order' → **HTTP 403** "Les remises sur facture entière sont désactivées"
+    - `product_id` ajouté au body de log + persistance
+  - **Frontend `DiscountAuthPanel.jsx`** :
+    - Section repliable "**Restreindre à certains articles uniquement**" avec checkbox
+    - Barre de recherche + liste scrollable des produits (avec prix)
+    - Chips visuels des articles sélectionnés (Pizza Reine ✕ + bouton "Tout retirer")
+    - Avertissement ambre si restriction cochée sans sélection
+    - Badge **"🎯 N articles éligibles"** violet sur le bandeau OUVERTE (tooltip listant les noms)
+  - **Validation** : Tests curl → produit non autorisé rejeté ✅ / autorisé OK ✅ / scope=order rejeté ✅. Screenshots UI : formulaire, sélection, bandeau actif.
+
 - **🆕 Autorisation Remises Caisse — Étape 1/2 : Backend + Panneau Admin (Feb 18, 2026)** :
   - **Demande utilisateur** : "possibilité d'appliquer une réduction (taux ou forfait) au prix de vente des produits dans le module caisse. Ceci sera possible chez le responsable des opérations et chez l'administrateur. Mais l'administrateur doit donner la main pour une période donnée"
   - **Choix utilisateur** : réductions sur item ET facture, en % ET en forfait, autorisation par durée OU fenêtre horaire, motif optionnel, traçabilité complète (log admin + affichage facture).

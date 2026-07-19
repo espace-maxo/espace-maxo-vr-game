@@ -44,6 +44,11 @@ export default function DiscountAuthPanel({ currentUser }) {
   const [maxPct, setMaxPct] = useState(30);
   const [maxAmt, setMaxAmt] = useState(10000);
   const [notes, setNotes] = useState("");
+  // 🆕 Restriction produits
+  const [restrictProducts, setRestrictProducts] = useState(false);
+  const [allowedProductIds, setAllowedProductIds] = useState([]);
+  const [productSearch, setProductSearch] = useState("");
+  const [availableProducts, setAvailableProducts] = useState([]);
   // Log
   const [log, setLog] = useState([]);
   const [logTotal, setLogTotal] = useState(0);
@@ -66,10 +71,20 @@ export default function DiscountAuthPanel({ currentUser }) {
     } catch { /* silent */ }
   }, []);
 
+  // 🆕 Fetch catalogue produits (pour restriction éventuelle)
+  const fetchProducts = useCallback(async () => {
+    try {
+      const r = await axios.get(`${API}/caisse/products`);
+      const list = Array.isArray(r.data) ? r.data : (r.data.products || []);
+      setAvailableProducts(list);
+    } catch { /* silent */ }
+  }, []);
+
   useEffect(() => {
     fetchActive();
     fetchLog();
-  }, [fetchActive, fetchLog]);
+    fetchProducts();
+  }, [fetchActive, fetchLog, fetchProducts]);
 
   // Tick clock for remaining display
   useEffect(() => {
@@ -90,6 +105,7 @@ export default function DiscountAuthPanel({ currentUser }) {
         max_percent: parseFloat(maxPct) || null,
         max_amount: parseFloat(maxAmt) || null,
         notes,
+        allowed_product_ids: restrictProducts ? allowedProductIds : [],
       };
       if (mode === "duration") {
         body.duration_minutes = parseInt(durationMin) || 60;
@@ -105,6 +121,9 @@ export default function DiscountAuthPanel({ currentUser }) {
       await axios.post(`${API}/discounts/authorizations`, body);
       toast.success("Autorisation ouverte");
       setNotes("");
+      setRestrictProducts(false);
+      setAllowedProductIds([]);
+      setProductSearch("");
       fetchActive();
     } catch (e) {
       toast.error(e?.response?.data?.detail || "Erreur");
@@ -162,6 +181,11 @@ export default function DiscountAuthPanel({ currentUser }) {
                     {active.max_amount !== null && (
                       <Badge className="bg-amber-500/20 text-amber-200 border border-amber-500/40 text-[10px]">
                         <Coins className="w-2.5 h-2.5 mr-0.5" /> Max {Number(active.max_amount).toLocaleString("fr-FR")} F
+                      </Badge>
+                    )}
+                    {active.allowed_product_ids && active.allowed_product_ids.length > 0 && (
+                      <Badge className="bg-violet-500/20 text-violet-200 border border-violet-500/40 text-[10px] font-bold" title={active.allowed_product_ids.map(id => availableProducts.find(p => p.id === id)?.name).filter(Boolean).join(", ")}>
+                        🎯 {active.allowed_product_ids.length} article{active.allowed_product_ids.length > 1 ? "s" : ""} éligible{active.allowed_product_ids.length > 1 ? "s" : ""}
                       </Badge>
                     )}
                     <span className="text-slate-500 text-[10px]">par <b className="text-slate-400">{active.granted_by}</b></span>
@@ -330,6 +354,109 @@ export default function DiscountAuthPanel({ currentUser }) {
                 className="bg-slate-900 border-slate-700 text-white h-9 mt-1"
                 data-testid="discount-auth-notes"
               />
+            </div>
+
+            {/* 🆕 Restriction produits */}
+            <div className="border border-slate-700 rounded-xl p-3 bg-slate-950/50">
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={restrictProducts}
+                  onChange={e => { setRestrictProducts(e.target.checked); if (!e.target.checked) setAllowedProductIds([]); }}
+                  className="w-4 h-4 accent-emerald-500 cursor-pointer"
+                  data-testid="discount-auth-restrict-toggle"
+                />
+                <span className="text-sm font-bold text-white">Restreindre à certains articles uniquement</span>
+              </label>
+              <p className="text-[11px] text-slate-500 mt-1 ml-6">
+                Si activé, seuls les produits sélectionnés pourront recevoir une remise du Resp. Op. (les remises sur facture entière sont désactivées).
+              </p>
+
+              {restrictProducts && (
+                <div className="mt-3 space-y-2" data-testid="discount-auth-products-selector">
+                  {/* Search bar */}
+                  <div className="relative">
+                    <Input
+                      value={productSearch}
+                      onChange={e => setProductSearch(e.target.value)}
+                      placeholder="🔍 Rechercher un article…"
+                      className="bg-slate-900 border-slate-700 text-white h-9"
+                      data-testid="discount-auth-product-search"
+                    />
+                  </div>
+
+                  {/* Selected chips */}
+                  {allowedProductIds.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 p-2 bg-emerald-500/5 border border-emerald-500/30 rounded-lg">
+                      <span className="text-[10px] uppercase tracking-widest text-emerald-300 font-bold w-full mb-1">
+                        Articles éligibles ({allowedProductIds.length})
+                      </span>
+                      {allowedProductIds.map(id => {
+                        const p = availableProducts.find(x => x.id === id);
+                        return (
+                          <button
+                            key={id}
+                            type="button"
+                            onClick={() => setAllowedProductIds(a => a.filter(x => x !== id))}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-200 border border-emerald-500/40 text-[11px] hover:bg-rose-500/20 hover:text-rose-200 hover:border-rose-500/40 transition-colors"
+                            title="Retirer"
+                          >
+                            {p?.name || id.slice(0, 6)}
+                            <span className="opacity-70">×</span>
+                          </button>
+                        );
+                      })}
+                      <button
+                        type="button"
+                        onClick={() => setAllowedProductIds([])}
+                        className="text-[10px] text-slate-500 hover:text-rose-300 underline ml-auto"
+                      >
+                        Tout retirer
+                      </button>
+                    </div>
+                  )}
+
+                  {/* List of products (filtered) */}
+                  <div className="max-h-56 overflow-y-auto border border-slate-800 rounded-lg divide-y divide-slate-800/70">
+                    {(() => {
+                      const q = productSearch.toLowerCase().trim();
+                      const filtered = availableProducts
+                        .filter(p => !q || (p.name || "").toLowerCase().includes(q) || (p.code || "").toLowerCase().includes(q));
+                      if (filtered.length === 0) {
+                        return <p className="p-3 text-center text-slate-500 text-xs">Aucun article trouvé</p>;
+                      }
+                      return filtered.slice(0, 80).map(p => {
+                        const selected = allowedProductIds.includes(p.id);
+                        return (
+                          <button
+                            key={p.id}
+                            type="button"
+                            onClick={() => setAllowedProductIds(a => selected ? a.filter(x => x !== p.id) : [...a, p.id])}
+                            className={`w-full flex items-center gap-2 px-3 py-1.5 text-left transition-colors text-xs ${
+                              selected ? "bg-emerald-500/10 text-emerald-100" : "bg-slate-900/40 text-slate-300 hover:bg-slate-800/60"
+                            }`}
+                            data-testid={`discount-auth-product-toggle-${p.id}`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={selected}
+                              readOnly
+                              className="w-4 h-4 accent-emerald-500 pointer-events-none"
+                            />
+                            <span className="flex-1 truncate">{p.name}</span>
+                            {p.price !== undefined && (
+                              <span className="text-slate-500 font-mono text-[10px]">{Number(p.price).toLocaleString("fr-FR")} F</span>
+                            )}
+                          </button>
+                        );
+                      });
+                    })()}
+                  </div>
+                  {restrictProducts && allowedProductIds.length === 0 && (
+                    <p className="text-[11px] text-amber-400 italic">⚠ Aucun article sélectionné — le Resp. Op. ne pourra rien remiser.</p>
+                  )}
+                </div>
+              )}
             </div>
 
             <Button
