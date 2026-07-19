@@ -129,31 +129,13 @@ const BillPanel = ({
               })}
             </div>
 
-            {/* Discount & Payment */}
+            {/* Payment (Fév 2026 : remise globale supprimée — les remises se font ligne par ligne) */}
             <div className="mt-3 pt-3 border-t border-slate-700 space-y-3">
-              <div className="flex items-center gap-2">
-                <Label className="text-slate-400 text-xs">Remise %</Label>
-                <Input
-                  type="number"
-                  min="0"
-                  max="100"
-                  value={discount}
-                  onChange={(e) => setDiscount(parseInt(e.target.value) || 0)}
-                  className="w-16 bg-slate-700/50 border-slate-600 text-white text-sm h-8"
-                />
-              </div>
-              
               <div className="space-y-1">
                 <div className="flex justify-between text-sm">
                   <span className="text-slate-400">Sous-total</span>
                   <span className="text-white">{formatPrice(subtotal)} F</span>
                 </div>
-                {discount > 0 && (
-                  <div className="flex justify-between text-sm">
-                    <span className="text-slate-400">Remise ({discount}%)</span>
-                    <span className="text-green-400">-{formatPrice(discountAmount)} F</span>
-                  </div>
-                )}
                 <div className="flex justify-between text-lg font-bold pt-2 border-t border-slate-700">
                   <span className="text-white">TOTAL</span>
                   <span className="text-amber-500">{formatPrice(total)} FCFA</span>

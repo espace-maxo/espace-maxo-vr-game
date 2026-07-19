@@ -11,6 +11,20 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 2026)
+- **✨ Réductions ligne par ligne + suppression Remise globale (Feb 19, 2026)** :
+  - **Demande utilisateur** : "Je veux que la réduction exceptionnelle s'applique ligne par ligne. Fais disparaître l'affichage remise (Sous-total → Remise → Total)"
+  - **Suppression UI Remise globale** :
+    - `/app/frontend/src/pages/caisse/components/BillPanel.jsx` : retrait de l'input `Remise %` + ligne "Remise (X%)" — reste seulement Sous-total / TOTAL.
+    - `/app/frontend/src/pages/caisse/components/CommandeTab.jsx` : idem.
+    - `/app/frontend/src/pages/CaissePage.jsx` : `discountAmount = 0`, `total = subtotal` (remise globale désactivée).
+  - **Réductions ligne par ligne** :
+    - Nouveau bouton `%` (icône Percent) sur chaque item du panier — à côté des boutons +/-/X.
+    - Clic → prompt "10%" ou "500" (F) → POST `/api/discounts/log` (vérifie l'autorisation active, plafonds, produits autorisés) → applique côté state si OK.
+    - Item avec remise : badge vert `-10%` ou `-500F` près du nom, prix ligne en vert, prix effectif recalculé.
+    - Clic sur `%` d'un item déjà remisé → confirm "Retirer la remise ?"
+    - Recalcul auto : subtotal, totalByDepartment, total tiennent compte des remises.
+  - **Validation** : Screenshot admin Caisse Pro → l'ancien champ "Remise %" et la ligne "Remise (33%)" ont disparu ; test grep confirme `'Remise %' present: False`.
+
 - **🎯 Restriction Remises sur articles identifiés (Feb 18, 2026)** :
   - **Demande utilisateur** : "Donne la possibilité d'appliquer la réduction uniquement sur des articles identifiés"
   - **Backend `discounts.py`** : ajout `allowed_product_ids: List[str]` dans `GrantAuthBody` et le document. Validation lors du log :

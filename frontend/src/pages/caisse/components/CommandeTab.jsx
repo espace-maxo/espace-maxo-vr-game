@@ -15,7 +15,7 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   Plus, Minus, Trash2, Edit2, Printer, Save, Search, X, CheckCircle, AlertCircle,
   MessageCircle, ShoppingCart, Users, Ban, Check, FileText, Utensils, Gift,
-  UserCircle, Clock, ChevronLeft, ChevronRight, AlertTriangle, Receipt, Calculator, Send, Eye,
+  UserCircle, Clock, ChevronLeft, ChevronRight, AlertTriangle, Receipt, Calculator, Send, Eye, Percent,
 } from "lucide-react";
 import { format } from "date-fns";
 import ExpenseAnalysisBadges from "./ExpenseAnalysisBadges";
@@ -49,7 +49,7 @@ const CommandeTab = ({ ctx }) => {
     requestCancellation,
     selectTable,
     addToBill, addCustomItem, clearBill,
-    saveInvoice, updateQuantity, removeItem,
+    saveInvoice, updateQuantity, removeItem, applyItemDiscount,
     setShowNewTableModal,
     setShowFreeAccompModal,
     setViewInvoice,
@@ -645,11 +645,26 @@ const CommandeTab = ({ ctx }) => {
                       <div className="space-y-2 max-h-[250px] overflow-y-auto">
                         {currentBill.map((item, index) => {
                           const config = DEPARTMENT_CONFIG[item.department];
+                          const hasDiscount = !!item.discount;
+                          const unitPrice = Number(item.price) || 0;
+                          const effectiveUnit = hasDiscount
+                            ? (item.discount.type === "percent"
+                                ? unitPrice * (1 - Number(item.discount.value || 0) / 100)
+                                : Math.max(0, unitPrice - Number(item.discount.value || 0)))
+                            : unitPrice;
+                          const lineTotal = effectiveUnit * item.quantity;
                           return (
                             <div key={index} className="flex items-center justify-between bg-slate-700/30 rounded-lg p-2">
                               <div className="flex-1 min-w-0">
                                 <p className="text-white text-sm font-medium truncate">{item.name}</p>
-                                <p className={`text-xs ${config.color}`}>{config.label}</p>
+                                <div className="flex items-center gap-1.5">
+                                  <p className={`text-xs ${config.color}`}>{config.label}</p>
+                                  {hasDiscount && (
+                                    <span className="text-[10px] font-bold text-emerald-300 bg-emerald-500/15 border border-emerald-500/40 rounded px-1">
+                                      {item.discount.type === "percent" ? `-${item.discount.value}%` : `-${formatPrice(item.discount.value)}F`}
+                                    </span>
+                                  )}
+                                </div>
                               </div>
                               <div className="flex items-center gap-1">
                                 <Button size="icon" variant="ghost" onClick={() => updateQuantity(index, -1)} className="w-6 h-6 text-slate-400">
@@ -659,8 +674,18 @@ const CommandeTab = ({ ctx }) => {
                                 <Button size="icon" variant="ghost" onClick={() => updateQuantity(index, 1)} className="w-6 h-6 text-slate-400">
                                   <Plus className="w-3 h-3" />
                                 </Button>
-                                <span className="text-amber-400 font-bold text-sm w-14 text-right">
-                                  {formatPrice(item.price * item.quantity)}
+                                <Button
+                                  size="icon"
+                                  variant="ghost"
+                                  onClick={() => applyItemDiscount && applyItemDiscount(index, item)}
+                                  className={`w-6 h-6 ${hasDiscount ? "text-emerald-300 bg-emerald-500/15" : "text-emerald-400/70 hover:text-emerald-300"}`}
+                                  title={hasDiscount ? "Modifier / retirer la remise" : "Appliquer une remise sur cet article"}
+                                  data-testid={`item-discount-${index}`}
+                                >
+                                  <Percent className="w-3 h-3" />
+                                </Button>
+                                <span className={`font-bold text-sm w-14 text-right ${hasDiscount ? "text-emerald-300" : "text-amber-400"}`}>
+                                  {formatPrice(lineTotal)}
                                 </span>
                                 <Button size="icon" variant="ghost" onClick={() => removeItem(index)} className="w-6 h-6 text-red-400">
                                   <X className="w-3 h-3" />
@@ -747,31 +772,13 @@ const CommandeTab = ({ ctx }) => {
                           </div>
                         )}
 
-                        {/* Discount & Payment */}
+                        {/* Payment (Fév 2026 : remise globale supprimée — les remises se font ligne par ligne) */}
                         <div className="mt-3 pt-3 border-t border-slate-700 space-y-3">
-                          <div className="flex items-center gap-2">
-                            <Label className="text-slate-400 text-xs">Remise %</Label>
-                            <Input
-                              type="number"
-                              min="0"
-                              max="100"
-                              value={discount}
-                              onChange={(e) => setDiscount(parseInt(e.target.value) || 0)}
-                              className="w-16 bg-slate-700/50 border-slate-600 text-white text-sm h-8"
-                            />
-                          </div>
-                          
                           <div className="space-y-1">
                             <div className="flex justify-between text-sm">
                               <span className="text-slate-400">Sous-total</span>
                               <span className="text-white">{formatPrice(subtotal)} F</span>
                             </div>
-                            {discount > 0 && (
-                              <div className="flex justify-between text-sm">
-                                <span className="text-slate-400">Remise ({discount}%)</span>
-                                <span className="text-green-400">-{formatPrice(discountAmount)} F</span>
-                              </div>
-                            )}
                             <div className="flex justify-between text-lg font-bold pt-2 border-t border-slate-700">
                               <span className="text-white">TOTAL</span>
                               <span className="text-amber-500">{formatPrice(total)} FCFA</span>

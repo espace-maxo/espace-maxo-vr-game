@@ -3909,6 +3909,65 @@ _Responsable Op. & Log - Espace Maxo_
     setCurrentBill(updated);
   };
 
+  // 🆕 (Fév 2026) — Applique une remise ligne sur l'item (avec vérif autorisation via /discounts/log)
+  const applyItemDiscount = async (index, item) => {
+    // Toggle : si déjà une remise, on propose de la retirer
+    if (item.discount) {
+      if (window.confirm(`Retirer la remise sur "${item.name}" ?`)) {
+        const updated = [...currentBill];
+        updated[index] = { ...updated[index], discount: null };
+        setCurrentBill(updated);
+      }
+      return;
+    }
+    // Saisie : format "10%" = 10% OU "500" = 500 F
+    const raw = window.prompt(
+      `Remise sur "${item.name}" (prix unitaire : ${(Number(item.price)||0).toLocaleString('fr-FR')} F)\n\n` +
+      `Saisir :\n  • "10%" pour 10% de réduction\n  • "500" pour 500 F de réduction fixe`,
+      ""
+    );
+    if (!raw) return;
+    const s = String(raw).trim();
+    let type = "amount", value = 0;
+    if (s.endsWith("%")) {
+      type = "percent";
+      value = parseFloat(s.slice(0, -1));
+    } else {
+      type = "amount";
+      value = parseFloat(s);
+    }
+    if (!Number.isFinite(value) || value <= 0) {
+      toast.error("Valeur invalide");
+      return;
+    }
+    // Vérif backend (autorisation active, plafond, produit autorisé) via /discounts/log
+    try {
+      const unit = Number(item.price) || 0;
+      const final = type === "percent" ? unit * (1 - value/100) : Math.max(0, unit - value);
+      await axios.post(`${API}/discounts/log`, {
+        applied_by: currentUser?.full_name || currentUser?.username || "User",
+        applied_by_role: currentUser?.role || "manager",
+        scope: "item",
+        order_id: activeTableId || null,
+        item_index: index,
+        product_id: item.product_id || item.id || null,
+        product_name: item.name,
+        discount_type: type,
+        discount_value: value,
+        original_price: unit,
+        final_price: final,
+        reason: "",
+      });
+      // Applique en local
+      const updated = [...currentBill];
+      updated[index] = { ...updated[index], discount: { type, value } };
+      setCurrentBill(updated);
+      toast.success(`Remise appliquée sur ${item.name}`);
+    } catch (e) {
+      toast.error(e?.response?.data?.detail || "Remise refusée");
+    }
+  };
+
   const clearBill = () => {
     setCurrentBill([]);
     setSelectedClient(null);
@@ -3916,17 +3975,26 @@ _Responsable Op. & Log - Espace Maxo_
     setNotes("");
   };
 
+  // Calcul du prix effectif d'un item (après remise ligne éventuelle)
+  const effectiveUnitPrice = (item) => {
+    const p = Number(item.price) || 0;
+    if (!item.discount) return p;
+    if (item.discount.type === "percent") return p * (1 - Number(item.discount.value || 0) / 100);
+    return Math.max(0, p - Number(item.discount.value || 0));
+  };
+  const lineTotal = (item) => effectiveUnitPrice(item) * (item.quantity || 0);
+
   // Calculate totals
-  const subtotal = currentBill.reduce((sum, item) => sum + (item.price * item.quantity), 0);
-  const discountAmount = (subtotal * discount) / 100;
-  const total = subtotal - discountAmount;
+  const subtotal = currentBill.reduce((sum, item) => sum + lineTotal(item), 0);
+  const discountAmount = 0; // (Fév 2026) — plus de remise globale ; remises ligne par ligne uniquement
+  const total = subtotal;
 
   const totalByDepartment = {
-    salle_jardin: currentBill.filter(i => i.department === "salle_jardin").reduce((sum, i) => sum + (i.price * i.quantity), 0),
-    jeux: currentBill.filter(i => i.department === "jeux").reduce((sum, i) => sum + (i.price * i.quantity), 0),
-    bar: currentBill.filter(i => i.department === "bar").reduce((sum, i) => sum + (i.price * i.quantity), 0),
-    location: currentBill.filter(i => i.department === "location").reduce((sum, i) => sum + (i.price * i.quantity), 0),
-    autres: currentBill.filter(i => i.department === "autres").reduce((sum, i) => sum + (i.price * i.quantity), 0)
+    salle_jardin: currentBill.filter(i => i.department === "salle_jardin").reduce((sum, i) => sum + lineTotal(i), 0),
+    jeux: currentBill.filter(i => i.department === "jeux").reduce((sum, i) => sum + lineTotal(i), 0),
+    bar: currentBill.filter(i => i.department === "bar").reduce((sum, i) => sum + lineTotal(i), 0),
+    location: currentBill.filter(i => i.department === "location").reduce((sum, i) => sum + lineTotal(i), 0),
+    autres: currentBill.filter(i => i.department === "autres").reduce((sum, i) => sum + lineTotal(i), 0)
   };
 
   // Add custom item to bill (for "Autres" department)
@@ -6122,7 +6190,7 @@ _Responsable Op. & Log - Espace Maxo_
               approveModificationRequest, rejectModificationRequest,
               printTicket, cancelValidatedInvoice, requestCancellation,
               selectTable, addToBill, addCustomItem, clearBill,
-              saveInvoice, updateQuantity, removeItem,
+              saveInvoice, updateQuantity, removeItem, applyItemDiscount,
               setShowNewTableModal, setShowFreeAccompModal, setViewInvoice,
               // Additional props needed for CommandeTab
               invoices,
