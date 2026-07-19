@@ -9,7 +9,7 @@ import {
   DollarSign, Banknote, Smartphone, ChevronsUpDown, UserPlus, RefreshCw,
   MessageCircle, Send, PieChart as PieChartIcon, UtensilsCrossed,
   ShoppingCart, AlertCircle, AlertTriangle, Image, ArrowUpDown, Activity, LayoutGrid, Timer,
-  Building2, MessageSquare, Bell, BellOff, ClipboardList, ClipboardCheck, QrCode, Share2, Truck, Coins, History, BookOpen, Sunrise, CalendarClock, Sparkles, ChefHat, Globe, Pencil, Lock, KeyRound, Menu, MoreVertical
+  Building2, MessageSquare, Bell, BellOff, ClipboardList, ClipboardCheck, QrCode, Share2, Truck, Coins, History, BookOpen, Sunrise, CalendarClock, Sparkles, ChefHat, Globe, Pencil, Lock, KeyRound, Menu, MoreVertical, Percent
 } from "lucide-react";
 import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend } from "recharts";
 import { Button } from "@/components/ui/button";
@@ -40,6 +40,7 @@ import TablesTab from "./caisse/components/TablesTab";
 import RespOpWelcome from "./caisse/components/RespOpWelcome";
 import WeeklyScheduleTab from "./caisse/components/WeeklyScheduleTab";
 import FieldStockReportModal from "./caisse/components/FieldStockReportModal";
+import DiscountAuthPanel from "./caisse/components/DiscountAuthPanel";
 import MomoDailyRecap from "./caisse/components/MomoDailyRecap";
 import CustomerReviewsTab from "./caisse/components/CustomerReviewsTab";
 import BillettageGlobalCard from "./caisse/components/BillettageGlobalCard";
@@ -313,6 +314,9 @@ const CaissePage = () => {
   
   // Main state
   const [activeTab, setActiveTab] = useState("tables");
+  // 🆕 (Fév 2026) Autorisation Remises
+  const [discountAuthOpen, setDiscountAuthOpen] = useState(false);
+  const [discountAuthActive, setDiscountAuthActive] = useState(false);
   const [activeDepartment, setActiveDepartment] = useState("salle_jardin");
   const [productSearch, setProductSearch] = useState("");
 
@@ -790,6 +794,20 @@ const CaissePage = () => {
       toast.error(error.response?.data?.detail || "Identifiants incorrects");
     }
   };
+
+  // 🆕 (Fév 2026) Polling léger de l'autorisation Remises (rafraîchit le pastille en header)
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    const check = async () => {
+      try {
+        const r = await axios.get(`${API}/discounts/authorizations/active`);
+        setDiscountAuthActive(!!r.data?.active);
+      } catch { /* silent */ }
+    };
+    check();
+    const t = setInterval(check, 30000);
+    return () => clearInterval(t);
+  }, [isAuthenticated]);
 
   const handleLogout = () => {
     // Si session invité → notifie le backend pour clôturer
@@ -5827,6 +5845,21 @@ _Responsable Op. & Log - Espace Maxo_
                 </DropdownMenuContent>
               </DropdownMenu>
 
+              {(currentUser?.role === "admin" || currentUser?.role === "manager") && (
+                <Button
+                  variant="ghost"
+                  onClick={() => setDiscountAuthOpen(true)}
+                  className="text-emerald-300 hover:text-emerald-200 hover:bg-emerald-500/10 relative"
+                  title="Autorisation Remises"
+                  data-testid="header-discount-auth-btn"
+                >
+                  <Percent className="w-5 h-5" />
+                  {discountAuthActive && (
+                    <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-emerald-400 ring-2 ring-slate-900 animate-pulse" />
+                  )}
+                </Button>
+              )}
+
               <Button variant="ghost" onClick={handleLogout} className="text-red-400 hover:text-red-300 hover:bg-red-500/10">
                 <LogOut className="w-5 h-5" />
               </Button>
@@ -5834,6 +5867,23 @@ _Responsable Op. & Log - Espace Maxo_
           </div>
         </div>
       </header>
+
+      {/* 🆕 (Fév 2026) Modal Autorisation Remises — Admin & Manager */}
+      <Dialog open={discountAuthOpen} onOpenChange={setDiscountAuthOpen}>
+        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto bg-slate-950 border-slate-700" data-testid="discount-auth-dialog">
+          <DialogHeader>
+            <DialogTitle className="text-white flex items-center gap-2">
+              <Percent className="w-5 h-5 text-emerald-400" /> Autorisation Remises
+            </DialogTitle>
+            <DialogDescription className="text-slate-400 text-sm">
+              {currentUser?.role === "admin"
+                ? "Ouvrez une fenêtre d'autorisation pour permettre au Resp. Op. d'appliquer des réductions sur les prix de vente."
+                : "État de votre autorisation en cours — demandez à l'administrateur d'ouvrir une fenêtre pour appliquer des réductions."}
+            </DialogDescription>
+          </DialogHeader>
+          <DiscountAuthPanel currentUser={currentUser} />
+        </DialogContent>
+      </Dialog>
 
       {/* ===== TOP NAV MOBILE — Modules Caisse illustrés (remplace la bottom nav) ===== */}
       <CaisseTopNav

@@ -11,6 +11,28 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 2026)
+- **🆕 Autorisation Remises Caisse — Étape 1/2 : Backend + Panneau Admin (Feb 18, 2026)** :
+  - **Demande utilisateur** : "possibilité d'appliquer une réduction (taux ou forfait) au prix de vente des produits dans le module caisse. Ceci sera possible chez le responsable des opérations et chez l'administrateur. Mais l'administrateur doit donner la main pour une période donnée"
+  - **Choix utilisateur** : réductions sur item ET facture, en % ET en forfait, autorisation par durée OU fenêtre horaire, motif optionnel, traçabilité complète (log admin + affichage facture).
+  - **Backend `/app/backend/routers/discounts.py`** (nouveau) :
+    - `POST /api/discounts/authorizations` (admin only) — ouvre une fenêtre avec `duration_minutes` OU `valid_from`+`valid_until`, plafonds `max_percent` (défaut 30%) et `max_amount`. Révoque auto toute autorisation active existante.
+    - `POST /api/discounts/authorizations/{id}/revoke` — révocation immédiate
+    - `GET /api/discounts/authorizations/active` — retourne l'autorisation active + `remaining_seconds`
+    - `GET /api/discounts/authorizations` — historique
+    - `POST /api/discounts/log` — log d'une réduction appliquée (audit trail). Vérifie l'autorisation si non-admin + plafonds
+    - `GET /api/discounts/log?date_from=...` — journal des réductions du jour + total économisé
+  - **Frontend `/app/frontend/src/pages/caisse/components/DiscountAuthPanel.jsx`** (nouveau) :
+    - Statut proéminent (bandeau vert "OUVERTE" + chrono expiration, ou gris "FERMÉE")
+    - Formulaire d'octroi : choix mode Durée vs Fenêtre horaire, plafonds %, F, notes
+    - Bouton "Révoquer" en 1 clic
+    - Journal des réductions du jour en style journal comptable (heure, qui, sur quoi, remise, économie)
+  - **Frontend `CaissePage.jsx`** :
+    - Bouton `%` dans le header (visible admin + manager) avec pastille verte pulsante quand autorisation active
+    - Polling toutes les 30s de l'état actif
+    - Modal Dialog qui embarque le `DiscountAuthPanel`
+  - **Validation** : Test curl grant → active + logs OK ; screenshot admin login → clic bouton `%` → modal affiche autorisation "OUVERTE 1h 54m", Max 30%, Max 10000F + log Pizza -500F.
+  - **⏭ Étape 2 (à venir)** : Dialog `ApplyDiscountDialog` réutilisable + intégration dans les commandes Caisse (bouton par item + bouton facture globale) + affichage sur reçu imprimé.
+
 - **🆕 Point de stock cuisinier — Stock de démarrage + créneaux 10h/16h + décrémentation ± (Feb 18, 2026)** :
   - **Demande utilisateur** : "dans point de stock chez le cuisinier, permet au cuisinier de décrémenter manuellement son stock de sorte a retrouver le lendemain le stock de démarrage de la journée qu'il peut ajuster avant d'envoyer son rapport le matin a 10h et l'après-midi a 16h"
   - **Frontend `/app/frontend/src/pages/caisse/components/FieldStockReportModal.jsx`** :
