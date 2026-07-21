@@ -6,7 +6,7 @@ import {
   Truck, ClipboardList, Settings, LogOut, Warehouse, ArrowDown, ArrowUp,
   RefreshCw, X, Save, Eye, ChevronDown, ChevronRight, Users, BookOpen, FileText, Download, ClipboardCheck, CheckSquare,
   Activity, Link2, Zap, Scale, Image as ImageIcon, Upload, Clock, PackageCheck, AlertCircle, Sparkles, Target,
-  Star, StarOff, Home
+  Star, StarOff, Home, Loader2
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -474,6 +474,20 @@ export default function StockPage() {
   const [showProductModal, setShowProductModal] = useState(false);
   const [photoZoom, setPhotoZoom] = useState(null); // { url, name } | null
   const [showMovementModal, setShowMovementModal] = useState(false);
+  // 🆕 (Feb 2026) Régularisation rétroactive (Admin)
+  const [showRegularizeModal, setShowRegularizeModal] = useState(false);
+  const todayIsoDate = new Date().toISOString().slice(0, 10);
+  const [regularizeForm, setRegularizeForm] = useState({
+    product_id: "",
+    movement_type: "entree",
+    quantity: 0,
+    unit_price: 0,
+    reason: "",
+    target_date: todayIsoDate,
+    regularization_reason: "",
+  });
+  const [regularizeProductSearch, setRegularizeProductSearch] = useState("");
+  const [regularizeBusy, setRegularizeBusy] = useState(false);
   const [movementProductSearch, setMovementProductSearch] = useState("");
   const [showPurchaseModal, setShowPurchaseModal] = useState(false);
   const [showSupplierModal, setShowSupplierModal] = useState(false);
@@ -1087,6 +1101,53 @@ export default function StockPage() {
     } catch (e) { toast.error(e.response?.data?.detail || "Erreur"); }
   };
 
+  // 🆕 (Feb 2026) Régularisation rétroactive — Admin uniquement.
+  // Insère un mouvement à une date passée, recalcule automatiquement les valeurs
+  // de stock des mouvements postérieurs jusqu'au jour présent.
+  const saveRegularization = async () => {
+    if (!regularizeForm.product_id) return toast.error("Sélectionnez un produit");
+    if (regularizeForm.movement_type !== "ajustement" && regularizeForm.movement_type !== "inventaire") {
+      if (!regularizeForm.quantity || regularizeForm.quantity <= 0) return toast.error("Quantité invalide");
+    }
+    if (!regularizeForm.target_date) return toast.error("Date cible manquante");
+    if (regularizeForm.target_date > todayIsoDate) return toast.error("La date ne peut pas être future");
+    if (!regularizeForm.regularization_reason || regularizeForm.regularization_reason.trim().length < 3) {
+      return toast.error("Motif de régularisation obligatoire (min. 3 caractères)");
+    }
+    setRegularizeBusy(true);
+    try {
+      const body = {
+        product_id: regularizeForm.product_id,
+        movement_type: regularizeForm.movement_type,
+        quantity: parseFloat(regularizeForm.quantity) || 0,
+        unit_price: parseFloat(regularizeForm.unit_price) || 0,
+        reason: regularizeForm.reason || "",
+        target_date: regularizeForm.target_date,
+        regularization_reason: regularizeForm.regularization_reason.trim(),
+        actor_name: currentUser?.full_name || currentUser?.username || "Administrateur",
+        actor_role: "admin",
+      };
+      const r = await axios.post(`${API}/movements/regularize`, body);
+      toast.success(
+        `Régularisation OK — stock recalculé → ${r.data.product_new_quantity ?? "—"}`,
+        { description: `Mouvement inséré au ${regularizeForm.target_date}` }
+      );
+      setShowRegularizeModal(false);
+      setRegularizeForm({
+        product_id: "", movement_type: "entree", quantity: 0, unit_price: 0, reason: "",
+        target_date: todayIsoDate, regularization_reason: "",
+      });
+      setRegularizeProductSearch("");
+      fetchMovements();
+      fetchProducts();
+      fetchDashboard && fetchDashboard();
+    } catch (e) {
+      toast.error(e.response?.data?.detail || "Erreur");
+    } finally {
+      setRegularizeBusy(false);
+    }
+  };
+
   // Purchase
   const addPurchaseItem = () => {
     if (!purchaseItem.product_id || purchaseItem.quantity <= 0) return;
@@ -1324,9 +1385,29 @@ export default function StockPage() {
   };
 
   const deleteMovement = async (id) => {
-    if (!window.confirm("Supprimer ce mouvement ?")) return;
-    try { await axios.delete(`${API}/movements/${id}`); toast.success("Mouvement supprime"); fetchMovements(); }
-    catch (e) { toast.error(e.response?.data?.detail || "Erreur"); }
+    // 🆕 (Feb 2026) Soft-delete pour Admin — motif obligatoire, recompute auto de la chaîne.
+    const reason = window.prompt(
+      "Motif de la suppression rétroactive (min. 3 caractères) :\n\n" +
+      "Toutes les valeurs de stock POSTÉRIEURES à ce mouvement seront automatiquement recalculées."
+    );
+    if (reason == null) return; // annulation
+    if (!reason.trim() || reason.trim().length < 3) {
+      toast.error("Motif requis (min. 3 caractères)");
+      return;
+    }
+    try {
+      const r = await axios.post(`${API}/movements/${id}/soft-delete`, {
+        reason: reason.trim(),
+        actor_name: currentUser?.full_name || currentUser?.username || "Administrateur",
+        actor_role: "admin",
+      });
+      toast.success(`Mouvement retiré. Stock produit recalculé → ${r.data.product_new_quantity ?? "—"}`);
+      fetchMovements();
+      fetchProducts();
+      fetchDashboard && fetchDashboard();
+    } catch (e) {
+      toast.error(e.response?.data?.detail || "Erreur");
+    }
   };
 
   const deletePurchase = async (id) => {
@@ -3184,6 +3265,26 @@ export default function StockPage() {
                   )}
                 </div>
 
+                {isAdmin && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      setRegularizeForm({
+                        product_id: "", movement_type: "entree", quantity: 0, unit_price: 0, reason: "",
+                        target_date: todayIsoDate, regularization_reason: "",
+                      });
+                      setRegularizeProductSearch("");
+                      setShowRegularizeModal(true);
+                    }}
+                    className="border-amber-500/50 text-amber-300 hover:bg-amber-500/10"
+                    data-testid="movements-regularize-btn"
+                    title="Insérer un mouvement à une date passée — recalcul auto de la chaîne jusqu'à aujourd'hui"
+                  >
+                    🔧 Régulariser
+                  </Button>
+                )}
+
                 <Button
                   size="sm"
                   onClick={() => { setMovementForm({ product_id: "", movement_type: "entree", quantity: 0, unit_price: 0, reason: "" }); setMovementProductSearch(""); setShowMovementModal(true); }}
@@ -3622,6 +3723,15 @@ export default function StockPage() {
                               {m.source === "portionnement_queue" && (
                                 <Badge className="bg-violet-500/15 text-violet-300 border border-violet-500/40 text-[9px] whitespace-nowrap">
                                   ⚖️ Portion.
+                                </Badge>
+                              )}
+                              {m.is_regularized && (
+                                <Badge
+                                  className="bg-amber-500/15 text-amber-300 border border-amber-500/40 text-[9px] cursor-help whitespace-nowrap"
+                                  title={`🔧 Régularisé le ${m.regularized_at ? new Date(m.regularized_at).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—"} par ${m.regularized_by || "—"}\nMotif : ${m.regularization_reason || "—"}\nDate cible : ${m.regularization_target_date || "—"}`}
+                                  data-testid={`movement-regul-badge-${m.id}`}
+                                >
+                                  🔧 Régularisé
                                 </Badge>
                               )}
                             </div>
@@ -5640,6 +5750,198 @@ export default function StockPage() {
             </div>
             <div><Label className="text-slate-300 text-xs">Motif / Observation</Label><Textarea value={movementForm.reason} onChange={e => setMovementForm(p => ({...p, reason: e.target.value}))} className="bg-slate-800 border-slate-700 text-white" placeholder="Raison du mouvement..." /></div>
             <Button className="w-full bg-emerald-600 hover:bg-emerald-700 text-white" onClick={saveMovement}><Save className="w-4 h-4 mr-1" /> Enregistrer</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* 🆕 (Feb 2026) Regularization Modal — Admin only */}
+      <Dialog open={showRegularizeModal} onOpenChange={setShowRegularizeModal}>
+        <DialogContent className="bg-slate-900 border-amber-500/40 max-w-lg max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="text-amber-200 flex items-center gap-2">
+              🔧 Régulariser un mouvement (rétroactif)
+            </DialogTitle>
+            <DialogDescription className="text-slate-400">
+              Insère un mouvement à une date passée. Les <span className="text-amber-300 font-semibold">soldes/valeurs postérieures</span> de ce produit se recalculent automatiquement jusqu&apos;à aujourd&apos;hui.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            {/* Produit */}
+            <div>
+              <Label className="text-slate-300 text-xs">Produit *</Label>
+              {(() => {
+                const selected = products.find(p => p.id === regularizeForm.product_id);
+                const query = (regularizeProductSearch || "").trim().toLowerCase();
+                const filtered = query.length === 0
+                  ? products.slice(0, 30)
+                  : products.filter(p =>
+                      (p.name || "").toLowerCase().includes(query) ||
+                      (p.code || "").toLowerCase().includes(query)
+                    ).slice(0, 50);
+                return (
+                  <div className="space-y-1.5">
+                    <div className="relative">
+                      <Input
+                        type="text"
+                        value={regularizeProductSearch}
+                        onChange={e => setRegularizeProductSearch(e.target.value)}
+                        placeholder="Rechercher un produit…"
+                        className="bg-slate-800 border-slate-700 text-white pr-8"
+                        data-testid="regularize-product-search"
+                      />
+                      {regularizeProductSearch && (
+                        <button
+                          type="button"
+                          onClick={() => setRegularizeProductSearch("")}
+                          className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
+                        >×</button>
+                      )}
+                    </div>
+                    {selected && (
+                      <div className="flex items-center gap-2 bg-amber-500/10 border border-amber-500/40 rounded px-2 py-1.5 text-xs" data-testid="regularize-product-selected">
+                        <span className="text-amber-300 font-semibold">✓ Sélectionné :</span>
+                        <span className="text-white flex-1 truncate">{selected.name}</span>
+                        <span className="text-slate-300">stock actuel : {selected.quantity} {selected.unit}</span>
+                        <button
+                          type="button"
+                          onClick={() => { setRegularizeForm(p => ({...p, product_id: ""})); setRegularizeProductSearch(""); }}
+                          className="text-rose-300 hover:text-rose-200"
+                        >×</button>
+                      </div>
+                    )}
+                    {(!selected || regularizeProductSearch) && (
+                      <div className="bg-slate-800 border border-slate-700 rounded max-h-48 overflow-y-auto">
+                        {filtered.length === 0 ? (
+                          <p className="text-slate-500 text-xs text-center py-3">Aucun résultat.</p>
+                        ) : filtered.map(p => (
+                          <button
+                            key={p.id}
+                            type="button"
+                            onClick={() => {
+                              setRegularizeForm(prev => ({
+                                ...prev,
+                                product_id: p.id,
+                                unit_price: prev.unit_price || p.purchase_price || 0,
+                              }));
+                              setRegularizeProductSearch("");
+                            }}
+                            className={`w-full text-left px-2 py-1.5 hover:bg-slate-700/60 text-xs flex items-center justify-between gap-2 border-b border-slate-700/40 last:border-b-0 ${regularizeForm.product_id === p.id ? 'bg-amber-500/10' : ''}`}
+                            data-testid={`regularize-product-option-${p.id}`}
+                          >
+                            <span className="text-white truncate">
+                              {p.code && <span className="text-slate-500 mr-1">{p.code}</span>}
+                              {p.name}
+                            </span>
+                            <span className="text-slate-400 whitespace-nowrap">{p.quantity} {p.unit}</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
+            </div>
+
+            {/* Date cible + type */}
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <Label className="text-slate-300 text-xs">Date du mouvement *</Label>
+                <Input
+                  type="date"
+                  value={regularizeForm.target_date}
+                  max={todayIsoDate}
+                  onChange={e => setRegularizeForm(p => ({...p, target_date: e.target.value}))}
+                  className="bg-slate-800 border-slate-700 text-white"
+                  data-testid="regularize-target-date"
+                />
+                <p className="text-[10px] text-slate-500 mt-0.5">Max 90 jours en arrière</p>
+              </div>
+              <div>
+                <Label className="text-slate-300 text-xs">Type</Label>
+                <Select value={regularizeForm.movement_type} onValueChange={v => setRegularizeForm(p => ({...p, movement_type: v}))}>
+                  <SelectTrigger className="bg-slate-800 border-slate-700 text-white" data-testid="regularize-type"><SelectValue /></SelectTrigger>
+                  <SelectContent className="bg-slate-800 border-slate-700">
+                    {MOVEMENT_TYPES.map(t => <SelectItem key={t.value} value={t.value} className="text-white">{t.label}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            {/* Quantité + prix */}
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <Label className="text-slate-300 text-xs">
+                  Quantité *
+                  {["ajustement", "inventaire"].includes(regularizeForm.movement_type) && (
+                    <span className="text-amber-400 text-[10px] ml-1">(valeur absolue)</span>
+                  )}
+                </Label>
+                <DecimalInput
+                  value={regularizeForm.quantity}
+                  onChange={(n) => setRegularizeForm(p => ({...p, quantity: n}))}
+                  className="bg-slate-800 border-slate-700 text-white"
+                  data-testid="regularize-quantity"
+                />
+              </div>
+              <div>
+                <Label className="text-slate-300 text-xs">Prix unitaire</Label>
+                <DecimalInput
+                  value={regularizeForm.unit_price}
+                  onChange={(n) => setRegularizeForm(p => ({...p, unit_price: n}))}
+                  className="bg-slate-800 border-slate-700 text-white"
+                  data-testid="regularize-unit-price"
+                />
+              </div>
+            </div>
+
+            {/* Motif ligne + motif régularisation */}
+            <div>
+              <Label className="text-slate-300 text-xs">Motif / observation du mouvement</Label>
+              <Input
+                value={regularizeForm.reason}
+                onChange={e => setRegularizeForm(p => ({...p, reason: e.target.value}))}
+                className="bg-slate-800 border-slate-700 text-white"
+                placeholder="Ex : Livraison Sika du lundi"
+                data-testid="regularize-reason"
+              />
+            </div>
+
+            <div className="p-3 rounded-lg border border-amber-500/40 bg-amber-500/5">
+              <Label className="text-amber-200 text-xs font-bold">
+                Motif de la régularisation * <span className="text-amber-400/70">(traçabilité audit)</span>
+              </Label>
+              <Textarea
+                value={regularizeForm.regularization_reason}
+                onChange={e => setRegularizeForm(p => ({...p, regularization_reason: e.target.value}))}
+                className="bg-slate-900 border-amber-500/30 text-white mt-1"
+                placeholder="Ex : Bon de livraison retrouvé après ménage / oubli caissier / correction inventaire du 05/02"
+                rows={2}
+                data-testid="regularize-audit-reason"
+              />
+              <p className="text-[10px] text-amber-400/70 mt-1">
+                Ce motif sera visible dans le badge « 🔧 Régularisé » de la ligne de mouvement.
+              </p>
+            </div>
+
+            <div className="flex gap-2 pt-2">
+              <Button
+                variant="outline"
+                onClick={() => setShowRegularizeModal(false)}
+                className="flex-1 border-slate-700 text-slate-300 hover:bg-slate-800"
+                data-testid="regularize-cancel"
+              >
+                Annuler
+              </Button>
+              <Button
+                onClick={saveRegularization}
+                disabled={regularizeBusy || !regularizeForm.product_id}
+                className="flex-1 bg-amber-600 hover:bg-amber-700 text-white font-bold"
+                data-testid="regularize-submit"
+              >
+                {regularizeBusy ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <Save className="w-4 h-4 mr-1" />}
+                Régulariser & recalculer
+              </Button>
+            </div>
           </div>
         </DialogContent>
       </Dialog>

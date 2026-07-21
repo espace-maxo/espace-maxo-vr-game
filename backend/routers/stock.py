@@ -504,8 +504,10 @@ async def delete_product(product_id: str):
 # ==================== MOVEMENTS ====================
 
 @router.get("/movements")
-async def get_movements(product_id: str = None, movement_type: str = None, date_from: str = None, date_to: str = None, limit: int = 100):
+async def get_movements(product_id: str = None, movement_type: str = None, date_from: str = None, date_to: str = None, limit: int = 100, include_deleted: bool = False):
     query = {}
+    if not include_deleted:
+        query["is_deleted"] = {"$ne": True}
     if product_id:
         query["product_id"] = product_id
     if movement_type:
@@ -2208,6 +2210,242 @@ async def delete_movement(movement_id: str):
 async def delete_movements_bulk(ids: List[str] = Body(..., embed=True)):
     result = await db.stock_movements.delete_many({"id": {"$in": ids}})
     return {"success": True, "deleted": result.deleted_count}
+
+
+# ==================== RÉGULARISATION RÉTROACTIVE (Feb 2026) ====================
+#
+# Admin-only endpoints permettant :
+#   • Insérer un mouvement à une date passée (backdated)
+#   • Supprimer (soft-delete) un mouvement erroné
+# À chaque opération, on recalcule la chaîne complète des `previous_quantity`
+# / `new_quantity` pour tous les mouvements du produit concerné, puis on
+# aligne la quantité actuelle du produit.
+
+MAX_STOCK_BACKDATE_DAYS = 90
+
+
+class StockMovementRegularizeBody(BaseModel):
+    product_id: str
+    movement_type: str
+    quantity: float
+    unit_price: float = 0
+    reason: str = ""
+    target_date: str  # YYYY-MM-DD (date où le mouvement A EU LIEU)
+    regularization_reason: str = Field(..., min_length=3)
+    actor_name: str
+    actor_role: str  # doit être "admin"
+
+
+class StockMovementSoftDeleteBody(BaseModel):
+    reason: str = Field(..., min_length=3, description="Motif obligatoire pour la suppression rétroactive")
+    actor_name: str
+    actor_role: str  # doit être "admin"
+
+
+def _stock_parse_target_date(target_date_str: str) -> str:
+    try:
+        d = datetime.strptime(target_date_str, "%Y-%m-%d").date()
+    except Exception:
+        raise HTTPException(400, "Format de date invalide (YYYY-MM-DD attendu)")
+    today = datetime.now(timezone.utc).date()
+    if d > today:
+        raise HTTPException(400, "Impossible de régulariser à une date future")
+    if (today - d).days > MAX_STOCK_BACKDATE_DAYS:
+        raise HTTPException(
+            400,
+            f"Date trop ancienne. Rétroactivité max : {MAX_STOCK_BACKDATE_DAYS} jours (limite : {(today - timedelta(days=MAX_STOCK_BACKDATE_DAYS)).isoformat()})"
+        )
+    return d.isoformat()
+
+
+ADD_TYPES = {"entree", "retour_fournisseur", "transfert_entree"}
+SUB_TYPES = {"sortie", "perte", "casse", "transfert_sortie", "destockage_recette", "destockage_caisse"}
+SET_TYPES = {"ajustement", "inventaire"}
+
+
+async def _recompute_product_movement_chain(product_id: str, from_iso: Optional[str] = None) -> float:
+    """Recalcule previous_quantity / new_quantity pour les mouvements
+    non-supprimés d'un produit à partir de `from_iso` (inclusif).
+    Si `from_iso` est None : recalcule toute la chaîne.
+    Retourne la nouvelle quantité finale du produit.
+    """
+    query = {"product_id": product_id, "is_deleted": {"$ne": True}}
+    running = 0.0
+
+    if from_iso:
+        # Ancre : new_quantity du dernier mouvement AVANT from_iso (préservé, on ne le touche pas)
+        anchor = await db.stock_movements.find_one(
+            {"product_id": product_id, "is_deleted": {"$ne": True}, "created_at": {"$lt": from_iso}},
+            {"_id": 0}, sort=[("created_at", -1)]
+        )
+        running = float(anchor.get("new_quantity") or 0) if anchor else 0.0
+        query["created_at"] = {"$gte": from_iso}
+
+    movements = await db.stock_movements.find(query, {"_id": 0}).sort("created_at", 1).to_list(None)
+
+    if not from_iso:
+        # Sans ancre : previous_quantity du 1er mouvement fait office d'anchor
+        if not movements:
+            return 0.0
+        running = float(movements[0].get("previous_quantity") or 0)
+
+    for m in movements:
+        mtype = m.get("movement_type", "")
+        qty = float(m.get("quantity") or 0)
+        new_previous = running
+        if mtype in ADD_TYPES:
+            new_running = running + qty
+        elif mtype in SUB_TYPES:
+            new_running = max(0.0, running - qty)
+        elif mtype in SET_TYPES:
+            new_running = qty
+        else:
+            new_running = running
+
+        cur_prev = float(m.get("previous_quantity") or 0)
+        cur_new = float(m.get("new_quantity") or 0)
+        if abs(cur_prev - new_previous) > 1e-6 or abs(cur_new - new_running) > 1e-6:
+            await db.stock_movements.update_one(
+                {"id": m["id"]},
+                {"$set": {"previous_quantity": new_previous, "new_quantity": new_running}}
+            )
+        running = new_running
+
+    # Si aucune modification n'était nécessaire dans la fenêtre, on peut néanmoins
+    # avoir eu un ajustement de fin — on force le running final comme quantity du produit.
+    # Si `from_iso` était fourni mais aucun mouvement ≥ from_iso : running vaut l'ancre.
+    # Récupérer la quantité finale réellement en base (dernier new_quantity globalement)
+    last_mvt = await db.stock_movements.find_one(
+        {"product_id": product_id, "is_deleted": {"$ne": True}},
+        {"_id": 0}, sort=[("created_at", -1)]
+    )
+    final_qty = float(last_mvt.get("new_quantity") or 0) if last_mvt else 0.0
+
+    prod = await db.stock_products.find_one({"id": product_id})
+    if prod:
+        purchase_price = float(prod.get("purchase_price") or 0)
+        stock_min = float(prod.get("stock_min") or 5)
+        statut = "rupture" if final_qty <= 0 else ("faible" if final_qty <= stock_min else "normal")
+        await db.stock_products.update_one(
+            {"id": product_id},
+            {"$set": {
+                "quantity": final_qty,
+                "valeur_stock": final_qty * purchase_price,
+                "statut": statut,
+                "updated_at": datetime.now(timezone.utc).isoformat(),
+            }}
+        )
+    return final_qty
+
+
+@router.post("/movements/regularize")
+async def regularize_movement(body: StockMovementRegularizeBody):
+    """Admin — insère un mouvement à une date passée puis recalcule la chaîne."""
+    if body.actor_role != "admin":
+        raise HTTPException(403, "Régularisation réservée à l'administrateur")
+
+    target_iso = _stock_parse_target_date(body.target_date)
+    product = await db.stock_products.find_one({"id": body.product_id})
+    if not product:
+        raise HTTPException(404, "Produit non trouvé")
+
+    if body.movement_type not in (ADD_TYPES | SUB_TYPES | SET_TYPES):
+        raise HTTPException(400, f"Type de mouvement invalide: {body.movement_type}")
+    if body.quantity <= 0 and body.movement_type not in SET_TYPES:
+        raise HTTPException(400, "Quantité doit être strictement positive")
+
+    # Timestamp : date cible à 12h00 UTC (milieu de journée, chronologie stable)
+    created_dt = datetime.combine(
+        datetime.strptime(target_iso, "%Y-%m-%d").date(),
+        datetime.min.time()
+    ).replace(hour=12, tzinfo=timezone.utc)
+    created_iso = created_dt.isoformat()
+
+    movement = {
+        "id": str(uuid.uuid4()),
+        "product_id": body.product_id,
+        "product_name": product.get("name", ""),
+        "product_code": product.get("code", ""),
+        "movement_type": body.movement_type,
+        "quantity": float(body.quantity),
+        "previous_quantity": 0,  # recalculé juste après par _recompute_product_movement_chain
+        "new_quantity": 0,
+        "unit": product.get("unit", ""),
+        "unit_price": float(body.unit_price or 0),
+        "total_value": float(body.quantity) * float(body.unit_price or 0),
+        "reason": body.reason or "",
+        "user_name": body.actor_name,
+        "created_at": created_iso,
+        # ── Marqueurs régularisation ──
+        "is_regularized": True,
+        "regularization_reason": body.regularization_reason,
+        "regularized_by": body.actor_name,
+        "regularized_by_role": body.actor_role,
+        "regularized_at": datetime.now(timezone.utc).isoformat(),
+        "regularization_target_date": target_iso,
+    }
+    await db.stock_movements.insert_one(movement)
+    movement.pop("_id", None)
+
+    # Recompute chain (met à jour previous/new des mouvements ≥ target date)
+    new_qty = await _recompute_product_movement_chain(body.product_id, from_iso=created_iso)
+
+    # Refresh the inserted movement to return the recomputed values
+    refreshed = await db.stock_movements.find_one({"id": movement["id"]}, {"_id": 0})
+    return {"success": True, "movement": refreshed, "product_new_quantity": new_qty}
+
+
+@router.post("/movements/{movement_id}/soft-delete")
+async def soft_delete_movement(movement_id: str, body: StockMovementSoftDeleteBody):
+    """Admin — marque un mouvement comme supprimé (audit trail conservé)
+    puis recalcule la chaîne du produit."""
+    if body.actor_role != "admin":
+        raise HTTPException(403, "Suppression rétroactive réservée à l'administrateur")
+
+    mvt = await db.stock_movements.find_one({"id": movement_id}, {"_id": 0})
+    if not mvt:
+        raise HTTPException(404, "Mouvement introuvable")
+    if mvt.get("is_deleted"):
+        return {"success": True, "already_deleted": True}
+
+    await db.stock_movements.update_one(
+        {"id": movement_id},
+        {"$set": {
+            "is_deleted": True,
+            "deleted_at": datetime.now(timezone.utc).isoformat(),
+            "deleted_by": body.actor_name,
+            "deleted_by_role": body.actor_role,
+            "deleted_reason": body.reason,
+        }}
+    )
+    new_qty = await _recompute_product_movement_chain(mvt["product_id"], from_iso=mvt.get("created_at"))
+    return {"success": True, "product_new_quantity": new_qty}
+
+
+@router.post("/movements/{movement_id}/restore")
+async def restore_movement(movement_id: str, body: StockMovementSoftDeleteBody):
+    """Admin — annule une suppression (restaure un mouvement soft-deleted).
+    Le champ `reason` sert de motif de restauration."""
+    if body.actor_role != "admin":
+        raise HTTPException(403, "Action réservée à l'administrateur")
+
+    mvt = await db.stock_movements.find_one({"id": movement_id}, {"_id": 0})
+    if not mvt:
+        raise HTTPException(404, "Mouvement introuvable")
+    if not mvt.get("is_deleted"):
+        return {"success": True, "not_deleted": True}
+
+    await db.stock_movements.update_one(
+        {"id": movement_id},
+        {"$set": {
+            "is_deleted": False,
+            "restored_at": datetime.now(timezone.utc).isoformat(),
+            "restored_by": body.actor_name,
+            "restore_reason": body.reason,
+        }}
+    )
+    new_qty = await _recompute_product_movement_chain(mvt["product_id"], from_iso=mvt.get("created_at"))
+    return {"success": True, "product_new_quantity": new_qty}
 
 
 class TransferMagasinCuisineRequest(BaseModel):

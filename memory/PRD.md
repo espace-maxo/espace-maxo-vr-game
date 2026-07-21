@@ -11,6 +11,25 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 2026)
+- **🔧 Régularisation rétroactive des mouvements de stock (Feb 21, 2026 — dernier)** :
+  - **Demande utilisateur** : "je veux qu'on puisse régulariser des mouvements de façon rétroactive et que les valeurs des cette date après se corrigent automatiquement jusqu'au jour présent"
+  - **Choix confirmés** : Insertion rétroactive + suppression, recalcul des soldes courants, Admin uniquement, badge audit visible.
+  - **Backend `/app/backend/routers/stock.py`** :
+    - Helper `_recompute_product_movement_chain(product_id, from_iso)` — parcourt chronologiquement les mouvements ≥ from_iso, met à jour `previous_quantity`/`new_quantity` en cascade + aligne `stock_products.quantity`, `valeur_stock`, `statut`. Fenêtre limitée pour ne pas altérer les mouvements antérieurs.
+    - `POST /api/stock/movements/regularize` — Admin insère un mouvement backdaté (max 90j), avec `regularization_reason` obligatoire, marqueurs `is_regularized=True`, `regularized_by`, `regularized_at`, `regularization_target_date`.
+    - `POST /api/stock/movements/{id}/soft-delete` — Admin marque `is_deleted=True` avec motif + user ; recompute la chaîne.
+    - `POST /api/stock/movements/{id}/restore` — Annule le soft-delete.
+    - `GET /api/stock/movements` — nouveau param `include_deleted` (défaut `false`) pour filtrer les mouvements supprimés.
+  - **Frontend `/app/frontend/src/pages/StockPage.jsx`** :
+    - Nouveau bouton **"🔧 Régulariser"** (Admin only, bordure ambre) à côté de "Nouveau Mouvement" dans l'onglet Mouvements.
+    - Modal complet : sélection produit avec recherche, date cible (défaut aujourd'hui, max 90j), type/quantité/prix, motif ligne + encart ambre "Motif de la régularisation \*" (traçabilité audit).
+    - `deleteMovement` remplacé par un soft-delete avec prompt de motif (min. 3 caractères) + toast avec nouveau stock recalculé.
+    - Badge **"🔧 Régularisé"** (ambre) sur chaque ligne où `is_regularized=true`, tooltip complet : date/heure + user + motif + date cible.
+  - **Validation** :
+    - curl : insertion +5u à J-3 sur "Abats de boeuf" (qty 10) → `product_new_quantity=15`, badge posé ✅
+    - Soft-delete → retour à 10 ✅ ; `include_deleted=false` cache la ligne ; `include_deleted=true` la retrouve avec metadata deleted_by ✅
+    - UI Admin : modal ouvre correctement, workflow complet (search produit → date → qty → motif → submit) crée bien une ligne datée J-5 avec badge "🔧 Régularisé" ambre visible dans le tableau ✅
+
 - **✏️ Modification d'une autorisation de remise en cours (Feb 19, 2026 — dernier)** :
   - **Demande utilisateur** : "permet une modification des remises deja en cours" — écraser silencieusement, permettre d'élargir la liste des articles concernés.
   - **Backend `/app/backend/routers/discounts.py`** :
