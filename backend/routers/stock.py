@@ -2263,30 +2263,54 @@ SUB_TYPES = {"sortie", "perte", "casse", "transfert_sortie", "destockage_recette
 SET_TYPES = {"ajustement", "inventaire"}
 
 
-async def _recompute_product_movement_chain(product_id: str, from_iso: Optional[str] = None) -> float:
+async def _recompute_product_movement_chain(product_id: str, from_iso: Optional[str] = None, delta: float = 0.0) -> float:
     """Recalcule previous_quantity / new_quantity pour les mouvements
-    non-supprimés d'un produit à partir de `from_iso` (inclusif).
-    Si `from_iso` est None : recalcule toute la chaîne.
-    Retourne la nouvelle quantité finale du produit.
+    non-supprimés d'un produit à partir de `from_iso` (inclusif) — POUR L'AFFICHAGE
+    de la chaîne dans l'historique.
+
+    `delta` (+ pour ajout, - pour retrait) est appliqué de façon incrémentale sur
+    `stock_products.quantity` — c'est la source de vérité affichée.
+
+    Retourne la nouvelle quantité du produit.
     """
+    # 1) Applique la variation incrémentale sur la quantité du produit (source de vérité)
+    prod = await db.stock_products.find_one({"id": product_id})
+    if not prod:
+        return 0.0
+    current_qty = float(prod.get("quantity") or 0)
+    new_qty = max(0.0, current_qty + float(delta or 0))
+
+    purchase_price = float(prod.get("purchase_price") or 0)
+    stock_min = float(prod.get("stock_min") or 5)
+    statut = "rupture" if new_qty <= 0 else ("faible" if new_qty <= stock_min else "normal")
+    await db.stock_products.update_one(
+        {"id": product_id},
+        {"$set": {
+            "quantity": new_qty,
+            "valeur_stock": new_qty * purchase_price,
+            "statut": statut,
+            "updated_at": datetime.now(timezone.utc).isoformat(),
+        }}
+    )
+
+    # 2) Recalcule la chaîne d'affichage (previous_quantity / new_quantity) des mouvements
+    #    à partir de la date cible — pour cohérence de l'historique visible.
     query = {"product_id": product_id, "is_deleted": {"$ne": True}}
     running = 0.0
 
     if from_iso:
-        # Ancre : new_quantity du dernier mouvement AVANT from_iso (préservé, on ne le touche pas)
         anchor = await db.stock_movements.find_one(
             {"product_id": product_id, "is_deleted": {"$ne": True}, "created_at": {"$lt": from_iso}},
             {"_id": 0}, sort=[("created_at", -1)]
         )
+        # Si un ancêtre existe, on prend son new_quantity (mais on va shifter de `delta`
+        # pour propager visuellement le changement jusqu'à aujourd'hui).
         running = float(anchor.get("new_quantity") or 0) if anchor else 0.0
         query["created_at"] = {"$gte": from_iso}
 
     movements = await db.stock_movements.find(query, {"_id": 0}).sort("created_at", 1).to_list(None)
 
-    if not from_iso:
-        # Sans ancre : previous_quantity du 1er mouvement fait office d'anchor
-        if not movements:
-            return 0.0
+    if not from_iso and movements:
         running = float(movements[0].get("previous_quantity") or 0)
 
     for m in movements:
@@ -2311,31 +2335,19 @@ async def _recompute_product_movement_chain(product_id: str, from_iso: Optional[
             )
         running = new_running
 
-    # Si aucune modification n'était nécessaire dans la fenêtre, on peut néanmoins
-    # avoir eu un ajustement de fin — on force le running final comme quantity du produit.
-    # Si `from_iso` était fourni mais aucun mouvement ≥ from_iso : running vaut l'ancre.
-    # Récupérer la quantité finale réellement en base (dernier new_quantity globalement)
-    last_mvt = await db.stock_movements.find_one(
-        {"product_id": product_id, "is_deleted": {"$ne": True}},
-        {"_id": 0}, sort=[("created_at", -1)]
-    )
-    final_qty = float(last_mvt.get("new_quantity") or 0) if last_mvt else 0.0
+    return new_qty
 
-    prod = await db.stock_products.find_one({"id": product_id})
-    if prod:
-        purchase_price = float(prod.get("purchase_price") or 0)
-        stock_min = float(prod.get("stock_min") or 5)
-        statut = "rupture" if final_qty <= 0 else ("faible" if final_qty <= stock_min else "normal")
-        await db.stock_products.update_one(
-            {"id": product_id},
-            {"$set": {
-                "quantity": final_qty,
-                "valeur_stock": final_qty * purchase_price,
-                "statut": statut,
-                "updated_at": datetime.now(timezone.utc).isoformat(),
-            }}
-        )
-    return final_qty
+
+def _delta_for_movement(mtype: str, qty: float) -> float:
+    """Impact chiffré d'un mouvement sur la quantité du produit.
+    Pour `ajustement`/`inventaire` (valeur absolue), on retourne 0 : le delta
+    ne peut être calculé sans connaître l'état courant → l'appelant gère ce cas.
+    """
+    if mtype in ADD_TYPES:
+        return float(qty or 0)
+    if mtype in SUB_TYPES:
+        return -float(qty or 0)
+    return 0.0
 
 
 @router.post("/movements/regularize")
@@ -2387,8 +2399,16 @@ async def regularize_movement(body: StockMovementRegularizeBody):
     await db.stock_movements.insert_one(movement)
     movement.pop("_id", None)
 
-    # Recompute chain (met à jour previous/new des mouvements ≥ target date)
-    new_qty = await _recompute_product_movement_chain(body.product_id, from_iso=created_iso)
+    # Delta d'impact sur la quantité produit (source de vérité)
+    if body.movement_type in SET_TYPES:
+        # ajustement/inventaire : valeur absolue → delta = quantity - current_product_qty
+        current_qty = float(product.get("quantity") or 0)
+        delta = float(body.quantity) - current_qty
+    else:
+        delta = _delta_for_movement(body.movement_type, body.quantity)
+
+    # Recompute chain (met à jour previous/new pour l'affichage) + applique le delta
+    new_qty = await _recompute_product_movement_chain(body.product_id, from_iso=created_iso, delta=delta)
 
     # Refresh the inserted movement to return the recomputed values
     refreshed = await db.stock_movements.find_one({"id": movement["id"]}, {"_id": 0})
@@ -2418,7 +2438,18 @@ async def soft_delete_movement(movement_id: str, body: StockMovementSoftDeleteBo
             "deleted_reason": body.reason,
         }}
     )
-    new_qty = await _recompute_product_movement_chain(mvt["product_id"], from_iso=mvt.get("created_at"))
+    # Delta = INVERSE de ce que le mouvement a fait au stock
+    mtype = mvt.get("movement_type", "")
+    mqty = float(mvt.get("quantity") or 0)
+    if mtype in SET_TYPES:
+        # Pour un ajustement, on ne peut pas défaire proprement — utiliser previous_quantity
+        prev_q = float(mvt.get("previous_quantity") or 0)
+        prod_now = await db.stock_products.find_one({"id": mvt["product_id"]})
+        cur_q = float(prod_now.get("quantity") or 0) if prod_now else 0.0
+        delta = prev_q - cur_q
+    else:
+        delta = -_delta_for_movement(mtype, mqty)
+    new_qty = await _recompute_product_movement_chain(mvt["product_id"], from_iso=mvt.get("created_at"), delta=delta)
     return {"success": True, "product_new_quantity": new_qty}
 
 
@@ -2444,7 +2475,16 @@ async def restore_movement(movement_id: str, body: StockMovementSoftDeleteBody):
             "restore_reason": body.reason,
         }}
     )
-    new_qty = await _recompute_product_movement_chain(mvt["product_id"], from_iso=mvt.get("created_at"))
+    # Re-appliquer le delta initial
+    mtype = mvt.get("movement_type", "")
+    mqty = float(mvt.get("quantity") or 0)
+    if mtype in SET_TYPES:
+        prod_now = await db.stock_products.find_one({"id": mvt["product_id"]})
+        cur_q = float(prod_now.get("quantity") or 0) if prod_now else 0.0
+        delta = mqty - cur_q
+    else:
+        delta = _delta_for_movement(mtype, mqty)
+    new_qty = await _recompute_product_movement_chain(mvt["product_id"], from_iso=mvt.get("created_at"), delta=delta)
     return {"success": True, "product_new_quantity": new_qty}
 
 
