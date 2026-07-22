@@ -11,6 +11,21 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 2026)
+- **📊 Refonte pro du menu "Catalogue > Produits" (Feb 22, 2026 — dernier)** :
+  - **Demande utilisateur** : "audite moi le menu Produits dans catalogue dans stock. Ameliore la vue de façon pro"
+  - **Améliorations** (`/app/frontend/src/pages/StockPage.jsx`) :
+    - **KPI Valeur du stock** : fix du calcul de marge (n'incluait plus tous les produits avec sale_price=0 → marge négative fantôme). Nouvelle logique : marge calculée uniquement sur les produits AVEC un sale_price défini + affichage du pourcentage de marge + du pourcentage de produits ayant un prix de vente défini. Si aucun sale_price, message pédagogique remplace la marge trompeuse.
+    - **Chips filtres rapides** (Tous / Renseignés / Non renseignés / Rupture / Faible / Normal) avec couleurs distinctes, combinables avec tri et filtres avancés.
+    - **Tri par colonne cliquable** : Produit, Catégorie, Stock, Prix achat, Prix vente, Valeur achat, Valeur vente, Statut, Lieu — indicateur visuel ↑/↓ actif (cyan).
+    - **Actions ligne compactes** : de 5 icônes/ligne à 2 (Edit + menu ⋯). Le menu regroupe Suivre pour Prévisions, Ajouter par package, Convertir en unité, RAZ quantité, RAZ prix, Supprimer.
+    - **Export CSV** (BOM UTF-8, séparateur `;`, Excel-compatible FR) — 15 colonnes : Code, Nom, Catégorie, Sous-catégorie, Quantité, Unité, Stock min/max, Prix achat/vente, Valeur achat/vente, Statut, Lieu, Fournisseur. Respecte le filtre courant.
+  - **Validation** :
+    - Screenshot admin OK : chips + tri + menu ⋯ ✅
+    - Filtre "Rupture" → 54 / 465 produits ✅
+    - Tri Prix achat ↑ → colonne active en cyan avec flèche ↑ ✅
+    - Menu ⋯ ouvre bien 4 items conditionnels selon état du produit ✅
+    - Export CSV → 45 kB, 465 lignes, en-tête + données correctes ✅
+
 - **🔧 Régularisation rétroactive des mouvements de stock (Feb 21, 2026 — dernier)** :
   - **Demande utilisateur** : "je veux qu'on puisse régulariser des mouvements de façon rétroactive et que les valeurs des cette date après se corrigent automatiquement jusqu'au jour présent"
   - **Choix confirmés** : Insertion rétroactive + suppression, recalcul des soldes courants, Admin uniquement, badge audit visible.

@@ -6,7 +6,7 @@ import {
   Truck, ClipboardList, Settings, LogOut, Warehouse, ArrowDown, ArrowUp,
   RefreshCw, X, Save, Eye, ChevronDown, ChevronRight, Users, BookOpen, FileText, Download, ClipboardCheck, CheckSquare,
   Activity, Link2, Zap, Scale, Image as ImageIcon, Upload, Clock, PackageCheck, AlertCircle, Sparkles, Target,
-  Star, StarOff, Home, Loader2
+  Star, StarOff, Home, Loader2, MoreHorizontal
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,6 +16,7 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { toast } from "sonner";
 import { Toaster } from "@/components/ui/sonner";
 import CaisseStockLinksOverview from "./stock/components/CaisseStockLinksOverview";
@@ -466,6 +467,9 @@ export default function StockPage() {
   const [filterZone, setFilterZone] = useState("all");          // all | cuisine | magasin
   const [filterSupplier, setFilterSupplier] = useState("all");  // all | <supplier_id>
   const [filterRenseigned, setFilterRenseigned] = useState("all"); // all | yes | no
+  // 🆕 (Feb 2026) Tri colonnes cliquables + quick chip filter
+  const [productSort, setProductSort] = useState({ key: "smart", dir: "asc" }); // smart|name|category|quantity|purchase_price|sale_price|valeur_achat|valeur_vente|statut|storage
+  const [productQuickFilter, setProductQuickFilter] = useState("all"); // all|renseigne|non_renseigne|rupture|faible|ok
   // Pagination Phase 4 (perf) — 50 lignes à la fois
   const [productPage, setProductPage] = useState(1);
   const PRODUCTS_PER_PAGE = 50;
@@ -645,6 +649,51 @@ export default function StockPage() {
   };
 
   const handleLogout = () => { setCurrentUser(null); setActiveSection("dashboard"); };
+
+  // 🆕 (Feb 2026) Export CSV du catalogue filtré
+  const exportProductsCSV = () => {
+    if (!sortedProducts || sortedProducts.length === 0) {
+      toast.error("Aucun produit à exporter");
+      return;
+    }
+    const header = [
+      "Code", "Nom", "Catégorie", "Sous-catégorie",
+      "Quantité", "Unité", "Stock min", "Stock max",
+      "Prix achat (F)", "Prix vente (F)",
+      "Valeur achat (F)", "Valeur vente (F)",
+      "Statut", "Lieu de stockage", "Fournisseur",
+    ];
+    const esc = (v) => {
+      const s = v == null ? "" : String(v);
+      return /[",;\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const rows = sortedProducts.map(p => {
+      const cat = categories.find(c => c.id === p.category_id)?.name || "";
+      const sup = suppliers.find(s => s.id === p.supplier_id)?.name || "";
+      const va = (p.quantity || 0) * (p.purchase_price || 0);
+      const vv = (p.quantity || 0) * (p.sale_price || 0);
+      const st = p.quantity <= 0 ? "Rupture" : (p.quantity <= (p.stock_min || 0) ? "Faible" : "Normal");
+      return [
+        p.code, p.name, cat, p.subcategory,
+        p.quantity, p.unit, p.stock_min, p.stock_max,
+        p.purchase_price, p.sale_price,
+        va, vv,
+        st, p.storage_location, sup,
+      ].map(esc).join(";");
+    });
+    const csv = "\uFEFF" + [header.join(";"), ...rows].join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    const dateStr = new Date().toISOString().slice(0, 10);
+    a.href = url;
+    a.download = `catalogue-produits_${dateStr}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    toast.success(`Export CSV : ${sortedProducts.length} produit${sortedProducts.length > 1 ? 's' : ''}`);
+  };
 
   const seed = async () => {
     setLoading(true);
@@ -941,13 +990,63 @@ export default function StockPage() {
     } else if (filterRenseigned === "no") {
       arr = arr.filter(p => !(p.quantity > 0) && !(p.purchase_price > 0));
     }
-    return arr.sort((a, b) => score(b) - score(a));
-  }, [products, filterZone, filterSupplier, filterRenseigned]);
+    // 🆕 Quick chip filter
+    if (productQuickFilter === "renseigne") {
+      arr = arr.filter(p => p.quantity > 0 && p.purchase_price > 0);
+    } else if (productQuickFilter === "non_renseigne") {
+      arr = arr.filter(p => !(p.quantity > 0) && !(p.purchase_price > 0));
+    } else if (productQuickFilter === "rupture") {
+      arr = arr.filter(p => p.quantity <= 0);
+    } else if (productQuickFilter === "faible") {
+      arr = arr.filter(p => p.quantity > 0 && p.quantity <= (p.stock_min || 0));
+    } else if (productQuickFilter === "ok") {
+      arr = arr.filter(p => p.quantity > (p.stock_min || 0));
+    }
+    // 🆕 Sort par colonne cliquable
+    const { key, dir } = productSort;
+    if (key === "smart") {
+      arr.sort((a, b) => score(b) - score(a));
+    } else {
+      const getVal = (p) => {
+        switch (key) {
+          case "name": return (p.name || "").toLowerCase();
+          case "category": return (categories.find(c => c.id === p.category_id)?.name || "").toLowerCase();
+          case "quantity": return Number(p.quantity || 0);
+          case "purchase_price": return Number(p.purchase_price || 0);
+          case "sale_price": return Number(p.sale_price || 0);
+          case "valeur_achat": return Number((p.quantity || 0) * (p.purchase_price || 0));
+          case "valeur_vente": return Number((p.quantity || 0) * (p.sale_price || 0));
+          case "storage": return (p.storage_location || "").toLowerCase();
+          case "statut": {
+            if (p.quantity <= 0) return 0;
+            if (p.quantity <= (p.stock_min || 0)) return 1;
+            return 2;
+          }
+          default: return 0;
+        }
+      };
+      arr.sort((a, b) => {
+        const va = getVal(a); const vb = getVal(b);
+        if (va < vb) return dir === "asc" ? -1 : 1;
+        if (va > vb) return dir === "asc" ? 1 : -1;
+        return 0;
+      });
+    }
+    return arr;
+  }, [products, filterZone, filterSupplier, filterRenseigned, productQuickFilter, productSort, categories]);
 
   // Reset page to 1 when filters change
   useEffect(() => {
     setProductPage(1);
-  }, [searchQuery, filterCategory, filterAlert, filterZone, filterSupplier, filterRenseigned]);
+  }, [searchQuery, filterCategory, filterAlert, filterZone, filterSupplier, filterRenseigned, productQuickFilter, productSort]);
+
+  // 🆕 Click sur en-tête de colonne → toggle asc/desc
+  const toggleProductSort = (key) => {
+    setProductSort(prev => {
+      if (prev.key === key) return { key, dir: prev.dir === "asc" ? "desc" : "asc" };
+      return { key, dir: "asc" };
+    });
+  };
 
   const totalPages = Math.max(1, Math.ceil(sortedProducts.length / PRODUCTS_PER_PAGE));
   const paginatedProducts = useMemo(() => {
@@ -2380,7 +2479,14 @@ export default function StockPage() {
                 </h2>
                 <p className="text-slate-500 text-sm mt-0.5">Gestion du catalogue et des niveaux de stock</p>
               </div>
-              <div className="flex gap-2">
+              <div className="flex gap-2 flex-wrap">
+                <Button onClick={exportProductsCSV}
+                  variant="outline"
+                  className="border-slate-600 text-slate-300 hover:bg-slate-800"
+                  data-testid="export-catalog-csv"
+                  title="Exporter la liste filtrée au format CSV (Excel-compatible)">
+                  <Download className="w-4 h-4 mr-1" /> Exporter CSV
+                </Button>
                 <Button onClick={() => { setShowMovementModal(true); setMovementForm({ product_id: "", movement_type: "entree", quantity: 0, unit_price: 0, reason: "" }); setMovementProductSearch(""); }}
                   className="bg-blue-600 hover:bg-blue-700" data-testid="new-movement-btn"><ArrowUpDown className="w-4 h-4 mr-1" /> Mouvement</Button>
                 {isAdmin && (
@@ -2399,11 +2505,15 @@ export default function StockPage() {
               const totalProducts = products.length;
               const renseigned = products.filter(p => p.quantity > 0 || p.purchase_price > 0).length;
               const totalValue = products.reduce((s, p) => s + (p.quantity * p.purchase_price || 0), 0);
-              const totalValueVente = products.reduce((s, p) => s + (p.quantity * (p.sale_price || 0) || 0), 0);
-              const margin = totalValueVente - totalValue;
+              const withSale = products.filter(p => (p.sale_price || 0) > 0);
+              const totalValueVente = withSale.reduce((s, p) => s + (p.quantity * (p.sale_price || 0) || 0), 0);
+              const totalValueVente_achat = withSale.reduce((s, p) => s + (p.quantity * (p.purchase_price || 0) || 0), 0);
+              const margin = withSale.length > 0 ? totalValueVente - totalValueVente_achat : 0;
+              const marginPct = totalValueVente_achat > 0 ? Math.round(margin / totalValueVente_achat * 100) : 0;
               const rupture = products.filter(p => p.quantity <= 0).length;
               const faible = products.filter(p => p.quantity > 0 && p.quantity <= p.stock_min).length;
               const pctRenseigned = totalProducts > 0 ? Math.round(renseigned / totalProducts * 100) : 0;
+              const pctSaleDefined = totalProducts > 0 ? Math.round(withSale.length / totalProducts * 100) : 0;
               return (
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3" data-testid="products-kpi-cards">
                   {/* Catalogue */}
@@ -2426,16 +2536,21 @@ export default function StockPage() {
                     <CardContent className="p-4">
                       <div className="flex items-center justify-between gap-3">
                         <div className="min-w-0">
-                          <p className="text-cyan-300 text-xs uppercase tracking-wider">Valeur du stock</p>
+                          <p className="text-cyan-300 text-xs uppercase tracking-wider">Valeur du stock (achat)</p>
                           <p className="text-2xl font-bold text-white mt-1" data-testid="kpi-value">{formatPrice(totalValue)} <span className="text-sm font-normal text-slate-400">F</span></p>
-                          <p className="text-slate-500 text-[11px] mt-0.5">
-                            Vente <span data-testid="kpi-value-vente" className="text-emerald-300 font-semibold">{formatPrice(totalValueVente)} F</span>
-                            {margin !== 0 && (
+                          {withSale.length > 0 ? (
+                            <p className="text-slate-500 text-[11px] mt-0.5">
+                              Vente <span data-testid="kpi-value-vente" className="text-emerald-300 font-semibold">{formatPrice(totalValueVente)} F</span>
                               <span className={`ml-2 font-semibold ${margin >= 0 ? "text-emerald-400" : "text-red-400"}`}>
-                                · marge {margin >= 0 ? "+" : ""}{formatPrice(margin)} F
+                                · marge {margin >= 0 ? "+" : ""}{formatPrice(margin)} F ({marginPct >= 0 ? "+" : ""}{marginPct}%)
                               </span>
-                            )}
-                          </p>
+                              <span className="text-slate-600 ml-1">· sur {withSale.length} produits ({pctSaleDefined}%)</span>
+                            </p>
+                          ) : (
+                            <p className="text-slate-500 text-[11px] mt-0.5 italic">
+                              Aucun prix de vente défini — <span className="text-amber-400">Définissez-en pour voir la marge</span>
+                            </p>
+                          )}
                         </div>
                         <TrendingUp className="w-8 h-8 text-cyan-400/60 shrink-0" />
                       </div>
@@ -2542,8 +2657,32 @@ export default function StockPage() {
               )}
             </div>
 
-            <div className="text-slate-500 text-sm flex items-center gap-3">
-              <span>
+            <div className="text-slate-500 text-sm flex items-center gap-3 flex-wrap">
+              {/* 🆕 Quick chip filters */}
+              <div className="flex items-center gap-1.5 flex-wrap" data-testid="quick-chips">
+                {[
+                  { key: "all", label: "Tous", cls: "border-slate-600 text-slate-300 hover:bg-slate-800", activeCls: "bg-slate-700 text-white border-slate-500" },
+                  { key: "renseigne", label: "✓ Renseignés", cls: "border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/10", activeCls: "bg-emerald-500/20 border-emerald-500 text-emerald-100" },
+                  { key: "non_renseigne", label: "○ Non renseignés", cls: "border-slate-500/40 text-slate-400 hover:bg-slate-500/10", activeCls: "bg-slate-500/20 border-slate-400 text-slate-100" },
+                  { key: "rupture", label: "● Rupture", cls: "border-rose-500/40 text-rose-300 hover:bg-rose-500/10", activeCls: "bg-rose-500/20 border-rose-500 text-rose-100" },
+                  { key: "faible", label: "▲ Faible", cls: "border-orange-500/40 text-orange-300 hover:bg-orange-500/10", activeCls: "bg-orange-500/20 border-orange-500 text-orange-100" },
+                  { key: "ok", label: "◆ Normal", cls: "border-emerald-500/40 text-emerald-300/70 hover:bg-emerald-500/10", activeCls: "bg-emerald-500/20 border-emerald-500 text-emerald-100" },
+                ].map(chip => {
+                  const active = productQuickFilter === chip.key;
+                  return (
+                    <button
+                      key={chip.key}
+                      type="button"
+                      onClick={() => setProductQuickFilter(chip.key)}
+                      className={`text-[11px] font-semibold px-2.5 py-1 rounded-full border transition-colors ${active ? chip.activeCls : chip.cls}`}
+                      data-testid={`quick-chip-${chip.key}`}
+                    >
+                      {chip.label}
+                    </button>
+                  );
+                })}
+              </div>
+              <span className="ml-1">
                 {sortedProducts.length === products.length
                   ? `${products.length} produit${products.length > 1 ? 's' : ''}`
                   : `${sortedProducts.length} / ${products.length} produit${products.length > 1 ? 's' : ''} (filtré${sortedProducts.length > 1 ? 's' : ''})`}
@@ -2589,16 +2728,43 @@ export default function StockPage() {
                   <thead className="bg-slate-950/70 border-b border-slate-800 sticky top-0 z-10">
                     <tr className="text-left text-slate-400">
                       {isAdmin && <th className="py-2.5 px-3 w-8"><input type="checkbox" className="rounded bg-slate-800 border-slate-600" checked={sortedProducts.length > 0 && sortedProducts.every(p => selectedItems.includes(p.id))} onChange={() => toggleSelectAll(sortedProducts.map(p => p.id))} /></th>}
-                      <th className="py-2.5 px-3 font-semibold uppercase text-[10px] tracking-widest">Produit</th>
-                      <th className="py-2.5 px-3 font-semibold uppercase text-[10px] tracking-widest">Catégorie</th>
-                      <th className="py-2.5 px-3 font-semibold uppercase text-[10px] tracking-widest w-[200px]">Stock</th>
-                      <th className="py-2.5 px-3 font-semibold uppercase text-[10px] tracking-widest text-right">Prix achat</th>
-                      <th className="py-2.5 px-3 font-semibold uppercase text-[10px] tracking-widest text-right">Prix vente</th>
-                      <th className="py-2.5 px-3 font-semibold uppercase text-[10px] tracking-widest text-right">Valeur achat</th>
-                      <th className="py-2.5 px-3 font-semibold uppercase text-[10px] tracking-widest text-right">Valeur vente</th>
-                      <th className="py-2.5 px-3 font-semibold uppercase text-[10px] tracking-widest">Statut</th>
-                      <th className="py-2.5 px-3 font-semibold uppercase text-[10px] tracking-widest">Lieu</th>
-                      <th className="py-2.5 px-3 font-semibold uppercase text-[10px] tracking-widest"></th>
+                      {(() => {
+                        const SortableTh = ({ sortKey, label, align = "left", w }) => {
+                          const active = productSort.key === sortKey;
+                          const dir = productSort.dir;
+                          return (
+                            <th className={`py-2.5 px-3 font-semibold uppercase text-[10px] tracking-widest ${w || ""} ${align === "right" ? "text-right" : ""}`}>
+                              <button
+                                type="button"
+                                onClick={() => toggleProductSort(sortKey)}
+                                className={`inline-flex items-center gap-1 hover:text-white transition-colors ${active ? "text-emerald-300" : "text-slate-400"}`}
+                                data-testid={`col-sort-${sortKey}`}
+                              >
+                                <span>{label}</span>
+                                {active ? (
+                                  dir === "asc" ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />
+                                ) : (
+                                  <ArrowUpDown className="w-3 h-3 opacity-30" />
+                                )}
+                              </button>
+                            </th>
+                          );
+                        };
+                        return (
+                          <>
+                            <SortableTh sortKey="name" label="Produit" />
+                            <SortableTh sortKey="category" label="Catégorie" />
+                            <SortableTh sortKey="quantity" label="Stock" w="w-[200px]" />
+                            <SortableTh sortKey="purchase_price" label="Prix achat" align="right" />
+                            <SortableTh sortKey="sale_price" label="Prix vente" align="right" />
+                            <SortableTh sortKey="valeur_achat" label="Valeur achat" align="right" />
+                            <SortableTh sortKey="valeur_vente" label="Valeur vente" align="right" />
+                            <SortableTh sortKey="statut" label="Statut" />
+                            <SortableTh sortKey="storage" label="Lieu" />
+                          </>
+                        );
+                      })()}
+                      <th className="py-2.5 px-3 font-semibold uppercase text-[10px] tracking-widest w-[100px] text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-800/80">
@@ -2673,30 +2839,6 @@ export default function StockPage() {
                                 <div className="flex items-baseline gap-1.5">
                                   <span className={`font-bold text-base ${p.quantity <= 0 ? 'text-red-400' : p.quantity <= p.stock_min ? 'text-orange-400' : 'text-emerald-400'}`}>{p.quantity}</span>
                                   <span className="text-slate-500 text-xs">{p.unit}</span>
-                                  {isAdmin && (
-                                    <Button
-                                      variant="ghost"
-                                      size="icon"
-                                      className="h-5 w-5 p-0 text-emerald-400/70 hover:text-emerald-300 hover:bg-emerald-500/20"
-                                      onClick={(e) => { e.stopPropagation(); openAddPackage(p); }}
-                                      title="Ajouter par package (casier, pack, carton...)"
-                                      data-testid={`add-pkg-${p.id}`}
-                                    >
-                                      <Plus className="w-3.5 h-3.5" />
-                                    </Button>
-                                  )}
-                                  {isAdmin && (
-                                    <Button
-                                      variant="ghost"
-                                      size="icon"
-                                      className="h-5 w-5 p-0 text-violet-400/70 hover:text-violet-300 hover:bg-violet-500/20"
-                                      onClick={(e) => { e.stopPropagation(); openConvertUnit(p); }}
-                                      title="Convertir en unité interne (ex: casier → bouteille, lot → unité…)"
-                                      data-testid={`convert-unit-${p.id}`}
-                                    >
-                                      <Package className="w-3.5 h-3.5" />
-                                    </Button>
-                                  )}
                                   <span className="text-slate-600 text-[10px] ml-auto">min: {p.stock_min}</span>
                                 </div>
                                 <div className="h-1.5 bg-slate-800/80 rounded-full overflow-hidden">
@@ -2727,21 +2869,47 @@ export default function StockPage() {
                             <td className="p-3"><Badge className={status.color + " text-[10px] border border-current/20"}>{status.label}</Badge></td>
                             <td className="p-3 text-slate-500 text-xs">{p.storage_location || '—'}</td>
                             <td className="p-3">
-                              <div className="flex gap-1">
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  className={`h-7 w-7 p-0 ${p.is_tracked ? 'text-emerald-400 hover:text-emerald-300 hover:bg-emerald-500/10' : 'text-slate-500 hover:text-emerald-300 hover:bg-emerald-500/10'}`}
-                                  onClick={() => toggleProductTracking(p.id, p.is_tracked)}
-                                  title={p.is_tracked ? "Retirer du suivi prévisionnel" : "Suivre pour Prévisions d'épuisement"}
-                                  data-testid={`product-track-${p.id}`}
-                                >
-                                  <Target className={`w-3.5 h-3.5 ${p.is_tracked ? 'fill-current' : ''}`} />
-                                </Button>
-                                <Button variant="ghost" size="sm" className="h-7 w-7 p-0 text-slate-400 hover:text-blue-400 hover:bg-blue-500/10" onClick={() => openEditProduct(p)} title="Modifier"><Edit2 className="w-3.5 h-3.5" /></Button>
-                                {isAdmin && p.quantity > 0 && <Button variant="ghost" size="sm" className="h-7 w-7 p-0 text-slate-400 hover:text-orange-400 hover:bg-orange-500/10" onClick={() => resetSingleProduct(p.id)} title="RAZ quantité"><RefreshCw className="w-3.5 h-3.5" /></Button>}
-                                {isAdmin && p.purchase_price > 0 && <Button variant="ghost" size="sm" className="h-7 w-7 p-0 text-slate-400 hover:text-amber-400 hover:bg-amber-500/10" onClick={() => resetSinglePrice(p.id)} title="RAZ prix"><X className="w-3.5 h-3.5" /></Button>}
-                                <Button variant="ghost" size="sm" className="h-7 w-7 p-0 text-slate-400 hover:text-red-400 hover:bg-red-500/10" onClick={() => deleteProduct(p.id)} title="Supprimer"><Trash2 className="w-3.5 h-3.5" /></Button>
+                              <div className="flex gap-1 items-center justify-end">
+                                <Button variant="ghost" size="sm" className="h-7 w-7 p-0 text-slate-400 hover:text-blue-400 hover:bg-blue-500/10" onClick={() => openEditProduct(p)} title="Modifier" data-testid={`product-edit-${p.id}`}><Edit2 className="w-3.5 h-3.5" /></Button>
+                                <DropdownMenu>
+                                  <DropdownMenuTrigger asChild>
+                                    <Button variant="ghost" size="sm" className="h-7 w-7 p-0 text-slate-400 hover:text-white hover:bg-slate-700/50" title="Plus d'actions" data-testid={`product-more-${p.id}`}>
+                                      <MoreHorizontal className="w-4 h-4" />
+                                    </Button>
+                                  </DropdownMenuTrigger>
+                                  <DropdownMenuContent align="end" className="bg-slate-900 border-slate-700 text-white min-w-[200px]">
+                                    <DropdownMenuItem onClick={() => toggleProductTracking(p.id, p.is_tracked)} className="text-slate-200 focus:bg-slate-800 focus:text-white cursor-pointer">
+                                      <Target className={`w-3.5 h-3.5 mr-2 ${p.is_tracked ? 'text-emerald-400 fill-current' : 'text-slate-400'}`} />
+                                      {p.is_tracked ? "Retirer du suivi prévisionnel" : "Suivre pour Prévisions"}
+                                    </DropdownMenuItem>
+                                    <DropdownMenuSeparator className="bg-slate-800" />
+                                    {isAdmin && (
+                                      <DropdownMenuItem onClick={() => openAddPackage(p)} className="text-emerald-300 focus:bg-emerald-500/10 focus:text-emerald-200 cursor-pointer">
+                                        <Plus className="w-3.5 h-3.5 mr-2" /> Ajouter par package
+                                      </DropdownMenuItem>
+                                    )}
+                                    {isAdmin && (
+                                      <DropdownMenuItem onClick={() => openConvertUnit(p)} className="text-violet-300 focus:bg-violet-500/10 focus:text-violet-200 cursor-pointer">
+                                        <Package className="w-3.5 h-3.5 mr-2" /> Convertir en unité interne
+                                      </DropdownMenuItem>
+                                    )}
+                                    {isAdmin && (p.quantity > 0 || p.purchase_price > 0) && <DropdownMenuSeparator className="bg-slate-800" />}
+                                    {isAdmin && p.quantity > 0 && (
+                                      <DropdownMenuItem onClick={() => resetSingleProduct(p.id)} className="text-orange-300 focus:bg-orange-500/10 focus:text-orange-200 cursor-pointer">
+                                        <RefreshCw className="w-3.5 h-3.5 mr-2" /> RAZ quantité
+                                      </DropdownMenuItem>
+                                    )}
+                                    {isAdmin && p.purchase_price > 0 && (
+                                      <DropdownMenuItem onClick={() => resetSinglePrice(p.id)} className="text-amber-300 focus:bg-amber-500/10 focus:text-amber-200 cursor-pointer">
+                                        <X className="w-3.5 h-3.5 mr-2" /> RAZ prix
+                                      </DropdownMenuItem>
+                                    )}
+                                    <DropdownMenuSeparator className="bg-slate-800" />
+                                    <DropdownMenuItem onClick={() => deleteProduct(p.id)} className="text-rose-300 focus:bg-rose-500/10 focus:text-rose-200 cursor-pointer" data-testid={`product-delete-${p.id}`}>
+                                      <Trash2 className="w-3.5 h-3.5 mr-2" /> Supprimer
+                                    </DropdownMenuItem>
+                                  </DropdownMenuContent>
+                                </DropdownMenu>
                               </div>
                             </td>
                           </tr>
