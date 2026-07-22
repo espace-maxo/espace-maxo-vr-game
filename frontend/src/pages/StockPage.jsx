@@ -2724,7 +2724,7 @@ export default function StockPage() {
             {products.length > 0 && (
             <div className="rounded-xl border border-slate-800 bg-slate-900/60 overflow-hidden">
               <div className="overflow-x-auto">
-                <table className="w-full text-sm" data-testid="catalog-journal-table">
+                <table className="w-full text-sm min-w-[1300px]" data-testid="catalog-journal-table">
                   <thead className="bg-slate-950/70 border-b border-slate-800 sticky top-0 z-10">
                     <tr className="text-left text-slate-400">
                       {isAdmin && <th className="py-2.5 px-3 w-8"><input type="checkbox" className="rounded bg-slate-800 border-slate-600" checked={sortedProducts.length > 0 && sortedProducts.every(p => selectedItems.includes(p.id))} onChange={() => toggleSelectAll(sortedProducts.map(p => p.id))} /></th>}
@@ -2733,11 +2733,11 @@ export default function StockPage() {
                           const active = productSort.key === sortKey;
                           const dir = productSort.dir;
                           return (
-                            <th className={`py-2.5 px-3 font-semibold uppercase text-[10px] tracking-widest ${w || ""} ${align === "right" ? "text-right" : ""}`}>
+                            <th className={`py-2.5 px-3 font-semibold uppercase text-[10px] tracking-widest whitespace-nowrap ${w || ""} ${align === "right" ? "text-right" : ""}`}>
                               <button
                                 type="button"
                                 onClick={() => toggleProductSort(sortKey)}
-                                className={`inline-flex items-center gap-1 hover:text-white transition-colors ${active ? "text-emerald-300" : "text-slate-400"}`}
+                                className={`inline-flex items-center gap-1 whitespace-nowrap hover:text-white transition-colors ${active ? "text-emerald-300" : "text-slate-400"}`}
                                 data-testid={`col-sort-${sortKey}`}
                               >
                                 <span>{label}</span>
@@ -2755,12 +2755,12 @@ export default function StockPage() {
                             <SortableTh sortKey="name" label="Produit" />
                             <SortableTh sortKey="category" label="Catégorie" />
                             <SortableTh sortKey="quantity" label="Stock" w="w-[200px]" />
-                            <SortableTh sortKey="purchase_price" label="Prix achat" align="right" />
-                            <SortableTh sortKey="sale_price" label="Prix vente" align="right" />
-                            <SortableTh sortKey="valeur_achat" label="Valeur achat" align="right" />
-                            <SortableTh sortKey="valeur_vente" label="Valeur vente" align="right" />
-                            <SortableTh sortKey="statut" label="Statut" />
-                            <SortableTh sortKey="storage" label="Lieu" />
+                            <SortableTh sortKey="purchase_price" label="Prix achat" align="right" w="w-[110px]" />
+                            <SortableTh sortKey="sale_price" label="Prix vente" align="right" w="w-[110px]" />
+                            <SortableTh sortKey="valeur_achat" label="Valeur achat" align="right" w="w-[130px]" />
+                            <SortableTh sortKey="valeur_vente" label="Valeur vente" align="right" w="w-[130px]" />
+                            <SortableTh sortKey="statut" label="Statut" w="w-[90px]" />
+                            <SortableTh sortKey="storage" label="Lieu" w="w-[130px]" />
                           </>
                         );
                       })()}
@@ -2836,7 +2836,7 @@ export default function StockPage() {
                             {/* Stock: quantité + unité + barre de progression vs max */}
                             <td className="p-3">
                               <div className="flex flex-col gap-1.5">
-                                <div className="flex items-baseline gap-1.5">
+                                <div className="flex items-baseline gap-1.5 whitespace-nowrap">
                                   <span className={`font-bold text-base ${p.quantity <= 0 ? 'text-red-400' : p.quantity <= p.stock_min ? 'text-orange-400' : 'text-emerald-400'}`}>{p.quantity}</span>
                                   <span className="text-slate-500 text-xs">{p.unit}</span>
                                   <span className="text-slate-600 text-[10px] ml-auto">min: {p.stock_min}</span>
@@ -2846,28 +2846,28 @@ export default function StockPage() {
                                 </div>
                               </div>
                             </td>
-                            <td className="p-3 text-right">
+                            <td className="p-3 text-right whitespace-nowrap">
                               <span className={p.purchase_price > 0 ? 'text-slate-200 font-medium' : 'text-slate-600 italic text-xs'}>
                                 {p.purchase_price > 0 ? `${formatPrice(p.purchase_price)} F` : '—'}
                               </span>
                             </td>
-                            <td className="p-3 text-right">
+                            <td className="p-3 text-right whitespace-nowrap">
                               <span className={p.sale_price > 0 ? 'text-emerald-300 font-medium' : 'text-slate-600 italic text-xs'}>
                                 {p.sale_price > 0 ? `${formatPrice(p.sale_price)} F` : '—'}
                               </span>
                             </td>
-                            <td className="p-3 text-right">
+                            <td className="p-3 text-right whitespace-nowrap">
                               <span className={p.quantity * p.purchase_price > 0 ? 'text-cyan-300 font-semibold' : 'text-slate-600'}>
                                 {p.quantity * p.purchase_price > 0 ? `${formatPrice(p.quantity * p.purchase_price)} F` : '—'}
                               </span>
                             </td>
-                            <td className="p-3 text-right">
+                            <td className="p-3 text-right whitespace-nowrap">
                               <span className={p.quantity * (p.sale_price || 0) > 0 ? 'text-emerald-400 font-semibold' : 'text-slate-600'}>
                                 {p.quantity * (p.sale_price || 0) > 0 ? `${formatPrice(p.quantity * (p.sale_price || 0))} F` : '—'}
                               </span>
                             </td>
-                            <td className="p-3"><Badge className={status.color + " text-[10px] border border-current/20"}>{status.label}</Badge></td>
-                            <td className="p-3 text-slate-500 text-xs">{p.storage_location || '—'}</td>
+                            <td className="p-3 whitespace-nowrap"><Badge className={status.color + " text-[10px] border border-current/20"}>{status.label}</Badge></td>
+                            <td className="p-3 text-slate-500 text-xs whitespace-nowrap">{p.storage_location || '—'}</td>
                             <td className="p-3">
                               <div className="flex gap-1 items-center justify-end">
                                 <Button variant="ghost" size="sm" className="h-7 w-7 p-0 text-slate-400 hover:text-blue-400 hover:bg-blue-500/10" onClick={() => openEditProduct(p)} title="Modifier" data-testid={`product-edit-${p.id}`}><Edit2 className="w-3.5 h-3.5" /></Button>
