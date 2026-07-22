@@ -44,6 +44,8 @@ export default function StockForecastPanel({ onNavigateToProducts } = {}) {
   const [savingId, setSavingId] = useState(null);
   const [manualEdits, setManualEdits] = useState({});
   const [untrackingId, setUntrackingId] = useState(null);
+  // 🆕 (Feb 2026) Filtre spécifique aux produits non-portionnables + vue par cycles
+  const [showNonPortionableOnly, setShowNonPortionableOnly] = useState(false);
 
   const refresh = async () => {
     setLoading(true);
@@ -101,10 +103,11 @@ export default function StockForecastPanel({ onNavigateToProducts } = {}) {
     const q = search.trim().toLowerCase();
     return data.items.filter((i) => {
       if (filterUrgency !== "all" && i.urgency !== filterUrgency) return false;
+      if (showNonPortionableOnly && !i.is_non_portionable) return false;
       if (q && !i.name.toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [data, search, filterUrgency]);
+  }, [data, search, filterUrgency, showNonPortionableOnly]);
 
   const summary = data?.summary || { critical: 0, warning: 0, ok: 0, no_data: 0, total_products: 0, window_days: 30 };
 
@@ -118,7 +121,7 @@ export default function StockForecastPanel({ onNavigateToProducts } = {}) {
               Prévisions d'épuisement des stocks
             </CardTitle>
             <p className="text-xs text-slate-400 mt-1">
-              Conso moyenne calculée sur les {summary.window_days} derniers jours · Fallback manuel si pas d'historique
+              Conso moyenne sur {summary.window_days} j · Fallback manuel · <span className="text-cyan-300">🔒 Non portionnables : estimation par cycles historiques (entrée → épuisement)</span>
             </p>
           </div>
           <Button
@@ -211,6 +214,20 @@ export default function StockForecastPanel({ onNavigateToProducts } = {}) {
               Filtre : {URGENCY_META[filterUrgency].label} · ✕
             </Badge>
           )}
+          {/* 🆕 Filtre "Non portionnables seulement" — met en évidence la vue par cycles */}
+          <button
+            type="button"
+            onClick={() => setShowNonPortionableOnly((v) => !v)}
+            className={`text-[11px] font-semibold px-2.5 py-1 rounded-full border transition-colors ${
+              showNonPortionableOnly
+                ? "bg-cyan-500/20 border-cyan-500 text-cyan-100"
+                : "border-cyan-500/40 text-cyan-300 hover:bg-cyan-500/10"
+            }`}
+            data-testid="forecast-non-portionable-toggle"
+            title="Afficher uniquement les produits qui ne peuvent pas être portionnés (liquides / unité)"
+          >
+            🔒 Non portionnables ({summary.non_portionable_count ?? 0})
+          </button>
           <span className="text-[11px] text-slate-500 ml-auto">
             {filteredItems.length} / {summary.total_products} affiché(s)
           </span>
@@ -231,7 +248,13 @@ export default function StockForecastPanel({ onNavigateToProducts } = {}) {
                   <th className="p-3 font-medium">Produit</th>
                   <th className="p-3 font-medium text-right">Stock actuel</th>
                   <th className="p-3 font-medium text-right hidden md:table-cell">Conso/jour</th>
-                  <th className="p-3 font-medium text-right">Jours restants</th>
+                  <th className="p-3 font-medium text-right">Jours restants<br /><span className="text-[9px] text-slate-500 normal-case tracking-normal">(par conso)</span></th>
+                  <th className="p-3 font-medium text-right hidden md:table-cell" title="Durée moyenne historique entre l'entrée en stock et l'épuisement complet">
+                    Cycle moyen<br /><span className="text-[9px] text-slate-500 normal-case tracking-normal">(entrée → 0)</span>
+                  </th>
+                  <th className="p-3 font-medium text-right" title="Estimation basée sur la durée moyenne historique du cycle">
+                    Restant<br /><span className="text-[9px] text-slate-500 normal-case tracking-normal">(par cycle)</span>
+                  </th>
                   <th className="p-3 font-medium hidden lg:table-cell">Conso manuelle (fallback)</th>
                 </tr>
               </thead>
@@ -261,6 +284,14 @@ export default function StockForecastPanel({ onNavigateToProducts } = {}) {
                           </button>
                           <span className={`w-2 h-2 rounded-full ${meta.bg.replace("/10", "/60")}`} />
                           <span className="truncate max-w-[200px]">{i.name}</span>
+                          {i.is_non_portionable && (
+                            <Badge
+                              className="bg-cyan-500/15 text-cyan-300 border border-cyan-500/40 text-[9px] whitespace-nowrap"
+                              title="Produit non portionnable — estimation par cycles historiques disponible"
+                            >
+                              🔒 Non port.
+                            </Badge>
+                          )}
                           {i.department && (
                             <span className="text-[9px] text-slate-500 uppercase">[{i.department}]</span>
                           )}
@@ -288,6 +319,37 @@ export default function StockForecastPanel({ onNavigateToProducts } = {}) {
                           <Badge className={`${meta.bg} ${meta.text} ${meta.border} border tabular-nums font-bold`}>
                             ≈ {i.days_remaining} j
                           </Badge>
+                        )}
+                      </td>
+                      {/* 🆕 Cycle moyen historique (durée entrée→épuisement) */}
+                      <td className="p-3 text-right text-slate-300 tabular-nums whitespace-nowrap hidden md:table-cell">
+                        {i.cycle_avg_days !== null ? (
+                          <>
+                            <span className="text-cyan-300 font-semibold">{fmt(i.cycle_avg_days)} j</span>
+                            <span className="text-[10px] text-slate-500 ml-1">
+                              ({i.cycle_count} cycle{i.cycle_count > 1 ? 's' : ''})
+                            </span>
+                          </>
+                        ) : (
+                          <span className="text-slate-600 text-xs italic" title="Aucun cycle complet (entrée → 0) détecté dans l'historique">—</span>
+                        )}
+                      </td>
+                      {/* 🆕 Restant estimé par cycle (basé sur current_cycle_start) */}
+                      <td className="p-3 text-right whitespace-nowrap">
+                        {i.days_remaining_by_cycle !== null ? (() => {
+                          const dr = i.days_remaining_by_cycle;
+                          const cls = dr < 3 ? URGENCY_META.critical : dr < 7 ? URGENCY_META.warning : URGENCY_META.ok;
+                          const startDate = i.current_cycle_start ? new Date(i.current_cycle_start).toLocaleDateString("fr-FR") : "—";
+                          return (
+                            <Badge
+                              className={`${cls.bg} ${cls.text} ${cls.border} border tabular-nums font-bold`}
+                              title={`Cycle démarré le ${startDate} · durée moyenne ${fmt(i.cycle_avg_days)}j`}
+                            >
+                              ≈ {dr} j
+                            </Badge>
+                          );
+                        })() : (
+                          <span className="text-slate-600 text-xs" title="Pas d'historique de cycle ou stock à 0">—</span>
                         )}
                       </td>
                       <td className="p-3 hidden lg:table-cell">

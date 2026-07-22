@@ -542,6 +542,13 @@ async def get_stock_forecast(window_days: int = 30, top: int = 0):
       - days_remaining = current_quantity / daily_avg  (None si daily_avg=0)
       - urgency = "critical" si < 3j, "warning" si < 7j, "ok" si >= 7j, "no_data" sinon
 
+    🆕 (Feb 2026) — Pour les produits NON-PORTIONNABLES (liquides / unité=1):
+      Estimation additionnelle par CYCLES historiques :
+      - cycle_avg_days : durée moyenne d'un cycle entrée-de-stock → épuisement (0)
+      - cycle_count    : nombre de cycles complets détectés
+      - current_cycle_start_date : date de la dernière entrée qui a redémarré un cycle
+      - days_remaining_by_cycle  : cycle_avg_days − (aujourd'hui − current_cycle_start_date)
+
     Le résultat est trié par urgence croissante (les plus urgents en haut).
     """
     if window_days < 1:
@@ -552,8 +559,28 @@ async def get_stock_forecast(window_days: int = 30, top: int = 0):
     products = await db.stock_products.find(
         {"is_active": {"$ne": False}, "is_tracked": True},
         {"_id": 0, "id": 1, "name": 1, "quantity": 1, "unit": 1, "category_id": 1,
-         "stock_min": 1, "daily_consumption_manual": 1, "department": 1}
+         "stock_min": 1, "daily_consumption_manual": 1, "department": 1,
+         "portions_per_unit": 1, "is_liquid": 1}
     ).to_list(5000)
+
+    # 🆕 Charger les règles de portionnement par catégorie (liquide / portions_per_unit)
+    cat_rules = {}
+    async for r in db.stock_portion_category_rules.find({}, {"_id": 0}):
+        cat_rules[r["category_id"]] = r
+
+    def _is_non_portionable(p):
+        # Override produit → règle catégorie
+        if p.get("is_liquid") is True:
+            return True
+        ppu_p = p.get("portions_per_unit")
+        if ppu_p is not None and float(ppu_p) == 1.0:
+            return True
+        cr = cat_rules.get(p.get("category_id") or "", {})
+        if cr.get("is_liquid") is True:
+            return True
+        if float(cr.get("portions_per_unit") or 1.0) == 1.0:
+            return True
+        return False
 
     # 2. Agréger les mouvements de consommation sur la fenêtre
     consumption_by_product = {}
@@ -561,6 +588,7 @@ async def get_stock_forecast(window_days: int = 30, top: int = 0):
         {"$match": {
             "movement_type": {"$in": list(_CONSUMPTION_TYPES)},
             "created_at": {"$gte": cutoff},
+            "is_deleted": {"$ne": True},
         }},
         {"$group": {
             "_id": "$product_id",
@@ -574,8 +602,64 @@ async def get_stock_forecast(window_days: int = 30, top: int = 0):
             "count": int(agg.get("movement_count", 0) or 0),
         }
 
-    # 3. Composer la réponse par produit
+    # 🆕 3.b Charger l'historique complet des mouvements non-supprimés pour tous les
+    #       produits suivis afin de calculer les cycles épuisement.
+    tracked_ids = [p["id"] for p in products]
+    movements_by_product = {pid: [] for pid in tracked_ids}
+    if tracked_ids:
+        cursor = db.stock_movements.find(
+            {"product_id": {"$in": tracked_ids}, "is_deleted": {"$ne": True}},
+            {"_id": 0, "product_id": 1, "created_at": 1, "movement_type": 1,
+             "quantity": 1, "previous_quantity": 1, "new_quantity": 1},
+        ).sort("created_at", 1)
+        async for m in cursor:
+            movements_by_product.setdefault(m["product_id"], []).append(m)
+
+    def _compute_cycle_stats(mvts):
+        """Détecte les cycles entrée-de-stock (0 → positif) → épuisement (positif → 0).
+        Retourne cycle_avg_days, cycle_count, current_cycle_start, current_cycle_qty.
+        """
+        near_zero = 0.001
+        cycles_days = []
+        cycle_start = None  # ISO date str
+        prev_new = None
+        current_cycle_start = None
+        current_cycle_qty = 0.0
+        for m in mvts:
+            new_q = float(m.get("new_quantity") or 0)
+            prev_q = float(m.get("previous_quantity") or 0)
+            # Transition 0 → positif : début de cycle
+            if prev_q <= near_zero and new_q > near_zero:
+                cycle_start = m.get("created_at")
+                current_cycle_start = cycle_start
+                current_cycle_qty = new_q
+            # Transition positif → 0 : fin de cycle
+            elif prev_q > near_zero and new_q <= near_zero and cycle_start:
+                try:
+                    d_start = datetime.fromisoformat(cycle_start.replace("Z", "+00:00"))
+                    d_end = datetime.fromisoformat(m["created_at"].replace("Z", "+00:00"))
+                    days = (d_end - d_start).total_seconds() / 86400.0
+                    if days > 0:
+                        cycles_days.append(days)
+                except Exception:
+                    pass
+                cycle_start = None
+                current_cycle_start = None
+                current_cycle_qty = 0.0
+            prev_new = new_q  # noqa: F841
+
+        cycle_count = len(cycles_days)
+        cycle_avg_days = round(sum(cycles_days) / cycle_count, 1) if cycle_count > 0 else None
+        return {
+            "cycle_avg_days": cycle_avg_days,
+            "cycle_count": cycle_count,
+            "current_cycle_start": current_cycle_start,
+            "current_cycle_start_qty": round(current_cycle_qty, 3) if current_cycle_start else None,
+        }
+
+    # 4. Composer la réponse par produit
     items = []
+    now = datetime.now(timezone.utc)
     for p in products:
         pid = p["id"]
         agg = consumption_by_product.get(pid)
@@ -607,6 +691,20 @@ async def get_stock_forecast(window_days: int = 30, top: int = 0):
         else:
             urgency = "ok"
 
+        # 🆕 Calcul cycles historiques
+        cycle_stats = _compute_cycle_stats(movements_by_product.get(pid, []))
+        non_portionable = _is_non_portionable(p)
+
+        # 🆕 Restant estimé par cycle (max 0)
+        days_remaining_by_cycle = None
+        if cycle_stats["cycle_avg_days"] is not None and cycle_stats["current_cycle_start"]:
+            try:
+                d_start = datetime.fromisoformat(cycle_stats["current_cycle_start"].replace("Z", "+00:00"))
+                elapsed_days = (now - d_start).total_seconds() / 86400.0
+                days_remaining_by_cycle = round(max(0.0, cycle_stats["cycle_avg_days"] - elapsed_days), 1)
+            except Exception:
+                pass
+
         items.append({
             "product_id": pid,
             "name": p.get("name", ""),
@@ -622,9 +720,15 @@ async def get_stock_forecast(window_days: int = 30, top: int = 0):
             "days_remaining": days_remaining,
             "urgency": urgency,
             "window_days": window_days,
+            # 🆕 Champs cycles
+            "is_non_portionable": non_portionable,
+            "cycle_avg_days": cycle_stats["cycle_avg_days"],
+            "cycle_count": cycle_stats["cycle_count"],
+            "current_cycle_start": cycle_stats["current_cycle_start"],
+            "days_remaining_by_cycle": days_remaining_by_cycle,
         })
 
-    # 4. Tri par urgence ascendante (critical d'abord)
+    # 5. Tri par urgence ascendante (critical d'abord)
     urgency_order = {"critical": 0, "warning": 1, "ok": 2, "no_data": 3}
     items.sort(key=lambda x: (urgency_order.get(x["urgency"], 99),
                               x["days_remaining"] if x["days_remaining"] is not None else 9999,
@@ -637,6 +741,9 @@ async def get_stock_forecast(window_days: int = 30, top: int = 0):
         "ok": sum(1 for i in items if i["urgency"] == "ok"),
         "no_data": sum(1 for i in items if i["urgency"] == "no_data"),
         "window_days": window_days,
+        # 🆕
+        "non_portionable_count": sum(1 for i in items if i["is_non_portionable"]),
+        "with_cycle_estimate": sum(1 for i in items if i["days_remaining_by_cycle"] is not None),
     }
     if top and top > 0:
         items = items[:top]
