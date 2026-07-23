@@ -1,42 +1,81 @@
 /**
- * AchatsDashboard — 7 KPI en tête du menu Achats
+ * AchatsDashboard — Tableau de bord pro des Achats
  *
- * Charge /api/expenses/dashboard et affiche les KPI clefs du mois :
- *   Total du mois · À payer · À réceptionner · À traiter · Moyenne journalière
- *   Top catégorie · Top fournisseur
+ * Hiérarchie visuelle :
+ *   • Ligne 1 (grand format) : Total du mois · À payer · À traiter · À réceptionner
+ *   • Ligne 2 (format compact) : Moyenne/jour · Top catégorie · Top fournisseur · Catégories
  */
 import React, { useEffect, useState } from "react";
 import axios from "axios";
 import {
   Wallet, ClipboardList, PackageCheck, AlertTriangle,
-  TrendingUp, Award, Truck, Loader2, RefreshCw,
+  TrendingUp, Award, Truck, Loader2, RefreshCw, Layers,
 } from "lucide-react";
 
 const API = (process.env.REACT_APP_BACKEND_URL || "") + "/api";
 const fmt = (n) => Math.round(n || 0).toLocaleString("fr-FR");
 
 const KPI_STYLES = {
-  emerald: { border: "#10b981", text: "text-emerald-300" },
-  amber:   { border: "#f59e0b", text: "text-amber-300" },
-  rose:    { border: "#f43f5e", text: "text-rose-300" },
-  sky:     { border: "#0ea5e9", text: "text-sky-300" },
-  violet:  { border: "#a78bfa", text: "text-violet-300" },
-  slate:   { border: "#64748b", text: "text-slate-300" },
+  emerald: { border: "#10b981", accent: "rgba(16,185,129,0.14)", text: "text-emerald-300", iconBg: "bg-emerald-500/15" },
+  amber:   { border: "#f59e0b", accent: "rgba(245,158,11,0.14)", text: "text-amber-300",   iconBg: "bg-amber-500/15" },
+  rose:    { border: "#f43f5e", accent: "rgba(244,63,94,0.14)",  text: "text-rose-300",    iconBg: "bg-rose-500/15" },
+  sky:     { border: "#0ea5e9", accent: "rgba(14,165,233,0.14)", text: "text-sky-300",     iconBg: "bg-sky-500/15" },
+  violet:  { border: "#a78bfa", accent: "rgba(167,139,250,0.14)",text: "text-violet-300",  iconBg: "bg-violet-500/15" },
+  slate:   { border: "#64748b", accent: "rgba(100,116,139,0.14)",text: "text-slate-300",   iconBg: "bg-slate-500/15" },
 };
 
-function KpiTile({ color = "slate", icon: Icon, label, value, hint, testid }) {
+/** Grande carte KPI — pour les indicateurs prioritaires */
+function KpiCardLarge({ color = "slate", icon: Icon, label, value, hint, testid }) {
   const s = KPI_STYLES[color] || KPI_STYLES.slate;
   return (
     <div
-      className="flex items-center gap-2.5 p-3 rounded-xl bg-slate-800/50 border border-slate-700/50"
+      className="relative overflow-hidden rounded-2xl p-4 border transition-transform hover:-translate-y-0.5"
+      style={{
+        background: `linear-gradient(135deg, ${s.accent}, rgba(15,23,42,0.85))`,
+        borderColor: "rgba(71,85,105,0.5)",
+        borderLeft: `4px solid ${s.border}`,
+      }}
+      data-testid={testid}
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <p className="text-[10.5px] font-extrabold uppercase tracking-[0.15em] text-slate-400">
+            {label}
+          </p>
+          <p className={`font-black leading-[1.05] font-mono mt-2 truncate ${s.text}`}
+             style={{ fontSize: "28px", letterSpacing: "-0.02em" }}>
+            {value}
+          </p>
+          {hint && (
+            <p className="text-[11.5px] text-slate-400 mt-1.5 truncate font-medium">
+              {hint}
+            </p>
+          )}
+        </div>
+        <div className={`shrink-0 w-10 h-10 rounded-xl ${s.iconBg} flex items-center justify-center`}>
+          <Icon className={`w-5 h-5 ${s.text}`} strokeWidth={2.2} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Tuile compacte — pour les indicateurs secondaires (2ᵉ ligne) */
+function KpiTileCompact({ color = "slate", icon: Icon, label, value, hint, testid }) {
+  const s = KPI_STYLES[color] || KPI_STYLES.slate;
+  return (
+    <div
+      className="flex items-center gap-3 p-3 rounded-xl bg-slate-800/40 border border-slate-700/50 transition-colors hover:bg-slate-800/60"
       style={{ borderLeft: `3px solid ${s.border}` }}
       data-testid={testid}
     >
-      <Icon className={`w-5 h-5 flex-shrink-0 ${s.text}`} strokeWidth={2.2} />
+      <div className={`shrink-0 w-9 h-9 rounded-lg ${s.iconBg} flex items-center justify-center`}>
+        <Icon className={`w-4 h-4 ${s.text}`} strokeWidth={2.2} />
+      </div>
       <div className="min-w-0 flex-1">
-        <p className="text-[9.5px] font-bold uppercase tracking-[0.13em] text-slate-400 leading-tight">{label}</p>
-        <p className={`font-black text-[15px] leading-tight font-mono ${s.text}`}>{value}</p>
-        {hint && <p className="text-[9.5px] text-slate-500 mt-0.5 truncate">{hint}</p>}
+        <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400 leading-tight">{label}</p>
+        <p className={`font-black text-[15px] leading-tight font-mono mt-0.5 truncate ${s.text}`}>{value}</p>
+        {hint && <p className="text-[10.5px] text-slate-500 mt-0.5 truncate">{hint}</p>}
       </div>
     </div>
   );
@@ -63,92 +102,100 @@ export default function AchatsDashboard() {
 
   if (!data) {
     return (
-      <div className="p-3 rounded-xl bg-slate-900/40 border border-dashed border-slate-700 text-slate-500 text-center text-[12px]">
+      <div className="p-4 rounded-xl bg-slate-900/40 border border-dashed border-slate-700 text-slate-500 text-center text-[13px]">
         <Loader2 className="w-4 h-4 animate-spin inline mr-2" /> Chargement du tableau de bord…
       </div>
     );
   }
 
   return (
-    <div className="space-y-2" data-testid="achats-dashboard">
+    <div className="space-y-3" data-testid="achats-dashboard">
       <div className="flex items-center justify-between px-1">
-        <p className="text-[10.5px] uppercase tracking-[0.13em] font-bold text-purple-300">
+        <p className="text-[11px] uppercase tracking-[0.14em] font-extrabold text-purple-300 flex items-center gap-2">
+          <span className="inline-block w-1.5 h-1.5 rounded-full bg-purple-400 animate-pulse" />
           Tableau de bord — {data.period}
         </p>
         <button
           type="button"
           onClick={load}
           disabled={loading}
-          className="w-7 h-7 rounded-lg flex items-center justify-center bg-slate-800/60 border border-slate-700 text-slate-400 hover:text-white hover:bg-slate-700/70"
+          className="w-8 h-8 rounded-lg flex items-center justify-center bg-slate-800/60 border border-slate-700 text-slate-400 hover:text-white hover:bg-slate-700/70 transition-colors"
           title="Actualiser"
           data-testid="achats-dashboard-refresh"
         >
-          {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" strokeWidth={2.4} />}
+          {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" strokeWidth={2.4} />}
         </button>
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-        <KpiTile
+      {/* LIGNE 1 — KPI prioritaires (grand format) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <KpiCardLarge
           color="emerald"
           icon={Wallet}
           label="Total du mois"
           value={`${fmt(data.total_month)} F`}
-          hint={`${data.count_month} achat(s)`}
+          hint={`${data.count_month} achat${data.count_month > 1 ? 's' : ''}`}
           testid="kpi-total-month"
         />
-        <KpiTile
+        <KpiCardLarge
           color="amber"
           icon={ClipboardList}
           label="À traiter"
-          value={data.to_process.count}
-          hint={`${fmt(data.to_process.total)} F en attente`}
+          value={`${fmt(data.to_process.total)} F`}
+          hint={`${data.to_process.count} demande${data.to_process.count > 1 ? 's' : ''} en attente`}
           testid="kpi-to-process"
         />
-        <KpiTile
+        <KpiCardLarge
           color="rose"
           icon={AlertTriangle}
           label="À payer"
           value={`${fmt(data.to_pay.total)} F`}
-          hint={`${data.to_pay.count} facture(s)`}
+          hint={`${data.to_pay.count} facture${data.to_pay.count > 1 ? 's' : ''}`}
           testid="kpi-to-pay"
         />
-        <KpiTile
+        <KpiCardLarge
           color="sky"
           icon={PackageCheck}
           label="À réceptionner"
-          value={data.to_receive.count}
-          hint={`${fmt(data.to_receive.total)} F attendus`}
+          value={`${fmt(data.to_receive.total)} F`}
+          hint={`${data.to_receive.count} attendu${data.to_receive.count > 1 ? 's' : ''}`}
           testid="kpi-to-receive"
         />
-        <KpiTile
+      </div>
+
+      {/* LIGNE 2 — KPI secondaires (compact) */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+        <KpiTileCompact
           color="violet"
           icon={TrendingUp}
           label="Moyenne / jour"
           value={`${fmt(data.avg_daily)} F`}
-          hint="Depuis début du mois"
+          hint="Depuis le début du mois"
         />
-        <KpiTile
+        <KpiTileCompact
           color="emerald"
           icon={Award}
           label="Top catégorie"
           value={data.top_category.name}
           hint={`${fmt(data.top_category.total)} F`}
         />
-        <KpiTile
+        <KpiTileCompact
           color="sky"
           icon={Truck}
           label="Top fournisseur"
           value={(data.top_supplier.name || "—").slice(0, 22)}
           hint={`${fmt(data.top_supplier.total)} F`}
         />
-        {data.categories_breakdown && data.categories_breakdown.length > 0 && (
-          <KpiTile
+        {data.categories_breakdown && data.categories_breakdown.length > 0 ? (
+          <KpiTileCompact
             color="slate"
-            icon={ClipboardList}
+            icon={Layers}
             label="Catégories"
             value={data.categories_breakdown.length}
             hint={data.categories_breakdown.slice(0, 3).map(c => c.category).join(" · ")}
           />
+        ) : (
+          <KpiTileCompact color="slate" icon={Layers} label="Catégories" value="—" hint="Aucun achat classé" />
         )}
       </div>
     </div>

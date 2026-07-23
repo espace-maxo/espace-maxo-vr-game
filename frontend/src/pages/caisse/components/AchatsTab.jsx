@@ -444,39 +444,45 @@ const AchatsTab = ({ ctx }) => {
             <div className="ach-root space-y-3">
               <style>{`
                 .ach-root, .ach-root * { font-family: 'Space Grotesk', 'Outfit', system-ui, sans-serif; }
-                .ach-title { font-size: 17px; font-weight: 800; letter-spacing: -0.01em; color: white; }
-                @media (min-width: 640px) { .ach-title { font-size: 20px; } }
+                .ach-title { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; color: white; }
+                @media (min-width: 640px) { .ach-title { font-size: 28px; } }
+                .ach-subtitle {
+                  font-size: 12px; font-weight: 600; color: rgb(148, 163, 184);
+                  text-transform: uppercase; letter-spacing: 0.14em;
+                  margin-top: 2px;
+                }
                 .ach-chip {
                   display: inline-flex; align-items: center; gap: 6px;
-                  padding: 4px 10px; border-radius: 999px;
-                  font-size: 11px; font-weight: 700;
-                  background: rgba(51, 65, 85, 0.5);
-                  border: 1px solid rgba(71, 85, 105, 0.4);
-                  color: rgb(203, 213, 225);
+                  padding: 5px 12px; border-radius: 999px;
+                  font-size: 12px; font-weight: 700;
+                  background: rgba(51, 65, 85, 0.6);
+                  border: 1px solid rgba(71, 85, 105, 0.5);
+                  color: rgb(226, 232, 240);
                 }
                 .ach-cta {
-                  height: 36px; padding: 0 14px;
-                  border-radius: 10px;
-                  background: rgb(147, 51, 234);
-                  color: white; font-weight: 700; font-size: 12.5px;
-                  display: inline-flex; align-items: center; gap: 6px;
-                  transition: background-color 140ms;
+                  height: 40px; padding: 0 18px;
+                  border-radius: 12px;
+                  background: linear-gradient(135deg, rgb(147, 51, 234), rgb(126, 34, 206));
+                  color: white; font-weight: 700; font-size: 13.5px;
+                  display: inline-flex; align-items: center; gap: 8px;
+                  transition: transform 140ms, box-shadow 140ms;
+                  box-shadow: 0 4px 12px -4px rgba(147, 51, 234, 0.6);
                   flex-shrink: 0;
                 }
-                .ach-cta:hover { background: rgb(126, 34, 206); }
+                .ach-cta:hover { transform: translateY(-1px); box-shadow: 0 6px 20px -6px rgba(147, 51, 234, 0.75); }
                 .ach-icon-btn {
-                  width: 36px; height: 36px; border-radius: 10px;
+                  width: 40px; height: 40px; border-radius: 12px;
                   display: flex; align-items: center; justify-content: center;
-                  background: rgba(30, 41, 59, 0.6);
-                  border: 1px solid rgba(71, 85, 105, 0.5);
+                  background: rgba(30, 41, 59, 0.7);
+                  border: 1px solid rgba(71, 85, 105, 0.55);
                   color: rgb(203, 213, 225);
                   transition: background-color 140ms, color 140ms;
                   flex-shrink: 0;
                 }
-                .ach-icon-btn:hover { background: rgba(51, 65, 85, 0.8); color: white; }
+                .ach-icon-btn:hover { background: rgba(51, 65, 85, 0.9); color: white; }
                 .ach-mtab {
-                  padding: 8px 14px; border-radius: 999px;
-                  font-size: 12.5px; font-weight: 700;
+                  padding: 9px 16px; border-radius: 999px;
+                  font-size: 13px; font-weight: 700;
                   background: transparent; color: rgb(148, 163, 184);
                   border: 1px solid rgba(71, 85, 105, 0.4);
                   transition: all 160ms; white-space: nowrap; flex-shrink: 0;
@@ -489,13 +495,13 @@ const AchatsTab = ({ ctx }) => {
                   border-color: color-mix(in srgb, var(--tabc) 40%, transparent);
                 }
                 .ach-mtab-count {
-                  min-width: 18px; height: 18px; padding: 0 5px;
-                  border-radius: 5px;
+                  min-width: 20px; height: 20px; padding: 0 6px;
+                  border-radius: 6px;
                   background: rgba(15, 23, 42, 0.7);
                   color: currentColor;
                   font-family: 'JetBrains Mono', monospace;
-                  font-size: 10px; font-weight: 700;
-                  line-height: 18px; text-align: center;
+                  font-size: 11px; font-weight: 700;
+                  line-height: 20px; text-align: center;
                 }
                 .ach-pill {
                   padding: 4px 10px; border-radius: 999px;
@@ -510,17 +516,30 @@ const AchatsTab = ({ ctx }) => {
                   border-color: rgb(245, 158, 11); font-weight: 700;
                 }
                 .ach-kpi {
-                  border-radius: 12px; padding: 12px 14px;
-                  background: rgba(30, 41, 59, 0.5);
-                  border: 1px solid rgba(71, 85, 105, 0.4);
-                  border-left-width: 3px;
+                  border-radius: 14px; padding: 16px 18px;
+                  background: linear-gradient(135deg, rgba(30, 41, 59, 0.7), rgba(15, 23, 42, 0.6));
+                  border: 1px solid rgba(71, 85, 105, 0.5);
+                  border-left: 4px solid rgba(148, 163, 184, 0.6);
                   text-align: left; display: block;
-                  transition: background-color 140ms;
+                  transition: transform 140ms, background-color 140ms, border-color 140ms;
                 }
-                .ach-kpi:hover { background: rgba(51, 65, 85, 0.6); }
-                .ach-kpi-label { font-size: 10.5px; font-weight: 700; letter-spacing: 0.13em; text-transform: uppercase; color: rgb(148, 163, 184); }
-                .ach-kpi-value { font-size: 20px; font-weight: 800; color: white; font-family: 'JetBrains Mono', monospace; margin-top: 4px; }
-                .ach-kpi-sub { font-size: 11px; color: rgb(148, 163, 184); margin-top: 2px; }
+                .ach-kpi:hover { transform: translateY(-2px); background: linear-gradient(135deg, rgba(51, 65, 85, 0.8), rgba(30, 41, 59, 0.7)); }
+                .ach-kpi[data-tone="primary"]   { border-left-color: rgb(59, 130, 246); }
+                .ach-kpi[data-tone="warning"]   { border-left-color: rgb(245, 158, 11); }
+                .ach-kpi[data-tone="danger"]    { border-left-color: rgb(239, 68, 68); }
+                .ach-kpi[data-tone="success"]   { border-left-color: rgb(16, 185, 129); }
+                .ach-kpi[data-tone="purple"]    { border-left-color: rgb(168, 85, 247); }
+                .ach-kpi[data-tone="cyan"]      { border-left-color: rgb(34, 211, 238); }
+                .ach-kpi[data-emphasis="strong"] {
+                  background: linear-gradient(135deg, rgba(30, 41, 59, 0.9), rgba(15, 23, 42, 0.85));
+                  border-color: rgba(100, 116, 139, 0.65);
+                  padding: 18px 20px;
+                }
+                .ach-kpi-label { font-size: 11px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: rgb(148, 163, 184); }
+                .ach-kpi-value { font-size: 26px; font-weight: 800; color: white; font-family: 'JetBrains Mono', monospace; margin-top: 6px; line-height: 1.1; letter-spacing: -0.02em; }
+                .ach-kpi[data-emphasis="strong"] .ach-kpi-value { font-size: 32px; }
+                .ach-kpi[data-emphasis="soft"] .ach-kpi-value { font-size: 20px; }
+                .ach-kpi-sub { font-size: 12px; color: rgb(148, 163, 184); margin-top: 4px; font-weight: 500; }
                 .ach-sticky-bulk {
                   position: sticky; bottom: 12px;
                   background: rgba(147, 51, 234, 0.95);
@@ -552,13 +571,21 @@ const AchatsTab = ({ ctx }) => {
                 .ach-menu-item:hover { background: rgba(51, 65, 85, 0.7); color: white; }
               `}</style>
 
-              {/* ═══ HEADER COMPACT : titre + counter + CTA + kebab ═══ */}
-              <div className="flex items-center gap-2">
-                <ShoppingCart className="w-5 h-5 text-purple-300 flex-shrink-0" strokeWidth={2.2} />
-                <span className="ach-title flex-1 min-w-0 truncate">Achats &amp; Dépenses</span>
+              {/* ═══ HEADER : titre + subtitle + counter + CTA + kebab ═══ */}
+              <div className="flex items-start gap-3 flex-wrap">
+                <div className="p-2.5 rounded-xl bg-purple-500/15 border border-purple-500/30 flex-shrink-0">
+                  <ShoppingCart className="w-6 h-6 text-purple-300" strokeWidth={2.2} />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="ach-title truncate">Achats &amp; Dépenses</div>
+                  <div className="ach-subtitle">
+                    Tableau de bord — {new Date().toLocaleDateString("fr-FR", { month: "long", year: "numeric" })}
+                  </div>
+                </div>
                 {expenses.length > 0 && (
                   <span className="ach-chip" title="Nombre total de demandes">
                     <span className="font-mono">{expenses.length}</span>
+                    <span className="text-slate-400 text-[10px] uppercase tracking-wider">demande{expenses.length > 1 ? 's' : ''}</span>
                   </span>
                 )}
                 {(currentUser?.role === 'manager' || currentUser?.role === 'admin') && (
@@ -568,12 +595,15 @@ const AchatsTab = ({ ctx }) => {
                       onClick={() => setShowExpenseModal(true)}
                       className="ach-cta"
                       data-testid="new-expense-btn"
+                      title={currentUser?.role === 'admin' ? "Enregistre un achat déjà effectué, sans passer par la file d'approbation" : "Créer une demande d'achat commune"}
                     >
                       <Plus className="w-4 h-4" strokeWidth={2.6} />
                       <span className="hidden sm:inline">
-                        {currentUser?.role === 'admin' ? "Nouvelle demande" : "Achats communs"}
+                        {currentUser?.role === 'admin' ? "Achat direct (sans validation)" : "Achats communs"}
                       </span>
-                      <span className="sm:hidden">Nouveau</span>
+                      <span className="sm:hidden">
+                        {currentUser?.role === 'admin' ? "Achat direct" : "Nouveau"}
+                      </span>
                     </button>
                     <div className="relative">
                       <button
