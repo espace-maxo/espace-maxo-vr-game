@@ -24,12 +24,12 @@ const KPI_STYLES = {
   slate:   { border: "#64748b", accent: "rgba(100,116,139,0.14)",text: "text-slate-300",   iconBg: "bg-slate-500/15" },
 };
 
-/** Grande carte KPI — pour les indicateurs prioritaires */
+/** Grande carte KPI — pour les indicateurs prioritaires (responsive) */
 function KpiCardLarge({ color = "slate", icon: Icon, label, value, hint, testid }) {
   const s = KPI_STYLES[color] || KPI_STYLES.slate;
   return (
     <div
-      className="relative overflow-hidden rounded-2xl p-4 border transition-transform hover:-translate-y-0.5"
+      className="relative overflow-hidden rounded-2xl p-3 sm:p-4 border transition-transform hover:-translate-y-0.5 min-w-0"
       style={{
         background: `linear-gradient(135deg, ${s.accent}, rgba(15,23,42,0.85))`,
         borderColor: "rgba(71,85,105,0.5)",
@@ -37,23 +37,22 @@ function KpiCardLarge({ color = "slate", icon: Icon, label, value, hint, testid 
       }}
       data-testid={testid}
     >
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex items-start justify-between gap-2 sm:gap-3">
         <div className="min-w-0 flex-1">
-          <p className="text-[10.5px] font-extrabold uppercase tracking-[0.15em] text-slate-400">
+          <p className="text-[10px] sm:text-[10.5px] font-extrabold uppercase tracking-[0.13em] sm:tracking-[0.15em] text-slate-400 leading-tight">
             {label}
           </p>
-          <p className={`font-black leading-[1.05] font-mono mt-2 truncate ${s.text}`}
-             style={{ fontSize: "28px", letterSpacing: "-0.02em" }}>
+          <p className={`font-black font-mono mt-1.5 sm:mt-2 truncate text-[18px] sm:text-[26px] lg:text-[28px] leading-[1.05] tracking-[-0.02em] ${s.text}`}>
             {value}
           </p>
           {hint && (
-            <p className="text-[11.5px] text-slate-400 mt-1.5 truncate font-medium">
+            <p className="text-[10.5px] sm:text-[11.5px] text-slate-400 mt-1 sm:mt-1.5 truncate font-medium">
               {hint}
             </p>
           )}
         </div>
-        <div className={`shrink-0 w-10 h-10 rounded-xl ${s.iconBg} flex items-center justify-center`}>
-          <Icon className={`w-5 h-5 ${s.text}`} strokeWidth={2.2} />
+        <div className={`shrink-0 w-8 h-8 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl ${s.iconBg} flex items-center justify-center`}>
+          <Icon className={`w-4 h-4 sm:w-5 sm:h-5 ${s.text}`} strokeWidth={2.2} />
         </div>
       </div>
     </div>

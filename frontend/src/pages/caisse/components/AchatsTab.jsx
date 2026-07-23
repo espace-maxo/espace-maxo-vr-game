@@ -444,34 +444,38 @@ const AchatsTab = ({ ctx }) => {
             <div className="ach-root space-y-3">
               <style>{`
                 .ach-root, .ach-root * { font-family: 'Space Grotesk', 'Outfit', system-ui, sans-serif; }
-                .ach-title { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; color: white; }
-                @media (min-width: 640px) { .ach-title { font-size: 28px; } }
+                .ach-title { font-size: 18px; font-weight: 800; letter-spacing: -0.02em; color: white; }
+                @media (min-width: 640px) { .ach-title { font-size: 24px; } }
+                @media (min-width: 1024px) { .ach-title { font-size: 28px; } }
                 .ach-subtitle {
-                  font-size: 12px; font-weight: 600; color: rgb(148, 163, 184);
-                  text-transform: uppercase; letter-spacing: 0.14em;
+                  font-size: 10.5px; font-weight: 600; color: rgb(148, 163, 184);
+                  text-transform: uppercase; letter-spacing: 0.12em;
                   margin-top: 2px;
                 }
+                @media (min-width: 640px) { .ach-subtitle { font-size: 12px; letter-spacing: 0.14em; } }
                 .ach-chip {
-                  display: inline-flex; align-items: center; gap: 6px;
-                  padding: 5px 12px; border-radius: 999px;
-                  font-size: 12px; font-weight: 700;
+                  display: inline-flex; align-items: center; gap: 5px;
+                  padding: 4px 10px; border-radius: 999px;
+                  font-size: 11px; font-weight: 700;
                   background: rgba(51, 65, 85, 0.6);
                   border: 1px solid rgba(71, 85, 105, 0.5);
                   color: rgb(226, 232, 240);
                 }
+                @media (min-width: 640px) { .ach-chip { padding: 5px 12px; font-size: 12px; gap: 6px; } }
                 .ach-cta {
-                  height: 40px; padding: 0 18px;
-                  border-radius: 12px;
+                  height: 36px; padding: 0 14px;
+                  border-radius: 10px;
                   background: linear-gradient(135deg, rgb(147, 51, 234), rgb(126, 34, 206));
-                  color: white; font-weight: 700; font-size: 13.5px;
-                  display: inline-flex; align-items: center; gap: 8px;
+                  color: white; font-weight: 700; font-size: 12.5px;
+                  display: inline-flex; align-items: center; gap: 6px;
                   transition: transform 140ms, box-shadow 140ms;
                   box-shadow: 0 4px 12px -4px rgba(147, 51, 234, 0.6);
                   flex-shrink: 0;
                 }
+                @media (min-width: 640px) { .ach-cta { height: 40px; padding: 0 18px; border-radius: 12px; font-size: 13.5px; gap: 8px; } }
                 .ach-cta:hover { transform: translateY(-1px); box-shadow: 0 6px 20px -6px rgba(147, 51, 234, 0.75); }
                 .ach-icon-btn {
-                  width: 40px; height: 40px; border-radius: 12px;
+                  width: 36px; height: 36px; border-radius: 10px;
                   display: flex; align-items: center; justify-content: center;
                   background: rgba(30, 41, 59, 0.7);
                   border: 1px solid rgba(71, 85, 105, 0.55);
@@ -479,6 +483,7 @@ const AchatsTab = ({ ctx }) => {
                   transition: background-color 140ms, color 140ms;
                   flex-shrink: 0;
                 }
+                @media (min-width: 640px) { .ach-icon-btn { width: 40px; height: 40px; border-radius: 12px; } }
                 .ach-icon-btn:hover { background: rgba(51, 65, 85, 0.9); color: white; }
                 .ach-mtab {
                   padding: 9px 16px; border-radius: 999px;
@@ -516,13 +521,15 @@ const AchatsTab = ({ ctx }) => {
                   border-color: rgb(245, 158, 11); font-weight: 700;
                 }
                 .ach-kpi {
-                  border-radius: 14px; padding: 16px 18px;
+                  border-radius: 14px; padding: 12px 14px;
                   background: linear-gradient(135deg, rgba(30, 41, 59, 0.7), rgba(15, 23, 42, 0.6));
                   border: 1px solid rgba(71, 85, 105, 0.5);
                   border-left: 4px solid rgba(148, 163, 184, 0.6);
                   text-align: left; display: block;
                   transition: transform 140ms, background-color 140ms, border-color 140ms;
+                  min-width: 0;
                 }
+                @media (min-width: 640px) { .ach-kpi { padding: 16px 18px; } }
                 .ach-kpi:hover { transform: translateY(-2px); background: linear-gradient(135deg, rgba(51, 65, 85, 0.8), rgba(30, 41, 59, 0.7)); }
                 .ach-kpi[data-tone="primary"]   { border-left-color: rgb(59, 130, 246); }
                 .ach-kpi[data-tone="warning"]   { border-left-color: rgb(245, 158, 11); }
@@ -533,13 +540,23 @@ const AchatsTab = ({ ctx }) => {
                 .ach-kpi[data-emphasis="strong"] {
                   background: linear-gradient(135deg, rgba(30, 41, 59, 0.9), rgba(15, 23, 42, 0.85));
                   border-color: rgba(100, 116, 139, 0.65);
-                  padding: 18px 20px;
+                  padding: 14px 16px;
                 }
-                .ach-kpi-label { font-size: 11px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: rgb(148, 163, 184); }
-                .ach-kpi-value { font-size: 26px; font-weight: 800; color: white; font-family: 'JetBrains Mono', monospace; margin-top: 6px; line-height: 1.1; letter-spacing: -0.02em; }
-                .ach-kpi[data-emphasis="strong"] .ach-kpi-value { font-size: 32px; }
-                .ach-kpi[data-emphasis="soft"] .ach-kpi-value { font-size: 20px; }
-                .ach-kpi-sub { font-size: 12px; color: rgb(148, 163, 184); margin-top: 4px; font-weight: 500; }
+                @media (min-width: 640px) { .ach-kpi[data-emphasis="strong"] { padding: 18px 20px; } }
+                .ach-kpi-label { font-size: 10.5px; font-weight: 700; letter-spacing: 0.13em; text-transform: uppercase; color: rgb(148, 163, 184); }
+                .ach-kpi-value {
+                  font-size: 18px; font-weight: 800; color: white; font-family: 'JetBrains Mono', monospace;
+                  margin-top: 4px; line-height: 1.1; letter-spacing: -0.02em;
+                  white-space: nowrap;
+                  overflow: hidden; text-overflow: ellipsis;
+                }
+                @media (min-width: 640px) { .ach-kpi-value { font-size: 26px; margin-top: 6px; } }
+                .ach-kpi[data-emphasis="strong"] .ach-kpi-value { font-size: 22px; }
+                @media (min-width: 640px) { .ach-kpi[data-emphasis="strong"] .ach-kpi-value { font-size: 32px; } }
+                .ach-kpi[data-emphasis="soft"] .ach-kpi-value { font-size: 16px; }
+                @media (min-width: 640px) { .ach-kpi[data-emphasis="soft"] .ach-kpi-value { font-size: 20px; } }
+                .ach-kpi-sub { font-size: 11px; color: rgb(148, 163, 184); margin-top: 3px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+                @media (min-width: 640px) { .ach-kpi-sub { font-size: 12px; margin-top: 4px; } }
                 .ach-sticky-bulk {
                   position: sticky; bottom: 12px;
                   background: rgba(147, 51, 234, 0.95);
@@ -677,8 +694,12 @@ const AchatsTab = ({ ctx }) => {
                 }}
               />
 
-              {/* ═══ ONGLETS PRINCIPAUX en pills ═══ */}
-              <div className="flex items-center gap-1.5 overflow-x-auto pb-1" style={{ scrollbarWidth: 'none' }}>
+              {/* ═══ ONGLETS PRINCIPAUX en pills — scroll horizontal sur mobile avec fade droit ═══ */}
+              <div className="relative">
+                <div
+                  className="flex items-center gap-1.5 overflow-x-auto pb-1 pr-6 sm:pr-0"
+                  style={{ scrollbarWidth: 'none', WebkitOverflowScrolling: 'touch' }}
+                >
                 {(() => {
                   const groups = [
                     {
@@ -726,6 +747,9 @@ const AchatsTab = ({ ctx }) => {
                     );
                   });
                 })()}
+                </div>
+                {/* Fade-out droit : indique que ça défile horizontalement */}
+                <div className="sm:hidden pointer-events-none absolute top-0 right-0 h-full w-8 bg-gradient-to-l from-slate-900 to-transparent" />
               </div>
 
               {/* ═══ SOUS-FILTRES en pills (si applicable) ═══ */}
