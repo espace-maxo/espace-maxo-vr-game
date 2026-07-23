@@ -282,8 +282,14 @@ async def create_expense(
     actor_name: Optional[str] = Query(None),
     actor_role: Optional[str] = Query(None),
 ):
-    """Create a new expense request (by manager)"""
+    """Create a new expense request (by manager) or Direct purchase (by admin, auto-approved)"""
     try:
+        # 🆕 (Feb 2026) — Admin bypass : achat direct sans validation préalable.
+        # Quand le créateur est admin, la dépense est directement approuvée
+        # (elle apparait dans "Validés/Terminés" au lieu de "À traiter").
+        is_admin_direct = (actor_role or "").lower() == "admin"
+        now_iso = datetime.now(timezone.utc).isoformat()
+
         expense_doc = {
             "id": str(uuid.uuid4()),
             "category": expense.category,
@@ -298,10 +304,11 @@ async def create_expense(
             "is_group": expense.is_group or False,
             "group_id": expense.group_id,
             "items": [item.model_dump() for item in expense.items] if expense.items else None,
-            "status": "pending",
-            "admin_notes": None,
-            "approved_by": None,
-            "approved_at": None,
+            "status": "approved" if is_admin_direct else "pending",
+            "admin_notes": "Achat direct — validé automatiquement (admin)" if is_admin_direct else None,
+            "approved_by": (actor_name or expense.requested_by) if is_admin_direct else None,
+            "approved_at": now_iso if is_admin_direct else None,
+            "auto_approved": is_admin_direct or False,
             "completed_at": None,
             "assigned_week": expense.assigned_week,
             "funded_by_account_id": expense.funded_by_account_id,
@@ -317,7 +324,7 @@ async def create_expense(
             "posting_date": expense.posting_date,
             "regularization_reason": (expense.regularization_reason or "").strip() if expense.is_regularization else None,
             "regularization_target_month": (expense.posting_date or "")[:7] if expense.is_regularization and expense.posting_date else None,
-            "created_at": datetime.now(timezone.utc).isoformat(),
+            "created_at": now_iso,
         }
 
         # Validation métier : régularisation nécessite date + motif

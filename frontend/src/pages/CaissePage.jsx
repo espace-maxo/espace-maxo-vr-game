@@ -1765,7 +1765,11 @@ const CaissePage = () => {
           posting_date: expenseForm.is_regularization ? expenseForm.posting_date : null,
           regularization_reason: expenseForm.is_regularization ? (expenseForm.regularization_reason || "").trim() : null,
         });
-        toast.success(`Achats communs créés avec ${commonItems.length} article(s) !`);
+        toast.success(
+          currentUser?.role === 'admin'
+            ? `Achat direct validé automatiquement (${commonItems.length} article${commonItems.length > 1 ? 's' : ''}) ✅`
+            : `Achats communs créés avec ${commonItems.length} article(s) !`
+        );
         setShowExpenseModal(false);
         setCommonItems([]);
         setCommonNewItem({ category: "cuisine", description: "", quantity: 0, unit_price: 0, passer_en_stock: null });
@@ -1790,14 +1794,15 @@ const CaissePage = () => {
       }
       
       const totalAmount = expenseForm.quantity * expenseForm.unit_price;
+      const isAdmin = currentUser?.role === 'admin';
       
-      await axios.post(`${API}/expenses`, {
+      await axios.post(`${API}/expenses?${actorQs()}`, {
         ...expenseForm,
         amount: totalAmount,
         requested_by: currentUser?.full_name || currentUser?.username || "Responsable Op. & Log"
       });
       
-      toast.success("Demande d'achat créée !");
+      toast.success(isAdmin ? "Achat direct enregistré et validé automatiquement ✅" : "Demande d'achat créée !");
       setShowExpenseModal(false);
       setExpenseForm({
         category: "cuisine",
