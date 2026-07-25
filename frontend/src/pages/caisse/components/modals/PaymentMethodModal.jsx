@@ -19,7 +19,7 @@ const PaymentMethodModal = ({
 }) => {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="bg-slate-800 border-slate-700 text-white max-w-md" data-testid="payment-method-modal">
+      <DialogContent className="bg-slate-800 border-slate-700 text-white w-[calc(100vw-1.5rem)] sm:w-full max-w-md rounded-2xl max-h-[92vh] overflow-y-auto p-4 sm:p-6" data-testid="payment-method-modal">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-amber-400">
             <CreditCard className="w-5 h-5" />
@@ -68,64 +68,64 @@ const PaymentMethodModal = ({
             </div>
 
             {/* Payment Method Selection */}
-            <div className="space-y-3">
-              <Label className="text-slate-300">Mode de paiement</Label>
+            <div className="space-y-2">
+              <Label className="text-slate-300 text-sm">Mode de paiement</Label>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 <Button
                   type="button"
                   variant={selectedPaymentMethod === "cash" ? "default" : "outline"}
                   onClick={() => setSelectedPaymentMethod("cash")}
-                  className={`flex flex-col items-center py-4 h-auto ${
+                  className={`flex flex-col items-center py-2.5 sm:py-4 h-auto ${
                     selectedPaymentMethod === "cash"
                       ? "bg-green-600 hover:bg-green-700 border-green-500"
                       : "border-slate-600 hover:bg-slate-700"
                   }`}
                   data-testid="pay-method-cash"
                 >
-                  <Banknote className="w-6 h-6 mb-1" />
-                  <span className="text-xs">Espèces</span>
+                  <Banknote className="w-5 h-5 sm:w-6 sm:h-6 mb-0.5 sm:mb-1" />
+                  <span className="text-[11px] sm:text-xs">Espèces</span>
                 </Button>
                 <Button
                   type="button"
                   variant={selectedPaymentMethod === "mobile" ? "default" : "outline"}
                   onClick={() => setSelectedPaymentMethod("mobile")}
-                  className={`flex flex-col items-center py-4 h-auto ${
+                  className={`flex flex-col items-center py-2.5 sm:py-4 h-auto ${
                     selectedPaymentMethod === "mobile"
                       ? "bg-orange-600 hover:bg-orange-700 border-orange-500"
                       : "border-slate-600 hover:bg-slate-700"
                   }`}
                   data-testid="pay-method-mobile"
                 >
-                  <Smartphone className="w-6 h-6 mb-1" />
-                  <span className="text-xs">Mobile Money</span>
+                  <Smartphone className="w-5 h-5 sm:w-6 sm:h-6 mb-0.5 sm:mb-1" />
+                  <span className="text-[11px] sm:text-xs">Mobile Money</span>
                 </Button>
                 <Button
                   type="button"
                   variant={selectedPaymentMethod === "card" ? "default" : "outline"}
                   onClick={() => setSelectedPaymentMethod("card")}
-                  className={`flex flex-col items-center py-4 h-auto ${
+                  className={`flex flex-col items-center py-2.5 sm:py-4 h-auto ${
                     selectedPaymentMethod === "card"
                       ? "bg-blue-600 hover:bg-blue-700 border-blue-500"
                       : "border-slate-600 hover:bg-slate-700"
                   }`}
                   data-testid="pay-method-card"
                 >
-                  <CreditCard className="w-6 h-6 mb-1" />
-                  <span className="text-xs">Carte</span>
+                  <CreditCard className="w-5 h-5 sm:w-6 sm:h-6 mb-0.5 sm:mb-1" />
+                  <span className="text-[11px] sm:text-xs">Carte</span>
                 </Button>
                 <Button
                   type="button"
                   variant={selectedPaymentMethod === "kkiapay" ? "default" : "outline"}
                   onClick={() => setSelectedPaymentMethod("kkiapay")}
-                  className={`flex flex-col items-center py-4 h-auto ${
+                  className={`flex flex-col items-center py-2.5 sm:py-4 h-auto ${
                     selectedPaymentMethod === "kkiapay"
                       ? "bg-pink-600 hover:bg-pink-700 border-pink-500"
                       : "border-slate-600 hover:bg-slate-700"
                   }`}
                   data-testid="pay-method-kkiapay"
                 >
-                  <Wallet className="w-6 h-6 mb-1" />
-                  <span className="text-xs">KKiapay</span>
+                  <Wallet className="w-5 h-5 sm:w-6 sm:h-6 mb-0.5 sm:mb-1" />
+                  <span className="text-[11px] sm:text-xs">KKiapay</span>
                 </Button>
               </div>
             </div>

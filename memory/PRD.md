@@ -11,6 +11,18 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 25, 2026)
+- **🐛 Fix modal validation de facture (Feb 25, 2026 — dernier)** :
+  - **Bug utilisateur (production)** : "la validation de la facture rempli l'écran" — au clic sur "Bon-Client"/Valider, un grand modal blanc/bandeau prenait toute la page mobile
+  - **Cause racine** : `PaymentMethodModal.jsx` utilisait `max-w-md` mais héritait des défauts shadcn Dialog avec `w-full` + `sm:rounded-lg` (arrondi uniquement à ≥640px) → sur mobile ça affichait un rectangle plein écran sans arrondi. Aucune `max-h` définie → contenu long débordait sans scroll.
+  - **Fix** (`/app/frontend/src/pages/caisse/components/modals/PaymentMethodModal.jsx`) :
+    - `w-[calc(100vw-1.5rem)] sm:w-full` — marge latérale 12px sur mobile
+    - `rounded-2xl` — arrondi visible sur tous les écrans (mobile + desktop)
+    - `max-h-[92vh] overflow-y-auto` — modal ne dépasse jamais 92% de la hauteur écran, scroll interne si besoin
+    - Boutons de paiement compactés `py-2.5 sm:py-4` + icônes `w-5 sm:w-6` + text `text-[11px] sm:text-xs`
+    - Padding réduit sur mobile `p-4 sm:p-6`
+  - **Validation** : screenshot mobile 390x844 → modal parfaitement centré avec marge et coins arrondis, fond dark, boutons 2x2 lisibles ✅
+
+
 - **🔔 Nettoyage complet des badges/bulles + refonte Besoins (Feb 25, 2026 — dernier)** :
   - **Demande utilisateur** : "je ne veux plus de badge de notification dans le profil administrateur ni de bulles de notifications. Mets toutes les notifications dans un menu Notifications avec des liens cliquables. Audite le menu besoins. Il est trop touffu et la lecture est tres difficile sur telephone. Rends ce menu 'sexy' à la vue et à la lecture"
   - **Suppression de TOUS les badges/bulles rouges** :
