@@ -151,12 +151,7 @@ export default forwardRef(function AdminMegaMenu({
   const [paletteOpen, setPaletteOpen] = useState(false);
   const containerRef = useRef(null);
 
-  const resolveBadge = (key) => {
-    if (key === "notes") return unreadNotesCount || badges.notes || 0;
-    if (key === "field_stock") return fieldStockPendingCount || 0;
-    if (key === "cuisine_needs") return cuisineNeedsPending.pending || 0;
-    return badges[key] || 0;
-  };
+  const resolveBadge = () => 0;
 
   const visibleMenu = useMemo(() => MENU.map((f) => filteredFamily(f, role)).filter((f) => f.items.length > 0), [role]);
   const visibleSolo = useMemo(() => SOLO_ITEMS.filter((i) => itemVisibleForRole(i, role)), [role]);

@@ -11,6 +11,25 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 25, 2026)
+- **🔔 Nettoyage complet des badges/bulles + refonte Besoins (Feb 25, 2026 — dernier)** :
+  - **Demande utilisateur** : "je ne veux plus de badge de notification dans le profil administrateur ni de bulles de notifications. Mets toutes les notifications dans un menu Notifications avec des liens cliquables. Audite le menu besoins. Il est trop touffu et la lecture est tres difficile sur telephone. Rends ce menu 'sexy' à la vue et à la lecture"
+  - **Suppression de TOUS les badges/bulles rouges** :
+    - Badges sur items de menu (Achats, Besoins, Bons, Point de stock, Stats, Notes, Avis, Tips) → `resolveBadge()` retourne désormais toujours 0 dans les 5 navs (AdminSidebar, MobileMenuHub, AdminMegaMenu, CaisseVerticalHub, CaisseTopNav) + AdminBottomNav
+    - Bulle rouge compteur sur la cloche Notifications (NotificationBell) supprimée — cloche seule + panneau dropdown cliquable conservé
+    - Bulle rouge sur SiteNotificationsBell (globe) supprimée
+    - Bulles sur icône Cuisine (ChefHat) / Bons Coach (Gamepad2) supprimées
+    - Bandeau collant `CrossRoleBanner` sous le header retiré
+    - Point rouge sur bouton overflow mobile (`MoreVertical`) et compteurs 9+ dans le menu overflow retirés
+    - Cartes "EN ATTENTE" du dashboard admin dans Prise de commandes + Factures retirées (les mêmes infos restent accessibles via le menu cloche Notifications)
+  - **Refonte NeedsTab (Besoins) "sexy"** (`/app/frontend/src/pages/caisse/components/NeedsTab.jsx`) :
+    - **Hero header** avec gradient indigo→violet + halos de couleur, icône dans carré rond avec shadow (w-14 sur mobile), titre `text-2xl` bold, KPI amber/indigo tabular-nums bien lisibles
+    - **Segmented control statuts** en pills arrondies `rounded-xl` avec compteurs `font-black` (En attente, Traités, Annulés, Tous, Archives)
+    - **Bouton "Filtres" repliable sur mobile** avec badge de filtre actif + label du filtre (ex: "1 · Cuisine") + chevron animé
+    - Filtres Espaces cachés par défaut mobile, toujours visibles sur desktop (`sm:block`)
+    - **Cartes plus généreuses** : `rounded-2xl`, icône location dans carré gradient coloré, titre `text-[15px]` bold, tags Espace/Auteur/Date/Nb art. sur ligne dédiée, montant en `text-[17px]` gras `font-black`, boutons "Convertir" et "Vers stock" en grid-2 avec shadow, notes en encart amber, urgence en badge rouge avec label "Urgent"
+  - **Validation** : screenshots desktop + mobile OK — filtres masqués par défaut mobile, dépliage fluide, filtre Cuisine actif → badge "1 · Cuisine" + carte filtrée ✅
+
+
 - **🧹 Nettoyage de la navigation (Feb 25, 2026 — dernier)** :
   - **Demande utilisateur** : "supprime les menus cuisine et jeux, activités. audite le menu stock & approved et supprime les sous menus inutiles" → Choix retenu : supprimer "Fournisseurs & BC".
   - **Suppressions dans les 5 barres de navigation** (`AdminSidebar.jsx`, `MobileMenuHub.jsx`, `AdminMegaMenu.jsx`, `CaisseVerticalHub.jsx`, `CaisseTopNav.jsx`) :

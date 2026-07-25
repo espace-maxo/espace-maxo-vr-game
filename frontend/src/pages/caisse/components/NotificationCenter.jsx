@@ -48,14 +48,6 @@ export const NotificationBell = ({
         title={effectiveTotal > 0 ? `${effectiveTotal} notification(s)` : "Aucune notification"}
       >
         <Bell className="w-6 h-6" />
-        {effectiveTotal > 0 && (
-          <span className="absolute -top-1 -right-1 inline-flex pointer-events-none" data-testid="notif-center-badge">
-            <span className="absolute inset-0 rounded-full bg-red-500 opacity-75 animate-ping" />
-            <span className="relative rounded-full bg-red-500 text-white text-[11px] font-bold px-1.5 min-w-[22px] h-[22px] flex items-center justify-center shadow-lg">
-              {effectiveTotal > 99 ? "99+" : effectiveTotal}
-            </span>
-          </span>
-        )}
       </Button>
       {showNotifCenter && (
         <>

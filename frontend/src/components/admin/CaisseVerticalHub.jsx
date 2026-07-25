@@ -124,12 +124,7 @@ export default function CaisseVerticalHub({
     onCollapseChange?.(false);
   }, []);
 
-  const resolveBadge = (key) => {
-    if (key === "notes") return unreadNotesCount || badges.notes || 0;
-    if (key === "field_stock") return fieldStockPendingCount || 0;
-    if (key === "cuisine_needs") return cuisineNeedsPending.pending || 0;
-    return badges[key] || 0;
-  };
+  const resolveBadge = () => 0;
 
   const visibleFamilies = useMemo(
     () => FAMILIES

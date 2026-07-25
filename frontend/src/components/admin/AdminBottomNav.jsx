@@ -118,7 +118,7 @@ export default function AdminBottomNav({
         {visibleShortcuts.map((s) => {
           const Icon = s.icon;
           const active = isActive(s);
-          const bVal = s.badge ? badges[s.badge] || 0 : 0;
+          const bVal = 0;
           return (
             <button
               key={s.key}

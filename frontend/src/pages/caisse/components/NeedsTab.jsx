@@ -29,7 +29,7 @@ import { toast } from "sonner";
 import {
   Plus, Trash2, Send, ClipboardList, Flame, CheckCircle, X, Edit2, MoreVertical,
   Home, Gamepad2, TreePine, UtensilsCrossed, Droplets, Package, ArrowRightCircle,
-  FileText, FileSpreadsheet, Warehouse, Filter,
+  FileText, FileSpreadsheet, Warehouse, Filter, SlidersHorizontal, ChevronDown, ChevronUp,
 } from "lucide-react";
 import ExpenseAnalysisBadges from "./ExpenseAnalysisBadges";
 import NeedToStockDialog from "./NeedToStockDialog";
@@ -63,6 +63,7 @@ const NeedsTab = ({ currentUser }) => {
   const [loading, setLoading] = useState(false);
   const [statusTab, setStatusTab] = useState("en_attente");
   const [locationFilter, setLocationFilter] = useState("all");
+  const [showFilters, setShowFilters] = useState(false);
 
   // Creation modal
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -333,75 +334,88 @@ const NeedsTab = ({ currentUser }) => {
   };
 
   const currentTab = STATUS_TABS.find((t) => t.value === statusTab) || STATUS_TABS[0];
+  const activeFilterCount = (locationFilter !== "all" ? 1 : 0);
 
   return (
-    <div className="space-y-3" data-testid="needs-tab">
-      {/* ===== TOP BAR compacte ===== */}
-      <div className="flex items-center gap-3 flex-wrap">
-        <div className="flex items-center gap-2 min-w-0 flex-1">
-          <div className="w-9 h-9 rounded-lg bg-indigo-500/20 flex items-center justify-center flex-shrink-0">
-            <ClipboardList className="w-5 h-5 text-indigo-300" />
+    <div className="space-y-4" data-testid="needs-tab">
+      {/* ═══════════ HERO HEADER ═══════════ */}
+      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-indigo-900/40 via-slate-900/40 to-purple-900/30 border border-indigo-500/20 p-4 sm:p-5">
+        <div className="absolute -top-16 -right-16 w-48 h-48 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute -bottom-12 -left-12 w-40 h-40 bg-purple-500/10 rounded-full blur-3xl pointer-events-none" />
+        <div className="relative flex items-start sm:items-center gap-3 flex-wrap">
+          <div className="flex items-center gap-3 min-w-0 flex-1">
+            <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center flex-shrink-0 shadow-lg shadow-indigo-500/30">
+              <ClipboardList className="w-6 h-6 sm:w-7 sm:h-7 text-white" strokeWidth={2.4} />
+            </div>
+            <div className="min-w-0">
+              <h2 className="text-xl sm:text-2xl font-black text-white leading-tight tracking-tight">Besoins</h2>
+              <p className="text-[13px] text-slate-300 leading-tight mt-0.5">
+                {totalPending > 0
+                  ? <>
+                      <span className="text-amber-300 font-bold">{totalPending}</span>
+                      <span className="text-slate-400"> en attente</span>
+                      {totalPendingAmount > 0 && (
+                        <>
+                          <span className="text-slate-500 mx-1.5">·</span>
+                          <span className="text-indigo-300 font-bold tabular-nums">{formatPrice(totalPendingAmount)}</span>
+                          <span className="text-slate-500 text-[11px] ml-0.5">F</span>
+                        </>
+                      )}
+                    </>
+                  : <span className="text-slate-400">Tout est à jour</span>}
+              </p>
+            </div>
           </div>
-          <div className="min-w-0">
-            <h2 className="text-lg font-bold text-white leading-tight truncate">Besoins</h2>
-            <p className="text-xs text-slate-400 leading-tight">
-              {totalPending > 0
-                ? <>
-                    <span className="text-amber-300 font-semibold">{totalPending}</span> en attente
-                    {totalPendingAmount > 0 && <> · <span className="text-indigo-300 font-semibold">{formatPrice(totalPendingAmount)} F</span></>}
-                  </>
-                : "Aucun besoin en attente"}
-            </p>
-          </div>
-        </div>
 
-        {(isManager || isAdmin) && (
-          <div className="flex items-center gap-1.5 flex-shrink-0">
-            <Button
-              onClick={openCreate}
-              className="bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 h-9"
-              data-testid="new-need-btn"
-            >
-              <Plus className="w-4 h-4 mr-1.5" /> Nouveau besoin
-            </Button>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  variant="outline"
-                  size="icon"
-                  className="border-slate-700 bg-slate-800/50 text-slate-300 hover:bg-slate-700 h-9 w-9"
-                  data-testid="needs-more-menu-btn"
-                  title="Actions"
-                >
-                  <MoreVertical className="w-4 h-4" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="bg-slate-800 border-slate-700 text-white">
-                <DropdownMenuLabel className="text-xs text-slate-400">Exports</DropdownMenuLabel>
-                <DropdownMenuItem
-                  onClick={() => exportNeeds("pdf")}
-                  disabled={needs.length === 0}
-                  className="cursor-pointer focus:bg-slate-700"
-                  data-testid="export-needs-pdf"
-                >
-                  <FileText className="w-4 h-4 mr-2 text-rose-400" /> Exporter en PDF
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onClick={() => exportNeeds("excel")}
-                  disabled={needs.length === 0}
-                  className="cursor-pointer focus:bg-slate-700"
-                  data-testid="export-needs-excel"
-                >
-                  <FileSpreadsheet className="w-4 h-4 mr-2 text-emerald-400" /> Exporter en Excel
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-        )}
+          {(isManager || isAdmin) && (
+            <div className="flex items-center gap-2 flex-shrink-0">
+              <Button
+                onClick={openCreate}
+                className="bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 shadow-md shadow-indigo-500/25 h-10 px-3 sm:px-4"
+                data-testid="new-need-btn"
+              >
+                <Plus className="w-4 h-4 sm:mr-1.5" strokeWidth={2.6} />
+                <span className="hidden sm:inline font-semibold">Nouveau besoin</span>
+              </Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    className="border-slate-700/60 bg-slate-800/60 text-slate-300 hover:bg-slate-700 h-10 w-10 rounded-lg backdrop-blur-sm"
+                    data-testid="needs-more-menu-btn"
+                    title="Actions"
+                  >
+                    <MoreVertical className="w-4 h-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="bg-slate-800 border-slate-700 text-white">
+                  <DropdownMenuLabel className="text-xs text-slate-400">Exports</DropdownMenuLabel>
+                  <DropdownMenuItem
+                    onClick={() => exportNeeds("pdf")}
+                    disabled={needs.length === 0}
+                    className="cursor-pointer focus:bg-slate-700"
+                    data-testid="export-needs-pdf"
+                  >
+                    <FileText className="w-4 h-4 mr-2 text-rose-400" /> Exporter en PDF
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => exportNeeds("excel")}
+                    disabled={needs.length === 0}
+                    className="cursor-pointer focus:bg-slate-700"
+                    data-testid="export-needs-excel"
+                  >
+                    <FileSpreadsheet className="w-4 h-4 mr-2 text-emerald-400" /> Exporter en Excel
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+          )}
+        </div>
       </div>
 
-      {/* ===== TABS de statut ===== */}
-      <div className="flex gap-1.5 overflow-x-auto pb-1 -mx-1 px-1">
+      {/* ═══════════ SEGMENTED STATUS ═══════════ */}
+      <div className="flex gap-1.5 overflow-x-auto pb-1 -mx-1 px-1 scrollbar-none">
         {STATUS_TABS.map((tab) => {
           const active = statusTab === tab.value;
           let count;
@@ -413,16 +427,16 @@ const NeedsTab = ({ currentUser }) => {
               key={tab.value}
               onClick={() => setStatusTab(tab.value)}
               data-testid={`needs-tab-${tab.value}`}
-              className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all ${
+              className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-[12.5px] font-bold whitespace-nowrap transition-all ${
                 active
-                  ? `${tab.bg} ${tab.accent} ring-1 ${tab.ring}`
-                  : "bg-slate-800/50 text-slate-400 hover:text-white hover:bg-slate-800"
+                  ? `${tab.bg} ${tab.accent} ring-1 ${tab.ring} shadow-md`
+                  : "bg-slate-800/40 text-slate-400 hover:text-white hover:bg-slate-800/70"
               }`}
             >
               {tab.label}
               <span
-                className={`rounded-full px-1.5 min-w-[20px] text-center text-[10px] leading-4 ${
-                  active ? "bg-white/10" : "bg-slate-700/50"
+                className={`rounded-full px-1.5 min-w-[22px] text-center text-[10.5px] leading-[18px] tabular-nums font-black ${
+                  active ? "bg-white/15" : "bg-slate-700/60"
                 }`}
               >
                 {count}
@@ -432,38 +446,67 @@ const NeedsTab = ({ currentUser }) => {
         })}
       </div>
 
-      {/* ===== Filtre Espaces (pills fines) ===== */}
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-1 -mx-1 px-1" data-testid="needs-location-pills">
-        <Filter className="w-3.5 h-3.5 text-slate-500 flex-shrink-0" />
+      {/* ═══════════ FILTERS (collapsible on mobile) ═══════════ */}
+      <div className="sm:hidden">
         <button
-          onClick={() => setLocationFilter("all")}
-          className={`px-2.5 py-1 rounded-full text-[11px] font-medium whitespace-nowrap transition-all ${
-            locationFilter === "all"
-              ? "bg-white/10 text-white ring-1 ring-white/20"
-              : "bg-slate-800/40 text-slate-400 hover:text-white"
+          type="button"
+          onClick={() => setShowFilters((s) => !s)}
+          className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-[13px] font-semibold transition-all ${
+            showFilters || activeFilterCount > 0
+              ? "bg-indigo-500/15 text-indigo-200 ring-1 ring-indigo-500/40"
+              : "bg-slate-800/50 text-slate-300 ring-1 ring-slate-700/60"
           }`}
+          data-testid="needs-filters-toggle"
         >
-          Tous espaces
+          <span className="flex items-center gap-2">
+            <SlidersHorizontal className="w-4 h-4" strokeWidth={2.4} />
+            Filtres
+            {activeFilterCount > 0 && (
+              <span className="bg-indigo-500 text-white text-[10px] font-black px-1.5 py-0.5 rounded-full min-w-[18px]">
+                {activeFilterCount}
+              </span>
+            )}
+            {activeFilterCount > 0 && (
+              <span className="text-[11.5px] text-indigo-300 font-medium">· {LOC_MAP[locationFilter]?.label}</span>
+            )}
+          </span>
+          {showFilters ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
         </button>
-        {LOCATIONS.map((l) => {
-          const Icon = l.icon;
-          const active = locationFilter === l.value;
-          return (
-            <button
-              key={l.value}
-              onClick={() => setLocationFilter(l.value)}
-              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium whitespace-nowrap transition-all ${
-                active
-                  ? "bg-white/10 text-white ring-1 ring-white/20"
-                  : "bg-slate-800/40 text-slate-400 hover:text-white"
-              }`}
-            >
-              <span className={`w-1.5 h-1.5 rounded-full ${l.dot}`} />
-              <Icon className="w-3 h-3" />
-              {l.label}
-            </button>
-          );
-        })}
+      </div>
+
+      <div className={`${showFilters ? "block" : "hidden"} sm:block`}>
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 -mx-1 px-1 scrollbar-none" data-testid="needs-location-pills">
+          <Filter className="w-3.5 h-3.5 text-slate-500 flex-shrink-0" />
+          <button
+            onClick={() => setLocationFilter("all")}
+            className={`px-3 py-1.5 rounded-full text-[11.5px] font-semibold whitespace-nowrap transition-all ${
+              locationFilter === "all"
+                ? "bg-white/10 text-white ring-1 ring-white/25"
+                : "bg-slate-800/40 text-slate-400 hover:text-white hover:bg-slate-800/70"
+            }`}
+          >
+            Tous espaces
+          </button>
+          {LOCATIONS.map((l) => {
+            const Icon = l.icon;
+            const active = locationFilter === l.value;
+            return (
+              <button
+                key={l.value}
+                onClick={() => setLocationFilter(l.value)}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11.5px] font-semibold whitespace-nowrap transition-all ${
+                  active
+                    ? "bg-white/10 text-white ring-1 ring-white/25"
+                    : "bg-slate-800/40 text-slate-400 hover:text-white hover:bg-slate-800/70"
+                }`}
+              >
+                <span className={`w-1.5 h-1.5 rounded-full ${l.dot}`} />
+                <Icon className="w-3 h-3" />
+                {l.label}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/* ===== Liste des besoins (cartes compactes) ===== */}
@@ -489,7 +532,7 @@ const NeedsTab = ({ currentUser }) => {
           </CardContent>
         </Card>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-2">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
           {needs.map((n) => {
             const loc = LOC_MAP[n.location] || LOC_MAP.autres;
             const Icon = loc.icon;
@@ -504,171 +547,190 @@ const NeedsTab = ({ currentUser }) => {
             const itemsPreview = (n.items || []).slice(0, 3).map((it) => it.description).join(" · ");
             const hasMore = nbItems > 3;
 
+            const locBg = (
+              loc.value === "cuisine" ? "from-orange-500/25 to-orange-600/10 border-orange-500/30" :
+              loc.value === "salle_jeux" ? "from-fuchsia-500/25 to-fuchsia-600/10 border-fuchsia-500/30" :
+              loc.value === "salle" ? "from-blue-500/25 to-blue-600/10 border-blue-500/30" :
+              loc.value === "jardin" ? "from-emerald-500/25 to-emerald-600/10 border-emerald-500/30" :
+              loc.value === "toilettes" ? "from-cyan-500/25 to-cyan-600/10 border-cyan-500/30" :
+              "from-slate-500/25 to-slate-600/10 border-slate-500/30"
+            );
+
             return (
               <div
                 key={n.id}
-                className={`group rounded-lg border transition-all ${
+                className={`group rounded-2xl border transition-all overflow-hidden ${
                   isArchived
                     ? "bg-slate-900/60 border-slate-800 opacity-60"
                     : isPending
-                    ? "bg-slate-800/60 border-slate-700 hover:border-indigo-500/50"
+                    ? "bg-slate-800/70 border-slate-700/80 hover:border-indigo-500/60 hover:shadow-lg hover:shadow-indigo-500/10"
                     : isTraite
-                    ? "bg-emerald-900/10 border-emerald-500/20"
-                    : "bg-slate-800/30 border-slate-700 opacity-70"
+                    ? "bg-emerald-900/10 border-emerald-500/25"
+                    : "bg-slate-800/30 border-slate-700/60 opacity-75"
                 }`}
                 data-testid={`need-card-${n.id}`}
               >
-                {/* Ligne unique : icône + titre + méta compact + montant + menu */}
-                <div className="flex items-center gap-2.5 px-3 py-2">
-                  <div className={`w-8 h-8 rounded-md flex items-center justify-center flex-shrink-0 ring-1 ring-white/5 ${
-                    loc.value === "cuisine" ? "bg-orange-500/20" :
-                    loc.value === "salle_jeux" ? "bg-fuchsia-500/20" :
-                    loc.value === "salle" ? "bg-blue-500/20" :
-                    loc.value === "jardin" ? "bg-emerald-500/20" :
-                    loc.value === "toilettes" ? "bg-cyan-500/20" : "bg-slate-500/20"
-                  }`}>
-                    <Icon className="w-4 h-4 text-white/90" />
+                {/* HEADER : icône couleur + titre + montant */}
+                <div className="flex items-start gap-3 p-3.5 sm:p-4">
+                  <div className={`w-11 h-11 rounded-xl bg-gradient-to-br ${locBg} flex items-center justify-center flex-shrink-0 border`}>
+                    <Icon className="w-5 h-5 text-white" strokeWidth={2.2} />
                   </div>
 
                   <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <h3 className="text-white font-semibold text-[13px] truncate flex-1">{n.description}</h3>
+                    <div className="flex items-start gap-2 min-w-0">
+                      <h3 className="text-white font-bold text-[14.5px] sm:text-[15px] leading-tight flex-1 line-clamp-2">{n.description}</h3>
                       {n.urgency === "urgente" && isPending && (
-                        <span className="inline-flex items-center gap-0.5 text-[9px] font-bold text-rose-300 bg-rose-500/20 px-1.5 py-0.5 rounded flex-shrink-0">
-                          <Flame className="w-2.5 h-2.5" />
+                        <span className="inline-flex items-center gap-0.5 text-[10px] font-black uppercase tracking-wider text-rose-200 bg-rose-500/25 border border-rose-500/40 px-1.5 py-0.5 rounded flex-shrink-0">
+                          <Flame className="w-2.5 h-2.5" /> Urgent
                         </span>
                       )}
-                      {isTraite && !isArchived && <CheckCircle className="w-3.5 h-3.5 text-emerald-400 flex-shrink-0" />}
-                      {isCancelled && <X className="w-3.5 h-3.5 text-rose-400 flex-shrink-0" />}
-                      {isArchived && <Package className="w-3.5 h-3.5 text-slate-500 flex-shrink-0" />}
+                      {isTraite && !isArchived && (
+                        <span className="inline-flex items-center gap-0.5 text-[10px] font-black uppercase text-emerald-200 bg-emerald-500/20 border border-emerald-500/40 px-1.5 py-0.5 rounded flex-shrink-0">
+                          <CheckCircle className="w-2.5 h-2.5" /> Traité
+                        </span>
+                      )}
+                      {isCancelled && (
+                        <span className="inline-flex items-center gap-0.5 text-[10px] font-black uppercase text-rose-300 bg-rose-500/15 border border-rose-500/30 px-1.5 py-0.5 rounded flex-shrink-0">
+                          <X className="w-2.5 h-2.5" /> Annulé
+                        </span>
+                      )}
+                      {isArchived && (
+                        <span className="inline-flex items-center gap-0.5 text-[10px] font-black uppercase text-slate-400 bg-slate-500/15 border border-slate-500/30 px-1.5 py-0.5 rounded flex-shrink-0">
+                          <Package className="w-2.5 h-2.5" /> Archivé
+                        </span>
+                      )}
                     </div>
-                    <div className="flex items-center gap-1.5 text-[10.5px] text-slate-500 leading-none mt-0.5">
-                      <span className="truncate">{n.requested_by || "—"}</span>
-                      <span>·</span>
-                      <span>{(n.created_at || "").slice(0, 10)}</span>
-                      <span>·</span>
-                      <span>{nbItems} art.</span>
+                    <div className="flex items-center gap-2 text-[11.5px] text-slate-400 mt-1.5 flex-wrap">
+                      <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-700/50 text-slate-300 text-[10.5px] font-semibold`}>
+                        <span className={`w-1.5 h-1.5 rounded-full ${loc.dot}`} />
+                        {loc.label}
+                      </span>
+                      <span className="text-slate-500">{n.requested_by || "—"}</span>
+                      <span className="text-slate-600">·</span>
+                      <span className="text-slate-500 tabular-nums">{(n.created_at || "").slice(0, 10)}</span>
+                      <span className="text-slate-600">·</span>
+                      <span className="text-slate-400 font-semibold">{nbItems} art.</span>
                       {n.converted_to_expense_id && (
                         <>
-                          <span>·</span>
-                          <span className="text-emerald-400 font-semibold">converti</span>
+                          <span className="text-slate-600">·</span>
+                          <span className="text-emerald-400 font-bold">converti</span>
                         </>
                       )}
                     </div>
                   </div>
 
-                  <div className="text-right flex-shrink-0">
-                    <div className={`font-bold text-[13px] tabular-nums leading-none ${isPending ? "text-indigo-300" : "text-slate-400"}`}>
+                  <div className="flex flex-col items-end gap-1 flex-shrink-0">
+                    <div className={`font-black text-[16px] sm:text-[17px] tabular-nums leading-none ${isPending ? "text-indigo-300" : "text-slate-400"}`}>
                       {formatPrice(n.amount)}
-                      <span className="text-[9px] text-slate-500 ml-0.5">F</span>
+                      <span className="text-[10px] text-slate-500 ml-0.5 font-semibold">F</span>
                     </div>
+                    {(isManager || isAdmin) && (
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-7 w-7 text-slate-400 hover:text-white hover:bg-slate-700 -mr-1"
+                            data-testid={`need-menu-${n.id}`}
+                          >
+                            <MoreVertical className="w-4 h-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="bg-slate-800 border-slate-700 text-white min-w-[200px]">
+                          {isPending && (isManager || isAdmin) && (
+                            <>
+                              <DropdownMenuItem onClick={() => openEdit(n)} className="cursor-pointer focus:bg-slate-700" data-testid={`edit-need-${n.id}`}>
+                                <Edit2 className="w-4 h-4 mr-2 text-slate-300" /> Modifier
+                              </DropdownMenuItem>
+                              <DropdownMenuItem onClick={() => deleteNeed(n.id)} className="cursor-pointer focus:bg-slate-700 text-rose-300" data-testid={`delete-need-${n.id}`}>
+                                <Trash2 className="w-4 h-4 mr-2" /> Supprimer
+                              </DropdownMenuItem>
+                            </>
+                          )}
+                          {isPending && isAdmin && (
+                            <>
+                              <DropdownMenuSeparator className="bg-slate-700" />
+                              <DropdownMenuItem onClick={() => markProcessed(n.id, false)} className="cursor-pointer focus:bg-slate-700 text-emerald-300" data-testid={`mark-processed-${n.id}`}>
+                                <CheckCircle className="w-4 h-4 mr-2" /> Marquer traité
+                              </DropdownMenuItem>
+                              <DropdownMenuItem onClick={() => markProcessed(n.id, true)} className="cursor-pointer focus:bg-slate-700 text-emerald-200" data-testid={`mark-processed-archive-${n.id}`}>
+                                <CheckCircle className="w-4 h-4 mr-2" /> Traité & archiver
+                              </DropdownMenuItem>
+                              <DropdownMenuItem onClick={() => cancelNeed(n.id)} className="cursor-pointer focus:bg-slate-700 text-slate-300" data-testid={`cancel-need-${n.id}`}>
+                                <X className="w-4 h-4 mr-2" /> Annuler
+                              </DropdownMenuItem>
+                            </>
+                          )}
+                          {!isPending && isAdmin && !isArchived && (
+                            <>
+                              <DropdownMenuItem onClick={() => archiveNeed(n.id)} className="cursor-pointer focus:bg-slate-700 text-slate-200" data-testid={`archive-need-${n.id}`}>
+                                <Package className="w-4 h-4 mr-2" /> Archiver
+                              </DropdownMenuItem>
+                              <DropdownMenuItem onClick={() => deleteNeed(n.id)} className="cursor-pointer focus:bg-slate-700 text-rose-300" data-testid={`admin-delete-need-${n.id}`}>
+                                <Trash2 className="w-4 h-4 mr-2" /> Supprimer définitivement
+                              </DropdownMenuItem>
+                            </>
+                          )}
+                          {isArchived && isAdmin && (
+                            <>
+                              <DropdownMenuItem onClick={() => unarchiveNeed(n.id)} className="cursor-pointer focus:bg-slate-700 text-emerald-300" data-testid={`unarchive-need-${n.id}`}>
+                                <ArrowRightCircle className="w-4 h-4 mr-2" /> Restaurer
+                              </DropdownMenuItem>
+                              <DropdownMenuItem onClick={() => deleteNeed(n.id)} className="cursor-pointer focus:bg-slate-700 text-rose-300" data-testid={`admin-delete-need-${n.id}`}>
+                                <Trash2 className="w-4 h-4 mr-2" /> Supprimer définitivement
+                              </DropdownMenuItem>
+                            </>
+                          )}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    )}
                   </div>
-
-                  {/* Menu contextuel */}
-                  {(isManager || isAdmin) && (
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-7 w-7 text-slate-400 hover:text-white hover:bg-slate-700 flex-shrink-0"
-                          data-testid={`need-menu-${n.id}`}
-                        >
-                          <MoreVertical className="w-4 h-4" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="bg-slate-800 border-slate-700 text-white min-w-[200px]">
-                        {isPending && (isManager || isAdmin) && (
-                          <>
-                            <DropdownMenuItem onClick={() => openEdit(n)} className="cursor-pointer focus:bg-slate-700" data-testid={`edit-need-${n.id}`}>
-                              <Edit2 className="w-4 h-4 mr-2 text-slate-300" /> Modifier
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => deleteNeed(n.id)} className="cursor-pointer focus:bg-slate-700 text-rose-300" data-testid={`delete-need-${n.id}`}>
-                              <Trash2 className="w-4 h-4 mr-2" /> Supprimer
-                            </DropdownMenuItem>
-                          </>
-                        )}
-                        {isPending && isAdmin && (
-                          <>
-                            <DropdownMenuSeparator className="bg-slate-700" />
-                            <DropdownMenuItem onClick={() => markProcessed(n.id, false)} className="cursor-pointer focus:bg-slate-700 text-emerald-300" data-testid={`mark-processed-${n.id}`}>
-                              <CheckCircle className="w-4 h-4 mr-2" /> Marquer traité
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => markProcessed(n.id, true)} className="cursor-pointer focus:bg-slate-700 text-emerald-200" data-testid={`mark-processed-archive-${n.id}`}>
-                              <CheckCircle className="w-4 h-4 mr-2" /> Traité & archiver
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => cancelNeed(n.id)} className="cursor-pointer focus:bg-slate-700 text-slate-300" data-testid={`cancel-need-${n.id}`}>
-                              <X className="w-4 h-4 mr-2" /> Annuler
-                            </DropdownMenuItem>
-                          </>
-                        )}
-                        {!isPending && isAdmin && !isArchived && (
-                          <>
-                            <DropdownMenuItem onClick={() => archiveNeed(n.id)} className="cursor-pointer focus:bg-slate-700 text-slate-200" data-testid={`archive-need-${n.id}`}>
-                              <Package className="w-4 h-4 mr-2" /> Archiver
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => deleteNeed(n.id)} className="cursor-pointer focus:bg-slate-700 text-rose-300" data-testid={`admin-delete-need-${n.id}`}>
-                              <Trash2 className="w-4 h-4 mr-2" /> Supprimer définitivement
-                            </DropdownMenuItem>
-                          </>
-                        )}
-                        {isArchived && isAdmin && (
-                          <>
-                            <DropdownMenuItem onClick={() => unarchiveNeed(n.id)} className="cursor-pointer focus:bg-slate-700 text-emerald-300" data-testid={`unarchive-need-${n.id}`}>
-                              <ArrowRightCircle className="w-4 h-4 mr-2" /> Restaurer
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => deleteNeed(n.id)} className="cursor-pointer focus:bg-slate-700 text-rose-300" data-testid={`admin-delete-need-${n.id}`}>
-                              <Trash2 className="w-4 h-4 mr-2" /> Supprimer définitivement
-                            </DropdownMenuItem>
-                          </>
-                        )}
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  )}
                 </div>
 
-                {/* Aperçu articles (ultra-compact, 1 ligne max, cliquable pour développer) */}
+                {/* Aperçu articles */}
                 {itemsPreview && (
-                  <div className="px-3 pb-2 -mt-0.5">
-                    <p className="text-[10.5px] text-slate-500 truncate italic">
-                      <span className="text-slate-400">›</span> {itemsPreview}{hasMore && <span className="text-slate-600"> · +{nbItems - 3}</span>}
+                  <div className="px-4 pb-2.5 -mt-1">
+                    <p className="text-[12px] text-slate-400 leading-relaxed">
+                      <span className="text-slate-500 font-bold mr-1">›</span>
+                      {itemsPreview}
+                      {hasMore && <span className="text-indigo-400 font-semibold"> · +{nbItems - 3} autres</span>}
                     </p>
                   </div>
                 )}
 
-                {/* Notes (uniquement si présentes) */}
+                {/* Notes */}
                 {n.notes && (
-                  <div className="px-3 pb-1.5 text-[10.5px] text-amber-200/70 italic">
+                  <div className="mx-4 mb-2.5 px-3 py-2 rounded-lg bg-amber-500/10 border border-amber-500/20 text-[12px] text-amber-100/90 italic leading-relaxed">
                     « {n.notes} »
                   </div>
                 )}
 
-                {/* Analyses admin (badges compacts) */}
+                {/* Analyses admin */}
                 {analysis && isPending && (
-                  <div className="px-3 pb-1.5 border-t border-slate-700/40 pt-1.5">
+                  <div className="px-4 pb-2.5 border-t border-slate-700/40 pt-2.5">
                     <ExpenseAnalysisBadges analysis={analysis} />
                   </div>
                 )}
 
-                {/* Actions PRIMAIRES admin — uniquement pour En attente */}
+                {/* Actions PRIMAIRES admin */}
                 {isPending && isAdmin && (
-                  <div className="flex gap-1 px-3 pb-2.5 pt-1 border-t border-slate-700/40">
+                  <div className="grid grid-cols-2 gap-2 p-3 pt-2 border-t border-slate-700/40">
                     <Button
                       size="sm"
                       onClick={() => convertToExpense(n.id)}
-                      className="flex-1 h-7 bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] px-2"
+                      className="h-9 bg-emerald-600 hover:bg-emerald-700 text-white text-[12.5px] font-semibold shadow-md shadow-emerald-500/20"
                       data-testid={`convert-need-${n.id}`}
                     >
-                      <ArrowRightCircle className="w-3 h-3 mr-1" /> Convertir
+                      <ArrowRightCircle className="w-4 h-4 mr-1.5" strokeWidth={2.4} /> Convertir
                     </Button>
                     <Button
                       size="sm"
                       onClick={() => setStockDialogNeed(n)}
-                      className="flex-1 h-7 bg-sky-600 hover:bg-sky-700 text-white text-[11px] px-2"
+                      className="h-9 bg-sky-600 hover:bg-sky-700 text-white text-[12.5px] font-semibold shadow-md shadow-sky-500/20"
                       data-testid={`need-to-stock-${n.id}`}
                       title="Ajouter directement les articles au stock"
                     >
-                      <Warehouse className="w-3 h-3 mr-1" /> Stock
+                      <Warehouse className="w-4 h-4 mr-1.5" strokeWidth={2.4} /> Vers stock
                     </Button>
                   </div>
                 )}

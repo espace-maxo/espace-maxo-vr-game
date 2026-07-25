@@ -42,11 +42,7 @@ export default function CaisseTopNav({
   const role = currentUser?.role || "server";
   const visibleModules = MODULES.filter((m) => !m.roles || m.roles.includes(role));
 
-  const resolveBadge = (key) => {
-    if (key === "field_stock") return fieldStockPendingCount || 0;
-    if (key === "cuisine_needs") return cuisineNeedsPending.pending || 0;
-    return badges[key] || 0;
-  };
+  const resolveBadge = () => 0;
 
   const isActive = (m) => {
     if (m.key === "reversement") return activeTab === "hebdo";

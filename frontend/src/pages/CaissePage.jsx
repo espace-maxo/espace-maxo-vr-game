@@ -4675,11 +4675,6 @@ _Responsable Op. & Log - Espace Maxo_
                     className="text-slate-400 hover:text-white hover:bg-slate-700/50 relative"
                   >
                     <Bell className="w-5 h-5" />
-                    {unreadNotificationCount > 0 && (
-                      <span className="absolute -top-1 -right-1 bg-red-500 text-white text-xs w-5 h-5 rounded-full flex items-center justify-center font-bold animate-pulse">
-                        {unreadNotificationCount > 9 ? '9+' : unreadNotificationCount}
-                      </span>
-                    )}
                   </Button>
                   
                   {/* Notifications Panel */}
@@ -4825,41 +4820,20 @@ _Responsable Op. & Log - Espace Maxo_
                   data-testid="open-kitchen-tracker-btn"
                 >
                   <ChefHat className="w-5 h-5" />
-                  {kitchenUnreadCount > 0 && (
-                    <span className="absolute -top-1 -right-1 bg-rose-500 text-white text-[10px] min-w-[18px] h-[18px] px-1 rounded-full flex items-center justify-center font-bold animate-pulse">
-                      {kitchenUnreadCount}
-                    </span>
-                  )}
-                  {kitchenUnreadCount === 0 && kitchenPendingCount > 0 && (
-                    <span className="absolute -top-1 -right-1 bg-amber-500 text-white text-[10px] min-w-[18px] h-[18px] px-1 rounded-full flex items-center justify-center font-bold">
-                      {kitchenPendingCount}
-                    </span>
-                  )}
                 </Button>
               )}
 
               {/* JEUX BONS — Resp. Op. & Admin only */}
               {(currentUser?.role === 'manager' || currentUser?.role === 'admin') && (
                 <Button
-                  variant={jeuxPendingCount > 0 ? "default" : "ghost"}
+                  variant="ghost"
                   onClick={() => setShowJeuxBonsModal(true)}
-                  className={`relative h-9 flex items-center gap-1.5 ${
-                    jeuxPendingCount > 0
-                      ? 'bg-purple-600 hover:bg-purple-700 text-white shadow-lg shadow-purple-500/30 animate-pulse'
-                      : 'text-purple-300 hover:text-purple-200 hover:bg-purple-500/10'
-                  }`}
-                  title={`${jeuxPendingCount} bon(s) Coach en attente`}
+                  className="relative h-9 flex items-center gap-1.5 text-purple-300 hover:text-purple-200 hover:bg-purple-500/10"
+                  title="Bons Coach"
                   data-testid="open-jeux-bons-btn"
                 >
                   <Gamepad2 className="w-4 h-4" strokeWidth={2.4} />
                   <span className="hidden sm:inline text-[12px] font-bold">Bons Coach</span>
-                  {jeuxPendingCount > 0 && (
-                    <span className={`min-w-[18px] h-[18px] px-1 rounded-full flex items-center justify-center font-black text-[10px] ${
-                      jeuxPendingCount > 0 ? 'bg-white text-purple-700' : 'bg-rose-500 text-white'
-                    }`}>
-                      {jeuxPendingCount}
-                    </span>
-                  )}
                 </Button>
               )}
 
@@ -4902,9 +4876,6 @@ _Responsable Op. & Log - Espace Maxo_
                     data-testid="caisse-header-overflow"
                   >
                     <MoreVertical className="w-5 h-5" />
-                    {(currentUser?.role === 'admin' && unreadNotificationCount > 0) && (
-                      <span className="absolute -top-0.5 -right-0.5 bg-red-500 w-2 h-2 rounded-full" />
-                    )}
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="bg-slate-800 border-slate-700 text-white min-w-[220px]">
@@ -4916,11 +4887,6 @@ _Responsable Op. & Log - Espace Maxo_
                     >
                       <Bell className="w-4 h-4 mr-2 text-slate-300" />
                       <span>Modifications menu</span>
-                      {unreadNotificationCount > 0 && (
-                        <span className="ml-auto bg-red-500 text-white text-[10px] px-1.5 rounded-full font-bold">
-                          {unreadNotificationCount > 9 ? '9+' : unreadNotificationCount}
-                        </span>
-                      )}
                     </DropdownMenuItem>
                   )}
                   {(currentUser?.role === 'manager' || currentUser?.role === 'admin') && kitchenUnreadCount === 0 && (
@@ -4931,11 +4897,6 @@ _Responsable Op. & Log - Espace Maxo_
                     >
                       <ChefHat className="w-4 h-4 mr-2 text-amber-300" />
                       <span>Suivi cuisine</span>
-                      {kitchenPendingCount > 0 && (
-                        <span className="ml-auto bg-amber-500 text-white text-[10px] px-1.5 rounded-full font-bold">
-                          {kitchenPendingCount}
-                        </span>
-                      )}
                     </DropdownMenuItem>
                   )}
                   <DropdownMenuItem
@@ -5008,13 +4969,7 @@ _Responsable Op. & Log - Espace Maxo_
         }}
       />
 
-      {/* ===== Cross-role floating banner (Admin ↔ Responsable Op. & Log) — extracted component ===== */}
-      <CrossRoleBanner
-        crossRole={effectiveCrossRole}
-        role={currentUser?.role}
-        onOpenLatest={openCrossRoleLatest}
-        onDismiss={dismissCrossRoleBanner}
-      />
+      {/* Cross-role banner removed — all notifications now consolidated in the Notifications bell menu */}
 
       <div className="max-w-7xl mx-auto px-4 py-4">
         {/* ==================== CUISINIER VIEW ==================== */}
@@ -5259,50 +5214,7 @@ _Responsable Op. & Log - Espace Maxo_
                   </Button>
                 </div>
               )}
-              {/* Admin: EN ATTENTE section */}
-              {currentUser?.role === 'admin' && (invoices.filter(i => i.validation_status === 'pending').length > 0 || expenses.filter(e => e.status === 'pending' || e.status === 'revision_requested').length > 0) && (
-                <Card className="bg-gradient-to-br from-amber-900/20 to-orange-900/10 border-amber-500/40">
-                  <CardHeader className="pb-2">
-                    <CardTitle className="text-amber-400 flex items-center gap-2">
-                      <Clock className="w-6 h-6" /> EN ATTENTE
-                      <Badge className="bg-amber-500/30 text-amber-300 ml-2 text-lg px-3">
-                        {invoices.filter(i => i.validation_status === 'pending').length + expenses.filter(e => e.status === 'pending' || e.status === 'revision_requested').length}
-                      </Badge>
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-3">
-                    {invoices.filter(i => i.validation_status === 'pending').length > 0 && (
-                      <div>
-                        <p className="text-orange-400 text-sm font-medium mb-2"><Printer className="w-4 h-4 inline mr-1" />Factures en attente ({invoices.filter(i => i.validation_status === 'pending').length})</p>
-                        <div className="space-y-1.5 max-h-[200px] overflow-y-auto">
-                          {invoices.filter(i => i.validation_status === 'pending').map(inv => (
-                            <div key={inv.id} className="flex items-center justify-between bg-orange-900/20 rounded-lg px-3 py-2 border border-orange-500/20">
-                              <div className="flex items-center gap-2">
-                                <span className="text-white text-sm font-bold">{inv.invoice_number}</span>
-                                <span className="text-slate-400 text-xs">par {inv.created_by}</span>
-                              </div>
-                              <span className="text-orange-400 text-sm font-bold">{formatPrice(inv.total)} F</span>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                    {expenses.filter(e => e.status === 'pending' || e.status === 'revision_requested').length > 0 && (
-                      <div>
-                        <p className="text-yellow-400 text-sm font-medium mb-2"><ShoppingCart className="w-4 h-4 inline mr-1" />Achats en attente ({expenses.filter(e => e.status === 'pending' || e.status === 'revision_requested').length})</p>
-                        <div className="space-y-1.5 max-h-[150px] overflow-y-auto">
-                          {expenses.filter(e => e.status === 'pending' || e.status === 'revision_requested').map(exp => (
-                            <div key={exp.id} className="flex items-center justify-between bg-yellow-900/20 rounded-lg px-3 py-2 border border-yellow-500/20">
-                              <span className="text-white text-sm">{exp.description?.slice(0, 40)}</span>
-                              <span className="text-yellow-400 text-sm font-bold">{formatPrice(exp.amount)} F</span>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                  </CardContent>
-                </Card>
-              )}
+              {/* Admin: EN ATTENTE section removed — notifications now consolidated in the top-right Notifications bell */}
 
               {/* Filter bar */}
               <div className="flex items-center justify-between flex-wrap gap-4">

@@ -377,11 +377,6 @@ export default function AdminSidebar({
                         <span className={`text-[13.5px] font-medium tracking-tight flex-1 truncate ${
                           isActive ? `${ic.text} font-bold` : "text-slate-200"
                         }`}>{item.label}</span>
-                        {bVal > 0 && (
-                          <span className={`asb-badge min-w-[19px] h-[19px] px-1.5 rounded-full text-white text-[10.5px] font-bold flex items-center justify-center ${item.badge === "cuisine_needs" && cuisineNeedsPending.urgent > 0 ? "animate-pulse" : ""}`}>
-                            {bVal > 99 ? "99+" : bVal}
-                          </span>
-                        )}
                       </button>
                     );
                   })}

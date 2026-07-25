@@ -148,14 +148,6 @@ export default function SiteNotificationsBell({ actorName = "Admin" }) {
         >
           <Globe className="w-4 h-4 mr-1" />
           {unread > 0 ? <BellRing className={`w-4 h-4 ${flash ? 'text-red-300' : ''}`} /> : <Bell className="w-4 h-4" />}
-          {unread > 0 && (
-            <Badge
-              className={`absolute -top-2 -right-2 bg-red-500 text-white px-1.5 py-0 text-[10px] min-w-[18px] h-[18px] flex items-center justify-center rounded-full ${flash ? 'snb-flash-badge' : ''}`}
-              data-testid="site-notifications-count"
-            >
-              {unread > 99 ? "99+" : unread}
-            </Badge>
-          )}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent
