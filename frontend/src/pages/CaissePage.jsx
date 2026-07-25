@@ -114,6 +114,8 @@ import ProductModal from "./caisse/components/modals/ProductModal";
 import EditingInvoiceModal from "./caisse/components/modals/EditingInvoiceModal";
 import ExpenseModal from "./caisse/components/modals/ExpenseModal";
 import ShoppingListModal from "./caisse/components/modals/ShoppingListModal";
+// 🆕 (Feb 2026) Refactor Vague 1 — hooks extraits
+import { useExpensesHandlers } from "./caisse/hooks/useExpensesHandlers";
 
 // Taxonomy (type achat/paiement, destinations, libellés prédéfinis paiements)
 import {
@@ -1614,89 +1616,9 @@ const CaissePage = () => {
     }
   };
 
-  const allocateExpenseToAccount = async (expense, accountId, affectsCA = true) => {
-    try {
-      // Special sentinel value to directly create a new dedicated account
-      if (accountId === "__create_new__") {
-        const expAmount = parseFloat(expense.amount) || 0;
-        const ok = window.confirm(
-          `Créer un NOUVEAU compte courant dédié de ${formatPrice(expAmount)} F pour cet achat ?\n\n` +
-          `Nom : "Recharge auto pour ${(expense.description || '').slice(0, 60)}"\n` +
-          `Solde initial : ${formatPrice(expAmount)} F`
-        );
-        if (!ok) return;
-        const res = await axios.post(`${API}/expenses/${expense.id}/allocate-account-smart`, {
-          mode: "create_new",
-          new_account_name: `Recharge auto pour ${(expense.description || '').slice(0, 80)}`,
-          affects_ca: affectsCA,
-        });
-        if (res.data?.success) {
-          toast.success(`Nouveau compte créé (${formatPrice(expAmount)} F) et dépense imputée.`);
-        }
-        fetchExpenses();
-        fetchAvailableAccounts();
-        return;
-      }
-      if (!accountId) {
-        await axios.delete(`${API}/expenses/${expense.id}/allocate-account`);
-        toast.success("Compte courant détaché");
-        fetchExpenses();
-        fetchAvailableAccounts();
-        return;
-      }
-      const acc = availableAccounts.find((a) => a.id === accountId);
-      const expAmount = parseFloat(expense.amount) || 0;
-      const balance = parseFloat(acc?.balance_available) || 0;
-      // If selected account has enough balance, perform standard allocation.
-      if (balance >= expAmount) {
-        await axios.post(`${API}/expenses/${expense.id}/allocate-account`, {
-          account_id: accountId,
-          account_name: acc?.name || "",
-          affects_ca: affectsCA,
-        });
-        toast.success(`Dépense imputée sur : ${acc?.name || ""}`);
-        fetchExpenses();
-        fetchAvailableAccounts();
-        return;
-      }
-      // Insufficient balance — ask admin which strategy to use.
-      const missing = expAmount - balance;
-      const choice = window.prompt(
-        `⚠ Le compte "${acc?.name || ''}" n'a que ${formatPrice(balance)} F disponible.\n` +
-        `Il manque ${formatPrice(missing)} F pour couvrir cet achat de ${formatPrice(expAmount)} F.\n\n` +
-        `Choisissez votre stratégie en tapant le numéro :\n` +
-        `1 — Recharger ce compte de ${formatPrice(missing)} F automatiquement\n` +
-        `2 — Créer un NOUVEAU compte courant dédié de ${formatPrice(expAmount)} F\n` +
-        `3 — Imputer quand même (le compte ira en négatif)\n` +
-        `(annuler pour ne rien faire)`,
-        "1"
-      );
-      if (!choice) return;
-      let mode = null;
-      if (choice.trim() === "1") mode = "topup_existing";
-      else if (choice.trim() === "2") mode = "create_new";
-      else if (choice.trim() === "3") mode = "allow_negative";
-      else {
-        toast.error("Choix invalide.");
-        return;
-      }
-      const body = { mode, affects_ca: affectsCA };
-      if (mode === "create_new") {
-        body.new_account_name = `Recharge auto pour ${(expense.description || '').slice(0, 80)}`;
-      } else {
-        body.account_id = accountId;
-      }
-      const res = await axios.post(`${API}/expenses/${expense.id}/allocate-account-smart`, body);
-      const topUp = res.data?.topped_up_amount || 0;
-      if (mode === "topup_existing") toast.success(`Compte rechargé de ${formatPrice(topUp)} F et dépense imputée.`);
-      else if (mode === "create_new") toast.success(`Nouveau compte créé (${formatPrice(expAmount)} F) et dépense imputée.`);
-      else toast.success(`Dépense imputée — le compte est en découvert.`);
-      fetchExpenses();
-      fetchAvailableAccounts();
-    } catch (e) {
-      toast.error(e.response?.data?.detail || "Erreur d'imputation");
-    }
-  };
+
+  // 🆕 (Feb 2026) — Vague 1 refactor : handlers Expenses extraits vers useExpensesHandlers.js
+  const [expenseSubmitLoading, setExpenseSubmitLoading] = useState(false);
 
   useEffect(() => {
     if (isAuthenticated && (currentUser?.role === "admin" || currentUser?.role === "manager")) {
@@ -1705,294 +1627,29 @@ const CaissePage = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAuthenticated, currentUser]);
 
-  const [expenseSubmitLoading, setExpenseSubmitLoading] = useState(false);
-  const createExpense = async () => {
-    if (expenseSubmitLoading) return; // prevent double-submit
-    // 🆕 Validation régularisation (client-side, dupliquée côté serveur)
-    if (expenseForm.is_regularization) {
-      if (!expenseForm.posting_date) {
-        toast.error("Date rétroactive requise pour une régularisation");
-        return;
-      }
-      const today = new Date().toISOString().slice(0, 10);
-      if (expenseForm.posting_date > today) {
-        toast.error("La date rétroactive ne peut pas être postérieure à aujourd'hui");
-        return;
-      }
-      if (!expenseForm.regularization_reason || !expenseForm.regularization_reason.trim()) {
-        toast.error("Motif de régularisation obligatoire");
-        return;
-      }
-    }
-    try {
-      setExpenseSubmitLoading(true);
-      // Multi-items mode : Achats communs supports a list of items
-      if (commonItems.length > 0) {
-        const totalAmount = commonItems.reduce((s, it) => s + (it.quantity || 1) * (it.unit_price || 0), 0);
-        const firstCat = commonItems[0]?.category || expenseForm.category || "autres";
-        const desc = expenseForm.description?.trim()
-          || `Achats communs - ${commonItems.length} article(s) - ${format(new Date(), "dd/MM/yyyy")}`;
-        await axios.post(`${API}/expenses?${actorQs()}`, {
-          category: firstCat,
-          description: desc,
-          amount: totalAmount,
-          quantity: commonItems.length,
-          unit_price: null,
-          supplier: expenseForm.supplier || null,
-          planned_date: expenseForm.planned_date,
-          receipt_image: expenseForm.receipt_image,
-          is_group: true,
-          items: commonItems.map((it) => ({
-            category: it.category || firstCat,
-            description: it.description,
-            quantity: it.quantity || 1,
-            unit_price: it.unit_price || 0,
-            amount: (it.quantity || 1) * (it.unit_price || 0),
-            expense_type: it.expense_type || expenseForm.expense_type || "achat",
-            destination: it.destination || expenseForm.destination || null,
-            // Override par item ; null = utilise la valeur globale to_stock
-            passer_en_stock: (it.passer_en_stock === null || it.passer_en_stock === undefined) ? null : !!it.passer_en_stock,
-          })),
-          requested_by: currentUser?.full_name || currentUser?.username || "Responsable Op. & Log",
-          funded_by_account_id: expenseForm.funded_by_account_id || null,
-          funded_by_account_name: expenseForm.funded_by_account_name || null,
-          funded_affects_ca: expenseForm.funded_affects_ca,
-          expense_type: expenseForm.expense_type || "achat",
-          destination: expenseForm.destination || null,
-          to_stock: !!expenseForm.to_stock,
-          // 🆕 Régularisation
-          is_regularization: !!expenseForm.is_regularization,
-          posting_date: expenseForm.is_regularization ? expenseForm.posting_date : null,
-          regularization_reason: expenseForm.is_regularization ? (expenseForm.regularization_reason || "").trim() : null,
-        });
-        toast.success(
-          currentUser?.role === 'admin'
-            ? `Achat direct validé automatiquement (${commonItems.length} article${commonItems.length > 1 ? 's' : ''}) ✅`
-            : `Achats communs créés avec ${commonItems.length} article(s) !`
-        );
-        setShowExpenseModal(false);
-        setCommonItems([]);
-        setCommonNewItem({ category: "cuisine", description: "", quantity: 0, unit_price: 0, passer_en_stock: null });
-        setExpenseForm({
-          category: "cuisine",
-          description: "",
-          quantity: 1,
-          unit_price: 0,
-          amount: 0,
-          supplier: "",
-          planned_date: format(new Date(), "yyyy-MM-dd"),
-          receipt_image: null,
-        });
-        fetchExpenses();
-        return;
-      }
+  const {
+    allocateExpenseToAccount, createExpense,
+    addCommonItem, removeCommonItem, getCommonTotal,
+    openReviseModal, addReviseItem, removeReviseItem, updateReviseItem, getReviseTotal, submitRevision,
+    updateExpense, receiveExpenseStock, deleteExpense, convertExpenseToPO, assignExpenseToWeek,
+  } = useExpensesHandlers({
+    currentUser, availableAccounts,
+    expenseForm, setExpenseForm,
+    expenseSubmitLoading, setExpenseSubmitLoading,
+    setShowExpenseModal,
+    commonItems, setCommonItems,
+    commonNewItem, setCommonNewItem,
+    revisingExpense, setRevisingExpense,
+    reviseItems, setReviseItems,
+    reviseSupplier, setReviseSupplier,
+    reviseNote, setReviseNote,
+    reviseNewItem, setReviseNewItem,
+    setShowReviseModal,
+    setEditingExpense,
+    fetchExpenses, fetchAvailableAccounts,
+    actorQs,
+  });
 
-      // Legacy single-item mode (fallback if no items added yet)
-      if (!expenseForm.description || expenseForm.unit_price <= 0 || expenseForm.quantity <= 0) {
-        toast.error("Ajoutez au moins un article dans la liste");
-        return;
-      }
-      
-      const totalAmount = expenseForm.quantity * expenseForm.unit_price;
-      const isAdmin = currentUser?.role === 'admin';
-      
-      await axios.post(`${API}/expenses?${actorQs()}`, {
-        ...expenseForm,
-        amount: totalAmount,
-        requested_by: currentUser?.full_name || currentUser?.username || "Responsable Op. & Log"
-      });
-      
-      toast.success(isAdmin ? "Achat direct enregistré et validé automatiquement ✅" : "Demande d'achat créée !");
-      setShowExpenseModal(false);
-      setExpenseForm({
-        category: "cuisine",
-        description: "",
-        quantity: 1,
-        unit_price: 0,
-        amount: 0,
-        supplier: "",
-        planned_date: format(new Date(), "yyyy-MM-dd"),
-        receipt_image: null
-      });
-      fetchExpenses();
-    } catch (error) {
-      console.error("Error creating expense:", error);
-      toast.error("Erreur lors de la création");
-    } finally {
-      setExpenseSubmitLoading(false);
-    }
-  };
-
-  // Helpers for multi-item Achats communs modal
-  const addCommonItem = () => {
-    if (!commonNewItem.description.trim()) {
-      toast.error("Description requise");
-      return;
-    }
-    if ((commonNewItem.unit_price || 0) <= 0) {
-      toast.error("Prix unitaire requis");
-      return;
-    }
-    const amount = (commonNewItem.quantity || 1) * (commonNewItem.unit_price || 0);
-    setCommonItems([...commonItems, { ...commonNewItem, amount, id: Date.now() }]);
-    setCommonNewItem({
-      category: commonNewItem.category,
-      description: "",
-      quantity: 0,
-      unit_price: 0,
-      expense_type: commonNewItem.expense_type,
-      destination: commonNewItem.destination,
-    });
-  };
-  const removeCommonItem = (id) => setCommonItems(commonItems.filter((i) => i.id !== id));
-  const getCommonTotal = () => commonItems.reduce((s, it) => s + (it.amount || 0), 0);
-
-  // ----- Revise modal helpers -----
-  const openReviseModal = (expense) => {
-    setRevisingExpense(expense);
-    const existingItems = (expense.items && expense.items.length > 0)
-      ? expense.items.map((it, i) => ({
-          ...it,
-          amount: (it.quantity || 1) * (it.unit_price || 0),
-          _k: i + Date.now(),
-        }))
-      : [{
-          category: expense.category || "cuisine",
-          description: expense.description || "",
-          quantity: expense.quantity || 1,
-          unit_price: expense.unit_price || 0,
-          amount: (expense.quantity || 1) * (expense.unit_price || 0),
-          _k: Date.now(),
-        }];
-    setReviseItems(existingItems);
-    setReviseSupplier(expense.supplier || "");
-    setReviseNote("");
-    setReviseNewItem({ category: "cuisine", description: "", quantity: 1, unit_price: 0 });
-    setShowReviseModal(true);
-  };
-  const addReviseItem = () => {
-    if (!reviseNewItem.description.trim()) { toast.error("Description requise"); return; }
-    const amt = (reviseNewItem.quantity || 1) * (reviseNewItem.unit_price || 0);
-    setReviseItems([...reviseItems, { ...reviseNewItem, amount: amt, _k: Date.now() }]);
-    setReviseNewItem({ category: reviseNewItem.category, description: "", quantity: 1, unit_price: 0 });
-  };
-  const removeReviseItem = (_k) => setReviseItems(reviseItems.filter((i) => i._k !== _k));
-  const updateReviseItem = (_k, patch) => setReviseItems(reviseItems.map((it) => {
-    if (it._k !== _k) return it;
-    const merged = { ...it, ...patch };
-    merged.amount = (merged.quantity || 1) * (merged.unit_price || 0);
-    return merged;
-  }));
-  const getReviseTotal = () => reviseItems.reduce((s, it) => s + (it.amount || 0), 0);
-  const submitRevision = async (directApprove = false) => {
-    if (reviseItems.length === 0) { toast.error("Au moins un article requis"); return; }
-    const total = getReviseTotal();
-    const payload = {
-      status: directApprove ? "approved" : "revision_requested",
-      admin_notes: reviseNote || (directApprove ? "Approuvé après modification" : "Veuillez réviser cette demande"),
-      amount: total,
-      supplier: reviseSupplier || null,
-      items: reviseItems.map((it) => ({
-        category: it.category,
-        description: it.description,
-        quantity: it.quantity || 1,
-        unit_price: it.unit_price || 0,
-        amount: it.amount || (it.quantity || 1) * (it.unit_price || 0),
-      })),
-    };
-    if (directApprove) {
-      payload.approved_by = "Administrateur";
-    }
-    try {
-      await axios.put(`${API}/expenses/${revisingExpense.id}`, payload);
-      toast.success(directApprove ? "Demande approuvée après modification" : "Demande renvoyée à la responsable op. & log pour révision");
-      setShowReviseModal(false);
-      setRevisingExpense(null);
-      fetchExpenses();
-    } catch (e) {
-      toast.error(e.response?.data?.detail || "Erreur");
-    }
-  };
-
-  const updateExpense = async (expenseId, updateData) => {
-    try {
-      await axios.put(`${API}/expenses/${expenseId}`, updateData);
-      toast.success("Dépense mise à jour !");
-      fetchExpenses();
-      setEditingExpense(null);
-    } catch (error) {
-      console.error("Error updating expense:", error);
-      toast.error("Erreur lors de la mise à jour");
-    }
-  };
-
-  // "Recevoir en stock" — déclenche manuellement la mise en stock d'un achat
-  // (utile pour les achats boissons reçus physiquement avant validation admin)
-  const receiveExpenseStock = async (expenseOrId) => {
-    // Défense en profondeur : accepte soit l'objet expense soit son id
-    const expenseId = typeof expenseOrId === "string" ? expenseOrId : expenseOrId?.id;
-    if (!expenseId) {
-      toast.error("Identifiant d'achat manquant");
-      return;
-    }
-    try {
-      const res = await axios.post(`${API}/expenses/${expenseId}/receive-stock`, {
-        user_name: currentUser?.full_name || currentUser?.username || "Caisse",
-      });
-      if (res.data?.already_received) {
-        toast.info("Cet achat est déjà en stock");
-      } else {
-        toast.success(`${res.data?.received_items || 0} article(s) ajouté(s) au stock`);
-      }
-      fetchExpenses();
-    } catch (e) {
-      toast.error(e.response?.data?.detail || "Erreur de réception");
-    }
-  };
-
-  const deleteExpense = async (expenseId) => {
-    if (!confirm("Supprimer cette dépense ?")) return;
-    try {
-      await axios.delete(`${API}/expenses/${expenseId}`);
-      toast.success("Dépense supprimée");
-      fetchExpenses();
-    } catch (error) {
-      console.error("Error deleting expense:", error);
-      toast.error("Erreur lors de la suppression");
-    }
-  };
-
-  // Convert approved expense into a purchase order
-  const convertExpenseToPO = async (expense) => {
-    if (expense.converted_to_po_id) {
-      toast.info(`Déjà converti en ${expense.converted_to_po_number || "BC"}`);
-      return;
-    }
-    if (!confirm(`Convertir « ${expense.description} » en bon de commande ?`)) return;
-    try {
-      const res = await axios.post(`${API}/purchase-orders/from-expense/${expense.id}`, {
-        created_by: currentUser?.name || currentUser?.username || "Admin",
-      });
-      if (res.data?.success) {
-        toast.success(`Bon de commande créé : ${res.data.purchase_order?.number}`);
-        fetchExpenses();
-      }
-    } catch (e) {
-      toast.error(e.response?.data?.detail || "Erreur lors de la conversion");
-    }
-  };
-
-  // Assign an expense to a specific week
-  const assignExpenseToWeek = async (expenseId, weekStart) => {
-    try {
-      await axios.put(`${API}/expenses/${expenseId}/assign-week`, { week_start: weekStart });
-      toast.success("Dépense rattachée à la semaine");
-      fetchExpenses();
-    } catch (error) {
-      console.error("Error assigning expense to week:", error);
-      toast.error("Erreur lors du rattachement");
-    }
-  };
 
   // ============== END OF SERVICE FUNCTIONS (Server) ==============
 
