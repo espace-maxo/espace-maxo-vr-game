@@ -19,7 +19,7 @@ import {
   Activity, BarChart3, Receipt, Wallet, Coins, Package, Users,
   RefreshCw, MessageSquare, Settings, KeyRound, Sparkles, Globe,
   ChevronRight, Search, Briefcase, Boxes, TrendingUp,
-  BookMarked, ShieldCheck, ChefHat, Command, PanelLeftClose, PanelLeftOpen,
+  BookMarked, ShieldCheck, ChefHat, Command, PanelLeftClose, PanelLeftOpen, Bell,
 } from "lucide-react";
 
 const MENU = [
@@ -52,7 +52,6 @@ const MENU = [
       { value: "stats", label: "Statistiques", icon: BarChart3, color: "green", badge: "stats", roles: ["admin"] },
       { value: "forecasts", label: "Journal", icon: BookOpen, color: "purple", roles: ["admin"], testid: "tab-forecasts" },
       { value: "hebdo", label: "Faire le point", icon: BarChart3, color: "cyan", roles: ["manager", "admin"], testid: "caisse-tab-hebdo" },
-      { value: "activite", label: "Activité & Historique", icon: Activity, color: "emerald", hideRoles: ["manager"] },
       { value: "current-accounts", label: "Compte courant", icon: Wallet, color: "emerald", roles: ["admin"], testid: "tab-current-accounts" },
       { value: "tips", label: "Pourboires", icon: Coins, color: "amber", badge: "tips", testid: "tab-tips" },
     ],
@@ -64,6 +63,12 @@ const MENU = [
       { value: "clients", label: "Clients", icon: Users, color: "pink" },
       { value: "subscriptions", label: "Abonnements", icon: RefreshCw, color: "cyan", roles: ["manager", "admin"] },
       { value: "instructions", label: "Notes", icon: MessageSquare, color: "teal", badge: "notes", roles: ["manager", "admin"] },
+    ],
+  },
+  {
+    key: "notifications", label: "Notifications", icon: Bell, accent: "amber",
+    items: [
+      { value: "notifications", label: "Toutes les notifications", icon: Bell, color: "amber", roles: ["manager", "admin"], testid: "tab-notifications" },
     ],
   },
   {

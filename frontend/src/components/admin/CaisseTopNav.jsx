@@ -14,7 +14,7 @@
 import React from "react";
 import {
   LayoutGrid, Calculator, Printer, FileText, ArrowLeftRight, BarChart3,
-  Sunrise, Sparkles, Truck, ClipboardCheck, Menu as MenuIcon,
+  Sunrise, Sparkles, Truck, ClipboardCheck, Menu as MenuIcon, Bell,
 } from "lucide-react";
 
 // Modules essentiels — chaque module a une couleur hex d'accent (border-top + icône).
@@ -23,6 +23,7 @@ const MODULES = [
   { key: "commande", label: "Commande", icon: Calculator, hex: "#f59e0b", target: "commande", roles: ["server", "manager", "admin"] },
   { key: "bons", label: "Bons", icon: Printer, hex: "#f97316", target: "bons", badge: "bons" },
   { key: "invoices", label: "Factures", icon: FileText, hex: "#3b82f6", target: "invoices" },
+  { key: "notifications", label: "Notifs", icon: Bell, hex: "#f59e0b", target: "notifications", roles: ["manager", "admin"] },
   { key: "reversement", label: "Reversement", icon: ArrowLeftRight, hex: "#06b6d4", target: "hebdo", subTarget: "reversement", roles: ["manager", "admin"] },
   { key: "stats", label: "Stats", icon: BarChart3, hex: "#22c55e", target: "stats", badge: "stats", roles: ["admin"] },
   { key: "journee", label: "Journée", icon: Sunrise, hex: "#f59e0b", target: "journee", roles: ["admin", "manager"] },

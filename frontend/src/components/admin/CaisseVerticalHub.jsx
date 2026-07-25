@@ -28,7 +28,7 @@ import {
   RefreshCw, MessageSquare, Settings, KeyRound, Sparkles, Globe,
   Search, Command, ChevronLeft, ChevronRight,
   Briefcase, Boxes, TrendingUp, BookMarked, ChefHat, ShieldCheck,
-  UserCircle,
+  UserCircle, Bell,
 } from "lucide-react";
 
 // ─── Familles + items (même schéma que Layout A) ─────────────────────────
@@ -63,7 +63,6 @@ const FAMILIES = [
       { value: "stats", label: "Statistiques", icon: BarChart3, hex: "#22c55e", badge: "stats", roles: ["admin"] },
       { value: "forecasts", label: "Journal", icon: BookOpen, hex: "#a855f7", roles: ["admin"], testid: "tab-forecasts" },
       { value: "hebdo", label: "Faire le point", icon: BarChart3, hex: "#06b6d4", roles: ["manager", "admin"], testid: "caisse-tab-hebdo" },
-      { value: "activite", label: "Activité", icon: Activity, hex: "#10b981", hideRoles: ["manager"] },
       { value: "current-accounts", label: "Compte courant", icon: Wallet, hex: "#059669", roles: ["admin"], testid: "tab-current-accounts" },
       { value: "salaries", label: "Salaires", icon: Wallet, hex: "#10b981", roles: ["admin"], testid: "tab-salaries" },
       { value: "tips", label: "Pourboires", icon: Coins, hex: "#eab308", badge: "tips", testid: "tab-tips" },
@@ -76,6 +75,12 @@ const FAMILIES = [
       { value: "clients", label: "Clients", icon: Users, hex: "#ec4899" },
       { value: "subscriptions", label: "Abonnements", icon: RefreshCw, hex: "#06b6d4", roles: ["manager", "admin"] },
       { value: "instructions", label: "Notes", icon: MessageSquare, hex: "#14b8a6", badge: "notes", roles: ["manager", "admin"] },
+    ],
+  },
+  {
+    key: "notifications", label: "Notifications", icon: Bell, hex: "#f59e0b",
+    items: [
+      { value: "notifications", label: "Toutes les notifications", icon: Bell, hex: "#f59e0b", roles: ["manager", "admin"], testid: "tab-notifications" },
     ],
   },
   {

@@ -630,15 +630,8 @@ export default function PointFinancierTab({ currentUser, onGotoHebdo, fixedCateg
       toast.error("Motif de forçage obligatoire (min. 10 caractères)");
       return;
     }
-    if (!window.confirm(
-      "⚠️ FORÇAGE ADMINISTRATEUR\n\n" +
-      "Vous allez valider ce reversement en contournant TOUS les contrôles :\n" +
-      "• Billettage manquant\n" +
-      "• Écart entre compté et attendu\n" +
-      "• Point non signé par la Resp. Op.\n\n" +
-      "Cette action est TRACÉE dans l'audit (motif archivé).\n\n" +
-      "Confirmer le forçage ?"
-    )) return;
+    // La modale de forçage sert déjà de confirmation explicite (avertissement rouge + motif obligatoire).
+    // On ne double plus avec un window.confirm qui pouvait être silencieusement bloqué sur certains navigateurs mobiles.
     await adminValidate("", { force: true, force_reason: reason });
   };
 
@@ -1773,7 +1766,7 @@ export default function PointFinancierTab({ currentUser, onGotoHebdo, fixedCateg
 
       {/* 🆕 === Modale FORÇAGE ADMIN — bypass tous les contrôles === */}
       <Dialog open={forceModalOpen} onOpenChange={(open) => { if (!open) { setForceModalOpen(false); setForceReason(""); } }}>
-        <DialogContent className="bg-slate-900 border-rose-500/60 text-white max-w-xl" data-testid="force-modal">
+        <DialogContent className="bg-slate-900 border-rose-500/60 text-white w-[calc(100vw-1.5rem)] sm:w-full max-w-xl rounded-2xl max-h-[92vh] overflow-y-auto p-4 sm:p-6" data-testid="force-modal">
           <DialogHeader>
             <DialogTitle className="text-rose-300 flex items-center gap-2 text-lg">
               <Unlock className="w-5 h-5" />

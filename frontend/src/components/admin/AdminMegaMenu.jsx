@@ -18,7 +18,7 @@ import {
   Activity, BarChart3, Receipt, Wallet, Coins, Package, Users,
   RefreshCw, MessageSquare, Settings, KeyRound, Sparkles, Globe,
   ChevronDown, ChevronRight, Search, Briefcase, Boxes, TrendingUp,
-  BookMarked, ShieldCheck, ChefHat, X, Command, Menu, CalendarDays,
+  BookMarked, ShieldCheck, ChefHat, X, Command, Menu, CalendarDays, Bell,
 } from "lucide-react";
 
 // ─────────────────────────── Configuration des familles ───────────────────────────
@@ -67,7 +67,6 @@ const MENU = [
       { value: "stats", label: "Statistiques & Rapport", sub: "Performance globale", icon: BarChart3, color: "green", badge: "stats", roles: ["admin"] },
       { value: "forecasts", label: "Journal", sub: "Mouvements détaillés", icon: BookOpen, color: "purple", roles: ["admin"], testid: "tab-forecasts" },
       { value: "hebdo", label: "Faire le point", sub: "Synthèse hebdo", icon: BarChart3, color: "cyan", roles: ["manager", "admin"], testid: "caisse-tab-hebdo" },
-      { value: "activite", label: "Activité & Historique", sub: "Logs d'opérations", icon: Activity, color: "emerald", hideRoles: ["manager"] },
       { value: "current-accounts", label: "Compte courant", sub: "Solde & relevés", icon: Wallet, color: "emerald", roles: ["admin"], testid: "tab-current-accounts" },
       { value: "tips", label: "Pourboires", sub: "Cagnotte & distribution", icon: Coins, color: "amber", badge: "tips", testid: "tab-tips" },
     ],
@@ -84,6 +83,17 @@ const MENU = [
       { value: "clients", label: "Clients", sub: "Fidélité & CRM", icon: Users, color: "pink" },
       { value: "subscriptions", label: "Abonnements", sub: "Forfaits récurrents", icon: RefreshCw, color: "cyan", roles: ["manager", "admin"] },
       { value: "instructions", label: "Notes", sub: "Mémo équipe", icon: MessageSquare, color: "teal", badge: "notes", roles: ["manager", "admin"] },
+    ],
+  },
+  {
+    key: "notifications",
+    label: "Notifications",
+    short: "Notifs",
+    icon: Bell,
+    accent: "amber",
+    description: "Toutes les notifications en attente",
+    items: [
+      { value: "notifications", label: "Toutes les notifications", sub: "Liste consolidée cliquable", icon: Bell, color: "amber", roles: ["manager", "admin"], testid: "tab-notifications" },
     ],
   },
   {

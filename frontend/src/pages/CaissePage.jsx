@@ -92,6 +92,7 @@ import CoachJeuxPage from "./CoachJeuxPage";
 import useReadyNotifications from "../hooks/useReadyNotifications";
 import AuditLogsTab from "./caisse/components/AuditLogsTab";
 import NeedsTab from "./caisse/components/NeedsTab";
+import NotificationsTab from "./caisse/components/NotificationsTab";
 import CurrentAccountsTab from "./caisse/components/CurrentAccountsTab";
 import TipsTab from "./caisse/components/TipsTab";
 import AchatsTab from "./caisse/components/AchatsTab";
@@ -6135,6 +6136,19 @@ _Responsable Op. & Log - Espace Maxo_
           <TabsContent value="tips">
             <TipsTab currentUser={currentUser} />
           </TabsContent>
+
+          {/* ==================== NOTIFICATIONS (Admin + Manager) ==================== */}
+          {(currentUser?.role === 'admin' || currentUser?.role === 'manager') && (
+            <TabsContent value="notifications">
+              <NotificationsTab
+                effectiveCounts={effectiveCounts}
+                effectiveTotal={effectiveTotal}
+                notifLatest={notifLatest}
+                onOpenNotif={openNotifAndNavigate}
+                onMarkAllRead={markAllNotifsRead}
+              />
+            </TabsContent>
+          )}
 
           {/* ==================== AVIS CLIENTS (Admin only) ==================== */}
           {currentUser?.role === 'admin' && (

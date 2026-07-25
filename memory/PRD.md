@@ -11,6 +11,25 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 25, 2026)
+- **🔔📋 Menu Notifications dédié + fix forçage reversement (Feb 25, 2026 — dernier)** :
+  - **Demandes utilisateur** : 
+    - "le menu notifications ne s'est pas affiché" → passer sur option 1c (onglet dédié)
+    - "le sous menu activité dans le menu finances n'est pas supprimé"
+    - "le forçage de Faire le point ne fonctionne pas" (production)
+  - **1. Ajout d'un onglet "Notifications" top-level** (`AdminSidebar`, `MobileMenuHub`, `AdminMegaMenu`, `CaisseVerticalHub`, `CaisseTopNav`) avec icône Bell amber
+    - Nouveau composant `NotificationsTab.jsx` : hero header amber, grid 2 colonnes de cartes cliquables (compteur en carré coloré + label + horodatage relatif + chevron), bouton "Tout marquer lu"
+    - Alimenté par le hook `useNotifications` existant (effectiveCounts, notifLatest, openNotifAndNavigate, markAllNotifsRead)
+    - Clic sur une carte → navigation directe vers l'onglet concerné (via COUNT_TO_TAB)
+  - **2. Suppression "Activité & Historique"** du menu Finances dans les 4 navs
+  - **3. Fix forçage reversement** (`PointFinancierTab.jsx`) :
+    - Suppression du `window.confirm(...)` dans `confirmForceValidate` qui était **silencieusement bloqué sur certains navigateurs mobiles** en production (cause racine du "forçage ne fonctionne pas"). La modale de forçage sert déjà de double-confirmation explicite (avertissement rouge + motif ≥10 caractères archivé).
+    - Modale de forçage : `w-[calc(100vw-1.5rem)] sm:w-full rounded-2xl max-h-[92vh] overflow-y-auto p-4 sm:p-6` pour éviter le débordement plein écran mobile
+  - **Validation** :
+    - Screenshot admin : nouvel onglet **Notifications** visible dans top mega menu, page dédiée affiche 100 éléments répartis en 6 catégories ✅
+    - Screenshot Finances → dropdown : Journée, Point de la Caisse, Statistiques, Journal, Faire le point, Compte courant, Salaires, Pourboires — **Activité disparu** ✅
+    - Backend forçage testé via curl : `POST /financial-points/{id}/admin-validate {force:true, force_reason:"..."}` → `{"success":true, "admin_validated":true}` ✅
+
+
 - **🐛 Fix modal validation de facture (Feb 25, 2026 — dernier)** :
   - **Bug utilisateur (production)** : "la validation de la facture rempli l'écran" — au clic sur "Bon-Client"/Valider, un grand modal blanc/bandeau prenait toute la page mobile
   - **Cause racine** : `PaymentMethodModal.jsx` utilisait `max-w-md` mais héritait des défauts shadcn Dialog avec `w-full` + `sm:rounded-lg` (arrondi uniquement à ≥640px) → sur mobile ça affichait un rectangle plein écran sans arrondi. Aucune `max-h` définie → contenu long débordait sans scroll.

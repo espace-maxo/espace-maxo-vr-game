@@ -18,7 +18,7 @@ import {
   Activity, BarChart3, Receipt, Wallet, Coins, Package, Users,
   RefreshCw, MessageSquare, Settings, KeyRound, Sparkles, Globe,
   ChevronRight, ArrowLeft, Search, Briefcase, Boxes, TrendingUp,
-  BookMarked, ShieldCheck, ChefHat, X,
+  BookMarked, ShieldCheck, ChefHat, X, Bell,
 } from "lucide-react";
 
 // Chaque item définit une couleur "hex" pour son accent (border-left + icône).
@@ -56,7 +56,6 @@ const MENU = [
       { value: "stats", label: "Statistiques", sub: "Performance globale", icon: BarChart3, hex: "#22c55e", badge: "stats", roles: ["admin"] },
       { value: "forecasts", label: "Journal", sub: "Mouvements détaillés", icon: BookOpen, hex: "#a855f7", roles: ["admin"] },
       { value: "hebdo", label: "Faire le point", sub: "Synthèse hebdo", icon: BarChart3, hex: "#06b6d4", roles: ["manager", "admin"] },
-      { value: "activite", label: "Activité & Historique", sub: "Logs d'opérations", icon: Activity, hex: "#10b981", hideRoles: ["manager"] },
       { value: "current-accounts", label: "Compte courant", sub: "Solde & relevés", icon: Wallet, hex: "#059669", roles: ["admin"] },
       { value: "salaries", label: "Salaires", sub: "Employés & fiches de paie", icon: Wallet, hex: "#10b981", roles: ["admin"] },
       { value: "tips", label: "Pourboires", sub: "Cagnotte & distribution", icon: Coins, hex: "#eab308", badge: "tips" },
@@ -70,6 +69,13 @@ const MENU = [
       { value: "clients", label: "Clients", sub: "Fidélité & CRM", icon: Users, hex: "#ec4899" },
       { value: "subscriptions", label: "Abonnements", sub: "Forfaits récurrents", icon: RefreshCw, hex: "#06b6d4", roles: ["manager", "admin"] },
       { value: "instructions", label: "Notes", sub: "Mémo équipe", icon: MessageSquare, hex: "#14b8a6", badge: "notes", roles: ["manager", "admin"] },
+    ],
+  },
+  {
+    key: "notifications", label: "Notifications", icon: Bell, accent: "#f59e0b",
+    desc: "Toutes les notifications en attente",
+    items: [
+      { value: "notifications", label: "Toutes les notifications", sub: "Liste consolidée cliquable", icon: Bell, hex: "#f59e0b", roles: ["manager", "admin"] },
     ],
   },
   {
