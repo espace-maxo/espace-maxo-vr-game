@@ -4383,6 +4383,7 @@ _Responsable Op. & Log - Espace Maxo_
   };
 
   // ============== BON DE COMMANDE CUISINE (80mm) ==============
+
   // 🆕 (Feb 2026) — Vague 2 refactor : les 4 fonctions d'impression tickets
   //     (printKitchenOrder, printBarOrder, printGamesOrder, printTicket)
   //     ont été extraites vers caisse/utils/printHelpers.js
