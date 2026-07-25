@@ -116,6 +116,7 @@ import ExpenseModal from "./caisse/components/modals/ExpenseModal";
 import ShoppingListModal from "./caisse/components/modals/ShoppingListModal";
 // 🆕 (Feb 2026) Refactor Vague 1 — hooks extraits
 import { useExpensesHandlers } from "./caisse/hooks/useExpensesHandlers";
+import { useTablesHandlers } from "./caisse/hooks/useTablesHandlers";
 // 🆕 (Feb 2026) Refactor Vague 2 — utilitaires d'impression extraits
 import {
   printKitchenOrder,
@@ -833,166 +834,23 @@ const CaissePage = () => {
 
   // ============== MULTI-TABLE MANAGEMENT ==============
   
-  const fetchOpenTables = async (skipAutoSelect = false) => {
-    if (!currentUser) return;
-    try {
-      const serverId = currentUser.id || currentUser.username;
-      const [tablesRes, availableRes] = await Promise.all([
-        axios.get(`${API}/caisse/tables`, { params: { server_id: serverId } }),
-        axios.get(`${API}/caisse/tables/available`, { params: { server_id: serverId } })
-      ]);
-      
-      const tables = tablesRes.data.tables || [];
-      setOpenTables(tables);
-      setAvailableTableNumbers(availableRes.data.available_tables || []);
-      
-      // Only auto-select if:
-      // - No active table
-      // - There are tables available
-      // - skipAutoSelect is false
-      // - Select only tables that are NOT "invoiced" (still have pending items)
-      if (!activeTableId && tables.length > 0 && !skipAutoSelect) {
-        const activeTable = tables.find(t => t.status !== 'invoiced' && (t.items?.length > 0));
-        if (activeTable) {
-          selectTable(activeTable);
-        }
-        // Don't auto-select invoiced tables - let user choose
-      }
-    } catch (error) {
-      console.error("Error fetching tables:", error);
-    }
-  };
-
-  const createNewTable = async (tableNumber) => {
-    if (!currentUser) return;
-    // Clear immédiat de l'état local pour garantir que la nouvelle table soit vierge
-    // (évite que l'auto-save 500ms écrive les items de la table précédente sur la nouvelle)
-    setActiveTableId(null);
-    setCurrentBill([]);
-    setSelectedClient(null);
-    setPaymentMethod("cash");
-    setDiscount(0);
-    setNotes("");
-    try {
-      const payload = {
-        id: (typeof crypto !== "undefined" && crypto.randomUUID) ? crypto.randomUUID() : `t_${Date.now()}`,
-        table_number: tableNumber,
-        server_id: currentUser.id || currentUser.username,
-        server_name: currentUser.full_name || currentUser.username,
-        items: [],
-        client_name: "Client",
-        payment_method: "cash",
-        discount: 0,
-        notes: ""
-      };
-      const r = await trySync({
-        type: "create_table",
-        payload,
-        user: { name: currentUser.full_name || currentUser.username, role: currentUser.role },
-      });
-      if (r.queued) {
-        toast.warning(`Table ${tableNumber} créée hors-ligne — sera synchronisée au retour de la connexion`);
-        // Optimistic UI: add table locally
-        const localTable = { ...payload, _offline_pending: true, created_at: new Date().toISOString() };
-        await fetchOpenTables();
-        selectTable(localTable);
-        setShowNewTableModal(false);
-        return;
-      }
-      if (r.data?.success) {
-        toast.success(`Table ${tableNumber} ouverte !`);
-        await fetchOpenTables();
-        selectTable(r.data.table);
-        setShowNewTableModal(false);
-      }
-    } catch (error) {
-      toast.error(error.response?.data?.detail || "Erreur lors de l'ouverture de la table");
-    }
-  };
-
-  const selectTable = (table) => {
-    if (!table) {
-      setActiveTableId(null);
-      setCurrentBill([]);
-      setSelectedClient(null);
-      setPaymentMethod("cash");
-      setDiscount(0);
-      setNotes("");
-      return;
-    }
-    
-    setActiveTableId(table.id);
-    setCurrentBill(table.items || []);
-    setSelectedClient(table.client_id ? clients.find(c => c.id === table.client_id) : null);
-    setPaymentMethod(table.payment_method || "cash");
-    setDiscount(table.discount || 0);
-    setNotes(table.notes || "");
-  };
-
-  const saveCurrentTableToDb = async () => {
-    if (!activeTableId) return;
-    try {
-      await axios.put(`${API}/caisse/tables/${activeTableId}?${actorQs()}`, {
-        items: currentBill,
-        client_id: selectedClient?.id || null,
-        client_name: selectedClient?.name || "Client",
-        payment_method: paymentMethod,
-        discount: discount,
-        notes: notes
-      });
-    } catch (error) {
-      console.error("Error saving table:", error);
-    }
-  };
-
-  const closeTable = async (tableId, options = {}) => {
-    const { force = false } = options;
-    try {
-      const forceParam = force ? "&force=true" : "";
-      await axios.delete(`${API}/caisse/tables/${tableId}?${actorQs()}&reason=cancelled${forceParam}`);
-      
-      // If closing active table, switch to another or clear
-      if (tableId === activeTableId) {
-        const remainingTables = openTables.filter(t => t.id !== tableId);
-        if (remainingTables.length > 0) {
-          selectTable(remainingTables[0]);
-        } else {
-          selectTable(null);
-        }
-      }
-      
-      await fetchOpenTables();
-    } catch (error) {
-      // 409 : plat(s) en cours de préparation en cuisine
-      if (error?.response?.status === 409 && !force) {
-        const detail = error.response.data?.detail || "Plats en préparation";
-        if (currentUser?.role === "admin") {
-          if (window.confirm(`${detail}\n\nForcer la suppression quand même (admin) ?`)) {
-            return closeTable(tableId, { force: true });
-          }
-        } else {
-          toast.error(detail);
-        }
-      } else {
-        console.error("Error closing table:", error);
-        toast.error(error?.response?.data?.detail || "Erreur fermeture table");
-      }
-    }
-  };
-
-  // Auto-save table when bill changes (debounced)
-  useEffect(() => {
-    if (activeTableId && currentBill.length >= 0) {
-      const timeoutId = setTimeout(() => {
-        saveCurrentTableToDb();
-      }, 500); // Save after 500ms of no changes
-      
-      return () => clearTimeout(timeoutId);
-    }
-  }, [currentBill, selectedClient, paymentMethod, discount, notes, activeTableId]);
-
-  // Get current active table object
-  const activeTable = openTables.find(t => t.id === activeTableId);
+  // 🆕 (Feb 2026) — Vague 3 refactor : handlers Tables extraits vers useTablesHandlers.js
+  //   Le useEffect d'autosave (500ms debounce) est aussi déplacé dans le hook.
+  const {
+    fetchOpenTables,
+    createNewTable,
+    selectTable,
+    saveCurrentTableToDb,
+    closeTable,
+    activeTable,
+  } = useTablesHandlers({
+    currentUser, openTables, activeTableId,
+    currentBill, selectedClient, paymentMethod, discount, notes, clients,
+    setOpenTables, setAvailableTableNumbers, setActiveTableId,
+    setCurrentBill, setSelectedClient, setPaymentMethod, setDiscount, setNotes,
+    setShowNewTableModal,
+    actorQs,
+  });
 
   // ============== COACH PLAYERS DE LA TABLE (réciprocité avec PlayersTrackerTab) ==============
   // Quand l'agent ouvre une table, on affiche en bas la consommation des joueurs Coach
