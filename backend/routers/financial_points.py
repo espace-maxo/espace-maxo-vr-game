@@ -297,27 +297,61 @@ async def admin_validate_financial_point(point_id: str, data: dict = Body(defaul
                                             Requis si counted != expected pour la journée.
     - allow_gap (bool, optionnel) : True = bypass le contrôle de réconciliation
                                      (mais alors gap_justification reste OBLIGATOIRE).
+    - force (bool, optionnel) : 🆕 True = FORCE la validation en contournant TOUS les garde-fous
+                                (billettage manquant / écart sans motif).
+                                Requiert force_reason (min. 10 caractères).
+    - force_reason (str, optionnel) : motif obligatoire quand force=True. Est archivé.
     """
     try:
         admin_name = data.get("admin_name") if isinstance(data, dict) else None
         gap_justification = (data.get("gap_justification") or "").strip() if isinstance(data, dict) else ""
+        force = bool(data.get("force")) if isinstance(data, dict) else False
+        force_reason = (data.get("force_reason") or "").strip() if isinstance(data, dict) else ""
 
         if not admin_name:
             raise HTTPException(status_code=400, detail="admin_name est requis")
+
+        # 🆕 Validation stricte du mode force
+        if force and len(force_reason) < 10:
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    "Forçage : le motif est obligatoire (min. 10 caractères) et sera archivé. "
+                    "Décrivez précisément pourquoi vous contournez les contrôles "
+                    "(ex : billettage impossible à faire ce jour car…, écart accepté suite à…)."
+                ),
+            )
 
         point = await db.financial_points.find_one({"id": point_id})
         if not point:
             raise HTTPException(status_code=404, detail="Point financier non trouvé")
 
-        if not point.get("signed"):
-            raise HTTPException(status_code=400, detail="Ce point doit d'abord être signé par la responsable op. & log")
+        if not point.get("signed") and not force:
+            raise HTTPException(
+                status_code=400,
+                detail="Ce point doit d'abord être signé par la responsable op. & log (ou utilisez le forçage administrateur)."
+            )
 
         if point.get("admin_validated"):
             raise HTTPException(status_code=400, detail="Ce point est déjà validé par l'administrateur")
 
+        # 🆕 Si forçage AVEC point non signé : auto-signature en tant qu'admin (traçabilité)
+        auto_sign_extra = {}
+        if force and not point.get("signed"):
+            auto_sign_extra = {
+                "signed": True,
+                "signed_by": admin_name,
+                "signed_at": datetime.now(timezone.utc).isoformat(),
+                "signature_consent": "Signature automatique lors du forçage administrateur",
+                "auto_signed_via_force": True,
+            }
+
         # === GARDE-FOU RÉCONCILIATION BILLETTAGE ===
-        # Pour les reversements DAILY uniquement (le billettage est par jour).
-        if point.get("period_type") == "daily":
+        # Contourné entièrement si force=True.
+        difference = 0
+        counted = 0
+        expected = 0
+        if point.get("period_type") == "daily" and not force:
             date_str = point.get("date")
             bill = await db.billettage_global.find_one({"date": date_str}, {"_id": 0})
             counted = (bill or {}).get("total", 0) if bill else 0
@@ -335,7 +369,8 @@ async def admin_validate_financial_point(point_id: str, data: dict = Body(defaul
                     detail=(
                         f"Billettage manquant pour le {date_str} : "
                         f"{int(expected)} F d'espèces attendues mais aucun comptage saisi. "
-                        f"Veuillez compléter le billettage global avant validation."
+                        f"Veuillez compléter le billettage global avant validation, "
+                        f"ou utilisez le forçage administrateur (force=True) avec motif."
                     ),
                 )
 
@@ -362,12 +397,19 @@ async def admin_validate_financial_point(point_id: str, data: dict = Body(defaul
             "admin_validated_by": admin_name,
             "admin_validated_at": now_iso,
             "status": "admin_validated",
+            **auto_sign_extra,
         }
+        # 🆕 Trace du forçage
+        if force:
+            update_doc["forced_validation"] = True
+            update_doc["forced_validation_reason"] = force_reason
+            update_doc["forced_validation_at"] = now_iso
+            update_doc["forced_validation_by"] = admin_name
 
         # Si motif d'écart fourni, on l'enregistre dans l'historique des ajustements
-        push_doc = None
-        if gap_justification:
-            push_doc = {
+        push_docs = []
+        if gap_justification and not force:
+            push_docs.append({
                 "id": str(uuid.uuid4()),
                 "field": "gap_justification",
                 "old_value": None,
@@ -376,19 +418,33 @@ async def admin_validate_financial_point(point_id: str, data: dict = Body(defaul
                 "adjusted_by": admin_name,
                 "adjusted_at": now_iso,
                 "type": "billettage_gap",
-            }
+            })
+        if force:
+            push_docs.append({
+                "id": str(uuid.uuid4()),
+                "field": "forced_validation",
+                "old_value": None,
+                "new_value": None,
+                "reason": force_reason,
+                "adjusted_by": admin_name,
+                "adjusted_at": now_iso,
+                "type": "forced_validation",
+            })
 
-        if push_doc:
+        if push_docs:
             await db.financial_points.update_one(
                 {"id": point_id},
-                {"$set": update_doc, "$push": {"adjustments": push_doc}},
+                {"$set": update_doc, "$push": {"adjustments": {"$each": push_docs}}},
             )
         else:
             await db.financial_points.update_one({"id": point_id}, {"$set": update_doc})
 
         updated = await db.financial_points.find_one({"id": point_id}, {"_id": 0})
-        logger.info(f"Financial point {point_id} validated by admin {admin_name}" + (f" (gap: {gap_justification})" if gap_justification else ""))
-        return {"success": True, "financial_point": updated}
+        log_suffix = ""
+        if force: log_suffix = f" [FORCED: {force_reason}]"
+        elif gap_justification: log_suffix = f" (gap: {gap_justification})"
+        logger.info(f"Financial point {point_id} validated by admin {admin_name}{log_suffix}")
+        return {"success": True, "financial_point": updated, "forced": force}
     except HTTPException:
         raise
     except Exception as e:

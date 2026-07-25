@@ -564,24 +564,36 @@ export default function PointFinancierTab({ currentUser, onGotoHebdo, fixedCateg
   const [gapModalOpen, setGapModalOpen] = useState(false);
   const [gapInfo, setGapInfo] = useState({ counted: 0, expected: 0, difference: 0 });
   const [gapJustification, setGapJustification] = useState("");
+  // 🆕 Modale de forçage — bypass tous les garde-fous avec motif fort
+  const [forceModalOpen, setForceModalOpen] = useState(false);
+  const [forceReason, setForceReason] = useState("");
 
-  const adminValidate = async (justification = "") => {
+  const adminValidate = async (justification = "", opts = {}) => {
     if (!currentPoint || !isAdmin) return;
     setLoading(true);
     try {
       const payload = { admin_name: currentUser?.full_name || currentUser?.username || "Admin" };
       if (justification) payload.gap_justification = justification;
+      if (opts.force) {
+        payload.force = true;
+        payload.force_reason = opts.force_reason;
+      }
       await axios.post(`${API}/financial-points/${currentPoint.id}/admin-validate`, payload);
-      toast.success("Reversement valide par l'administrateur");
+      toast.success(opts.force
+        ? "⚠ Reversement validé en FORÇAGE administrateur"
+        : "Reversement validé par l'administrateur"
+      );
       setGapModalOpen(false);
       setGapJustification("");
+      setForceModalOpen(false);
+      setForceReason("");
       fetchPoints();
       fetchPendingValidations();
     } catch (err) {
       const detail = err.response?.data?.detail || "Erreur";
       // Le backend refuse pour écart billettage → on ouvre la modale de justification
       const isGapError = typeof detail === "string" && (detail.includes("Écart billettage") || detail.includes("Billettage manquant"));
-      if (isGapError && currentPoint?.period_type === "daily") {
+      if (isGapError && currentPoint?.period_type === "daily" && !opts.force) {
         try {
           const recon = await axios.get(`${API}/billettage/${currentPoint.date}/reconciliation`);
           setGapInfo({
@@ -609,6 +621,25 @@ export default function PointFinancierTab({ currentUser, onGotoHebdo, fixedCateg
       return;
     }
     await adminValidate(reason);
+  };
+
+  // 🆕 Forçage admin — bypass tous les garde-fous
+  const confirmForceValidate = async () => {
+    const reason = (forceReason || "").trim();
+    if (reason.length < 10) {
+      toast.error("Motif de forçage obligatoire (min. 10 caractères)");
+      return;
+    }
+    if (!window.confirm(
+      "⚠️ FORÇAGE ADMINISTRATEUR\n\n" +
+      "Vous allez valider ce reversement en contournant TOUS les contrôles :\n" +
+      "• Billettage manquant\n" +
+      "• Écart entre compté et attendu\n" +
+      "• Point non signé par la Resp. Op.\n\n" +
+      "Cette action est TRACÉE dans l'audit (motif archivé).\n\n" +
+      "Confirmer le forçage ?"
+    )) return;
+    await adminValidate("", { force: true, force_reason: reason });
   };
 
   // Navigue vers la période d'un point en attente de validation (utilisé par la bannière DG)
@@ -971,6 +1002,16 @@ export default function PointFinancierTab({ currentUser, onGotoHebdo, fixedCateg
         <div className="flex flex-wrap gap-3 justify-end">
           {isAdmin && (<>
             <Button data-testid="fp-admin-validate-btn" className="bg-emerald-600 hover:bg-emerald-700 text-white" onClick={() => adminValidate()} disabled={loading}><CheckCircle className="w-4 h-4 mr-1" /> Valider (Admin)</Button>
+            <Button
+              data-testid="fp-admin-force-btn"
+              variant="outline"
+              className="border-rose-500/50 text-rose-300 hover:bg-rose-500/10"
+              onClick={() => { setForceReason(""); setForceModalOpen(true); }}
+              disabled={loading}
+              title="Forcer la validation en contournant tous les garde-fous (billettage manquant, écart, non signé). Motif obligatoire et archivé."
+            >
+              <Unlock className="w-4 h-4 mr-1" /> Forcer la validation
+            </Button>
             <Button data-testid="fp-unlock-btn" variant="outline" className="border-amber-500/50 text-amber-400 hover:bg-amber-500/10" onClick={unlockPoint} disabled={loading}><Unlock className="w-4 h-4 mr-1" /> Renvoyer pour modification</Button>
             <Button data-testid="fp-delete-btn" variant="outline" className="border-red-500/50 text-red-400 hover:bg-red-500/10" onClick={deletePoint} disabled={loading}><X className="w-4 h-4 mr-1" /> Supprimer</Button>
           </>)}
@@ -1725,6 +1766,67 @@ export default function PointFinancierTab({ currentUser, onGotoHebdo, fixedCateg
             </Button>
             <Button className="bg-rose-600 hover:bg-rose-700 text-white" onClick={confirmGapAndValidate} disabled={loading} data-testid="gap-confirm">
               <CheckCircle className="w-4 h-4 mr-1" /> Valider malgré l'écart
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* 🆕 === Modale FORÇAGE ADMIN — bypass tous les contrôles === */}
+      <Dialog open={forceModalOpen} onOpenChange={(open) => { if (!open) { setForceModalOpen(false); setForceReason(""); } }}>
+        <DialogContent className="bg-slate-900 border-rose-500/60 text-white max-w-xl" data-testid="force-modal">
+          <DialogHeader>
+            <DialogTitle className="text-rose-300 flex items-center gap-2 text-lg">
+              <Unlock className="w-5 h-5" />
+              Forcer la validation du reversement
+            </DialogTitle>
+            <DialogDescription className="text-slate-400 text-sm pt-1">
+              Action réservée à l&apos;administrateur — trace archivée.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 py-2">
+            <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 p-3 space-y-2">
+              <p className="text-rose-200 text-sm font-bold">⚠ Ce forçage contourne TOUS les contrôles :</p>
+              <ul className="text-slate-200 text-xs space-y-1 list-disc list-inside ml-1">
+                <li>Billettage global manquant pour la journée</li>
+                <li>Écart entre montant compté et montant attendu</li>
+                <li>Point non signé au préalable par la Responsable Op. & Log</li>
+              </ul>
+              <p className="text-slate-400 text-[11px] italic pt-1">
+                Le reversement sera marqué &quot;forcé&quot; et le motif ci-dessous sera archivé
+                dans l&apos;historique d&apos;audit avec la date, l&apos;heure et votre identité.
+              </p>
+            </div>
+            <div>
+              <label className="text-slate-300 text-xs font-semibold uppercase tracking-wider">
+                Motif du forçage <span className="text-rose-400">*</span>
+                <span className="text-slate-500 normal-case ml-1">(min. 10 caractères, archivé)</span>
+              </label>
+              <textarea
+                value={forceReason}
+                onChange={(e) => setForceReason(e.target.value)}
+                placeholder="Ex : Billettage impossible à faire ce jour car caisse fermée d'urgence à 14h, écart accepté après vérification stock produits, etc."
+                rows={3}
+                className="mt-1 w-full bg-slate-800 border border-slate-700 rounded-md px-3 py-2 text-white text-sm placeholder-slate-500 focus:border-rose-500/60 focus:outline-none"
+                data-testid="force-reason-input"
+              />
+              <div className="flex items-center justify-between mt-1">
+                <p className={`text-[11px] ${forceReason.trim().length < 10 ? 'text-rose-400' : 'text-emerald-400'}`}>
+                  {forceReason.trim().length} / 10 caractères minimum
+                </p>
+              </div>
+            </div>
+          </div>
+          <div className="flex gap-2 justify-end pt-2 border-t border-slate-700">
+            <Button variant="outline" className="border-slate-600 text-slate-300"
+              onClick={() => { setForceModalOpen(false); setForceReason(""); }}
+              data-testid="force-cancel">
+              Annuler
+            </Button>
+            <Button className="bg-rose-600 hover:bg-rose-700 text-white font-bold"
+              onClick={confirmForceValidate}
+              disabled={loading || forceReason.trim().length < 10}
+              data-testid="force-confirm">
+              <Unlock className="w-4 h-4 mr-1" /> Forcer et valider
             </Button>
           </div>
         </DialogContent>
