@@ -42,7 +42,6 @@ const MENU = [
       { value: "courses", label: "Appro Manager", icon: ShoppingCart, color: "amber", roles: ["admin"], testid: "tab-appro-manager" },
       { value: "needs", label: "Besoins", icon: ClipboardList, color: "indigo", badge: "needs", roles: ["manager", "admin"], testid: "tab-needs" },
       { value: "field_stock", label: "Point de stock", icon: ClipboardCheck, color: "emerald", badge: "field_stock", roles: ["manager", "admin"], testid: "tab-field-stock" },
-      { value: "po", label: "Fournisseurs & BC", icon: Truck, color: "sky", badge: "po", roles: ["admin"], testid: "tab-po" },
     ],
   },
   {
@@ -65,12 +64,6 @@ const MENU = [
       { value: "clients", label: "Clients", icon: Users, color: "pink" },
       { value: "subscriptions", label: "Abonnements", icon: RefreshCw, color: "cyan", roles: ["manager", "admin"] },
       { value: "instructions", label: "Notes", icon: MessageSquare, color: "teal", badge: "notes", roles: ["manager", "admin"] },
-    ],
-  },
-  {
-    key: "kitchen", label: "Cuisine & Jeux", icon: ChefHat, accent: "rose",
-    items: [
-      { value: "recoupement", label: "Rapports Cuisine & Jeux", icon: Sparkles, color: "cyan", badge: "cuisine_needs", roles: ["admin"], testid: "tab-recoupement" },
     ],
   },
   {

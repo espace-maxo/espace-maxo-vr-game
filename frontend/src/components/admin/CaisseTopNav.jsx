@@ -26,9 +26,7 @@ const MODULES = [
   { key: "reversement", label: "Reversement", icon: ArrowLeftRight, hex: "#06b6d4", target: "hebdo", subTarget: "reversement", roles: ["manager", "admin"] },
   { key: "stats", label: "Stats", icon: BarChart3, hex: "#22c55e", target: "stats", badge: "stats", roles: ["admin"] },
   { key: "journee", label: "Journée", icon: Sunrise, hex: "#f59e0b", target: "journee", roles: ["admin", "manager"] },
-  { key: "recoupement", label: "Cuisine IA", icon: Sparkles, hex: "#a855f7", target: "recoupement", badge: "cuisine_needs", roles: ["admin"] },
   { key: "field_stock", label: "Stock", icon: ClipboardCheck, hex: "#10b981", target: "field_stock", badge: "field_stock", roles: ["manager", "admin"] },
-  { key: "po", label: "Fournisseurs", icon: Truck, hex: "#0ea5e9", target: "po", badge: "po", roles: ["admin"] },
 ];
 
 export default function CaisseTopNav({

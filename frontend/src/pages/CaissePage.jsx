@@ -85,7 +85,6 @@ import MobileMenuHub from "../components/admin/MobileMenuHub";
 import CaisseTopNav from "../components/admin/CaisseTopNav";
 import { trySync } from "../lib/offlineSync";
 import RegularizationModal from "../components/RegularizationModal";
-import RecoupementPanel from "./caisse/components/RecoupementPanel";
 import KitchenTrackerModal from "./caisse/components/KitchenTrackerModal";
 import JeuxBonsModal from "./caisse/components/JeuxBonsModal";
 import CuisinePage from "./CuisinePage";
@@ -93,7 +92,6 @@ import CoachJeuxPage from "./CoachJeuxPage";
 import useReadyNotifications from "../hooks/useReadyNotifications";
 import AuditLogsTab from "./caisse/components/AuditLogsTab";
 import NeedsTab from "./caisse/components/NeedsTab";
-import PurchaseOrdersTab from "./caisse/components/PurchaseOrdersTab";
 import CurrentAccountsTab from "./caisse/components/CurrentAccountsTab";
 import TipsTab from "./caisse/components/TipsTab";
 import AchatsTab from "./caisse/components/AchatsTab";
@@ -5606,13 +5604,6 @@ _Responsable Op. & Log - Espace Maxo_
             </TabsContent>
           )}
 
-          {/* ==================== RECOUPEMENT IA TAB (ADMIN ONLY) ==================== */}
-          {currentUser?.role === 'admin' && (
-            <TabsContent value="recoupement">
-              <RecoupementPanel currentUser={currentUser} />
-            </TabsContent>
-          )}
-
           {/* ==================== HISTORIQUE TAB ==================== */}
 
           {/* ==================== POINTS DES SERVEURS TAB (MANAGER ONLY) ==================== */}
@@ -6218,13 +6209,6 @@ _Responsable Op. & Log - Espace Maxo_
           {(currentUser?.role === 'manager' || currentUser?.role === 'admin') && (
           <TabsContent value="field_stock">
             <FieldStockReportModal inline currentUser={currentUser} />
-          </TabsContent>
-          )}
-
-          {/* ==================== FOURNISSEURS & BONS DE COMMANDE (Admin only) ==================== */}
-          {currentUser?.role === 'admin' && (
-          <TabsContent value="po">
-            <PurchaseOrdersTab currentUser={currentUser} />
           </TabsContent>
           )}
 

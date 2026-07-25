@@ -10,6 +10,16 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Centralisation des notifications pour l'Admin
 - Pilotage fin des statistiques et de l'historique
 
+## Recent changes (Feb 25, 2026)
+- **🧹 Nettoyage de la navigation (Feb 25, 2026 — dernier)** :
+  - **Demande utilisateur** : "supprime les menus cuisine et jeux, activités. audite le menu stock & approved et supprime les sous menus inutiles" → Choix retenu : supprimer "Fournisseurs & BC".
+  - **Suppressions dans les 5 barres de navigation** (`AdminSidebar.jsx`, `MobileMenuHub.jsx`, `AdminMegaMenu.jsx`, `CaisseVerticalHub.jsx`, `CaisseTopNav.jsx`) :
+    - Groupe entier **"Cuisine & Jeux"** (sous-menu unique `recoupement`) retiré.
+    - Sous-menu **"Fournisseurs & BC"** (`po`) retiré du groupe "Stock & Appro".
+  - **Nettoyage dans `CaissePage.jsx`** : suppression des `<TabsContent value="recoupement">` et `<TabsContent value="po">`, ainsi que des imports orphelins `RecoupementPanel` et `PurchaseOrdersTab`.
+  - **Validation** : screenshot admin OK — top-menu affiche désormais Opérations, Stock & Appro, Finances, Catalogue, Administration ; sous-menu Stock & Appro affiche uniquement Achats, Appro Manager, Besoins, Demandes valides, Point de stock ✅
+
+
 ## Recent changes (Feb 2026)
 - **📊 Refonte pro du menu "Catalogue > Produits" (Feb 22, 2026 — dernier)** :
   - **Demande utilisateur** : "audite moi le menu Produits dans catalogue dans stock. Ameliore la vue de façon pro"

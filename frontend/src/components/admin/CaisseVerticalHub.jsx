@@ -53,7 +53,6 @@ const FAMILIES = [
       { value: "needs", label: "Besoins", icon: ClipboardList, hex: "#6366f1", badge: "needs", roles: ["manager", "admin"], testid: "tab-needs" },
       { value: "valid_demands", label: "Demandes valides", icon: ClipboardCheck, hex: "#10b981", roles: ["manager", "admin"], testid: "tab-valid-demands" },
       { value: "field_stock", label: "Point de stock", icon: ClipboardCheck, hex: "#10b981", badge: "field_stock", roles: ["manager", "admin"], testid: "tab-field-stock" },
-      { value: "po", label: "Fournisseurs & BC", icon: Truck, hex: "#0ea5e9", badge: "po", roles: ["admin"], testid: "tab-po" },
     ],
   },
   {
@@ -77,12 +76,6 @@ const FAMILIES = [
       { value: "clients", label: "Clients", icon: Users, hex: "#ec4899" },
       { value: "subscriptions", label: "Abonnements", icon: RefreshCw, hex: "#06b6d4", roles: ["manager", "admin"] },
       { value: "instructions", label: "Notes", icon: MessageSquare, hex: "#14b8a6", badge: "notes", roles: ["manager", "admin"] },
-    ],
-  },
-  {
-    key: "kitchen", label: "Cuisine & Jeux", icon: ChefHat, hex: "#06b6d4",
-    items: [
-      { value: "recoupement", label: "Rapports Cuisine & Jeux", icon: Sparkles, hex: "#06b6d4", badge: "cuisine_needs", roles: ["admin"], testid: "tab-recoupement" },
     ],
   },
   {

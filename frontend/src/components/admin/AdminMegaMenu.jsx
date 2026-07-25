@@ -52,7 +52,6 @@ const MENU = [
       { value: "courses", label: "Appro Manager", sub: "Demandes opérationnelles", icon: ShoppingCart, color: "amber", roles: ["admin"], testid: "tab-appro-manager" },
       { value: "needs", label: "Besoins", sub: "Listing du terrain", icon: ClipboardList, color: "indigo", badge: "needs", roles: ["manager", "admin"], testid: "tab-needs" },
       { value: "field_stock", label: "Point de stock", sub: "Inventaire en temps réel", icon: ClipboardCheck, color: "emerald", badge: "field_stock", roles: ["manager", "admin"], testid: "tab-field-stock" },
-      { value: "po", label: "Fournisseurs & BC", sub: "Bons de commande", icon: Truck, color: "sky", badge: "po", roles: ["admin"], testid: "tab-po" },
     ],
   },
   {
@@ -85,17 +84,6 @@ const MENU = [
       { value: "clients", label: "Clients", sub: "Fidélité & CRM", icon: Users, color: "pink" },
       { value: "subscriptions", label: "Abonnements", sub: "Forfaits récurrents", icon: RefreshCw, color: "cyan", roles: ["manager", "admin"] },
       { value: "instructions", label: "Notes", sub: "Mémo équipe", icon: MessageSquare, color: "teal", badge: "notes", roles: ["manager", "admin"] },
-    ],
-  },
-  {
-    key: "kitchen",
-    label: "Cuisine & Jeux",
-    short: "Cuisine",
-    icon: ChefHat,
-    accent: "rose",
-    description: "Rapports recoupement IA cuisine & jeux",
-    items: [
-      { value: "recoupement", label: "Rapports Cuisine & Jeux", sub: "Analyse IA croisée", icon: Sparkles, color: "cyan", badge: "cuisine_needs", roles: ["admin"], testid: "tab-recoupement" },
     ],
   },
   {
