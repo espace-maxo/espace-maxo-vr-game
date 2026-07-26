@@ -1766,7 +1766,11 @@ export default function PointFinancierTab({ currentUser, onGotoHebdo, fixedCateg
 
       {/* 🆕 === Modale FORÇAGE ADMIN — bypass tous les contrôles === */}
       <Dialog open={forceModalOpen} onOpenChange={(open) => { if (!open) { setForceModalOpen(false); setForceReason(""); } }}>
-        <DialogContent className="bg-slate-900 border-rose-500/60 text-white w-[calc(100vw-1.5rem)] sm:w-full max-w-xl rounded-2xl max-h-[92vh] overflow-y-auto p-4 sm:p-6" data-testid="force-modal">
+        <DialogContent
+          className="bg-slate-900 border-rose-500/60 text-white rounded-2xl max-h-[92vh] overflow-y-auto p-4 sm:p-6"
+          style={{ width: "min(calc(100vw - 1.5rem), 36rem)" }}
+          data-testid="force-modal"
+        >
           <DialogHeader>
             <DialogTitle className="text-rose-300 flex items-center gap-2 text-lg">
               <Unlock className="w-5 h-5" />

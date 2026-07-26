@@ -11,6 +11,15 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 25, 2026)
+- **🔧 Fix décalage modal Bon-Client + Force (Feb 25, 2026 — dernier)** :
+  - **Retour utilisateur (production)** : le modal "Transformer en Bon-Client" apparaissait décalé horizontalement (backdrop visible uniquement à gauche, modal poussé vers la droite jusqu'au bord de l'écran)
+  - **Cause** : combinaison du `w-[calc(100vw-1.5rem)]` (Tailwind class arbitraire) + `translate-x-[-50%]` par défaut du shadcn Dialog → conflit de calcul sur Chrome Android
+  - **Fix** : remplacement du `w-[calc(...)]` Tailwind par un **inline style** `style={{ width: "min(calc(100vw - 1.5rem), 28rem)" }}` — beaucoup plus fiable, laisse la classe `left-[50%] translate-x-[-50%]` du shadcn faire son travail correctement
+    - Appliqué à `PaymentMethodModal.jsx` (28rem = max-w-md)
+    - Appliqué à la Modale Force validation dans `PointFinancierTab.jsx` (36rem = max-w-xl)
+  - **Validation** : screenshot mobile 390x844 → modal parfaitement centré, marges symétriques gauche/droite ✅
+
+
 - **🔔📋 Menu Notifications dédié + fix forçage reversement (Feb 25, 2026 — dernier)** :
   - **Demandes utilisateur** : 
     - "le menu notifications ne s'est pas affiché" → passer sur option 1c (onglet dédié)

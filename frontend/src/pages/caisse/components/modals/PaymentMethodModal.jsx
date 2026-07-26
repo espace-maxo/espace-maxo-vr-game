@@ -19,7 +19,11 @@ const PaymentMethodModal = ({
 }) => {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="bg-slate-800 border-slate-700 text-white w-[calc(100vw-1.5rem)] sm:w-full max-w-md rounded-2xl max-h-[92vh] overflow-y-auto p-4 sm:p-6" data-testid="payment-method-modal">
+      <DialogContent
+        className="bg-slate-800 border-slate-700 text-white rounded-2xl max-h-[92vh] overflow-y-auto p-4 sm:p-6"
+        style={{ width: "min(calc(100vw - 1.5rem), 28rem)" }}
+        data-testid="payment-method-modal"
+      >
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-amber-400">
             <CreditCard className="w-5 h-5" />
