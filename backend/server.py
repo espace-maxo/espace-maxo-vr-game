@@ -6863,6 +6863,107 @@ async def _get_thresholds_safe() -> dict:
     return doc
 
 
+@api_router.post("/admin/personnel-orders/regularize-auth")
+async def regularize_authorizations(
+    scope: str = "both",       # manager | employee | both
+    target: str = "pending",   # pending | authorized | both_targets
+    discount_rate: float = 0.5,
+    custom_reason: str = "",
+    apply: bool = False,
+):
+    """🆕 Fév 2026 — Régularisation admin des autorisations avec réduction de prix personnalisable.
+
+    - `target=pending` : autorise en masse les bons `pending_manager` + `pending_director` avec la remise voulue.
+    - `target=authorized` : recalcule le prix des bons DÉJÀ `authorized` avec un nouveau taux de remise (correction a posteriori).
+    - `target=both_targets` : combine les deux.
+    - `discount_rate` : taux de remise appliqué (0.0 = pas de remise, 0.5 = 50%, 1.0 = gratuit). Défaut 0.5.
+    - `custom_reason` : note d'audit archivée dans `regularization_reason`.
+    - `apply=False` → aperçu. `apply=True` → applique + `status="authorized"` pour les pending.
+    Les bons `cancelled` / `settled` sont intouchables.
+    """
+    if scope not in ("manager", "employee", "both"):
+        raise HTTPException(400, "scope invalide (manager | employee | both)")
+    if target not in ("pending", "authorized", "both_targets"):
+        raise HTTPException(400, "target invalide (pending | authorized | both_targets)")
+    if not (0.0 <= discount_rate <= 1.0):
+        raise HTTPException(400, "discount_rate doit être entre 0.0 et 1.0")
+
+    from datetime import datetime as _dt
+    now_iso = _dt.now(timezone.utc).isoformat()
+    reason = (custom_reason or "").strip() or f"Régularisation admin — remise {int(discount_rate * 100)}%"
+
+    check_pending = target in ("pending", "both_targets")
+    check_authorized = target in ("authorized", "both_targets")
+
+    results = {"manager": {"affected": []}, "employee": {"affected": []}}
+
+    async def _process(collection, kind: str):
+        statuses = []
+        if check_pending: statuses.extend(["pending_manager", "pending_director"])
+        if check_authorized: statuses.append("authorized")
+        if not statuses:
+            return
+        async for o in collection.find({"status": {"$in": statuses}}, {"_id": 0}):
+            sub = float(o.get("subtotal", 0) or 0)
+            new_discount = round(sub * discount_rate, 2)
+            new_total = round(sub - new_discount, 2)
+            previous_status = o.get("status")
+            previous_total = float(o.get("total", 0) or 0)
+            previous_discount = float(o.get("discount_amount", 0) or 0)
+            results[kind]["affected"].append({
+                "id": o["id"],
+                "employee_name": o.get("employee_name"),
+                "month_period": o.get("month_period"),
+                "created_at": o.get("created_at"),
+                "subtotal": sub,
+                "previous_status": previous_status,
+                "previous_total": previous_total,
+                "previous_discount": previous_discount,
+                "new_total": new_total,
+                "new_discount": new_discount,
+            })
+            if apply:
+                update = {
+                    "status": "authorized",  # même si déjà autorisé, on garde authorized
+                    "discount_amount": new_discount,
+                    "total": new_total,
+                    "regularized_at": now_iso,
+                    "regularization_reason": reason,
+                    "regularization_previous_total": previous_total,
+                    "regularization_discount_rate": discount_rate,
+                    "regularized_by_role": "admin",
+                }
+                # Marque authorized_at seulement si le bon devient nouvellement autorisé
+                if previous_status in ("pending_manager", "pending_director"):
+                    update["authorized_at"] = now_iso
+                    update["authorized_by_role"] = "admin_regularization"
+                await collection.update_one({"id": o["id"]}, {"$set": update})
+
+    if scope in ("manager", "both"):
+        await _process(db.manager_orders, "manager")
+    if scope in ("employee", "both"):
+        await _process(db.employee_orders, "employee")
+
+    total_affected = len(results["manager"]["affected"]) + len(results["employee"]["affected"])
+    total_new_amount = sum(a["new_total"] for a in results["manager"]["affected"]) \
+                     + sum(a["new_total"] for a in results["employee"]["affected"])
+    total_savings = sum(a["subtotal"] - a["new_total"] for a in results["manager"]["affected"]) \
+                  + sum(a["subtotal"] - a["new_total"] for a in results["employee"]["affected"])
+    return {
+        "success": True,
+        "applied": bool(apply),
+        "scope": scope,
+        "target": target,
+        "discount_rate": discount_rate,
+        "reason": reason,
+        "total_affected": total_affected,
+        "total_new_amount": total_new_amount,
+        "total_savings": total_savings,
+        "manager": results["manager"],
+        "employee": results["employee"],
+    }
+
+
 @api_router.post("/manager-orders/close-month")
 async def close_manager_month(month: str = Body(...), closed_by: str = Body(...)):
     try:

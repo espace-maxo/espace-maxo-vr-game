@@ -11,6 +11,25 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 25, 2026)
+- **✅ Régularisation des autorisations admin avec remise personnalisable (Feb 25, 2026 — dernier)** :
+  - **Demande utilisateur** : "Permettre une régularisation des autorisations par l'administrateur avec une réduction des prix"
+  - **Backend** (`server.py`) : nouvel endpoint `POST /admin/personnel-orders/regularize-auth?apply={bool}&scope={both|manager|employee}&target={pending|authorized|both_targets}&discount_rate={0..1}&custom_reason={str}`
+    - **target=pending** : autorise en masse les bons `pending_*` avec remise personnalisée
+    - **target=authorized** : recalcule le prix des bons déjà autorisés (correction a posteriori)
+    - **target=both_targets** : combine les deux
+    - Champs d'audit trail persistés : `regularized_at`, `regularization_reason`, `regularization_previous_total`, `regularization_discount_rate`, `regularized_by_role="admin"`, `authorized_by_role="admin_regularization"` (si nouvellement autorisé)
+    - Renvoie preview avec `total_affected`, `total_new_amount`, `total_savings`, détail par bon (before/after)
+  - **Frontend** (`CreditOrdersGroupedTab.jsx`) : 2ᵉ bandeau admin vert avec bouton "**Régulariser les autorisations**" + modale complète :
+    - Sélecteur target (En attente · Autorisés · Les deux)
+    - **Slider taux de remise 0..100%** + input numérique + presets rapides (0/25/50/75/100)
+    - Textarea motif d'audit (facultatif)
+    - Aperçu débounce 350ms : 3 cartes KPI (Bons concernés · Nouveau montant · Économie totale) + liste détaillée
+    - Bouton dynamique "Confirmer — Autoriser N bon(s) à X%"
+  - **Validation** :
+    - Screenshot admin : modal 50% → 2 250 F · modal 30% → 3 150 F, recalcul temps réel ✅
+    - Curl : bon 4500 F autorisé à 50% → `total=2250`, `regularization_reason="Test audit"`, `regularization_discount_rate=0.5` archivés ✅
+
+
 - **💰 Bons non autorisés : affichage du prix normal (Feb 25, 2026 — dernier)** :
   - **Demande utilisateur** : "Les bons du personnel non encore autorisé doivent être automatiquement afficher le prix normal non réduit jusqu'à ce que l'administrateur l'autorise"
   - **Frontend** :
