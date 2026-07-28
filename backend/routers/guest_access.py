@@ -53,6 +53,9 @@ class GuestCodeCreate(BaseModel):
     label: str = Field("", max_length=80)
     default_role: Optional[str] = None  # coach_jeux | manager | None (laissé au choix de l'invité)
     active: bool = True
+    # 🆕 Durée d'utilisation du code en heures. Si None ou 0, le code expire en fin de journée (comportement historique).
+    # Pendant cette durée, le code peut être RÉUTILISÉ plusieurs fois (multi-usage).
+    duration_hours: Optional[int] = Field(None, ge=1, le=720)  # max 30 jours
 
 
 class GuestLoginRequest(BaseModel):
@@ -74,6 +77,35 @@ def _end_of_day_iso() -> str:
     return (end_local - timedelta(hours=1)).isoformat()
 
 
+def _compute_expires_at(code: dict) -> str:
+    """🆕 Retourne l'expiration ISO d'un code invité.
+
+    - Si `duration_hours` est défini et > 0 : created_at + duration_hours.
+    - Sinon : fin de journée locale (comportement historique).
+    """
+    dh = code.get("duration_hours") or 0
+    if dh and dh > 0:
+        try:
+            base = datetime.fromisoformat(code.get("created_at")).replace(tzinfo=None)
+            expires = base + timedelta(hours=int(dh))
+            return expires.replace(tzinfo=timezone.utc).isoformat()
+        except Exception:
+            pass
+    return _end_of_day_iso()
+
+
+def _is_code_expired(code: dict) -> bool:
+    """🆕 True si le code est expiré (au-delà de sa durée d'utilisation)."""
+    dh = code.get("duration_hours") or 0
+    if not dh:
+        return False  # fin de journée gérée par le workflow existant
+    try:
+        expires = datetime.fromisoformat(_compute_expires_at(code))
+        return datetime.now(timezone.utc) > expires
+    except Exception:
+        return False
+
+
 # ─────────────────────────── Public endpoints (LockScreen) ───────────────────────────
 @router.post("/guest/login-request")
 async def create_login_request(body: GuestLoginRequest):
@@ -84,6 +116,15 @@ async def create_login_request(body: GuestLoginRequest):
     if not code:
         raise HTTPException(403, "Code invité invalide ou déjà utilisé")
 
+    # 🆕 Vérifier l'expiration du code multi-usage
+    if _is_code_expired(code):
+        # Auto-désactivation à la première tentative post-expiration
+        await db.guest_codes.update_one(
+            {"id": code["id"]},
+            {"$set": {"active": False, "consumed_at": datetime.now(timezone.utc).isoformat(), "consumed_by": "auto_expired"}},
+        )
+        raise HTTPException(403, "Ce code a expiré et n'est plus utilisable")
+
     # ── Contrôle de cohérence : si le code est restreint à un rôle, on le vérifie
     default_role = code.get("default_role")
     if default_role and default_role != "both" and body.chosen_role != default_role:
@@ -93,6 +134,9 @@ async def create_login_request(body: GuestLoginRequest):
         )
 
     now_iso = datetime.now(timezone.utc).isoformat()
+    # 🆕 Expiration de la session : min(code expiration, fin de journée) pour un code duré, sinon fin de journée.
+    session_expires = _compute_expires_at(code) if (code.get("duration_hours") or 0) > 0 else _end_of_day_iso()
+
     req_doc = {
         "id": str(uuid.uuid4()),
         "code_used": body.code,
@@ -109,7 +153,7 @@ async def create_login_request(body: GuestLoginRequest):
         "rejected_at": None,
         "rejected_by": None,
         "created_at": now_iso,
-        "expires_at": _end_of_day_iso(),
+        "expires_at": session_expires,
         "last_seen_at": now_iso,
     }
     await db.guest_access_requests.insert_one(dict(req_doc))
@@ -188,17 +232,23 @@ async def approve_request(req_id: str, body: GuestApprove, actor_role: str = "")
     if doc.get("status") != "pending":
         raise HTTPException(400, f"Demande déjà {doc.get('status')}")
     now_iso = datetime.now(timezone.utc).isoformat()
+    # 🆕 Récupère le code pour connaître sa durée d'utilisation
+    code_id = doc.get("code_id")
+    code = await db.guest_codes.find_one({"id": code_id}, {"_id": 0}) if code_id else None
+    is_reusable = bool(code and (code.get("duration_hours") or 0) > 0)
+    session_expires = _compute_expires_at(code) if is_reusable else _end_of_day_iso()
+
     update = {
         "status": "approved",
         "approved_role": body.role,
         "approved_at": now_iso,
         "approved_by": "Admin",
-        "expires_at": _end_of_day_iso(),
+        "expires_at": session_expires,
     }
     await db.guest_access_requests.update_one({"id": req_id}, {"$set": update})
-    # ── Usage unique : on désactive le code immédiatement après approbation
-    code_id = doc.get("code_id")
-    if code_id:
+    # 🆕 Code réutilisable : on ne le désactive PAS (le code reste actif jusqu'à expiration temporelle).
+    # Code à usage unique (comportement historique) : on désactive après approbation.
+    if code_id and not is_reusable:
         await db.guest_codes.update_one(
             {"id": code_id},
             {"$set": {"active": False, "consumed_at": now_iso, "consumed_by": req_id}},
@@ -242,6 +292,14 @@ async def revoke_request(req_id: str, actor_role: str = ""):
 async def list_codes(actor_role: str = ""):
     _require_admin_role(actor_role)
     codes = await db.guest_codes.find({}, {"_id": 0}).sort("created_at", -1).to_list(100)
+    # 🆕 Enrichit chaque code avec son expiration calculée + son statut (expired/active)
+    for c in codes:
+        if c.get("duration_hours"):
+            c["expires_at"] = _compute_expires_at(c)
+            c["is_expired"] = _is_code_expired(c)
+        else:
+            c["expires_at"] = None
+            c["is_expired"] = False
     return {"total": len(codes), "codes": codes}
 
 
@@ -259,6 +317,7 @@ async def create_code(body: GuestCodeCreate, actor_role: str = ""):
         "label": body.label.strip(),
         "default_role": body.default_role,
         "active": bool(body.active),
+        "duration_hours": int(body.duration_hours) if body.duration_hours else None,
         "created_at": datetime.now(timezone.utc).isoformat(),
         "created_by": "Admin",
         "consumed_at": None,
@@ -273,12 +332,19 @@ async def create_code(body: GuestCodeCreate, actor_role: str = ""):
 async def generate_random_code(body: dict, actor_role: str = ""):
     """Génère un code aléatoire à 6 chiffres et le persiste comme nouveau code invité.
 
-    Body attendu : { label?: str, default_role?: 'coach_jeux'|'manager'|'both' }
+    Body attendu : { label?: str, default_role?: 'coach_jeux'|'manager'|'both', duration_hours?: int }
     """
     _require_admin_role(actor_role)
     import secrets
     default_role = (body or {}).get("default_role") or None
     label = ((body or {}).get("label") or "").strip()[:80]
+    duration_hours = (body or {}).get("duration_hours")
+    try:
+        duration_hours = int(duration_hours) if duration_hours else None
+        if duration_hours is not None and (duration_hours < 1 or duration_hours > 720):
+            raise ValueError()
+    except (ValueError, TypeError):
+        raise HTTPException(400, "duration_hours doit être un entier entre 1 et 720 heures (30 jours max)")
     if default_role and default_role not in VALID_DEFAULT_ROLES:
         raise HTTPException(400, "default_role invalide (coach_jeux | manager | both)")
     # Génère un code unique
@@ -294,6 +360,7 @@ async def generate_random_code(body: dict, actor_role: str = ""):
         "label": label,
         "default_role": default_role,
         "active": True,
+        "duration_hours": duration_hours,
         "created_at": datetime.now(timezone.utc).isoformat(),
         "created_by": "Admin",
         "consumed_at": None,

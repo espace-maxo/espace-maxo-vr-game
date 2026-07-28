@@ -11,6 +11,23 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 25, 2026)
+- **🎫 Codes Invité multi-usage avec durée paramétrable (Feb 25, 2026 — dernier)** :
+  - **Demande utilisateur** : "Dans le profil invité, permettre de paramétrer la durée d'utilisation du code. Pendant cette durée on pourra la réutiliser plusieurs fois jusqu'à expiration du délai d'utilisation de ce code temporaire"
+  - **Backend** (`/app/backend/routers/guest_access.py`) :
+    - Nouveau champ `duration_hours: Optional[int]` (1-720h, max 30 jours) sur GuestCodeCreate + endpoint generate
+    - Helpers `_compute_expires_at(code)` et `_is_code_expired(code)` pour calculer l'expiration en fonction de `created_at + duration_hours`
+    - `POST /guest/login-request` : rejette 403 si code expiré (auto-désactivation) + calcule l'expiration de la session sur base de la durée du code
+    - `POST /admin/guest-requests/{id}/approve` : **ne désactive plus** le code après approbation si `duration_hours > 0` (code réutilisable jusqu'à expiration). Comportement historique (usage unique + désactivation) préservé pour les codes sans durée.
+    - `GET /admin/guest-codes` : enrichit chaque code avec `expires_at` calculé + `is_expired`
+  - **Frontend** (`/app/frontend/src/components/admin/GuestCodesManagerPanel.jsx`) :
+    - Nouveau state `durationHours` + champ dans le formulaire de génération : 6 presets (Usage unique, 4h, 12h, 24h, 72h, 168h) + input custom en heures
+    - Aide contextuelle dynamique ("Le code sera valide et réutilisable pendant Xh" vs "Le code sera valide jusqu'à la fin de la journée")
+    - Liste des codes : nouveau badge amber "Multi-usage · Xh" (ou rose "Expiré") vs badge gris "Usage unique" + date d'expiration affichée
+  - **Validation** :
+    - Screenshot admin : formulaire complet + code 786285 (24h) affiche "Multi-usage · 24h" + expiration ✅
+    - Backend testé via curl : code 786285 utilisé par Invité 1 → approuvé → réutilisé avec succès par Invité 2 → code toujours `active=True` avec `expires=+24h` ✅
+
+
 - **🔧 Fix décalage modal Bon-Client + Force (Feb 25, 2026 — dernier)** :
   - **Retour utilisateur (production)** : le modal "Transformer en Bon-Client" apparaissait décalé horizontalement (backdrop visible uniquement à gauche, modal poussé vers la droite jusqu'au bord de l'écran)
   - **Cause** : combinaison du `w-[calc(100vw-1.5rem)]` (Tailwind class arbitraire) + `translate-x-[-50%]` par défaut du shadcn Dialog → conflit de calcul sur Chrome Android

@@ -51,6 +51,7 @@ export default function GuestCodesManagerPanel() {
   const [busyId, setBusyId] = useState(null);
   const [label, setLabel] = useState("");
   const [defaultRole, setDefaultRole] = useState("both");
+  const [durationHours, setDurationHours] = useState(""); // "" = usage unique (fin de journée), sinon multi-usage sur X heures
 
   const fetchAll = useCallback(async () => {
     setLoading(true);
@@ -73,12 +74,16 @@ export default function GuestCodesManagerPanel() {
   const generate = async () => {
     setLoading(true);
     try {
+      const payload = { label: label.trim(), default_role: defaultRole };
+      const dh = parseInt(durationHours, 10);
+      if (dh && dh > 0) payload.duration_hours = dh;
       const r = await axios.post(
         `${API}/admin/guest-codes/generate?actor_role=admin`,
-        { label: label.trim(), default_role: defaultRole },
+        payload,
       );
       toast.success(`Code généré : ${r.data.code.code}`);
       setLabel("");
+      setDurationHours("");
       fetchAll();
       // Copie automatique dans le presse-papier
       try { await navigator.clipboard.writeText(r.data.code.code); } catch {}
@@ -136,7 +141,7 @@ export default function GuestCodesManagerPanel() {
             <KeyRound className="w-5 h-5" /> Générer un code Invité
           </CardTitle>
           <p className="text-slate-400 text-xs">
-            À usage unique · le code est désactivé automatiquement dès qu'il est validé par toi.
+            Configure la durée d&apos;utilisation. Un code avec durée est <strong className="text-amber-300">multi-usage</strong> : plusieurs invités peuvent s&apos;y connecter tant qu&apos;il n&apos;est pas expiré.
           </p>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -173,6 +178,55 @@ export default function GuestCodesManagerPanel() {
               </div>
             </div>
           </div>
+
+          {/* 🆕 Durée d'utilisation */}
+          <div className="space-y-1.5">
+            <Label className="text-slate-300 text-xs flex items-center gap-1.5">
+              <History className="w-3.5 h-3.5 text-amber-400" />
+              Durée d&apos;utilisation
+            </Label>
+            <div className="flex flex-wrap gap-1.5">
+              {[
+                { v: "", lbl: "Usage unique", sub: "Fin de journée" },
+                { v: "4", lbl: "4 h", sub: "" },
+                { v: "12", lbl: "12 h", sub: "" },
+                { v: "24", lbl: "24 h", sub: "1 jour" },
+                { v: "72", lbl: "72 h", sub: "3 jours" },
+                { v: "168", lbl: "168 h", sub: "1 semaine" },
+              ].map((opt) => (
+                <button
+                  key={opt.v}
+                  type="button"
+                  onClick={() => setDurationHours(opt.v)}
+                  className={`flex flex-col items-start px-3 py-1.5 rounded-md border text-[11px] font-semibold transition ${
+                    durationHours === opt.v
+                      ? "bg-amber-500/15 border-amber-500/60 text-amber-300"
+                      : "bg-slate-700/40 border-slate-600 text-slate-300 hover:border-slate-400"
+                  }`}
+                  data-testid={`guest-duration-${opt.v || 'once'}`}
+                >
+                  <span>{opt.lbl}</span>
+                  {opt.sub && <span className="text-[9.5px] text-slate-500">{opt.sub}</span>}
+                </button>
+              ))}
+              <Input
+                type="number"
+                min={1}
+                max={720}
+                value={!["", "4", "12", "24", "72", "168"].includes(durationHours) ? durationHours : ""}
+                onChange={(e) => setDurationHours(e.target.value)}
+                placeholder="Heures"
+                className="bg-slate-700 border-slate-600 text-white w-24 h-9 text-xs"
+                data-testid="guest-duration-custom-input"
+              />
+            </div>
+            <p className="text-[10.5px] text-slate-500 italic">
+              {durationHours && parseInt(durationHours, 10) > 0
+                ? `⏳ Le code sera valide et réutilisable pendant ${durationHours} h après sa génération.`
+                : "🎫 Le code sera valide jusqu'à la fin de la journée (usage unique classique)."}
+            </p>
+          </div>
+
           <Button
             onClick={generate}
             disabled={loading}
@@ -226,9 +280,25 @@ export default function GuestCodesManagerPanel() {
                             <Ban className="w-3 h-3" /> Utilisé
                           </span>
                         )}
+                        {/* 🆕 Badge multi-usage + expiration */}
+                        {c.duration_hours ? (
+                          <span className={`text-[10px] px-1.5 py-0.5 rounded border inline-flex items-center gap-1 ${
+                            c.is_expired
+                              ? "bg-rose-500/15 border-rose-500/40 text-rose-300"
+                              : "bg-amber-500/15 border-amber-500/40 text-amber-300"
+                          }`}>
+                            <History className="w-3 h-3" />
+                            {c.is_expired ? "Expiré" : `Multi-usage · ${c.duration_hours}h`}
+                          </span>
+                        ) : (
+                          <span className="text-[10px] px-1.5 py-0.5 rounded border bg-slate-500/15 border-slate-500/40 text-slate-300 inline-flex items-center gap-1">
+                            Usage unique
+                          </span>
+                        )}
                       </div>
                       <p className="text-slate-400 text-[11px] truncate">
                         {c.label || "Sans libellé"} · créé le {formatDate(c.created_at)}
+                        {c.duration_hours && c.expires_at ? ` · expire le ${formatDate(c.expires_at)}` : ""}
                         {c.consumed_at ? ` · consommé le ${formatDate(c.consumed_at)}` : ""}
                       </p>
                     </div>
