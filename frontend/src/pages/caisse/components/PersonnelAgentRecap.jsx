@@ -3,7 +3,7 @@
  *
  * Regroupe les bons par `employee_name` et affiche pour chacun UNE bulle globale :
  * "Total dû = À retenir sur salaire (authorized + settled) + Non autorisé (cancelled)".
- * Mini-breakdown en dessous : X F à retenir · Y F non autorisé · Z F en attente (prix normal).
+ * Clic sur la bulle → modale détaillée avec breakdown + liste chronologique.
  *
  * Utilisé dans ManagerOrdersTab et EmployeeOrdersTab.
  */
@@ -87,7 +87,6 @@ const PersonnelAgentRecap = ({ orders = [], accent = "violet", formatPrice, data
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
         {byAgent.map((a) => {
-          const dueColor = a.not_authorized > 0 ? "text-red-300" : c.text;
           return (
             <button
               key={a.name}
@@ -106,24 +105,6 @@ const PersonnelAgentRecap = ({ orders = [], accent = "violet", formatPrice, data
                 <div className={`${c.bubble} rounded-full px-3 py-1.5 border shadow-md flex-shrink-0`}>
                   <p className="text-white font-black text-[14px] tabular-nums leading-none whitespace-nowrap">{fmt(a.total_due)}<span className="text-white/70 text-[10px] ml-0.5">F</span></p>
                 </div>
-              </div>
-              {/* Mini-breakdown */}
-              <div className="flex flex-wrap gap-x-2.5 gap-y-0.5 mt-2 text-[10.5px]">
-                {a.authorized + a.settled > 0 && (
-                  <span className="text-emerald-300">
-                    À retenir : <span className="font-bold tabular-nums">{fmt(a.authorized + a.settled)} F</span>
-                  </span>
-                )}
-                {a.not_authorized > 0 && (
-                  <span className="text-red-300">
-                    Non autorisé : <span className="font-bold tabular-nums">{fmt(a.not_authorized)} F</span>
-                  </span>
-                )}
-                {a.pending > 0 && (
-                  <span className="text-amber-300">
-                    En attente : <span className="font-bold tabular-nums">{fmt(a.pending)} F</span>
-                  </span>
-                )}
               </div>
             </button>
           );

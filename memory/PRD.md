@@ -11,7 +11,13 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 25, 2026)
-- **🔍 Détail agent au clic sur la bulle (Feb 25, 2026 — dernier)** :
+- **🧹 Suppression des mini-cartes sous les bulles agent (Feb 25, 2026 — dernier)** :
+  - **Demande utilisateur** : "supprime toutes les bulles en bas des bulles de chaque agent"
+  - **Frontend** (`PersonnelAgentRecap.jsx`) : suppression du bloc `Mini-breakdown` (À retenir / Non autorisé / En attente) affiché sous la grosse bulle de chaque agent
+  - Conservation intégrale de la bulle principale cliquable et de la modale détaillée (qui affiche toujours ces stats en interne)
+  - Nettoyage : suppression variable morte `dueColor`
+
+- **🔍 Détail agent au clic sur la bulle (Feb 25, 2026)** :
   - **Demande utilisateur** : "dès qu'on clique sur la bulle de chaque agent on peut voir le détail date par date"
   - **Frontend** (`PersonnelAgentRecap.jsx`) :
     - Chaque carte agent est désormais un `<button>` cliquable avec hover (translateY + shadow)
