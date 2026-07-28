@@ -907,6 +907,136 @@ export default function PointFinancierTab({ currentUser, onGotoHebdo, fixedCateg
   // (Le code de validation préalable a été conservé en commentaire dans
   // l'historique git si on souhaite le réactiver.)
 
+  // 🆕 Modales d'action admin (Écart billettage + Forçage) — extraites dans une
+  // constante pour être montées dans TOUS les early returns.
+  // Bug historique : elles étaient uniquement montées dans le return principal
+  // (EDIT/CREATE). Lorsqu'un point signé s'ouvrait, le return "SIGNED" les
+  // court-circuitait → cliquer sur "Forcer la validation" mettait bien
+  // `forceModalOpen=true` mais aucun <Dialog> n'était dans le DOM, donc rien
+  // ne s'affichait ("le bouton semble mort").
+  const adminActionModals = (
+    <>
+      {/* Modale Écart Billettage */}
+      <Dialog open={gapModalOpen} onOpenChange={(open) => { if (!open) { setGapModalOpen(false); setGapJustification(""); } }}>
+        <DialogContent className="bg-slate-900 border-rose-500/50 text-white max-w-xl" data-testid="gap-modal-embedded">
+          <DialogHeader>
+            <DialogTitle className="text-rose-300 flex items-center gap-2">
+              <AlertCircle className="w-5 h-5" />
+              Écart billettage — justification obligatoire
+            </DialogTitle>
+            <DialogDescription className="text-slate-400 text-sm">
+              {gapInfo.billettage_exists === false
+                ? "Aucun billettage n'a été saisi pour cette journée alors que des espèces sont attendues."
+                : "Le total compté ne correspond pas au cash attendu. Veuillez justifier l'écart pour autoriser la validation."}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="py-3 space-y-3">
+            <div className="grid grid-cols-3 gap-2 text-center">
+              <div className="bg-slate-800/60 rounded-lg p-3 border border-slate-700">
+                <p className="text-[10px] uppercase text-slate-500 mb-1">Compté</p>
+                <p className="text-lg font-bold text-emerald-300">{formatPrice(gapInfo.counted)} F</p>
+              </div>
+              <div className="bg-slate-800/60 rounded-lg p-3 border border-slate-700">
+                <p className="text-[10px] uppercase text-slate-500 mb-1">Attendu</p>
+                <p className="text-lg font-bold text-cyan-300">{formatPrice(gapInfo.expected)} F</p>
+              </div>
+              <div className={`rounded-lg p-3 border-2 ${gapInfo.difference > 0 ? "bg-blue-500/10 border-blue-500/40" : "bg-rose-500/10 border-rose-500/40"}`}>
+                <p className="text-[10px] uppercase text-slate-400 mb-1">Écart</p>
+                <p className={`text-lg font-bold ${gapInfo.difference > 0 ? "text-blue-300" : "text-rose-300"}`}>
+                  {gapInfo.difference > 0 ? "+" : ""}{formatPrice(gapInfo.difference)} F
+                </p>
+              </div>
+            </div>
+            <div>
+              <Label className="text-xs text-slate-300 mb-1 block">Motif clair de l'écart (obligatoire, ≥3 caractères)</Label>
+              <Textarea
+                placeholder="ex: 1500 F manquants — billet de 1000 abîmé refusé, 500 F arrondi pourboire serveur Marc…"
+                value={gapJustification}
+                onChange={(e) => setGapJustification(e.target.value)}
+                className="bg-slate-800/60 border-slate-700 text-white text-sm"
+                rows={3}
+                data-testid="gap-reason-input-embedded"
+              />
+            </div>
+          </div>
+          <div className="flex gap-2 justify-end pt-2 border-t border-slate-700">
+            <Button variant="outline" className="border-slate-600 text-slate-300" onClick={() => { setGapModalOpen(false); setGapJustification(""); }} data-testid="gap-cancel-embedded">
+              Annuler
+            </Button>
+            <Button className="bg-rose-600 hover:bg-rose-700 text-white" onClick={confirmGapAndValidate} disabled={loading} data-testid="gap-confirm-embedded">
+              <CheckCircle className="w-4 h-4 mr-1" /> Valider malgré l'écart
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modale Forçage Admin */}
+      <Dialog open={forceModalOpen} onOpenChange={(open) => { if (!open) { setForceModalOpen(false); setForceReason(""); } }}>
+        <DialogContent
+          className="bg-slate-900 border-rose-500/60 text-white rounded-2xl max-h-[92vh] overflow-y-auto p-4 sm:p-6"
+          style={{ width: "min(calc(100vw - 1.5rem), 36rem)" }}
+          data-testid="force-modal-embedded"
+        >
+          <DialogHeader>
+            <DialogTitle className="text-rose-300 flex items-center gap-2 text-lg">
+              <Unlock className="w-5 h-5" />
+              Forcer la validation du reversement
+            </DialogTitle>
+            <DialogDescription className="text-slate-400 text-sm pt-1">
+              Action réservée à l&apos;administrateur — trace archivée.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 py-2">
+            <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 p-3 space-y-2">
+              <p className="text-rose-200 text-sm font-bold">⚠ Ce forçage contourne TOUS les contrôles :</p>
+              <ul className="text-slate-200 text-xs space-y-1 list-disc list-inside ml-1">
+                <li>Billettage global manquant pour la journée</li>
+                <li>Écart entre montant compté et montant attendu</li>
+                <li>Point non signé au préalable par la Responsable Op. & Log</li>
+              </ul>
+              <p className="text-slate-400 text-[11px] italic pt-1">
+                Le reversement sera marqué &quot;forcé&quot; et le motif ci-dessous sera archivé
+                dans l&apos;historique d&apos;audit avec la date, l&apos;heure et votre identité.
+              </p>
+            </div>
+            <div>
+              <label className="text-slate-300 text-xs font-semibold uppercase tracking-wider">
+                Motif du forçage <span className="text-rose-400">*</span>
+                <span className="text-slate-500 normal-case ml-1">(min. 10 caractères, archivé)</span>
+              </label>
+              <textarea
+                value={forceReason}
+                onChange={(e) => setForceReason(e.target.value)}
+                placeholder="Ex : Billettage impossible à faire ce jour car caisse fermée d'urgence à 14h, écart accepté après vérification stock produits, etc."
+                rows={3}
+                className="mt-1 w-full bg-slate-800 border border-slate-700 rounded-md px-3 py-2 text-white text-sm placeholder-slate-500 focus:border-rose-500/60 focus:outline-none"
+                data-testid="force-reason-input-embedded"
+              />
+              <div className="flex items-center justify-between mt-1">
+                <p className={`text-[11px] ${forceReason.trim().length < 10 ? 'text-rose-400' : 'text-emerald-400'}`}>
+                  {forceReason.trim().length} / 10 caractères minimum
+                </p>
+              </div>
+            </div>
+          </div>
+          <div className="flex gap-2 justify-end pt-2 border-t border-slate-700">
+            <Button variant="outline" className="border-slate-600 text-slate-300"
+              onClick={() => { setForceModalOpen(false); setForceReason(""); }}
+              data-testid="force-cancel-embedded">
+              Annuler
+            </Button>
+            <Button className="bg-rose-600 hover:bg-rose-700 text-white font-bold"
+              onClick={confirmForceValidate}
+              disabled={loading || forceReason.trim().length < 10}
+              data-testid="force-confirm-embedded">
+              <Unlock className="w-4 h-4 mr-1" /> Forcer et valider
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+
   // ===== LOCKED VIEW =====
   if (isLocked && currentPoint) {
     const DestIcon = destIcon(currentPoint.destination);
@@ -1023,6 +1153,7 @@ export default function PointFinancierTab({ currentUser, onGotoHebdo, fixedCateg
           </>)}
         </div>
         <WorkflowGuide step={2} />
+        {adminActionModals}
       </div>
     );
   }

@@ -11,7 +11,16 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 25, 2026)
-- **🐛 Fix Reversements en attente "invisibles" (Feb 25, 2026 — dernier)** :
+- **🐛🚨 FIX RÉEL Reversements "bouton Forcer mort" (Feb 25, 2026 — dernier)** :
+  - **Cause racine RÉELLE** (le fix précédent n'était qu'un contributeur, pas la cause) :
+    Le composant `PointFinancierTab.jsx` a **plusieurs `return` early** (LOCKED, SIGNED, EDIT/CREATE). Les modales `gap-modal` et `force-modal` étaient **définies UNIQUEMENT dans le return principal (EDIT/CREATE)** au bas du fichier. Quand un admin ouvrait un reversement signé en attente, le composant retournait tôt via la branche SIGNED → les `<Dialog>` du forçage et de l'écart n'étaient **jamais montés dans le DOM**. Cliquer sur "Forcer la validation" mettait bien `forceModalOpen=true` mais aucune modale n'existait pour l'afficher → effet "bouton mort" silencieux, exactement ce que décrivait l'utilisateur.
+  - **Fix** :
+    - Extraction des deux modales admin (`gapModalOpen` + `forceModalOpen`) dans une constante JSX `adminActionModals`
+    - Inclusion de `{adminActionModals}` dans le return de la branche SIGNED (attente validation admin)
+    - Modales originales conservées dans la branche EDIT/CREATE (pas de double rendu car les branches sont mutuellement exclusives)
+  - Build compile OK. À redéployer en production.
+
+- **🐛 Fix Reversements en attente "invisibles" (Feb 25, 2026)** :
   - **Bug production** : "2 reversements en attente ne passent toujours pas malgré le forçage. Bouton Forcer la validation semble mort."
   - **Cause racine** : la bannière `PendingValidationsBanner` liste TOUS les reversements signés non validés (sans filtre catégorie), mais `fetchPoints` filtrait par `activeCategory` (`"bar"` forcé par `fixedCategory`). Les points legacy avec `category="all"` ou une autre catégorie ne matchaient jamais → `currentPoint` restait null → aucun bouton "Valider (Admin)" / "Forcer la validation" ne s'affichait, malgré le clic sur la ligne en attente.
   - **Fix** (`PointFinancierTab.jsx`) :
