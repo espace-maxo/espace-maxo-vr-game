@@ -11,6 +11,31 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 25, 2026)
+- **🛑 Bons personnel : plafond dynamique + refus explicite (Feb 25, 2026 — dernier)** :
+  - **Bugs utilisateur (production)** :
+    1. Le plafond mensuel du Responsable Op. affichait toujours **25 000 F** hardcodé malgré le paramétrage admin (ex: 10 000 F)
+    2. Quand un bon est refusé, le Responsable Op. n'avait pas de message clair indiquant le montant total dû (avec la totalité des plats sans remise) et le motif
+  - **Fix hardcode** :
+    - `ManagerOrdersTab.jsx` : `MAX_PER_MONTH = 25000` → lu dynamiquement depuis `/api/admin/caisse-thresholds` (`manager_monthly_cap`) au montage. Fallback 25 000 uniquement si API échoue.
+    - `EmployeeOrdersTab.jsx` : idem avec `employee_monthly_cap` (fallback 10 000)
+    - `CreditOrdersGroupedTab.jsx` : labels "10 000 F/mois" et "25 000 F/mois" désormais dynamiques (lus depuis l'API)
+    - Discount rate (50%) également lu dynamiquement (`*_discount_rate`)
+  - **Message "NON AUTORISÉ" clair** :
+    - `ManagerOrdersTab.jsx` + `EmployeeOrdersTab.jsx` : quand `status === "cancelled"`, affichage d'un bloc rouge très visible :
+      - Titre : **BON PERSONNEL NON AUTORISÉ**
+      - Motif : (issu de `cancellation_reason`)
+      - **Montant dû = subtotal complet des plats** (remise NON applicable) — badge rouge tabular-nums
+      - Bordure rouge + fond `bg-red-950/40` + `ring-1 ring-red-500/20`
+      - Badge status "NON AUTORISÉ" (au lieu de "Annulé")
+    - Le workflow d'annulation demande désormais **le motif** via `window.prompt` (défaut : "Non autorisé"), envoyé en query string à `DELETE /manager-orders/{id}?reason=...` ou `DELETE /employee-orders/{id}?reason=...`
+  - **Backend** (`server.py`) :
+    - `DELETE /manager-orders/{id}` et `DELETE /employee-orders/{id}` : ne suppriment plus jamais physiquement le doc → marquent toujours `status="cancelled"` avec `cancellation_reason` archivé (audit trail). Motif par défaut "Non autorisé" si vide.
+  - **Validation** :
+    - Screenshot admin : plafond dynamique 10 000 F affiché partout ✅
+    - Test curl : bon Resp. Op. créé (subtotal 7000 F, total 3500 F) → refusé avec motif "Dépasse le plafond mensuel de 10000 F" → status=cancelled + reason stocké ✅
+    - Screenshot post-refus : bloc rouge NON AUTORISÉ avec motif + Montant dû 7000 F affiché correctement ✅
+
+
 - **🎫 Codes Invité multi-usage avec durée paramétrable (Feb 25, 2026 — dernier)** :
   - **Demande utilisateur** : "Dans le profil invité, permettre de paramétrer la durée d'utilisation du code. Pendant cette durée on pourra la réutiliser plusieurs fois jusqu'à expiration du délai d'utilisation de ce code temporaire"
   - **Backend** (`/app/backend/routers/guest_access.py`) :

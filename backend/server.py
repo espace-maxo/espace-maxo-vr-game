@@ -6270,23 +6270,30 @@ async def authorize_employee_order(
 
 
 @api_router.delete("/employee-orders/{order_id}")
-async def delete_employee_order(order_id: str, by_role: str = "admin"):
-    """Cancel/delete an employee order. If stock was deducted, the order is just marked 'cancelled'
-    (audit trail) — stock is not automatically restored (ops must do it manually if needed)."""
+async def delete_employee_order(order_id: str, by_role: str = "admin", reason: str = ""):
+    """Refuse / annule un bon employé.
+
+    🆕 Fév 2026 : on marque toujours `status="cancelled"` avec `cancellation_reason` archivé
+    pour que l'employé/Resp. Op. voient clairement que le bon est NON AUTORISÉ, avec le
+    montant complet des plats commandés (remise NON applicable).
+    """
     try:
         order = await db.employee_orders.find_one({"id": order_id})
         if not order:
             raise HTTPException(status_code=404, detail="Commande introuvable")
         if order.get("status") == "settled":
             raise HTTPException(status_code=423, detail="Commande déjà clôturée (réglée sur salaire)")
-        if order.get("stock_deducted"):
-            await db.employee_orders.update_one(
-                {"id": order_id},
-                {"$set": {"status": "cancelled", "cancelled_at": datetime.now(timezone.utc).isoformat()}},
-            )
-        else:
-            await db.employee_orders.delete_one({"id": order_id})
-        return {"success": True}
+        cancel_reason = (reason or "").strip() or "Non autorisé"
+        await db.employee_orders.update_one(
+            {"id": order_id},
+            {"$set": {
+                "status": "cancelled",
+                "cancelled_at": datetime.now(timezone.utc).isoformat(),
+                "cancellation_reason": cancel_reason,
+                "cancelled_by_role": by_role,
+            }},
+        )
+        return {"success": True, "reason": cancel_reason}
     except HTTPException:
         raise
     except Exception as e:
@@ -6704,21 +6711,30 @@ async def authorize_manager_order(
 
 
 @api_router.delete("/manager-orders/{order_id}")
-async def delete_manager_order(order_id: str, by_role: str = "admin"):
+async def delete_manager_order(order_id: str, by_role: str = "admin", reason: str = ""):
+    """Refuse / annule un bon Responsable Op. & Log.
+
+    🆕 Fév 2026 : au lieu de supprimer complètement, on marque `status="cancelled"` avec
+    `cancellation_reason` archivé pour que le Responsable Op. voie clairement que le bon
+    est NON AUTORISÉ et connaisse le montant total dû (subtotal complet, sans remise).
+    """
     try:
         order = await db.manager_orders.find_one({"id": order_id})
         if not order:
             raise HTTPException(status_code=404, detail="Commande introuvable")
         if order.get("status") == "settled":
             raise HTTPException(status_code=423, detail="Commande déjà clôturée")
-        if order.get("stock_deducted"):
-            await db.manager_orders.update_one(
-                {"id": order_id},
-                {"$set": {"status": "cancelled", "cancelled_at": datetime.now(timezone.utc).isoformat()}},
-            )
-        else:
-            await db.manager_orders.delete_one({"id": order_id})
-        return {"success": True}
+        cancel_reason = (reason or "").strip() or "Non autorisé"
+        await db.manager_orders.update_one(
+            {"id": order_id},
+            {"$set": {
+                "status": "cancelled",
+                "cancelled_at": datetime.now(timezone.utc).isoformat(),
+                "cancellation_reason": cancel_reason,
+                "cancelled_by_role": by_role,
+            }},
+        )
+        return {"success": True, "reason": cancel_reason}
     except HTTPException:
         raise
     except Exception as e:

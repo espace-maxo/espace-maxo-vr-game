@@ -19,15 +19,17 @@ import { fr } from "date-fns/locale";
 const API = process.env.REACT_APP_BACKEND_URL + "/api";
 
 const POSITIONS = ["Agent", "Cuisinier", "Caissier", "Plongeur", "Sécurité", "Ménage", "Manager", "Autre"];
-const MAX_PER_MONTH = 10000;
-const DISCOUNT_RATE = 0.5; // 50%
+// 🆕 Fév 2026 : plafond et remise désormais lus dynamiquement depuis /api/admin/caisse-thresholds.
+// Ces constantes ne servent que de fallback ultime si l'API échoue au chargement initial.
+const FALLBACK_MAX_PER_MONTH = 10000;
+const FALLBACK_DISCOUNT_RATE = 0.5;
 
 const STATUS_BADGE = {
   pending_manager: { label: "En attente Resp. Op.", className: "bg-amber-500/20 text-amber-300 border-amber-500/40" },
   pending_director: { label: "En attente Directrice", className: "bg-blue-500/20 text-blue-300 border-blue-500/40" },
   authorized: { label: "Autorisé", className: "bg-emerald-500/20 text-emerald-300 border-emerald-500/40" },
   settled: { label: "Réglé sur salaire", className: "bg-slate-500/20 text-slate-300 border-slate-500/40" },
-  cancelled: { label: "Annulé", className: "bg-red-500/20 text-red-300 border-red-500/40" },
+  cancelled: { label: "NON AUTORISÉ", className: "bg-red-500/25 text-red-200 border-red-500/60 font-bold" },
 };
 
 const monthKey = (d = new Date()) => format(d, "yyyy-MM");
@@ -58,6 +60,27 @@ const EmployeeOrdersTab = ({ currentUser, formatPrice, products = [] }) => {
   // Closure modal
   const [showClosureModal, setShowClosureModal] = useState(false);
   const [closurePreview, setClosurePreview] = useState(null);
+
+  // 🆕 Seuils dynamiques
+  const [maxPerMonth, setMaxPerMonth] = useState(FALLBACK_MAX_PER_MONTH);
+  const [discountRate, setDiscountRate] = useState(FALLBACK_DISCOUNT_RATE);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await axios.get(`${API}/admin/caisse-thresholds`);
+        if (cancelled) return;
+        const cap = Number(res.data?.employee_monthly_cap);
+        const rate = Number(res.data?.employee_discount_rate);
+        if (Number.isFinite(cap) && cap >= 0) setMaxPerMonth(cap);
+        if (Number.isFinite(rate) && rate >= 0 && rate <= 1) setDiscountRate(rate);
+      } catch (e) {
+        console.warn("caisse-thresholds fetch fallback:", e?.message);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
 
   useEffect(() => {
     fetchOrders();
@@ -177,21 +200,21 @@ const EmployeeOrdersTab = ({ currentUser, formatPrice, products = [] }) => {
   };
 
   const subtotal = useMemo(() => selectedItems.reduce((s, it) => s + (it.price * it.quantity), 0), [selectedItems]);
-  const discount = subtotal * DISCOUNT_RATE;
+  const discount = subtotal * discountRate;
   const totalAfter = subtotal - discount;
 
   const resolvedPosition = positionChoice === "Autre" ? positionCustom.trim() : positionChoice;
 
   // Live cap projection (real-time feedback in form)
   const projectedUsed = (capStatus?.used || 0) + (editingOrder ? -editingOrder.total : 0) + totalAfter;
-  const willExceedCap = projectedUsed > MAX_PER_MONTH + 0.01;
+  const willExceedCap = maxPerMonth > 0 && projectedUsed > maxPerMonth + 0.01;
 
   const handleSubmit = async () => {
     if (!employeeId && !employeeName.trim()) { toast.error("Sélectionnez un employé dans la liste"); return; }
     if (!resolvedPosition) { toast.error("Poste de l'employé requis"); return; }
     if (selectedItems.length === 0) { toast.error("Au moins un article requis"); return; }
     if (willExceedCap) {
-      toast.error(`Plafond mensuel dépassé (max ${formatPrice(MAX_PER_MONTH)} F/mois)`);
+      toast.error(`Plafond mensuel dépassé (max ${formatPrice(maxPerMonth)} F/mois)`);
       return;
     }
 
@@ -238,10 +261,16 @@ const EmployeeOrdersTab = ({ currentUser, formatPrice, products = [] }) => {
   };
 
   const cancelOrder = async (order) => {
-    if (!window.confirm(`Annuler cette commande employé (${formatPrice(order.total)} F) ?`)) return;
+    // 🆕 Fév 2026 : capture le motif de refus pour tracer sur le profil employé/Resp. Op.
+    const reason = window.prompt(
+      `Refuser / annuler ce bon employé ?\n\nMontant total des plats : ${formatPrice(order.subtotal || order.total)} F\n\nMotif du refus (ex: dépasse plafond, produit indisponible, doublon) :`,
+      "Non autorisé"
+    );
+    if (reason === null) return;
+    const trimmedReason = reason.trim() || "Non autorisé";
     try {
-      await axios.delete(`${API}/employee-orders/${order.id}`);
-      toast.success("Commande annulée");
+      await axios.delete(`${API}/employee-orders/${order.id}`, { params: { reason: trimmedReason } });
+      toast.success(`Bon marqué NON AUTORISÉ — motif : ${trimmedReason}`);
       fetchOrders();
     } catch (e) {
       toast.error(e.response?.data?.detail || "Erreur");
@@ -353,7 +382,7 @@ const EmployeeOrdersTab = ({ currentUser, formatPrice, products = [] }) => {
             <Calendar className="w-5 h-5 text-pink-400 mx-auto mb-1" />
             <p className="text-pink-300 text-xs">Mois</p>
             <p className="text-pink-200 font-bold text-lg">{filterMonth}</p>
-            <p className="text-pink-400/70 text-[10px]">Plafond {formatPrice(MAX_PER_MONTH)} F/employé</p>
+            <p className="text-pink-400/70 text-[10px]">Plafond {formatPrice(maxPerMonth)} F/employé</p>
           </CardContent>
         </Card>
       </div>
@@ -374,13 +403,41 @@ const EmployeeOrdersTab = ({ currentUser, formatPrice, products = [] }) => {
             const canDirectorAuth = isAdmin && order.status === "pending_director";
             const canEdit = order.status === "pending_manager";
             const canCancel = (isAdmin || isManager) && order.status !== "settled";
+            const isNotAuthorized = order.status === "cancelled";
+            const owedAmount = order.subtotal || order.total || 0; // 🆕 non autorisé → montant DÛ = total complet des plats
+            const cancelReason = order.cancellation_reason || order.refusal_reason || "Non autorisé";
             return (
-              <Card key={order.id} className="bg-slate-800/40 border-slate-700 hover:border-pink-500/40 transition-colors">
+              <Card
+                key={order.id}
+                className={`transition-colors ${
+                  isNotAuthorized
+                    ? "bg-red-950/40 border-red-500/60 hover:border-red-500 ring-1 ring-red-500/20"
+                    : "bg-slate-800/40 border-slate-700 hover:border-pink-500/40"
+                }`}
+                data-testid={`emp-order-${order.id}`}
+              >
                 <CardContent className="p-3">
+                  {isNotAuthorized && (
+                    <div className="mb-2 p-2.5 rounded-md bg-red-500/15 border border-red-500/50 flex items-start gap-2" data-testid={`emp-not-authorized-${order.id}`}>
+                      <AlertCircle className="w-5 h-5 text-red-300 flex-shrink-0 mt-0.5" strokeWidth={2.4} />
+                      <div className="flex-1 min-w-0">
+                        <p className="text-red-100 text-[13px] font-bold uppercase tracking-wide leading-tight">
+                          Bon personnel NON AUTORISÉ
+                        </p>
+                        <p className="text-red-200 text-xs mt-0.5">
+                          Motif : <span className="font-semibold text-red-100">{cancelReason}</span>
+                        </p>
+                        <p className="text-red-100 text-[13px] font-black mt-1">
+                          Montant dû : <span className="text-white bg-red-500/40 px-2 py-0.5 rounded tabular-nums">{formatPrice(owedAmount)} F</span>
+                          <span className="text-red-300 text-[10.5px] font-normal ml-2">(total complet des plats — remise NON applicable)</span>
+                        </p>
+                      </div>
+                    </div>
+                  )}
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="flex-1 min-w-[250px]">
                       <div className="flex items-center gap-2 flex-wrap mb-1">
-                        <span className="text-pink-300 font-bold">{order.employee_name}</span>
+                        <span className={`font-bold ${isNotAuthorized ? "text-red-200" : "text-pink-300"}`}>{order.employee_name}</span>
                         <Badge className="bg-slate-700 text-slate-300 text-[10px]">{order.employee_position}</Badge>
                         <Badge className={`${badge.className} border text-[10px]`}>{badge.label}</Badge>
                         <span className="text-slate-500 text-xs">{format(new Date(order.created_at), "dd/MM HH:mm", { locale: fr })}</span>
@@ -388,11 +445,13 @@ const EmployeeOrdersTab = ({ currentUser, formatPrice, products = [] }) => {
                       <p className="text-slate-300 text-xs">
                         {(order.items || []).map(it => `${it.quantity}× ${it.name}`).join(" · ")}
                       </p>
-                      <div className="flex flex-wrap items-center gap-3 mt-1">
-                        <span className="text-slate-400 text-xs">Sous-total : <span className="text-white">{formatPrice(order.subtotal)} F</span></span>
-                        <span className="text-slate-400 text-xs">Remise 50% : <span className="text-emerald-400">-{formatPrice(order.discount_amount)} F</span></span>
-                        <span className="text-pink-300 font-bold">À retenir : {formatPrice(order.total)} F</span>
-                      </div>
+                      {!isNotAuthorized && (
+                        <div className="flex flex-wrap items-center gap-3 mt-1">
+                          <span className="text-slate-400 text-xs">Sous-total : <span className="text-white">{formatPrice(order.subtotal)} F</span></span>
+                          <span className="text-slate-400 text-xs">Remise 50% : <span className="text-emerald-400">-{formatPrice(order.discount_amount)} F</span></span>
+                          <span className="text-pink-300 font-bold">À retenir : {formatPrice(order.total)} F</span>
+                        </div>
+                      )}
                       {/* Authorizations trail */}
                       {(order.authorizations?.manager || order.authorizations?.director) && (
                         <div className="flex flex-wrap gap-2 mt-1.5">
@@ -495,13 +554,13 @@ const EmployeeOrdersTab = ({ currentUser, formatPrice, products = [] }) => {
                   <div className="flex items-center justify-between mb-1.5">
                     <span className="text-slate-400">Plafond mensuel ({capStatus.month}) :</span>
                     <span className={`font-bold ${capStatus.is_capped ? 'text-red-400' : 'text-emerald-300'}`}>
-                      {formatPrice(capStatus.used)} / {formatPrice(MAX_PER_MONTH)} F
+                      {formatPrice(capStatus.used)} / {formatPrice(maxPerMonth)} F
                     </span>
                   </div>
                   <div className="h-1.5 bg-slate-700 rounded-full overflow-hidden">
                     <div
-                      className={`h-full transition-all ${projectedUsed > MAX_PER_MONTH ? 'bg-red-500' : 'bg-pink-500'}`}
-                      style={{ width: `${Math.min(100, (projectedUsed / MAX_PER_MONTH) * 100)}%` }}
+                      className={`h-full transition-all ${projectedUsed > maxPerMonth ? 'bg-red-500' : 'bg-pink-500'}`}
+                      style={{ width: `${Math.min(100, (projectedUsed / (maxPerMonth || 1)) * 100)}%` }}
                       data-testid="emp-cap-bar"
                     />
                   </div>
