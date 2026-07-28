@@ -7,11 +7,22 @@
  *
  * Utilisé dans ManagerOrdersTab et EmployeeOrdersTab.
  */
-import React, { useMemo } from "react";
-import { Users } from "lucide-react";
+import React, { useMemo, useState } from "react";
+import { Users, X, Calendar, ChefHat, CheckCircle, Clock, AlertTriangle } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+
+const STATUS_META = {
+  authorized: { label: "Autorisé", color: "emerald", Icon: CheckCircle },
+  settled: { label: "Réglé sur salaire", color: "slate", Icon: CheckCircle },
+  pending_manager: { label: "En attente Resp. Op.", color: "amber", Icon: Clock },
+  pending_director: { label: "En attente Direction", color: "blue", Icon: Clock },
+  cancelled: { label: "NON AUTORISÉ", color: "red", Icon: AlertTriangle },
+};
 
 const PersonnelAgentRecap = ({ orders = [], accent = "violet", formatPrice, dataTestId = "personnel-agent-recap" }) => {
   const fmt = typeof formatPrice === "function" ? formatPrice : (v) => Number(v || 0).toLocaleString("fr-FR");
+  const [selectedAgent, setSelectedAgent] = useState(null); // { name, position, orders } quand modal ouvert
 
   const byAgent = useMemo(() => {
     const map = new Map();
@@ -26,10 +37,12 @@ const PersonnelAgentRecap = ({ orders = [], accent = "violet", formatPrice, data
           pending: 0,
           not_authorized: 0,
           count: 0,
+          orders: [], // 🆕 pour le modal détail
         });
       }
       const bucket = map.get(key);
       bucket.count += 1;
+      bucket.orders.push(o);
       const status = o.status;
       const total = Number(o.total || 0);
       const subtotal = Number(o.subtotal || 0);
@@ -76,10 +89,13 @@ const PersonnelAgentRecap = ({ orders = [], accent = "violet", formatPrice, data
         {byAgent.map((a) => {
           const dueColor = a.not_authorized > 0 ? "text-red-300" : c.text;
           return (
-            <div
+            <button
               key={a.name}
-              className={`rounded-xl border bg-slate-800/40 ${c.ring} p-2.5 transition-colors`}
+              type="button"
+              onClick={() => setSelectedAgent(a)}
+              className={`text-left rounded-xl border bg-slate-800/40 ${c.ring} p-2.5 transition-all hover:bg-slate-800/70 hover:shadow-lg hover:-translate-y-0.5 cursor-pointer`}
               data-testid={`recap-agent-${a.name}`}
+              title="Cliquer pour voir le détail date par date"
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0 flex-1">
@@ -109,10 +125,125 @@ const PersonnelAgentRecap = ({ orders = [], accent = "violet", formatPrice, data
                   </span>
                 )}
               </div>
-            </div>
+            </button>
           );
         })}
       </div>
+
+      {/* 🆕 Modal détail date par date */}
+      <Dialog open={!!selectedAgent} onOpenChange={(v) => { if (!v) setSelectedAgent(null); }}>
+        <DialogContent
+          className={`bg-slate-900 border ${accent === "pink" ? "border-pink-500/50" : "border-violet-500/50"} text-white rounded-2xl max-h-[92vh] overflow-y-auto p-4 sm:p-6`}
+          style={{ width: "min(calc(100vw - 1.5rem), 44rem)" }}
+          data-testid="agent-detail-modal"
+        >
+          {selectedAgent && (() => {
+            const sorted = [...(selectedAgent.orders || [])].sort((a, b) => (b.created_at || "").localeCompare(a.created_at || ""));
+            return (
+              <>
+                <DialogHeader>
+                  <DialogTitle className={`${c.title} flex items-center gap-2 text-lg`}>
+                    <Users className="w-5 h-5" />
+                    {selectedAgent.name}
+                    <span className={`ml-auto ${c.bubble} rounded-full px-3 py-1 border text-white text-[13px] font-black tabular-nums`}>
+                      {fmt(selectedAgent.total_due)} F
+                    </span>
+                  </DialogTitle>
+                  <p className="text-slate-400 text-[12px]">{selectedAgent.position || "—"} · {selectedAgent.count} bon{selectedAgent.count > 1 ? "s" : ""}</p>
+                </DialogHeader>
+
+                {/* Mini stats */}
+                <div className="grid grid-cols-3 gap-2 mt-3">
+                  <div className="rounded-lg bg-emerald-500/10 border border-emerald-500/30 p-2 text-center">
+                    <p className="text-emerald-200 text-[9.5px] uppercase font-bold">À retenir</p>
+                    <p className="text-emerald-100 text-[15px] font-black tabular-nums">{fmt(selectedAgent.authorized + selectedAgent.settled)} F</p>
+                  </div>
+                  <div className="rounded-lg bg-red-500/10 border border-red-500/30 p-2 text-center">
+                    <p className="text-red-200 text-[9.5px] uppercase font-bold">Non autorisé</p>
+                    <p className="text-red-100 text-[15px] font-black tabular-nums">{fmt(selectedAgent.not_authorized)} F</p>
+                  </div>
+                  <div className="rounded-lg bg-amber-500/10 border border-amber-500/30 p-2 text-center">
+                    <p className="text-amber-200 text-[9.5px] uppercase font-bold">En attente</p>
+                    <p className="text-amber-100 text-[15px] font-black tabular-nums">{fmt(selectedAgent.pending)} F</p>
+                  </div>
+                </div>
+
+                {/* Liste chronologique */}
+                <div className="mt-4 space-y-2 max-h-[420px] overflow-y-auto pr-1" data-testid="agent-detail-list">
+                  {sorted.map((o) => {
+                    const meta = STATUS_META[o.status] || { label: o.status, color: "slate", Icon: Clock };
+                    const Icn = meta.Icon;
+                    const isCancelled = o.status === "cancelled";
+                    const isPending = o.status === "pending_manager" || o.status === "pending_director";
+                    const shownAmount = (isCancelled || isPending) ? o.subtotal : o.total;
+                    const dateStr = (o.created_at || "").slice(0, 10);
+                    const timeStr = (o.created_at || "").slice(11, 16);
+                    const items = (o.items || []).map((it) => `${it.quantity}× ${it.name}`).join(" · ");
+                    return (
+                      <div
+                        key={o.id}
+                        className={`rounded-lg border p-2.5 ${
+                          isCancelled ? "bg-red-950/25 border-red-500/40"
+                          : isPending ? "bg-amber-950/20 border-amber-500/30"
+                          : "bg-slate-800/60 border-slate-700"
+                        }`}
+                        data-testid={`agent-detail-order-${o.id}`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5 text-[11.5px] mb-0.5 flex-wrap">
+                              <Calendar className="w-3 h-3 text-slate-500" />
+                              <span className="text-slate-300 font-semibold tabular-nums">{dateStr}</span>
+                              <span className="text-slate-600">·</span>
+                              <span className="text-slate-500 tabular-nums">{timeStr}</span>
+                              <span className={`ml-1 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[9.5px] font-black uppercase tracking-wide bg-${meta.color}-500/20 text-${meta.color}-300 border border-${meta.color}-500/40`}>
+                                <Icn className="w-2.5 h-2.5" /> {meta.label}
+                              </span>
+                            </div>
+                            <p className="text-white text-[12px] flex items-start gap-1.5">
+                              <ChefHat className="w-3 h-3 text-slate-500 flex-shrink-0 mt-0.5" />
+                              <span className="line-clamp-2">{items || "—"}</span>
+                            </p>
+                            {isCancelled && o.cancellation_reason && (
+                              <p className="text-red-300 text-[10.5px] mt-0.5 italic">Motif : {o.cancellation_reason}</p>
+                            )}
+                            {o.regularization_reason && (
+                              <p className="text-blue-300 text-[10.5px] mt-0.5 italic">Régularisé : {o.regularization_reason}</p>
+                            )}
+                          </div>
+                          <div className="text-right flex-shrink-0">
+                            <p className={`font-black text-[15px] tabular-nums ${
+                              isCancelled ? "text-red-200"
+                              : isPending ? "text-amber-200"
+                              : "text-emerald-200"
+                            }`}>
+                              {fmt(shownAmount)} F
+                            </p>
+                            <p className="text-slate-500 text-[9.5px]">
+                              {isCancelled ? "dû" : isPending ? "prix normal" : "à retenir"}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="mt-3 flex justify-end">
+                  <Button
+                    variant="outline"
+                    onClick={() => setSelectedAgent(null)}
+                    className="border-slate-600 text-slate-300 hover:bg-slate-700 h-9"
+                    data-testid="agent-detail-close"
+                  >
+                    <X className="w-4 h-4 mr-1.5" /> Fermer
+                  </Button>
+                </div>
+              </>
+            );
+          })()}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

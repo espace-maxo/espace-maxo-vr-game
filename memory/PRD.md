@@ -11,6 +11,20 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 25, 2026)
+- **🔍 Détail agent au clic sur la bulle (Feb 25, 2026 — dernier)** :
+  - **Demande utilisateur** : "dès qu'on clique sur la bulle de chaque agent on peut voir le détail date par date"
+  - **Frontend** (`PersonnelAgentRecap.jsx`) :
+    - Chaque carte agent est désormais un `<button>` cliquable avec hover (translateY + shadow)
+    - Au clic → ouvre un modal détail (rounded-2xl mobile-safe) :
+      - Header : nom + position + bulle globale intégrée
+      - 3 mini-cartes : À retenir / Non autorisé / En attente
+      - **Liste chronologique** (desc) de tous les bons de l'agent : date + heure + badge statut coloré + articles (avec `line-clamp-2`) + motif si annulé/régularisé + montant en gras avec label contextuel ("à retenir", "prix normal" pour pending, "dû" pour cancelled)
+    - Statuts avec icônes distinctes (CheckCircle / Clock / AlertTriangle) et bordures colorées cohérentes par état
+  - **Validation** :
+    - Screenshot DEMO LINK : modal affiche bon du 2026-07-03 22:04 · AUTORISÉ · 3× Bière fond · 2 250 F à retenir · trace "Régularisé : Test audit" ✅
+    - Screenshot TEST Link : modal affiche bon du 2026-07-02 17:42 · NON AUTORISÉ · 2× Bière · 2 000 F dû ✅
+
+
 - **🫧 Récap par agent avec bulles de totaux (Feb 25, 2026 — dernier)** :
   - **Demande utilisateur** : "mettre le total de tous les bons autorisé et non autorisé par agent sous forme de bulle" — "1 bulle globale : total à retenir + non autorisé combiné"
   - **Nouveau composant** `PersonnelAgentRecap.jsx` (~110 lignes, réutilisable) :
