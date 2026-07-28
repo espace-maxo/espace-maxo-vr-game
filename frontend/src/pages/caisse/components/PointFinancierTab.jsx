@@ -260,7 +260,13 @@ export default function PointFinancierTab({ currentUser, onGotoHebdo, fixedCateg
       }
       setPointsByCategory(byCat);
 
-      const target = byCat[activeCategory] || null;
+      const target = byCat[activeCategory]
+        // 🆕 Fallback legacy : la caisse utilise en pratique une seule catégorie "bar"
+        // mais certains reversements anciens ont category="all" ou une autre valeur.
+        // Sans ce fallback, ces points restent invisibles et l'admin voit un écran
+        // sans le bouton "Valider" / "Forcer la validation" alors que la bannière
+        // "reversements en attente" les liste bien.
+        || (points.length > 0 ? (byCat.all || byCat[Object.keys(byCat)[0]] || points[0]) : null);
       if (target) {
         setCurrentPoint(target);
         setForm({
@@ -644,6 +650,13 @@ export default function PointFinancierTab({ currentUser, onGotoHebdo, fixedCateg
     } else {
       setPeriodType("daily");
       setSelectedDate(point.date);
+    }
+    // 🆕 Fix critique : basculer aussi sur la bonne catégorie du reversement,
+    // sinon currentPoint reste null (mauvaise catégorie active) et les boutons
+    // "Valider (Admin)" / "Forcer la validation" ne s'affichent jamais.
+    // Ne pas écraser si un fixedCategory est imposé par l'onglet parent.
+    if (!fixedCategory && point.category && point.category !== "all") {
+      setActiveCategory(point.category);
     }
     // fetchPoints se déclenchera via useEffect
   };

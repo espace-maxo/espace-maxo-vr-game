@@ -11,7 +11,15 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 25, 2026)
-- **🧹 Suppression des mini-cartes sous les bulles agent (Feb 25, 2026 — dernier)** :
+- **🐛 Fix Reversements en attente "invisibles" (Feb 25, 2026 — dernier)** :
+  - **Bug production** : "2 reversements en attente ne passent toujours pas malgré le forçage. Bouton Forcer la validation semble mort."
+  - **Cause racine** : la bannière `PendingValidationsBanner` liste TOUS les reversements signés non validés (sans filtre catégorie), mais `fetchPoints` filtrait par `activeCategory` (`"bar"` forcé par `fixedCategory`). Les points legacy avec `category="all"` ou une autre catégorie ne matchaient jamais → `currentPoint` restait null → aucun bouton "Valider (Admin)" / "Forcer la validation" ne s'affichait, malgré le clic sur la ligne en attente.
+  - **Fix** (`PointFinancierTab.jsx`) :
+    1. `fetchPoints` : fallback `byCat[activeCategory] || byCat.all || byCat[Object.keys(byCat)[0]] || points[0]` — assure qu'un point existant est TOUJOURS chargé si présent pour la période.
+    2. `goToPoint` : bascule aussi sur `point.category` quand pas verrouillée par `fixedCategory` (défensif pour usages futurs multi-catégories).
+  - Build OK, à redéployer en production.
+
+- **🧹 Suppression des mini-cartes sous les bulles agent (Feb 25, 2026)** :
   - **Demande utilisateur** : "supprime toutes les bulles en bas des bulles de chaque agent"
   - **Frontend** (`PersonnelAgentRecap.jsx`) : suppression du bloc `Mini-breakdown` (À retenir / Non autorisé / En attente) affiché sous la grosse bulle de chaque agent
   - Conservation intégrale de la bulle principale cliquable et de la modale détaillée (qui affiche toujours ces stats en interne)
