@@ -11,6 +11,24 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 25, 2026)
+- **🔧 Rétro-correction admin étendue : mode flexible + motif personnalisé (Feb 25, 2026 — dernier)** :
+  - **Demande utilisateur** : "le motif n'est pas simplement un dépassement de limite mais aussi une non autorisation de la commande"
+  - **Backend** (`server.py`) : endpoint `POST /admin/personnel-orders/retro-cancel-over-cap` étendu :
+    - Nouveau paramètre `mode` : `over_cap` (dépassement plafond, défaut), `pending` (tous les bons `pending_manager`/`pending_director`), `both_modes` (union des deux)
+    - Nouveau paramètre `custom_reason` : motif personnalisé (facultatif) qui remplace le motif automatique pour tous les bons rétro-corrigés
+    - Réponse enrichie : chaque bon affecté contient un champ `trigger` (`over_cap` | `pending`) pour indiquer POURQUOI il a été rétro-corrigé
+    - Motifs automatiques : "Rétro-correction admin : dépasse le plafond mensuel de X F ..." OU "Non autorisée par la Direction" selon le déclencheur
+  - **Frontend** (`CreditOrdersGroupedTab.jsx`) :
+    - Sélecteur de mode dans le modal (3 cartes cliquables) : Dépassement plafond · Bons en attente · Les deux
+    - Textarea "Motif personnalisé (facultatif)"
+    - Aperçu recalculé automatiquement (debounce 350ms) à chaque changement de mode/motif
+    - Chaque bon affecté affiche un badge trigger : **DÉPASSEMENT** (orange) ou **EN ATTENTE** (bleu)
+  - **Validation** :
+    - Curl : `mode=pending` → détecte 1 bon employé (motif "Non autorisée par la Direction") ✅
+    - Curl : `mode=both_modes` + `custom_reason=...` → motif personnalisé appliqué ✅
+    - Screenshot : sélecteur "Les deux" actif + motif "Refus D.G. suite audit annuel" + badge EN ATTENTE bleu ✅
+
+
 - **🔧 Rétro-correction admin des bons dépassant le plafond (Feb 25, 2026 — dernier)** :
   - **Demande utilisateur** : "il faut rétro-corriger tous les bons en attente non autorisé grâce à un bouton chez l'administrateur"
   - **Backend** (`server.py`) : nouvel endpoint `POST /admin/personnel-orders/retro-cancel-over-cap?apply={bool}&scope={manager|employee|both}&month=YYYY-MM?`

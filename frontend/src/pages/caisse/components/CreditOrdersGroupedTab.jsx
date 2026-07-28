@@ -2,8 +2,10 @@ import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { Users, UserCog, ShieldAlert, AlertTriangle, RefreshCw } from "lucide-react";
+import { Users, UserCog, ShieldAlert, AlertTriangle, RefreshCw, TrendingUp, Clock, Layers } from "lucide-react";
 import { toast } from "sonner";
 import EmployeeOrdersTab from './EmployeeOrdersTab';
 import ManagerOrdersTab from './ManagerOrdersTab';
@@ -26,6 +28,8 @@ const CreditOrdersGroupedTab = ({ currentUser, formatPrice, products }) => {
   const [showRetroModal, setShowRetroModal] = useState(false);
   const [retroLoading, setRetroLoading] = useState(false);
   const [retroPreview, setRetroPreview] = useState(null); // preview response
+  const [retroMode, setRetroMode] = useState("over_cap"); // over_cap | pending | both_modes
+  const [retroCustomReason, setRetroCustomReason] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
@@ -46,27 +50,52 @@ const CreditOrdersGroupedTab = ({ currentUser, formatPrice, products }) => {
   const fmt = typeof formatPrice === "function" ? formatPrice : (v) => Number(v || 0).toLocaleString("fr-FR");
 
   const openRetroPreview = async () => {
-    setRetroLoading(true);
-    setRetroPreview(null);
     setShowRetroModal(true);
+    setRetroPreview(null);
+    setRetroLoading(false);
+    // le fetch se déclenche via useEffect quand mode/reason changent → 1er load ci-dessous
+    await fetchRetroPreview(retroMode, retroCustomReason);
+  };
+
+  const fetchRetroPreview = async (mode, custom) => {
+    setRetroLoading(true);
     try {
-      const r = await axios.post(`${API}/admin/personnel-orders/retro-cancel-over-cap?apply=false&scope=both`);
+      const params = new URLSearchParams({
+        apply: "false",
+        scope: "both",
+        mode: mode || "over_cap",
+      });
+      if (custom && custom.trim()) params.set("custom_reason", custom.trim());
+      const r = await axios.post(`${API}/admin/personnel-orders/retro-cancel-over-cap?${params.toString()}`);
       setRetroPreview(r.data);
     } catch (e) {
       toast.error(e?.response?.data?.detail || "Erreur d'aperçu");
-      setShowRetroModal(false);
     } finally { setRetroLoading(false); }
   };
+
+  // Recharge l'aperçu à chaque changement de mode / motif (débounce)
+  useEffect(() => {
+    if (!showRetroModal) return;
+    const t = setTimeout(() => fetchRetroPreview(retroMode, retroCustomReason), 350);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [retroMode, retroCustomReason, showRetroModal]);
 
   const confirmRetroApply = async () => {
     if (!retroPreview || retroPreview.total_affected === 0) return;
     setRetroLoading(true);
     try {
-      const r = await axios.post(`${API}/admin/personnel-orders/retro-cancel-over-cap?apply=true&scope=both`);
+      const params = new URLSearchParams({
+        apply: "true",
+        scope: "both",
+        mode: retroMode,
+      });
+      if (retroCustomReason.trim()) params.set("custom_reason", retroCustomReason.trim());
+      const r = await axios.post(`${API}/admin/personnel-orders/retro-cancel-over-cap?${params.toString()}`);
       toast.success(`Rétro-correction appliquée : ${r.data.total_affected} bon(s) marqué(s) NON AUTORISÉ (total dû ${fmt(r.data.total_owed)} F)`);
       setShowRetroModal(false);
       setRetroPreview(null);
-      // Force refresh des sous-onglets en changeant la clé
+      setRetroCustomReason("");
       setRefreshKey((k) => k + 1);
     } catch (e) {
       toast.error(e?.response?.data?.detail || "Erreur d'application");
@@ -127,8 +156,55 @@ const CreditOrdersGroupedTab = ({ currentUser, formatPrice, products }) => {
           </DialogHeader>
 
           <div className="space-y-3 mt-2">
+            {/* 🆕 Sélecteur de mode */}
+            <div className="space-y-1.5">
+              <Label className="text-slate-300 text-xs font-semibold">Que faut-il rétro-corriger ?</Label>
+              <div className="grid grid-cols-3 gap-1.5">
+                {[
+                  { v: "over_cap", lbl: "Dépassement plafond", Icon: TrendingUp, sub: "Bons > plafond mensuel" },
+                  { v: "pending", lbl: "Bons en attente", Icon: Clock, sub: "Non encore autorisés" },
+                  { v: "both_modes", lbl: "Les deux", Icon: Layers, sub: "Dépassement + En attente" },
+                ].map((opt) => {
+                  const Icn = opt.Icon;
+                  const active = retroMode === opt.v;
+                  return (
+                    <button
+                      key={opt.v}
+                      type="button"
+                      onClick={() => setRetroMode(opt.v)}
+                      className={`flex flex-col items-start gap-0.5 p-2 rounded-md border text-left transition ${
+                        active
+                          ? "bg-amber-500/15 border-amber-500/60 text-amber-200 ring-1 ring-amber-500/30"
+                          : "bg-slate-800/50 border-slate-700 text-slate-400 hover:border-slate-500 hover:text-slate-200"
+                      }`}
+                      data-testid={`retro-mode-${opt.v}`}
+                    >
+                      <Icn className="w-3.5 h-3.5" />
+                      <span className="text-[11.5px] font-bold">{opt.lbl}</span>
+                      <span className="text-[9.5px] opacity-75">{opt.sub}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* 🆕 Motif personnalisé */}
+            <div className="space-y-1.5">
+              <Label className="text-slate-300 text-xs font-semibold">
+                Motif personnalisé <span className="text-slate-500 font-normal">(facultatif — remplace le motif automatique)</span>
+              </Label>
+              <Textarea
+                value={retroCustomReason}
+                onChange={(e) => setRetroCustomReason(e.target.value)}
+                placeholder="ex: Non autorisée par la Direction · Produit indisponible · Dépasse budget mensuel prévu"
+                className="bg-slate-800 border-slate-700 text-white text-sm min-h-[60px]"
+                maxLength={200}
+                data-testid="retro-custom-reason"
+              />
+            </div>
+
             {retroLoading && !retroPreview ? (
-              <p className="text-slate-400 text-sm text-center py-8">Analyse en cours…</p>
+              <p className="text-slate-400 text-sm text-center py-4">Analyse en cours…</p>
             ) : retroPreview ? (
               <>
                 <div className="grid grid-cols-3 gap-2">
@@ -166,9 +242,14 @@ const CreditOrdersGroupedTab = ({ currentUser, formatPrice, products }) => {
                         .map((a) => (
                         <div key={a.id} className="flex items-center gap-2 p-2 rounded-md bg-red-950/30 border border-red-500/30 text-[11.5px]">
                           <div className="flex-1 min-w-0">
-                            <p className="text-red-100 font-semibold truncate">
-                              <span className="text-red-300 text-[10px] uppercase mr-1.5">{a.kind}</span>
-                              {a.employee_name} · {a.month_period}
+                            <p className="text-red-100 font-semibold truncate flex items-center gap-1.5 flex-wrap">
+                              <span className="text-red-300 text-[10px] uppercase">{a.kind}</span>
+                              {a.trigger === "over_cap" ? (
+                                <span className="text-[9px] bg-orange-500/20 text-orange-300 border border-orange-500/40 px-1 py-px rounded">DÉPASSEMENT</span>
+                              ) : (
+                                <span className="text-[9px] bg-blue-500/20 text-blue-300 border border-blue-500/40 px-1 py-px rounded">EN ATTENTE</span>
+                              )}
+                              <span>{a.employee_name} · {a.month_period}</span>
                             </p>
                             <p className="text-slate-400 text-[10.5px]">
                               {(a.created_at || "").slice(0, 10)} · avant : <span className="text-slate-300">{a.previous_status}</span>

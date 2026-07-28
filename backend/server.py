@@ -6746,48 +6746,65 @@ async def delete_manager_order(order_id: str, by_role: str = "admin", reason: st
 async def retro_cancel_over_cap(
     month: Optional[str] = None,
     scope: str = "both",   # manager | employee | both
+    mode: str = "over_cap",  # 🆕 over_cap | pending | both_modes
+    custom_reason: str = "",  # 🆕 motif personnalisé (facultatif) qui remplace le motif automatique
     apply: bool = False,   # False = preview, True = apply
 ):
-    """🆕 Fév 2026 — Rétro-correction admin des bons personnel dépassant le plafond.
+    """🆕 Fév 2026 — Rétro-correction admin des bons personnel.
 
-    Logique par (employee_name, month_period) :
-    - On classe les bons chronologiquement (created_at asc)
-    - On additionne les totaux (bons authorized + pending compris ; les cancelled sont ignorés)
-    - Dès que le cumul dépasse le plafond mensuel actuel, les bons EXCÉDENTAIRES SUIVANTS
-      sont marqués `status="cancelled"` avec `cancellation_reason` explicite.
-    - Les bons déjà "settled" (réglés sur salaire) sont intouchables.
-    - `apply=False` → aperçu (n'écrit rien). `apply=True` → applique.
+    Deux modes cumulables :
+    - **over_cap** : bons dépassant le plafond mensuel (par employé et par mois, ordre chronologique).
+    - **pending** : tous les bons `pending_manager` / `pending_director` (non encore autorisés).
+    - **both_modes** : union des deux.
+
+    `custom_reason` (facultatif) remplace le motif automatique pour tous les bons rétro-corrigés.
+    `apply=False` → aperçu (n'écrit rien). `apply=True` → applique.
+    Les bons `settled` restent intouchables. Les bons déjà `cancelled` sont ignorés.
     """
     if scope not in ("manager", "employee", "both"):
         raise HTTPException(400, "scope invalide (manager | employee | both)")
+    if mode not in ("over_cap", "pending", "both_modes"):
+        raise HTTPException(400, "mode invalide (over_cap | pending | both_modes)")
 
     from datetime import datetime as _dt
     th = await _get_thresholds_safe()
     mgr_cap = float(th.get("manager_monthly_cap") or MANAGER_MONTHLY_CAP)
     emp_cap = float(th.get("employee_monthly_cap") or EMPLOYEE_MONTHLY_CAP)
 
+    check_over_cap = mode in ("over_cap", "both_modes")
+    check_pending = mode in ("pending", "both_modes")
+    custom = (custom_reason or "").strip()
+
     results = {"manager": {"affected": [], "cap": mgr_cap}, "employee": {"affected": [], "cap": emp_cap}}
 
     async def _process(collection, kind: str, cap: float):
-        # Filtre par mois si fourni
         q: Dict[str, Any] = {"status": {"$in": ["pending_manager", "pending_director", "authorized"]}}
         if month:
             q["month_period"] = month
-        # Groupe par (employee_name, month_period)
+        # Groupe par (employee_name, month_period) pour le calcul cumulatif
         groups: Dict[tuple, List[dict]] = {}
         async for o in collection.find(q, {"_id": 0}).sort([("created_at", 1)]):
             k = (o.get("employee_name") or "", o.get("month_period") or "")
             groups.setdefault(k, []).append(o)
+
         for (emp, mo), lst in groups.items():
-            if cap <= 0:
-                continue  # 0 = pas de plafond → rien à faire
             cumul = 0.0
             for o in lst:
                 t = float(o.get("total", 0) or 0)
+                is_pending = o.get("status") in ("pending_manager", "pending_director")
+
+                # Détermine si ce bon doit être rétro-corrigé
                 projected = cumul + t
-                if projected > cap + 0.01:
-                    # Bon excédentaire
-                    reason = f"Rétro-correction admin : dépasse le plafond mensuel de {int(cap)} F ({emp} · {mo})"
+                exceeds_cap = check_over_cap and cap > 0 and projected > cap + 0.01
+                is_pending_target = check_pending and is_pending
+
+                if exceeds_cap or is_pending_target:
+                    if custom:
+                        reason = custom
+                    elif exceeds_cap:
+                        reason = f"Rétro-correction admin : dépasse le plafond mensuel de {int(cap)} F ({emp} · {mo})"
+                    else:
+                        reason = "Non autorisée par la Direction"
                     results[kind]["affected"].append({
                         "id": o["id"],
                         "employee_name": emp,
@@ -6797,6 +6814,7 @@ async def retro_cancel_over_cap(
                         "total": t,
                         "previous_status": o.get("status"),
                         "reason": reason,
+                        "trigger": "over_cap" if exceeds_cap else "pending",
                     })
                     if apply:
                         await collection.update_one(
@@ -6808,7 +6826,7 @@ async def retro_cancel_over_cap(
                                 "cancelled_by_role": "admin_retro",
                             }},
                         )
-                    # ⚠ ne pas cumuler ce bon (il est refusé)
+                    # ne pas cumuler ce bon (refusé)
                 else:
                     cumul = projected
 
@@ -6825,6 +6843,8 @@ async def retro_cancel_over_cap(
         "applied": bool(apply),
         "month": month,
         "scope": scope,
+        "mode": mode,
+        "custom_reason": custom,
         "total_affected": total_affected,
         "total_owed": total_owed,
         "manager": results["manager"],
