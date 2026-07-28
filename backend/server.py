@@ -5986,7 +5986,8 @@ async def get_employee_orders(
             "count_pending_director": sum(1 for o in orders if o.get("status") == "pending_director"),
             "count_authorized": sum(1 for o in orders if o.get("status") == "authorized"),
             "count_settled": sum(1 for o in orders if o.get("status") == "settled"),
-            "total_pending": sum(o.get("total", 0) for o in orders if o.get("status") in ("pending_manager", "pending_director")),
+            # 🆕 Fév 2026 : les bons en attente affichent le prix NORMAL (subtotal). La remise n'est appliquée qu'après autorisation.
+            "total_pending": sum(o.get("subtotal", 0) for o in orders if o.get("status") in ("pending_manager", "pending_director")),
             "total_authorized": sum(o.get("total", 0) for o in orders if o.get("status") == "authorized"),
             "total_settled": sum(o.get("total", 0) for o in orders if o.get("status") == "settled"),
         }
@@ -6473,7 +6474,8 @@ async def get_manager_orders(month: Optional[str] = None, employee_name: Optiona
             "count_pending_director": sum(1 for o in orders if o.get("status") == "pending_director"),
             "count_authorized": sum(1 for o in orders if o.get("status") == "authorized"),
             "count_settled": sum(1 for o in orders if o.get("status") == "settled"),
-            "total_pending": sum(o.get("total", 0) for o in orders if o.get("status") in ("pending_manager", "pending_director")),
+            # 🆕 Fév 2026 : les bons en attente affichent le prix NORMAL (subtotal) tant qu'ils ne sont pas autorisés.
+            "total_pending": sum(o.get("subtotal", 0) for o in orders if o.get("status") in ("pending_manager", "pending_director")),
             "total_authorized": sum(o.get("total", 0) for o in orders if o.get("status") == "authorized"),
             "total_settled": sum(o.get("total", 0) for o in orders if o.get("status") == "settled"),
         }

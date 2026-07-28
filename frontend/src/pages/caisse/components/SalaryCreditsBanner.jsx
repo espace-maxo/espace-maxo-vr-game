@@ -31,18 +31,20 @@ const SalaryCreditsBanner = ({ formatPrice }) => {
         if (cancelled) return;
         const empOrders = empRes.data.orders || [];
         const mgrOrders = mgrRes.data.orders || [];
-        const sum = (arr, fn) => arr.reduce((s, o) => s + (fn(o) ? o.total || 0 : 0), 0);
+        // 🆕 Fév 2026 : les bons en attente affichent le prix NORMAL (subtotal). La remise 50% n'est appliquée qu'après autorisation.
+        const sumPending = (arr) => arr.reduce((s, o) => s + ((o.status === "pending_manager" || o.status === "pending_director") ? (o.subtotal || 0) : 0), 0);
+        const sumAuth = (arr) => arr.reduce((s, o) => s + (o.status === "authorized" ? (o.total || 0) : 0), 0);
         const isPending = (o) => o.status === "pending_manager" || o.status === "pending_director";
         const isAuth = (o) => o.status === "authorized";
         setEmp({
           count: empOrders.filter(o => isPending(o) || isAuth(o)).length,
-          pending_total: sum(empOrders, isPending),
-          authorized_total: sum(empOrders, isAuth),
+          pending_total: sumPending(empOrders),
+          authorized_total: sumAuth(empOrders),
         });
         setMgr({
           count: mgrOrders.filter(o => isPending(o) || isAuth(o)).length,
-          pending_total: sum(mgrOrders, isPending),
-          authorized_total: sum(mgrOrders, isAuth),
+          pending_total: sumPending(mgrOrders),
+          authorized_total: sumAuth(mgrOrders),
         });
       } catch (e) {
         // silent: banner is informative only

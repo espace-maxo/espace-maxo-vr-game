@@ -11,6 +11,18 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 25, 2026)
+- **💰 Bons non autorisés : affichage du prix normal (Feb 25, 2026 — dernier)** :
+  - **Demande utilisateur** : "Les bons du personnel non encore autorisé doivent être automatiquement afficher le prix normal non réduit jusqu'à ce que l'administrateur l'autorise"
+  - **Frontend** :
+    - `ManagerOrdersTab.jsx` + `EmployeeOrdersTab.jsx` : quand `status === "pending_manager" || "pending_director"`, affiche **"Prix normal : X F"** (subtotal) en gras amber, avec note italique explicite : "(Remise 50% appliquée après autorisation → Y F)". Après autorisation → retour à l'affichage classique "Sous-total / Remise / À retenir".
+    - `SalaryCreditsBanner.jsx` : le total "en attente" utilise désormais `subtotal` (prix normal) au lieu de `total` (remisé). Les autorisés continuent à utiliser `total` (remisé).
+  - **Backend** (`server.py`) :
+    - Stats `total_pending` de `GET /employee-orders` et `GET /manager-orders` : passe de `sum(total)` à `sum(subtotal)` pour cohérence.
+  - **Validation** :
+    - Screenshot admin : bon "DEMO LINK · En attente Resp. Op." affiche **Prix normal : 4 500 F** + banner "EMPLOYÉS +4 500 F en attente" + "TOTAL À RETENIR 4 500 F en attente d'autorisation" ✅
+    - Cohérence totale : prix normal partout tant que non autorisé, remise appliquée seulement après autorisation ✅
+
+
 - **🔧 Rétro-correction admin étendue : mode flexible + motif personnalisé (Feb 25, 2026 — dernier)** :
   - **Demande utilisateur** : "le motif n'est pas simplement un dépassement de limite mais aussi une non autorisation de la commande"
   - **Backend** (`server.py`) : endpoint `POST /admin/personnel-orders/retro-cancel-over-cap` étendu :

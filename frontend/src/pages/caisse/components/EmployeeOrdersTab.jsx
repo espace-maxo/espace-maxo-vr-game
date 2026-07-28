@@ -404,6 +404,7 @@ const EmployeeOrdersTab = ({ currentUser, formatPrice, products = [] }) => {
             const canEdit = order.status === "pending_manager";
             const canCancel = (isAdmin || isManager) && order.status !== "settled";
             const isNotAuthorized = order.status === "cancelled";
+            const isPendingAuth = order.status === "pending_manager" || order.status === "pending_director"; // 🆕 pas encore autorisé
             const owedAmount = order.subtotal || order.total || 0; // 🆕 non autorisé → montant DÛ = total complet des plats
             const cancelReason = order.cancellation_reason || order.refusal_reason || "Non autorisé";
             return (
@@ -446,11 +447,21 @@ const EmployeeOrdersTab = ({ currentUser, formatPrice, products = [] }) => {
                         {(order.items || []).map(it => `${it.quantity}× ${it.name}`).join(" · ")}
                       </p>
                       {!isNotAuthorized && (
-                        <div className="flex flex-wrap items-center gap-3 mt-1">
-                          <span className="text-slate-400 text-xs">Sous-total : <span className="text-white">{formatPrice(order.subtotal)} F</span></span>
-                          <span className="text-slate-400 text-xs">Remise 50% : <span className="text-emerald-400">-{formatPrice(order.discount_amount)} F</span></span>
-                          <span className="text-pink-300 font-bold">À retenir : {formatPrice(order.total)} F</span>
-                        </div>
+                        isPendingAuth ? (
+                          <div className="flex flex-wrap items-center gap-3 mt-1" data-testid={`emp-pending-price-${order.id}`}>
+                            <span className="text-slate-400 text-xs">Prix normal :</span>
+                            <span className="text-amber-300 font-bold text-[13.5px] tabular-nums">{formatPrice(order.subtotal)} F</span>
+                            <span className="text-slate-500 text-[10.5px] italic">
+                              (Remise 50% appliquée après autorisation → {formatPrice(order.total)} F)
+                            </span>
+                          </div>
+                        ) : (
+                          <div className="flex flex-wrap items-center gap-3 mt-1">
+                            <span className="text-slate-400 text-xs">Sous-total : <span className="text-white">{formatPrice(order.subtotal)} F</span></span>
+                            <span className="text-slate-400 text-xs">Remise 50% : <span className="text-emerald-400">-{formatPrice(order.discount_amount)} F</span></span>
+                            <span className="text-pink-300 font-bold">À retenir : {formatPrice(order.total)} F</span>
+                          </div>
+                        )
                       )}
                       {/* Authorizations trail */}
                       {(order.authorizations?.manager || order.authorizations?.director) && (
