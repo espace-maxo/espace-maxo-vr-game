@@ -11,6 +11,22 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 25, 2026)
+- **🔧 Rétro-correction admin des bons dépassant le plafond (Feb 25, 2026 — dernier)** :
+  - **Demande utilisateur** : "il faut rétro-corriger tous les bons en attente non autorisé grâce à un bouton chez l'administrateur"
+  - **Backend** (`server.py`) : nouvel endpoint `POST /admin/personnel-orders/retro-cancel-over-cap?apply={bool}&scope={manager|employee|both}&month=YYYY-MM?`
+    - Logique par `(employee_name, month_period)` : classe chronologiquement les bons non-cancelled, cumule les totaux ; dès que le cumul dépasse le plafond mensuel actuel, les bons excédentaires sont marqués `status="cancelled"` avec `cancellation_reason` explicite ("Rétro-correction admin : dépasse le plafond mensuel de X F ..."). `cancelled_by_role="admin_retro"` pour trace d'audit.
+    - Les bons déjà `settled` sont intouchables. Les bons `authorized` ET `pending_*` sont pris en compte dans le cumul.
+    - `apply=false` → aperçu (aucune écriture) ; `apply=true` → applique. Idempotent (un 2ᵉ appel retourne 0).
+  - **Frontend** (`CreditOrdersGroupedTab.jsx`) :
+    - Bandeau admin ambré (visible pour admin uniquement) avec explication + bouton **"Rétro-corriger le plafond"**
+    - Modal d'aperçu élégante (`rounded-2xl` mobile-safe) : 3 cartes KPI (Bons Employés / Bons Resp. Op. / Total dû rouge), liste détaillée des bons affectés (kind + nom + mois + previous_status + subtotal), boutons "Fermer" et "Confirmer — Marquer N bon(s) NON AUTORISÉ" (rouge)
+    - Après confirmation : `refreshKey` incrémenté pour forcer le refresh des sous-onglets Employés/Resp. Op.
+  - **Validation** :
+    - Screenshot admin : bandeau + modal aperçu affiche 1 bon (30 000 F, plafond 10 000) ✅
+    - Curl : `apply=true` → status=`cancelled`, reason stocké, `cancelled_by_role="admin_retro"` ✅
+    - Idempotence : 2ᵉ appel retourne `total_affected=0` ✅
+
+
 - **🛑 Bons personnel : plafond dynamique + refus explicite (Feb 25, 2026 — dernier)** :
   - **Bugs utilisateur (production)** :
     1. Le plafond mensuel du Responsable Op. affichait toujours **25 000 F** hardcodé malgré le paramétrage admin (ex: 10 000 F)

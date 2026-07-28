@@ -6742,6 +6742,105 @@ async def delete_manager_order(order_id: str, by_role: str = "admin", reason: st
         raise HTTPException(status_code=500, detail=str(e))
 
 
+@api_router.post("/admin/personnel-orders/retro-cancel-over-cap")
+async def retro_cancel_over_cap(
+    month: Optional[str] = None,
+    scope: str = "both",   # manager | employee | both
+    apply: bool = False,   # False = preview, True = apply
+):
+    """🆕 Fév 2026 — Rétro-correction admin des bons personnel dépassant le plafond.
+
+    Logique par (employee_name, month_period) :
+    - On classe les bons chronologiquement (created_at asc)
+    - On additionne les totaux (bons authorized + pending compris ; les cancelled sont ignorés)
+    - Dès que le cumul dépasse le plafond mensuel actuel, les bons EXCÉDENTAIRES SUIVANTS
+      sont marqués `status="cancelled"` avec `cancellation_reason` explicite.
+    - Les bons déjà "settled" (réglés sur salaire) sont intouchables.
+    - `apply=False` → aperçu (n'écrit rien). `apply=True` → applique.
+    """
+    if scope not in ("manager", "employee", "both"):
+        raise HTTPException(400, "scope invalide (manager | employee | both)")
+
+    from datetime import datetime as _dt
+    th = await _get_thresholds_safe()
+    mgr_cap = float(th.get("manager_monthly_cap") or MANAGER_MONTHLY_CAP)
+    emp_cap = float(th.get("employee_monthly_cap") or EMPLOYEE_MONTHLY_CAP)
+
+    results = {"manager": {"affected": [], "cap": mgr_cap}, "employee": {"affected": [], "cap": emp_cap}}
+
+    async def _process(collection, kind: str, cap: float):
+        # Filtre par mois si fourni
+        q: Dict[str, Any] = {"status": {"$in": ["pending_manager", "pending_director", "authorized"]}}
+        if month:
+            q["month_period"] = month
+        # Groupe par (employee_name, month_period)
+        groups: Dict[tuple, List[dict]] = {}
+        async for o in collection.find(q, {"_id": 0}).sort([("created_at", 1)]):
+            k = (o.get("employee_name") or "", o.get("month_period") or "")
+            groups.setdefault(k, []).append(o)
+        for (emp, mo), lst in groups.items():
+            if cap <= 0:
+                continue  # 0 = pas de plafond → rien à faire
+            cumul = 0.0
+            for o in lst:
+                t = float(o.get("total", 0) or 0)
+                projected = cumul + t
+                if projected > cap + 0.01:
+                    # Bon excédentaire
+                    reason = f"Rétro-correction admin : dépasse le plafond mensuel de {int(cap)} F ({emp} · {mo})"
+                    results[kind]["affected"].append({
+                        "id": o["id"],
+                        "employee_name": emp,
+                        "month_period": mo,
+                        "created_at": o.get("created_at"),
+                        "subtotal": float(o.get("subtotal", 0) or 0),
+                        "total": t,
+                        "previous_status": o.get("status"),
+                        "reason": reason,
+                    })
+                    if apply:
+                        await collection.update_one(
+                            {"id": o["id"]},
+                            {"$set": {
+                                "status": "cancelled",
+                                "cancelled_at": _dt.now(timezone.utc).isoformat(),
+                                "cancellation_reason": reason,
+                                "cancelled_by_role": "admin_retro",
+                            }},
+                        )
+                    # ⚠ ne pas cumuler ce bon (il est refusé)
+                else:
+                    cumul = projected
+
+    if scope in ("manager", "both"):
+        await _process(db.manager_orders, "manager", mgr_cap)
+    if scope in ("employee", "both"):
+        await _process(db.employee_orders, "employee", emp_cap)
+
+    total_affected = len(results["manager"]["affected"]) + len(results["employee"]["affected"])
+    total_owed = sum(a["subtotal"] for a in results["manager"]["affected"]) \
+               + sum(a["subtotal"] for a in results["employee"]["affected"])
+    return {
+        "success": True,
+        "applied": bool(apply),
+        "month": month,
+        "scope": scope,
+        "total_affected": total_affected,
+        "total_owed": total_owed,
+        "manager": results["manager"],
+        "employee": results["employee"],
+    }
+
+
+async def _get_thresholds_safe() -> dict:
+    """Wrapper safe pour lire les seuils sans planter en cas d'erreur DB."""
+    try:
+        doc = await db.caisse_thresholds.find_one({"key": "current"}, {"_id": 0}) or {}
+    except Exception:
+        doc = {}
+    return doc
+
+
 @api_router.post("/manager-orders/close-month")
 async def close_manager_month(month: str = Body(...), closed_by: str = Body(...)):
     try:
