@@ -15,6 +15,7 @@ import { toast } from "sonner";
 import axios from "axios";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
+import PersonnelAgentRecap from "./PersonnelAgentRecap";
 
 const API = process.env.REACT_APP_BACKEND_URL + "/api";
 
@@ -350,6 +351,9 @@ const EmployeeOrdersTab = ({ currentUser, formatPrice, products = [] }) => {
           )}
         </div>
       </div>
+
+      {/* 🆕 Récap par agent (bulles de totaux) */}
+      <PersonnelAgentRecap orders={orders} accent="pink" formatPrice={formatPrice} dataTestId="emp-agent-recap" />
 
       {/* Stats */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">

@@ -11,6 +11,21 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 25, 2026)
+- **🫧 Récap par agent avec bulles de totaux (Feb 25, 2026 — dernier)** :
+  - **Demande utilisateur** : "mettre le total de tous les bons autorisé et non autorisé par agent sous forme de bulle" — "1 bulle globale : total à retenir + non autorisé combiné"
+  - **Nouveau composant** `PersonnelAgentRecap.jsx` (~110 lignes, réutilisable) :
+    - Regroupe les bons par `employee_name` et calcule pour chacun : `authorized + settled + not_authorized` = total dû global
+    - Affiche une carte par agent : nom + position + nb de bons + **bulle pill arrondie en gradient** (rose pour Employés, violet pour Resp. Op.) avec le total dû en gras
+    - Mini-breakdown couleur : À retenir (emerald) · Non autorisé (red) · En attente (amber)
+    - Tri décroissant par total dû
+    - Grille responsive (1/2/3 colonnes selon écran)
+  - **Intégration** : `EmployeeOrdersTab.jsx` (accent pink) + `ManagerOrdersTab.jsx` (accent violet), inséré au-dessus des KPI stats
+  - **Validation** :
+    - Screenshot Employés : 2 bulles roses "DEMO LINK 2 250 F · À retenir 2 250 F" + "TEST Link 2 000 F · Non autorisé 2 000 F" ✅
+    - Screenshot Resp. Op. : 1 bulle violette "Responsable Test 7 000 F · Non autorisé 7 000 F" ✅
+    - Bulle rouge auto si l'agent a du non-autorisé (`total_due` s'affiche en text-red-300) — signal visuel fort ✅
+
+
 - **✅ Régularisation des autorisations admin avec remise personnalisable (Feb 25, 2026 — dernier)** :
   - **Demande utilisateur** : "Permettre une régularisation des autorisations par l'administrateur avec une réduction des prix"
   - **Backend** (`server.py`) : nouvel endpoint `POST /admin/personnel-orders/regularize-auth?apply={bool}&scope={both|manager|employee}&target={pending|authorized|both_targets}&discount_rate={0..1}&custom_reason={str}`

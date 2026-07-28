@@ -14,6 +14,7 @@ import { toast } from "sonner";
 import axios from "axios";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
+import PersonnelAgentRecap from "./PersonnelAgentRecap";
 
 const API = process.env.REACT_APP_BACKEND_URL + "/api";
 
@@ -271,6 +272,9 @@ const ManagerOrdersTab = ({ currentUser, formatPrice, products = [] }) => {
           )}
         </div>
       </div>
+
+      {/* 🆕 Récap par agent (bulles de totaux) */}
+      <PersonnelAgentRecap orders={orders} accent="violet" formatPrice={formatPrice} dataTestId="mgr-agent-recap" />
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <Card className="bg-amber-900/20 border-amber-500/30">
