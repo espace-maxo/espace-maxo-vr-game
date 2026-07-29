@@ -1020,6 +1020,9 @@ def _norm_payment_method(method: str) -> str:
         return "cheque"
     if m in ("wallet", "credit", "crédit", "compte_courant", "virement"):
         return "wallet"
+    if m in ("bons_employe", "bonemploye", "bon_employe", "bons_resp_op", "personnel_bon"):
+        # 🆕 Bons personnel (crédit non-encaissé) — bucket séparé pour l'info du point journalier.
+        return "bons_employe"
     return "cash"  # default safe fallback
 
 
@@ -1055,8 +1058,36 @@ async def reversement_auto_fill(date: str, period_type: str = "daily", end_date:
             "jeux": _empty_bucket(),
             "locations": _empty_bucket(),
         }
+        # 🆕 Suivi séparé des bons personnel (NON-ENCAISSÉ) — n'entre pas dans les 4 buckets
+        # d'encaissement mais est affiché à titre indicatif dans le point journalier.
+        bons_employe = {"total": 0, "by_category": {"bar": 0, "menu_combos": 0, "jeux": 0, "locations": 0}, "count": 0, "items": []}
 
         for inv in invoices:
+            # 🆕 Bons personnel : NON-ENCAISSÉ → ne pas cumuler dans cash/mobile/cheque/wallet
+            if inv.get("is_personnel_bon") or inv.get("non_encaisse") or (inv.get("payment_method") or "").lower() in ("bons_employe", "bon_employe", "personnel_bon"):
+                tbd = inv.get("totals_by_department") or {}
+                cat_totals = {
+                    "bar": tbd.get("bar", 0),
+                    "menu_combos": tbd.get("salle_jardin", 0) + tbd.get("jardin", 0) + tbd.get("accompagnements", 0),
+                    "jeux": tbd.get("jeux", 0),
+                    "locations": tbd.get("location", 0) + tbd.get("autres", 0),
+                }
+                inv_total = float(inv.get("total") or 0)
+                bons_employe["total"] += inv_total
+                for cat, amt in cat_totals.items():
+                    if amt > 0:
+                        bons_employe["by_category"][cat] += amt
+                bons_employe["count"] += 1
+                bons_employe["items"].append({
+                    "id": inv.get("id"),
+                    "invoice_number": inv.get("invoice_number") or inv.get("id", "")[:8],
+                    "bon_number": inv.get("bon_number") or "",
+                    "customer_name": inv.get("customer_name") or "",
+                    "total": inv_total,
+                    "created_at": (inv.get("created_at") or "")[:19],
+                })
+                continue
+
             pm = _norm_payment_method(inv.get("payment_method"))
             tbd = inv.get("totals_by_department") or {}
             if not tbd:
@@ -1128,6 +1159,7 @@ async def reversement_auto_fill(date: str, period_type: str = "daily", end_date:
             "end_date": end_date,
             "period_type": period_type,
             "categories": result,
+            "bons_employe": bons_employe,             # 🆕 bloc info NON-ENCAISSÉ
             "pending_bons": pending_bons,             # 🆕 liste détaillée
             "pending_bons_count": len(pending_bons),  # 🆕 compteur
             "pending_bons_total": pending_bons_total, # 🆕 montant total non transformé

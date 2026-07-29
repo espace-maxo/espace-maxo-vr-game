@@ -11,7 +11,31 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 25, 2026)
-- **✅ Validation CAS PAR CAS des bons personnel (Feb 25, 2026 — dernier)** :
+- **🎫 Émission auto BONS-EMPLOYÉ + Point Financier NON-ENCAISSÉ (Feb 25, 2026 — dernier)** :
+  - **Demande utilisateur** : "Une fois les bons a credit autorise par l'admin, les bons cuisine/bar/jeux seront émis et les bons clients porteront la dénomination BONS-EMPLOYE inscrit dans le point journalier avec la mention NON-ENCAISSE"
+  - **Backend** (dans `authorize-single`) — à chaque autorisation cas par cas :
+    1. Crée une **facture** dédiée : `payment_method="bons_employe"`, `payment_status="unpaid"`, `validation_status="validated"`, `is_personnel_bon=true`, `non_encaisse=true`, `customer_name="BONS-EMPLOYÉ — {nom}"` (ou `BONS-RESP. OP.` pour manager)
+    2. Numérotation propre : `invoice_number` (EM-YYYYMMDD-NNNN) + `bon_number` (BON-YYYYMMDD-NNNN)
+    3. `notes` explicite : "NON-ENCAISSÉ — Bon à retenir sur salaire"
+    4. Crée une **caisse_tables virtuelle** + appelle `sync_kitchen_order_from_caisse_table` pour router les items cuisine sur l'écran Chef (préparation)
+    5. Trace inverse enregistrée sur le bon personnel : `personnel_invoice_id`, `personnel_invoice_number`, `personnel_bon_number`
+  - **Auto-fill point journalier** (`GET /reversements/auto-fill`) :
+    - Les factures avec `is_personnel_bon=true` ou `non_encaisse=true` sont **exclues** des 4 buckets d'encaissement (cash/mobile/cheque/wallet)
+    - Nouveau champ retourné `bons_employe: { total, by_category: {bar, menu_combos, jeux, locations}, count, items[] }`
+    - `_norm_payment_method` reconnaît "bons_employe", "bon_employe", "personnel_bon"
+  - **Frontend** (`PointFinancierTab.jsx`) :
+    - Nouvelle carte info fuchsia **"BONS-EMPLOYÉ · NON-ENCAISSÉ"** avec :
+      - Total en gros à droite
+      - Nombre de bons + phrase "à retenir sur salaire (hors reversement)"
+      - Mini-grille répartition par catégorie (bar/menu/jeux/locations)
+    - Affichée dans les 3 vues (LOCKED, SIGNED, EDIT) juste après les paiements
+    - Aucun impact sur le total reversement (info readonly)
+  - **Tests curl end-to-end** :
+    - Order créé → autorisé single 0% → facture EM-20260729-0001 (BONS-EMPLOYÉ — TEST-EMPLOYEE, 2000 F, non_encaisse=true) ✅
+    - Order cuisine → autorisé 50% → facture 1250 F + kitchen_order créé sur écran Chef ✅
+    - `bons_employe.total: 3250 F, count: 2, categories reversement toutes à 0` (correctement exclu) ✅
+
+- **✅ Validation CAS PAR CAS des bons personnel (Feb 25, 2026)** :
   - **Demande utilisateur** : "permettre la validation cas par cas des bons a credit des agents"
   - **Backend** — nouvel endpoint `POST /api/admin/personnel-orders/authorize-single` :
     - Body : `{scope: "employee"|"manager", order_id, discount_rate (0-1), custom_reason?, admin_name}`

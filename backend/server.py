@@ -7076,7 +7076,107 @@ async def authorize_single_personnel_order(
 
     await collection.update_one({"id": order_id}, {"$set": update})
     updated = await collection.find_one({"id": order_id}, {"_id": 0})
-    return {"success": True, "order": updated, "discount_rate": discount_rate, "new_total": new_total, "reason": reason}
+
+    # 🆕 Émission automatique d'une facture "BONS-EMPLOYE" (NON-ENCAISSÉ)
+    # + auto-création de la table virtuelle cuisine → routage sur écrans Cuisine/Bar/Jeux
+    # + trace dans le point journalier (via GET /reversements/auto-fill)
+    invoice_number = None
+    try:
+        today_ymd = datetime.now(timezone.utc).strftime("%Y%m%d")
+        today_iso = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        # Compteur de factures du jour (préfixe EM-YYYYMMDD-)
+        inv_count = await db.invoices.count_documents({"created_at": {"$regex": f"^{today_iso}"}})
+        invoice_number = f"EM-{today_ymd}-{inv_count + 1:04d}"
+        # Compteur de bons du jour pour bon_number
+        bon_count = await db.invoices.count_documents({"bon_number": {"$regex": f"^BON-{today_ymd}-"}})
+        bon_number = f"BON-{today_ymd}-{bon_count + 1:04d}"
+
+        role_label = "RESP. OP." if scope == "manager" else "EMPLOYÉ"
+        employee_name = order.get("employee_name") or "?"
+        # Recompose totals_by_department à partir des items du bon
+        tbd: Dict[str, float] = {}
+        for it in order.get("items", []) or []:
+            dep = (it.get("department") or it.get("category") or "autres")
+            amt = float(it.get("price", 0) or 0) * float(it.get("quantity", 1) or 0)
+            tbd[dep] = tbd.get(dep, 0) + amt
+
+        invoice_doc = {
+            "id": str(uuid.uuid4()),
+            "invoice_number": invoice_number,
+            "bon_number": bon_number,
+            "customer_name": f"BONS-{role_label} — {employee_name}",
+            "customer_phone": "",
+            "items": [dict(it) for it in (order.get("items") or [])],
+            "subtotal": float(order.get("subtotal", 0) or 0),
+            "discount": int(discount_rate * 100),
+            "discount_amount": new_discount,
+            "total": new_total,
+            "payment_method": "bons_employe",     # 🆕 catégorie séparée pour l'auto-fill
+            "payment_status": "unpaid",           # NON-ENCAISSÉ
+            "totals_by_department": tbd,
+            "notes": f"NON-ENCAISSÉ — Bon à retenir sur salaire ({role_label} : {employee_name})",
+            "created_by": admin_name,
+            "validation_status": "validated",     # Auto-validé (autorisé par admin)
+            "validated_by": admin_name,
+            "validated_at": now_iso,
+            "table_number": None,
+            "is_personnel_bon": True,             # 🆕 flag pour filtrer dans les rapports
+            "non_encaisse": True,                 # 🆕 flag comptable
+            "personnel_bon_scope": scope,         # employee | manager
+            "personnel_bon_order_id": order_id,   # traçabilité inverse
+            "created_at": now_iso,
+            "updated_at": now_iso,
+        }
+        await db.invoices.insert_one(invoice_doc)
+
+        # Trace inverse : invoice_id sur le bon personnel
+        await collection.update_one(
+            {"id": order_id},
+            {"$set": {"personnel_invoice_id": invoice_doc["id"], "personnel_invoice_number": invoice_number, "personnel_bon_number": bon_number}},
+        )
+
+        # Routage Cuisine : auto-crée une table virtuelle si items cuisine
+        try:
+            from routers.cuisine import _is_cuisine_item  # noqa
+            has_cuisine_items = any(_is_cuisine_item(it) for it in (order.get("items") or []))
+            if has_cuisine_items:
+                virtual_table = {
+                    "id": f"virt-personnel-{invoice_doc['id']}",
+                    "table_number": 0,
+                    "server_name": f"Bon {role_label}",
+                    "client_name": f"{employee_name} (BONS-{role_label})",
+                    "items": [dict(it) for it in (order.get("items") or [])],
+                    "status": "ready_to_invoice",
+                    "created_at": now_iso,
+                    "updated_at": now_iso,
+                    "from_invoice_id": invoice_doc["id"],
+                    "from_personnel_order_id": order_id,
+                    "is_virtual_cuisine_table": True,
+                    "is_personnel_bon": True,
+                    "all_ready_at": None,
+                    "notes": invoice_doc["notes"],
+                }
+                await db.caisse_tables.insert_one(virtual_table)
+                try:
+                    from routers.kitchen_orders import sync_kitchen_order_from_caisse_table
+                    await sync_kitchen_order_from_caisse_table(virtual_table)
+                except Exception as _e_ko:
+                    logger.warning(f"kitchen sync failed for personnel bon: {_e_ko}")
+        except Exception as _e_cui:
+            logger.warning(f"cuisine routing failed for personnel bon: {_e_cui}")
+    except Exception as e_inv:
+        # Ne bloque pas l'autorisation si l'émission de facture échoue
+        logger.error(f"Échec émission facture personnel : {e_inv}")
+
+    return {
+        "success": True,
+        "order": updated,
+        "discount_rate": discount_rate,
+        "new_total": new_total,
+        "reason": reason,
+        "invoice_number": invoice_number,      # 🆕
+        "non_encaisse": True,                  # 🆕
+    }
 
 
 @api_router.post("/manager-orders/close-month")

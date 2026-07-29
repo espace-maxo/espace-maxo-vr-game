@@ -79,6 +79,8 @@ export default function PointFinancierTab({ currentUser, onGotoHebdo, fixedCateg
   const [autoFillSnapshot, setAutoFillSnapshot] = useState(null);
   // 🆕 Bons créés dans la période mais NON encore transformés en factures validées
   const [pendingBons, setPendingBons] = useState({ count: 0, total: 0, items: [] });
+  // 🆕 Bloc BONS-EMPLOYE (NON-ENCAISSÉ) — à titre indicatif dans le point journalier
+  const [bonsEmploye, setBonsEmploye] = useState({ total: 0, by_category: { bar: 0, menu_combos: 0, jeux: 0, locations: 0 }, count: 0, items: [] });
   const [showGapModal, setShowGapModal] = useState(false);
   const [signalingGap, setSignalingGap] = useState(false);
 
@@ -294,6 +296,8 @@ export default function PointFinancierTab({ currentUser, onGotoHebdo, fixedCateg
             total: autoRes.data?.pending_bons_total || 0,
             items: autoRes.data?.pending_bons || [],
           });
+          // 🆕 Stocke le bloc BONS-EMPLOYE (NON-ENCAISSÉ)
+          setBonsEmploye(autoRes.data?.bons_employe || { total: 0, by_category: { bar: 0, menu_combos: 0, jeux: 0, locations: 0 }, count: 0, items: [] });
           const prefilled = {
             cash_amount: buckets.cash || 0,
             mobile_amount: buckets.mobile || 0,
@@ -310,6 +314,7 @@ export default function PointFinancierTab({ currentUser, onGotoHebdo, fixedCateg
           setForm({ cash_amount: 0, mobile_amount: 0, cheque_amount: 0, wallet_amount: 0, momo_number: "", destination: "admin", notes: "" });
           setAutoFillSnapshot(null);
           setPendingBons({ count: 0, total: 0, items: [] });
+          setBonsEmploye({ total: 0, by_category: { bar: 0, menu_combos: 0, jeux: 0, locations: 0 }, count: 0, items: [] });
         }
         setBillettage({});
       }
@@ -1037,6 +1042,48 @@ export default function PointFinancierTab({ currentUser, onGotoHebdo, fixedCateg
     </>
   );
 
+  // 🆕 Bloc info BONS-EMPLOYE (NON-ENCAISSÉ) — s'affiche à côté des paiements dans tous les
+  // écrans du Point Financier (LOCKED, SIGNED, EDIT). N'est jamais éditable et n'entre pas
+  // dans le total des reversements car ces bons sont à retenir sur salaire.
+  const bonsEmployeInfoCard = (bonsEmploye && bonsEmploye.total > 0) ? (
+    <Card className="bg-fuchsia-900/15 border-fuchsia-500/40" data-testid="bons-employe-info-card">
+      <CardContent className="p-4">
+        <div className="flex items-center justify-between flex-wrap gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-full bg-fuchsia-500/20 border border-fuchsia-500/40 flex items-center justify-center flex-shrink-0">
+              <Wallet className="w-5 h-5 text-fuchsia-300" />
+            </div>
+            <div>
+              <p className="text-fuchsia-200 font-bold text-sm uppercase tracking-wider">
+                BONS-EMPLOYÉ
+                <span className="ml-2 text-[10px] font-black px-2 py-0.5 rounded bg-fuchsia-500/25 text-fuchsia-100 border border-fuchsia-400/50 align-middle">
+                  NON-ENCAISSÉ
+                </span>
+              </p>
+              <p className="text-fuchsia-300/70 text-[11.5px]">
+                {bonsEmploye.count} bon{bonsEmploye.count > 1 ? "s" : ""} personnel autorisé{bonsEmploye.count > 1 ? "s" : ""} — à retenir sur salaire (hors reversement).
+              </p>
+            </div>
+          </div>
+          <p className="text-fuchsia-200 font-black text-2xl tabular-nums whitespace-nowrap">
+            {formatPrice(bonsEmploye.total)} F
+          </p>
+        </div>
+        {/* Répartition par catégorie */}
+        {Object.entries(bonsEmploye.by_category || {}).some(([, v]) => v > 0) && (
+          <div className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+            {Object.entries(bonsEmploye.by_category || {}).map(([cat, v]) => v > 0 && (
+              <div key={cat} className="rounded bg-slate-800/60 border border-fuchsia-500/20 px-2 py-1.5 flex items-center justify-between">
+                <span className="text-slate-300 uppercase font-semibold">{CATEGORY_LABEL[cat] || cat}</span>
+                <span className="text-fuchsia-200 font-bold tabular-nums">{formatPrice(v)} F</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  ) : null;
+
   // ===== LOCKED VIEW =====
   if (isLocked && currentPoint) {
     const DestIcon = destIcon(currentPoint.destination);
@@ -1084,6 +1131,7 @@ export default function PointFinancierTab({ currentUser, onGotoHebdo, fixedCateg
             return (<Card key={key} className={`bg-${color}-900/10 border-${color}-500/20`}><CardContent className="p-4 flex items-center justify-between"><div className="flex items-center gap-2"><Icon className={`w-4 h-4 text-${color}-400`} /><span className="text-slate-300 text-sm">{label}</span></div><span className={`text-${color}-400 font-bold`}>{formatPrice(val)} F</span></CardContent></Card>);
           })}
         </div>
+        {bonsEmployeInfoCard}
         {!hideBillettage && currentPoint.billettage && Object.values(currentPoint.billettage).some(v => parseInt(v) > 0) && <BillettageReadOnly billettage={currentPoint.billettage} />}
         <ComparisonCard comparison={comparison} totalReversed={totalReversed} totalRecorded={totalRecorded} totalDiff={totalDiff} />
         <div className="flex flex-wrap gap-3 justify-center">
@@ -1133,6 +1181,7 @@ export default function PointFinancierTab({ currentUser, onGotoHebdo, fixedCateg
             return (<Card key={key} className={`bg-${color}-900/10 border-${color}-500/20`}><CardContent className="p-4 flex items-center justify-between"><div className="flex items-center gap-2"><Icon className={`w-4 h-4 text-${color}-400`} /><span className="text-slate-300 text-sm">{label}</span></div><span className={`text-${color}-400 font-bold`}>{formatPrice(val)} F</span></CardContent></Card>);
           })}
         </div>
+        {bonsEmployeInfoCard}
         {!hideBillettage && currentPoint.billettage && Object.values(currentPoint.billettage).some(v => parseInt(v) > 0) && <BillettageReadOnly billettage={currentPoint.billettage} />}
         <ComparisonCard comparison={comparison} totalReversed={totalReversed} totalRecorded={totalRecorded} totalDiff={totalDiff} />
         <div className="flex flex-wrap gap-3 justify-end">
@@ -1651,6 +1700,8 @@ export default function PointFinancierTab({ currentUser, onGotoHebdo, fixedCateg
           </div>
         </CardContent>
       </Card>
+
+      {bonsEmployeInfoCard}
 
       <ComparisonCard comparison={comparison} totalReversed={currentPoint ? currentPoint.total_amount : computedTotal} totalRecorded={totalRecorded} totalDiff={(currentPoint ? currentPoint.total_amount : computedTotal) - totalRecorded} />
 
