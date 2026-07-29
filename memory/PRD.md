@@ -11,7 +11,26 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 25, 2026)
-- **🐛🚨 FIX RÉEL Reversements "bouton Forcer mort" (Feb 25, 2026 — dernier)** :
+- **✅ Validation CAS PAR CAS des bons personnel (Feb 25, 2026 — dernier)** :
+  - **Demande utilisateur** : "permettre la validation cas par cas des bons a credit des agents"
+  - **Backend** — nouvel endpoint `POST /api/admin/personnel-orders/authorize-single` :
+    - Body : `{scope: "employee"|"manager", order_id, discount_rate (0-1), custom_reason?, admin_name}`
+    - Autorise UN seul bon avec remise personnalisée (0% = prix normal, 50%, 100%, ou n'importe quoi entre)
+    - Auto-complète `authorizations.manager` + `authorizations.director` avec le nom de l'admin (traçabilité)
+    - Décrémente le stock si pas déjà fait (idempotent grâce à `stock_deducted`)
+    - Archive : `regularized_by_role="admin"`, `regularization_discount_rate`, `regularization_reason`, `authorized_by_role="admin_single"`
+    - Refus 400 si `discount_rate ∉ [0,1]`, 409 si statut déjà `settled`/`cancelled`, 404 si bon inexistant
+  - **Frontend** (`PersonnelAgentRecap.jsx`) — 3 boutons sur chaque bon en attente dans la modale de détail agent :
+    - `Autoriser (prix normal)` (vert) → `discount_rate=0` → autorisé au prix affiché sur le bon
+    - `Avec remise…` (bleu) → ouvre une modale avec slider 0-100% + aperçu live (prix / remise / à retenir) + motif optionnel
+    - `Refuser` (rouge) → ouvre une modale avec motif obligatoire (min. 3 caractères) → appelle DELETE existant avec `by_role=admin`
+    - Boutons visibles seulement pour `isAdmin` ET statut `pending_manager` / `pending_director`
+    - Chaque bon est verrouillé pendant son traitement (`busyOrderId`)
+    - Refresh automatique après action via `onRefresh` propagé par `EmployeeOrdersTab` / `ManagerOrdersTab`
+  - **Tests curl** : endpoint valide correctement scope, rate, order_id manquant, order_id inexistant.
+  - Bugs importants restés en attente : le fix "modales embarquées" du reversement (précédent) et ce fix cas par cas doivent être redéployés ensemble sur la production.
+
+- **🐛🚨 FIX RÉEL Reversements "bouton Forcer mort" (Feb 25, 2026)** :
   - **Cause racine RÉELLE** (le fix précédent n'était qu'un contributeur, pas la cause) :
     Le composant `PointFinancierTab.jsx` a **plusieurs `return` early** (LOCKED, SIGNED, EDIT/CREATE). Les modales `gap-modal` et `force-modal` étaient **définies UNIQUEMENT dans le return principal (EDIT/CREATE)** au bas du fichier. Quand un admin ouvrait un reversement signé en attente, le composant retournait tôt via la branche SIGNED → les `<Dialog>` du forçage et de l'écart n'étaient **jamais montés dans le DOM**. Cliquer sur "Forcer la validation" mettait bien `forceModalOpen=true` mais aucune modale n'existait pour l'afficher → effet "bouton mort" silencieux, exactement ce que décrivait l'utilisateur.
   - **Fix** :

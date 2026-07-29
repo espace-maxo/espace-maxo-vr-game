@@ -5,12 +5,20 @@
  * "Total dû = À retenir sur salaire (authorized + settled) + Non autorisé (cancelled)".
  * Clic sur la bulle → modale détaillée avec breakdown + liste chronologique.
  *
+ * 🆕 Fév 2026 : validation CAS PAR CAS par l'admin depuis la modale détail —
+ * boutons "Autoriser (prix normal)", "Autoriser avec remise…", "Refuser" sur
+ * chaque bon en attente.
+ *
  * Utilisé dans ManagerOrdersTab et EmployeeOrdersTab.
  */
 import React, { useMemo, useState } from "react";
-import { Users, X, Calendar, ChefHat, CheckCircle, Clock, AlertTriangle } from "lucide-react";
+import axios from "axios";
+import { Users, X, Calendar, ChefHat, CheckCircle, Clock, AlertTriangle, ThumbsUp, Percent, Ban } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { toast } from "sonner";
+
+const API = process.env.REACT_APP_BACKEND_URL + "/api";
 
 const STATUS_META = {
   authorized: { label: "Autorisé", color: "emerald", Icon: CheckCircle },
@@ -20,9 +28,26 @@ const STATUS_META = {
   cancelled: { label: "NON AUTORISÉ", color: "red", Icon: AlertTriangle },
 };
 
-const PersonnelAgentRecap = ({ orders = [], accent = "violet", formatPrice, dataTestId = "personnel-agent-recap" }) => {
+const PersonnelAgentRecap = ({
+  orders = [],
+  accent = "violet",
+  formatPrice,
+  dataTestId = "personnel-agent-recap",
+  scope = "employee",           // 🆕 "employee" | "manager"
+  isAdmin = false,              // 🆕 pour afficher les boutons d'action
+  adminName = "Admin",          // 🆕 trace audit
+  onRefresh = null,             // 🆕 callback pour rafraîchir la liste après action
+}) => {
   const fmt = typeof formatPrice === "function" ? formatPrice : (v) => Number(v || 0).toLocaleString("fr-FR");
-  const [selectedAgent, setSelectedAgent] = useState(null); // { name, position, orders } quand modal ouvert
+  const [selectedAgent, setSelectedAgent] = useState(null);
+
+  // 🆕 États d'action cas par cas
+  const [busyOrderId, setBusyOrderId] = useState(null);
+  const [discountOrder, setDiscountOrder] = useState(null);         // bon en cours de remise
+  const [discountRate, setDiscountRate] = useState(50);              // slider 0-100
+  const [discountReason, setDiscountReason] = useState("");
+  const [refuseOrder, setRefuseOrder] = useState(null);              // bon en cours de refus
+  const [refuseReason, setRefuseReason] = useState("");
 
   const byAgent = useMemo(() => {
     const map = new Map();
@@ -37,7 +62,7 @@ const PersonnelAgentRecap = ({ orders = [], accent = "violet", formatPrice, data
           pending: 0,
           not_authorized: 0,
           count: 0,
-          orders: [], // 🆕 pour le modal détail
+          orders: [],
         });
       }
       const bucket = map.get(key);
@@ -52,10 +77,7 @@ const PersonnelAgentRecap = ({ orders = [], accent = "violet", formatPrice, data
       else if (status === "cancelled") bucket.not_authorized += subtotal;
     }
     return Array.from(map.values())
-      .map((b) => ({
-        ...b,
-        total_due: b.authorized + b.settled + b.not_authorized,
-      }))
+      .map((b) => ({ ...b, total_due: b.authorized + b.settled + b.not_authorized }))
       .sort((a, b) => b.total_due - a.total_due);
   }, [orders]);
 
@@ -77,6 +99,51 @@ const PersonnelAgentRecap = ({ orders = [], accent = "violet", formatPrice, data
   };
   const c = accentMap[accent] || accentMap.violet;
 
+  // === Actions admin cas par cas ===
+  const authorizeAtRate = async (order, rate, reason = "") => {
+    if (!order) return;
+    setBusyOrderId(order.id);
+    try {
+      await axios.post(`${API}/admin/personnel-orders/authorize-single`, {
+        scope,
+        order_id: order.id,
+        discount_rate: rate,
+        custom_reason: reason,
+        admin_name: adminName,
+      });
+      const pctLabel = rate === 0 ? "prix normal" : `remise ${Math.round(rate * 100)}%`;
+      toast.success(`Bon autorisé (${pctLabel})`);
+      setDiscountOrder(null); setDiscountReason(""); setDiscountRate(50);
+      if (onRefresh) await onRefresh();
+      setSelectedAgent(null); // ferme la modale pour reload propre
+    } catch (err) {
+      toast.error(err?.response?.data?.detail || "Erreur autorisation");
+    } finally {
+      setBusyOrderId(null);
+    }
+  };
+
+  const refuseOrderNow = async () => {
+    if (!refuseOrder) return;
+    const reason = (refuseReason || "").trim();
+    if (reason.length < 3) { toast.error("Motif obligatoire (min. 3 caractères)"); return; }
+    setBusyOrderId(refuseOrder.id);
+    try {
+      const endpoint = scope === "manager" ? "manager-orders" : "employee-orders";
+      await axios.delete(`${API}/${endpoint}/${refuseOrder.id}`, {
+        params: { reason, by_role: "admin" },
+      });
+      toast.success("Bon refusé");
+      setRefuseOrder(null); setRefuseReason("");
+      if (onRefresh) await onRefresh();
+      setSelectedAgent(null);
+    } catch (err) {
+      toast.error(err?.response?.data?.detail || "Erreur refus");
+    } finally {
+      setBusyOrderId(null);
+    }
+  };
+
   return (
     <div className="mb-3" data-testid={dataTestId}>
       <div className="flex items-center gap-2 mb-2">
@@ -86,32 +153,29 @@ const PersonnelAgentRecap = ({ orders = [], accent = "violet", formatPrice, data
         </h4>
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-        {byAgent.map((a) => {
-          return (
-            <button
-              key={a.name}
-              type="button"
-              onClick={() => setSelectedAgent(a)}
-              className={`text-left rounded-xl border bg-slate-800/40 ${c.ring} p-2.5 transition-all hover:bg-slate-800/70 hover:shadow-lg hover:-translate-y-0.5 cursor-pointer`}
-              data-testid={`recap-agent-${a.name}`}
-              title="Cliquer pour voir le détail date par date"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0 flex-1">
-                  <p className="text-white font-bold text-[13px] truncate leading-tight">{a.name}</p>
-                  <p className="text-slate-500 text-[10.5px] truncate">{a.position || "—"} · {a.count} bon{a.count > 1 ? "s" : ""}</p>
-                </div>
-                {/* 🫧 BULLE GLOBALE : total dû = à retenir + non autorisé */}
-                <div className={`${c.bubble} rounded-full px-3 py-1.5 border shadow-md flex-shrink-0`}>
-                  <p className="text-white font-black text-[14px] tabular-nums leading-none whitespace-nowrap">{fmt(a.total_due)}<span className="text-white/70 text-[10px] ml-0.5">F</span></p>
-                </div>
+        {byAgent.map((a) => (
+          <button
+            key={a.name}
+            type="button"
+            onClick={() => setSelectedAgent(a)}
+            className={`text-left rounded-xl border bg-slate-800/40 ${c.ring} p-2.5 transition-all hover:bg-slate-800/70 hover:shadow-lg hover:-translate-y-0.5 cursor-pointer`}
+            data-testid={`recap-agent-${a.name}`}
+            title="Cliquer pour voir le détail date par date"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0 flex-1">
+                <p className="text-white font-bold text-[13px] truncate leading-tight">{a.name}</p>
+                <p className="text-slate-500 text-[10.5px] truncate">{a.position || "—"} · {a.count} bon{a.count > 1 ? "s" : ""}</p>
               </div>
-            </button>
-          );
-        })}
+              <div className={`${c.bubble} rounded-full px-3 py-1.5 border shadow-md flex-shrink-0`}>
+                <p className="text-white font-black text-[14px] tabular-nums leading-none whitespace-nowrap">{fmt(a.total_due)}<span className="text-white/70 text-[10px] ml-0.5">F</span></p>
+              </div>
+            </div>
+          </button>
+        ))}
       </div>
 
-      {/* 🆕 Modal détail date par date */}
+      {/* Modale détail agent avec actions cas par cas */}
       <Dialog open={!!selectedAgent} onOpenChange={(v) => { if (!v) setSelectedAgent(null); }}>
         <DialogContent
           className={`bg-slate-900 border ${accent === "pink" ? "border-pink-500/50" : "border-violet-500/50"} text-white rounded-2xl max-h-[92vh] overflow-y-auto p-4 sm:p-6`}
@@ -133,7 +197,6 @@ const PersonnelAgentRecap = ({ orders = [], accent = "violet", formatPrice, data
                   <p className="text-slate-400 text-[12px]">{selectedAgent.position || "—"} · {selectedAgent.count} bon{selectedAgent.count > 1 ? "s" : ""}</p>
                 </DialogHeader>
 
-                {/* Mini stats */}
                 <div className="grid grid-cols-3 gap-2 mt-3">
                   <div className="rounded-lg bg-emerald-500/10 border border-emerald-500/30 p-2 text-center">
                     <p className="text-emerald-200 text-[9.5px] uppercase font-bold">À retenir</p>
@@ -149,7 +212,6 @@ const PersonnelAgentRecap = ({ orders = [], accent = "violet", formatPrice, data
                   </div>
                 </div>
 
-                {/* Liste chronologique */}
                 <div className="mt-4 space-y-2 max-h-[420px] overflow-y-auto pr-1" data-testid="agent-detail-list">
                   {sorted.map((o) => {
                     const meta = STATUS_META[o.status] || { label: o.status, color: "slate", Icon: Clock };
@@ -160,6 +222,7 @@ const PersonnelAgentRecap = ({ orders = [], accent = "violet", formatPrice, data
                     const dateStr = (o.created_at || "").slice(0, 10);
                     const timeStr = (o.created_at || "").slice(11, 16);
                     const items = (o.items || []).map((it) => `${it.quantity}× ${it.name}`).join(" · ");
+                    const busy = busyOrderId === o.id;
                     return (
                       <div
                         key={o.id}
@@ -205,6 +268,42 @@ const PersonnelAgentRecap = ({ orders = [], accent = "violet", formatPrice, data
                             </p>
                           </div>
                         </div>
+
+                        {/* 🆕 Actions admin cas par cas — visibles seulement pour les bons en attente */}
+                        {isAdmin && isPending && (
+                          <div className="mt-2 pt-2 border-t border-amber-500/20 flex flex-wrap gap-1.5" data-testid={`agent-detail-actions-${o.id}`}>
+                            <Button
+                              size="sm"
+                              disabled={busy}
+                              onClick={() => authorizeAtRate(o, 0)}
+                              className="h-7 px-2 text-[11px] bg-emerald-600 hover:bg-emerald-700 text-white"
+                              data-testid={`authorize-full-${o.id}`}
+                              title="Autoriser au prix normal (aucune remise)"
+                            >
+                              <ThumbsUp className="w-3 h-3 mr-1" /> Autoriser (prix normal)
+                            </Button>
+                            <Button
+                              size="sm"
+                              disabled={busy}
+                              onClick={() => { setDiscountOrder(o); setDiscountRate(50); setDiscountReason(""); }}
+                              className="h-7 px-2 text-[11px] bg-blue-600 hover:bg-blue-700 text-white"
+                              data-testid={`authorize-discount-${o.id}`}
+                              title="Autoriser avec un taux de remise personnalisé (0-100%)"
+                            >
+                              <Percent className="w-3 h-3 mr-1" /> Avec remise…
+                            </Button>
+                            <Button
+                              size="sm"
+                              disabled={busy}
+                              onClick={() => { setRefuseOrder(o); setRefuseReason(""); }}
+                              className="h-7 px-2 text-[11px] bg-red-600 hover:bg-red-700 text-white"
+                              data-testid={`refuse-single-${o.id}`}
+                              title="Refuser ce bon (motif obligatoire)"
+                            >
+                              <Ban className="w-3 h-3 mr-1" /> Refuser
+                            </Button>
+                          </div>
+                        )}
                       </div>
                     );
                   })}
@@ -223,6 +322,141 @@ const PersonnelAgentRecap = ({ orders = [], accent = "violet", formatPrice, data
               </>
             );
           })()}
+        </DialogContent>
+      </Dialog>
+
+      {/* Modale REMISE personnalisée */}
+      <Dialog open={!!discountOrder} onOpenChange={(v) => { if (!v) { setDiscountOrder(null); setDiscountReason(""); } }}>
+        <DialogContent
+          className="bg-slate-900 border-blue-500/50 text-white rounded-2xl max-h-[92vh] overflow-y-auto p-4 sm:p-6"
+          style={{ width: "min(calc(100vw - 1.5rem), 32rem)" }}
+          data-testid="single-discount-modal"
+        >
+          <DialogHeader>
+            <DialogTitle className="text-blue-300 flex items-center gap-2 text-lg">
+              <Percent className="w-5 h-5" />
+              Autoriser avec remise
+            </DialogTitle>
+          </DialogHeader>
+          {discountOrder && (() => {
+            const sub = Number(discountOrder.subtotal || 0);
+            const disc = Math.round(sub * (discountRate / 100));
+            const finalT = sub - disc;
+            return (
+              <div className="space-y-3 py-2">
+                <div className="rounded-lg bg-slate-800/60 border border-slate-700 p-3 text-[12px]">
+                  <p className="text-slate-300"><b>{discountOrder.employee_name}</b> · {(discountOrder.items || []).map(i => `${i.quantity}× ${i.name}`).join(" · ") || "—"}</p>
+                  <p className="text-slate-500 mt-1">Prix normal : <span className="text-white font-bold tabular-nums">{fmt(sub)} F</span></p>
+                </div>
+                <div>
+                  <label className="text-slate-300 text-xs font-semibold uppercase tracking-wider">
+                    Taux de remise : <span className="text-blue-300 font-black">{discountRate}%</span>
+                  </label>
+                  <input
+                    type="range" min="0" max="100" step="5"
+                    value={discountRate}
+                    onChange={(e) => setDiscountRate(parseInt(e.target.value, 10))}
+                    className="w-full mt-2 accent-blue-500"
+                    data-testid="single-discount-slider"
+                  />
+                  <div className="flex justify-between text-[10px] text-slate-500 mt-0.5">
+                    <span>0% (prix normal)</span>
+                    <span>50%</span>
+                    <span>100% (gratuit)</span>
+                  </div>
+                </div>
+                <div className="grid grid-cols-3 gap-2 text-center text-[12px]">
+                  <div className="rounded bg-slate-800/50 border border-slate-700 p-2">
+                    <p className="text-slate-500 text-[10px] uppercase">Prix</p>
+                    <p className="text-white font-bold tabular-nums">{fmt(sub)} F</p>
+                  </div>
+                  <div className="rounded bg-blue-500/10 border border-blue-500/30 p-2">
+                    <p className="text-blue-300 text-[10px] uppercase">Remise</p>
+                    <p className="text-blue-200 font-bold tabular-nums">-{fmt(disc)} F</p>
+                  </div>
+                  <div className="rounded bg-emerald-500/10 border border-emerald-500/30 p-2">
+                    <p className="text-emerald-300 text-[10px] uppercase">À retenir</p>
+                    <p className="text-emerald-200 font-black tabular-nums">{fmt(finalT)} F</p>
+                  </div>
+                </div>
+                <div>
+                  <label className="text-slate-300 text-xs">Motif (optionnel, archivé)</label>
+                  <input
+                    type="text"
+                    value={discountReason}
+                    onChange={(e) => setDiscountReason(e.target.value)}
+                    placeholder={`Ex : remise exceptionnelle ${discountRate}% validée par la direction`}
+                    className="mt-1 w-full bg-slate-800 border border-slate-700 rounded-md px-3 py-2 text-white text-sm placeholder-slate-500 focus:border-blue-500/60 focus:outline-none"
+                    data-testid="single-discount-reason"
+                  />
+                </div>
+                <div className="flex gap-2 justify-end pt-2 border-t border-slate-700">
+                  <Button variant="outline" className="border-slate-600 text-slate-300" onClick={() => { setDiscountOrder(null); setDiscountReason(""); }} data-testid="single-discount-cancel">
+                    Annuler
+                  </Button>
+                  <Button
+                    className="bg-blue-600 hover:bg-blue-700 text-white font-bold"
+                    onClick={() => authorizeAtRate(discountOrder, discountRate / 100, discountReason)}
+                    disabled={busyOrderId === discountOrder.id}
+                    data-testid="single-discount-confirm"
+                  >
+                    <CheckCircle className="w-4 h-4 mr-1" /> Autoriser à {fmt(finalT)} F
+                  </Button>
+                </div>
+              </div>
+            );
+          })()}
+        </DialogContent>
+      </Dialog>
+
+      {/* Modale REFUS avec motif obligatoire */}
+      <Dialog open={!!refuseOrder} onOpenChange={(v) => { if (!v) { setRefuseOrder(null); setRefuseReason(""); } }}>
+        <DialogContent
+          className="bg-slate-900 border-red-500/50 text-white rounded-2xl max-h-[92vh] overflow-y-auto p-4 sm:p-6"
+          style={{ width: "min(calc(100vw - 1.5rem), 32rem)" }}
+          data-testid="single-refuse-modal"
+        >
+          <DialogHeader>
+            <DialogTitle className="text-red-300 flex items-center gap-2 text-lg">
+              <Ban className="w-5 h-5" />
+              Refuser ce bon
+            </DialogTitle>
+          </DialogHeader>
+          {refuseOrder && (
+            <div className="space-y-3 py-2">
+              <div className="rounded-lg bg-slate-800/60 border border-slate-700 p-3 text-[12px]">
+                <p className="text-slate-300"><b>{refuseOrder.employee_name}</b> · {(refuseOrder.items || []).map(i => `${i.quantity}× ${i.name}`).join(" · ") || "—"}</p>
+                <p className="text-slate-500 mt-1">Prix normal dû : <span className="text-red-300 font-bold tabular-nums">{fmt(Number(refuseOrder.subtotal || 0))} F</span></p>
+              </div>
+              <div>
+                <label className="text-slate-300 text-xs font-semibold uppercase tracking-wider">
+                  Motif de refus <span className="text-red-400">*</span>
+                  <span className="text-slate-500 normal-case ml-1">(min. 3 caractères, archivé)</span>
+                </label>
+                <textarea
+                  value={refuseReason}
+                  onChange={(e) => setRefuseReason(e.target.value)}
+                  placeholder="Ex : dépassement du plafond mensuel, hors périmètre de la remise personnel, etc."
+                  rows={3}
+                  className="mt-1 w-full bg-slate-800 border border-slate-700 rounded-md px-3 py-2 text-white text-sm placeholder-slate-500 focus:border-red-500/60 focus:outline-none"
+                  data-testid="single-refuse-reason"
+                />
+              </div>
+              <div className="flex gap-2 justify-end pt-2 border-t border-slate-700">
+                <Button variant="outline" className="border-slate-600 text-slate-300" onClick={() => { setRefuseOrder(null); setRefuseReason(""); }} data-testid="single-refuse-cancel">
+                  Annuler
+                </Button>
+                <Button
+                  className="bg-red-600 hover:bg-red-700 text-white font-bold"
+                  onClick={refuseOrderNow}
+                  disabled={busyOrderId === refuseOrder.id || refuseReason.trim().length < 3}
+                  data-testid="single-refuse-confirm"
+                >
+                  <Ban className="w-4 h-4 mr-1" /> Confirmer le refus
+                </Button>
+              </div>
+            </div>
+          )}
         </DialogContent>
       </Dialog>
     </div>

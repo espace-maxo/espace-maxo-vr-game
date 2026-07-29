@@ -274,7 +274,16 @@ const ManagerOrdersTab = ({ currentUser, formatPrice, products = [] }) => {
       </div>
 
       {/* 🆕 Récap par agent (bulles de totaux) */}
-      <PersonnelAgentRecap orders={orders} accent="violet" formatPrice={formatPrice} dataTestId="mgr-agent-recap" />
+      <PersonnelAgentRecap
+        orders={orders}
+        accent="violet"
+        formatPrice={formatPrice}
+        dataTestId="mgr-agent-recap"
+        scope="manager"
+        isAdmin={isAdmin}
+        adminName={currentUser?.full_name || currentUser?.username || "Admin"}
+        onRefresh={fetchOrders}
+      />
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <Card className="bg-amber-900/20 border-amber-500/30">

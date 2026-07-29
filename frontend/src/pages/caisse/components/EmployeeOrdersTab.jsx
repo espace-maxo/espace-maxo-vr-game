@@ -353,7 +353,16 @@ const EmployeeOrdersTab = ({ currentUser, formatPrice, products = [] }) => {
       </div>
 
       {/* 🆕 Récap par agent (bulles de totaux) */}
-      <PersonnelAgentRecap orders={orders} accent="pink" formatPrice={formatPrice} dataTestId="emp-agent-recap" />
+      <PersonnelAgentRecap
+        orders={orders}
+        accent="pink"
+        formatPrice={formatPrice}
+        dataTestId="emp-agent-recap"
+        scope="employee"
+        isAdmin={isAdmin}
+        adminName={currentUser?.full_name || currentUser?.username || "Admin"}
+        onRefresh={fetchOrders}
+      />
 
       {/* Stats */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">

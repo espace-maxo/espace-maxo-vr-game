@@ -8,7 +8,7 @@ import os
 import logging
 from pathlib import Path
 from pydantic import BaseModel, Field, ConfigDict
-from typing import List, Optional, Dict
+from typing import List, Optional, Dict, Any
 import uuid
 from datetime import datetime, timezone, timedelta
 from urllib.parse import quote
@@ -6962,6 +6962,121 @@ async def regularize_authorizations(
         "manager": results["manager"],
         "employee": results["employee"],
     }
+
+
+@api_router.post("/admin/personnel-orders/authorize-single")
+async def authorize_single_personnel_order(
+    scope: str = Body(...),           # "manager" | "employee"
+    order_id: str = Body(...),
+    discount_rate: float = Body(0.0), # 0.0 = prix normal, 0.5 = 50%, 1.0 = gratuit
+    custom_reason: str = Body(""),
+    admin_name: str = Body("Admin"),
+):
+    """🆕 Fév 2026 — Validation CAS PAR CAS d'un bon personnel en attente.
+
+    Autorise un seul bon (manager ou employé) avec remise personnalisable.
+    - `discount_rate=0.0` : autorise au prix normal (aucune remise).
+    - `discount_rate=0.5` : autorise avec 50% de remise (prix habituel personnel).
+    - `discount_rate=1.0` : gratuité totale.
+    Le stock est décrémenté à ce moment-là (déclenchement identique à la
+    double autorisation séquentielle).
+    Trace archivée : `regularized_by_role="admin"`, `regularization_discount_rate`,
+    `regularization_reason`, `authorized_at`, `authorized_by_role="admin_single"`.
+    """
+    if scope not in ("manager", "employee"):
+        raise HTTPException(400, "scope invalide (manager | employee)")
+    if not (0.0 <= discount_rate <= 1.0):
+        raise HTTPException(400, "discount_rate doit être entre 0.0 et 1.0")
+    if not order_id:
+        raise HTTPException(400, "order_id requis")
+
+    collection = db.manager_orders if scope == "manager" else db.employee_orders
+    order = await collection.find_one({"id": order_id})
+    if not order:
+        raise HTTPException(404, "Bon introuvable")
+    if order.get("status") in ("settled", "cancelled"):
+        raise HTTPException(409, f"Bon déjà en statut '{order.get('status')}' — action impossible")
+
+    now_iso = datetime.now(timezone.utc).isoformat()
+    sub = float(order.get("subtotal", 0) or 0)
+    new_discount = round(sub * discount_rate, 2)
+    new_total = round(sub - new_discount, 2)
+    reason = (custom_reason or "").strip() or f"Autorisation admin cas par cas — remise {int(discount_rate * 100)}%"
+
+    update = {
+        "status": "authorized",
+        "discount_amount": new_discount,
+        "discount_rate": int(discount_rate * 100),
+        "total": new_total,
+        "authorized_at": now_iso,
+        "authorized_by_role": "admin_single",
+        "regularized_at": now_iso,
+        "regularization_reason": reason,
+        "regularization_previous_total": float(order.get("total", 0) or 0),
+        "regularization_discount_rate": discount_rate,
+        "regularized_by_role": "admin",
+    }
+
+    # Auto-complète les deux autorisations (manager + director) pour cohérence
+    auths = order.get("authorizations") or {"manager": None, "director": None}
+    if not auths.get("manager"):
+        auths["manager"] = {"name": admin_name, "at": now_iso, "auto_from_admin_single": True}
+    if not auths.get("director"):
+        auths["director"] = {"name": admin_name, "at": now_iso, "auto_from_admin_single": True}
+    update["authorizations"] = auths
+
+    # Décrémenter le stock si pas déjà fait (comme dans authorize séquentiel)
+    if not order.get("stock_deducted"):
+        role_label = "MANAGER" if scope == "manager" else "EMPLOYÉ"
+        for it in order.get("items", []) or []:
+            cp_id = it.get("product_id") or it.get("id")
+            qty = float(it.get("quantity", 1) or 1)
+            cp = None
+            if cp_id:
+                cp = await db.caisse_products.find_one({"id": cp_id})
+            if not cp and it.get("name"):
+                cp = await db.caisse_products.find_one({
+                    "name": {"$regex": f"^{re.escape(it['name'])}$", "$options": "i"}
+                })
+            if not cp or cp.get("no_stock_tracking"):
+                continue
+            link_ids = cp.get("stock_links") or []
+            if not link_ids and cp.get("stock_product_id"):
+                link_ids = [cp["stock_product_id"]]
+            if not link_ids:
+                continue
+            async for sp in db.stock_products.find({"id": {"$in": link_ids}, "is_active": True}, {"_id": 0}):
+                old_qty = sp.get("quantity", 0)
+                new_qty = max(0, old_qty - qty)
+                smin = sp.get("stock_min", 5)
+                new_statut = "rupture" if new_qty <= 0 else ("faible" if new_qty <= smin else "normal")
+                new_valeur = new_qty * sp.get("purchase_price", 0)
+                await db.stock_movements.insert_one({
+                    "id": str(uuid.uuid4()),
+                    "product_id": sp["id"],
+                    "product_name": sp["name"],
+                    "product_code": sp.get("code", ""),
+                    "movement_type": "sortie",
+                    "quantity": qty,
+                    "previous_quantity": old_qty,
+                    "new_quantity": new_qty,
+                    "unit": sp.get("unit", ""),
+                    "unit_price": sp.get("purchase_price", 0),
+                    "total_value": qty * sp.get("purchase_price", 0),
+                    "reason": f"Bon {role_label} {order.get('employee_name')} - #{order_id[:8]} (autorisé cas par cas)",
+                    "user_name": admin_name,
+                    ("manager_order_id" if scope == "manager" else "employee_order_id"): order_id,
+                    "created_at": now_iso,
+                })
+                await db.stock_products.update_one(
+                    {"id": sp["id"]},
+                    {"$set": {"quantity": new_qty, "valeur_stock": new_valeur, "statut": new_statut, "updated_at": now_iso}},
+                )
+        update["stock_deducted"] = True
+
+    await collection.update_one({"id": order_id}, {"$set": update})
+    updated = await collection.find_one({"id": order_id}, {"_id": 0})
+    return {"success": True, "order": updated, "discount_rate": discount_rate, "new_total": new_total, "reason": reason}
 
 
 @api_router.post("/manager-orders/close-month")
