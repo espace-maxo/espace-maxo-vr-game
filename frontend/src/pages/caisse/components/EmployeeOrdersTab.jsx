@@ -411,7 +411,10 @@ const EmployeeOrdersTab = ({ currentUser, formatPrice, products = [] }) => {
         </Card>
       ) : (
         <div className="space-y-2" data-testid="emp-orders-list">
-          {orders.map(order => {
+          {/* 🆕 Les bons annulés (NON AUTORISÉ) sont masqués de la liste principale
+              pour désencombrer la vue. Ils restent accessibles/actionnables via la
+              modale "Récap par agent" (clic sur la bulle de chaque agent plus haut). */}
+          {orders.filter(o => o.status !== "cancelled").map(order => {
             const badge = STATUS_BADGE[order.status] || { label: order.status, className: "bg-slate-500/20 text-slate-300" };
             const canManagerAuth = isManager && order.status === "pending_manager";
             const canDirectorAuth = isAdmin && order.status === "pending_director";
