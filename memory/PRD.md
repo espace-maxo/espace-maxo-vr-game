@@ -11,7 +11,21 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 25, 2026)
-- **🎫 Émission auto BONS-EMPLOYÉ + Point Financier NON-ENCAISSÉ (Feb 25, 2026 — dernier)** :
+- **⚡ Validation cas par cas DIRECTE dans la liste des bons (Feb 25, 2026 — dernier)** :
+  - **Demande utilisateur** : "je veux une validation cas par cas et commande par commande avec un clic devant chaque commande de chaque agent et valider"
+  - **Refacto** : les 3 boutons (`Autoriser prix normal` / `Avec remise…` / `Refuser`) étaient dans la modale de détail agent uniquement — extraction dans un composant réutilisable `PersonnelOrderActions.jsx`
+  - **Nouveau composant** `PersonnelOrderActions.jsx` (~200 lignes) — props : `{ order, scope, adminName, onRefresh, variant }`
+    - S'affiche uniquement pour bons `pending_manager` ou `pending_director`
+    - Contient les 3 boutons + modales embarquées (slider remise 0-100% + saisie motif refus)
+    - Utilise le même endpoint `POST /admin/personnel-orders/authorize-single` (autorisation) et `DELETE /{scope}-orders/{id}` (refus)
+  - **Intégration** :
+    - `EmployeeOrdersTab.jsx` : le composant est monté directement à droite de chaque ligne de bon en attente (avant les boutons Resp. Op. / D.G. existants) — Admin voit désormais 3 boutons de validation direct
+    - `ManagerOrdersTab.jsx` : idem, à côté des actions existantes
+    - `PersonnelAgentRecap.jsx` : conserve son propre bloc (déjà en place)
+  - **Impact** : L'admin peut désormais autoriser/refuser un bon d'un seul clic depuis la liste principale, SANS ouvrir la modale de détail agent. Plus rapide pour les journées avec 20+ bons.
+  - Build OK. À redéployer.
+
+- **🎫 Émission auto BONS-EMPLOYÉ + Point Financier NON-ENCAISSÉ (Feb 25, 2026)** :
   - **Demande utilisateur** : "Une fois les bons a credit autorise par l'admin, les bons cuisine/bar/jeux seront émis et les bons clients porteront la dénomination BONS-EMPLOYE inscrit dans le point journalier avec la mention NON-ENCAISSE"
   - **Backend** (dans `authorize-single`) — à chaque autorisation cas par cas :
     1. Crée une **facture** dédiée : `payment_method="bons_employe"`, `payment_status="unpaid"`, `validation_status="validated"`, `is_personnel_bon=true`, `non_encaisse=true`, `customer_name="BONS-EMPLOYÉ — {nom}"` (ou `BONS-RESP. OP.` pour manager)

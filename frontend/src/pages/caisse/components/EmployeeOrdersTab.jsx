@@ -16,6 +16,7 @@ import axios from "axios";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import PersonnelAgentRecap from "./PersonnelAgentRecap";
+import PersonnelOrderActions from "./PersonnelOrderActions";
 
 const API = process.env.REACT_APP_BACKEND_URL + "/api";
 
@@ -493,6 +494,15 @@ const EmployeeOrdersTab = ({ currentUser, formatPrice, products = [] }) => {
                       )}
                     </div>
                     <div className="flex items-center gap-1 flex-wrap justify-end">
+                      {/* 🆕 Admin — validation CAS PAR CAS direct (Autoriser / Avec remise / Refuser) */}
+                      {isAdmin && (order.status === "pending_manager" || order.status === "pending_director") && (
+                        <PersonnelOrderActions
+                          order={order}
+                          scope="employee"
+                          adminName={currentUser?.full_name || currentUser?.username || "Admin"}
+                          onRefresh={fetchOrders}
+                        />
+                      )}
                       {canManagerAuth && (
                         <Button size="sm" onClick={() => authorize(order, "manager")} className="bg-amber-600 hover:bg-amber-700 h-7 text-xs" data-testid={`emp-auth-manager-${order.id}`}>
                           <ShieldCheck className="w-3 h-3 mr-1" /> Autoriser (Resp. Op.)
