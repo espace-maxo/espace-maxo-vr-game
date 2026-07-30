@@ -17,6 +17,9 @@ import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import PersonnelAgentRecap from "./PersonnelAgentRecap";
 import PersonnelOrderActions from "./PersonnelOrderActions";
+import BonsKpiHeader from "./BonsKpiHeader";
+import BonsFilterChips from "./BonsFilterChips";
+import BonsBulkActionBanner from "./BonsBulkActionBanner";
 
 const API = process.env.REACT_APP_BACKEND_URL + "/api";
 
@@ -44,6 +47,8 @@ const EmployeeOrdersTab = ({ currentUser, formatPrice, products = [] }) => {
   const [stats, setStats] = useState({});
   const [loading, setLoading] = useState(false);
   const [filterMonth, setFilterMonth] = useState(monthKey());
+  // 🆕 Filtre chips du fil d'activité (all | pending | authorized | today)
+  const [chipFilter, setChipFilter] = useState("all");
   // Liste des employés (source unique = collection `salaries`)
   const [employees, setEmployees] = useState([]);
 
@@ -325,35 +330,61 @@ const EmployeeOrdersTab = ({ currentUser, formatPrice, products = [] }) => {
 
   return (
     <div className="space-y-4" data-testid="employee-orders-tab">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <h2 className="text-xl font-bold text-pink-300 flex items-center gap-2">
-            <Users className="w-6 h-6" />
-            Bons EMPLOYÉS
-          </h2>
-          <Badge className="bg-pink-500/30 text-pink-200">Crédit salaire</Badge>
-        </div>
-        <div className="flex items-center gap-2 flex-wrap">
-          <Input
-            type="month"
-            value={filterMonth}
-            onChange={(e) => setFilterMonth(e.target.value)}
-            className="bg-slate-800 border-slate-700 text-white h-9 w-44"
-            data-testid="emp-filter-month"
-          />
-          <Button onClick={openCreateModal} className="bg-pink-600 hover:bg-pink-700" data-testid="emp-create-btn">
-            <Plus className="w-4 h-4 mr-1" /> Nouvelle commande
-          </Button>
-          {isAdmin && (
-            <Button onClick={previewClosure} variant="outline" className="border-purple-500/50 text-purple-300 hover:bg-purple-500/10" data-testid="emp-close-month-btn">
-              <Lock className="w-4 h-4 mr-1" /> Clôturer le mois
-            </Button>
-          )}
-        </div>
-      </div>
+      {/* 🆕 ZONE 1 · Bandeau KPI sticky (à retenir · en attente · non autorisé · mois) */}
+      <BonsKpiHeader
+        accent="pink"
+        filterMonth={filterMonth}
+        totalAuthorized={stats.total_authorized || 0}
+        totalPending={stats.total_pending || 0}
+        totalNotAuthorized={stats.total_cancelled || 0}
+        countAuthorized={stats.count_authorized || 0}
+        countPending={(stats.count_pending_manager || 0) + (stats.count_pending_director || 0)}
+        countNotAuthorized={stats.count_cancelled || 0}
+        countSettled={stats.count_settled || 0}
+        totalSettled={stats.total_settled || 0}
+        maxPerMonth={maxPerMonth}
+        formatPrice={formatPrice}
+        dataTestId="emp-kpi-header"
+        monthSlot={
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div className="flex items-center gap-3">
+              <h2 className="text-lg sm:text-xl font-bold text-pink-300 flex items-center gap-2">
+                <Users className="w-5 h-5 sm:w-6 sm:h-6" />
+                Bons EMPLOYÉS
+              </h2>
+              <Badge className="bg-pink-500/30 text-pink-200 hidden sm:inline-flex">Crédit salaire · {formatPrice(maxPerMonth)} F/mois</Badge>
+            </div>
+            <div className="flex items-center gap-2 flex-wrap">
+              <Input
+                type="month"
+                value={filterMonth}
+                onChange={(e) => setFilterMonth(e.target.value)}
+                className="bg-slate-800 border-slate-700 text-white h-9 w-40"
+                data-testid="emp-filter-month"
+              />
+              <Button onClick={openCreateModal} className="bg-pink-600 hover:bg-pink-700 h-9" data-testid="emp-create-btn">
+                <Plus className="w-4 h-4 mr-1" /> Nouvelle commande
+              </Button>
+              {isAdmin && (
+                <Button onClick={previewClosure} variant="outline" className="border-purple-500/50 text-purple-300 hover:bg-purple-500/10 h-9" data-testid="emp-close-month-btn">
+                  <Lock className="w-4 h-4 mr-1" /> Clôturer le mois
+                </Button>
+              )}
+            </div>
+          </div>
+        }
+      />
 
-      {/* 🆕 Récap par agent (bulles de totaux) */}
+      {/* 🆕 ZONE 3 (banner) · Alerte contextuelle si ≥3 bons en attente */}
+      <BonsBulkActionBanner
+        count={(stats.count_pending_manager || 0) + (stats.count_pending_director || 0)}
+        total={stats.total_pending || 0}
+        formatPrice={formatPrice}
+        scopeLabel="bons employés"
+        dataTestId="emp-bulk-banner"
+      />
+
+      {/* 🆕 ZONE 2 · Récap par agent (bulles cliquables avec dot d'alerte) */}
       <PersonnelAgentRecap
         orders={orders}
         accent="pink"
@@ -365,41 +396,18 @@ const EmployeeOrdersTab = ({ currentUser, formatPrice, products = [] }) => {
         onRefresh={fetchOrders}
       />
 
-      {/* Stats */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <Card className="bg-amber-900/20 border-amber-500/30">
-          <CardContent className="p-3 text-center">
-            <Clock className="w-5 h-5 text-amber-400 mx-auto mb-1" />
-            <p className="text-amber-300 text-xs">En attente (G+D)</p>
-            <p className="text-amber-200 font-bold text-lg">{(stats.count_pending_manager || 0) + (stats.count_pending_director || 0)}</p>
-            <p className="text-amber-400/70 text-[10px]">{formatPrice(stats.total_pending || 0)} F</p>
-          </CardContent>
-        </Card>
-        <Card className="bg-emerald-900/20 border-emerald-500/30">
-          <CardContent className="p-3 text-center">
-            <ShieldCheck className="w-5 h-5 text-emerald-400 mx-auto mb-1" />
-            <p className="text-emerald-300 text-xs">Autorisés</p>
-            <p className="text-emerald-200 font-bold text-lg">{stats.count_authorized || 0}</p>
-            <p className="text-emerald-400/70 text-[10px]">{formatPrice(stats.total_authorized || 0)} F</p>
-          </CardContent>
-        </Card>
-        <Card className="bg-slate-800/40 border-slate-600/40">
-          <CardContent className="p-3 text-center">
-            <Check className="w-5 h-5 text-slate-300 mx-auto mb-1" />
-            <p className="text-slate-300 text-xs">Réglés (salaire)</p>
-            <p className="text-slate-200 font-bold text-lg">{stats.count_settled || 0}</p>
-            <p className="text-slate-400/70 text-[10px]">{formatPrice(stats.total_settled || 0)} F</p>
-          </CardContent>
-        </Card>
-        <Card className="bg-pink-900/20 border-pink-500/30">
-          <CardContent className="p-3 text-center">
-            <Calendar className="w-5 h-5 text-pink-400 mx-auto mb-1" />
-            <p className="text-pink-300 text-xs">Mois</p>
-            <p className="text-pink-200 font-bold text-lg">{filterMonth}</p>
-            <p className="text-pink-400/70 text-[10px]">Plafond {formatPrice(maxPerMonth)} F/employé</p>
-          </CardContent>
-        </Card>
-      </div>
+      {/* 🆕 ZONE 3 (chips) · Filtres rapides du fil d'activité */}
+      <BonsFilterChips
+        value={chipFilter}
+        onChange={setChipFilter}
+        dataTestId="emp-filter-chips"
+        counts={{
+          all: orders.filter(o => o.status !== "cancelled").length,
+          pending: orders.filter(o => o.status === "pending_manager" || o.status === "pending_director").length,
+          authorized: orders.filter(o => o.status === "authorized").length,
+          today: orders.filter(o => (o.created_at || "").slice(0, 10) === new Date().toISOString().slice(0, 10) && o.status !== "cancelled").length,
+        }}
+      />
 
       {/* Orders list */}
       {orders.length === 0 ? (
@@ -413,8 +421,15 @@ const EmployeeOrdersTab = ({ currentUser, formatPrice, products = [] }) => {
         <div className="space-y-2" data-testid="emp-orders-list">
           {/* 🆕 Les bons annulés (NON AUTORISÉ) sont masqués de la liste principale
               pour désencombrer la vue. Ils restent accessibles/actionnables via la
-              modale "Récap par agent" (clic sur la bulle de chaque agent plus haut). */}
-          {orders.filter(o => o.status !== "cancelled").map(order => {
+              modale "Récap par agent" (clic sur la bulle de chaque agent plus haut).
+              🆕 Filtre chips supplémentaire (all/pending/authorized/today) */}
+          {orders.filter(o => {
+            if (o.status === "cancelled") return false;
+            if (chipFilter === "pending") return o.status === "pending_manager" || o.status === "pending_director";
+            if (chipFilter === "authorized") return o.status === "authorized";
+            if (chipFilter === "today") return (o.created_at || "").slice(0, 10) === new Date().toISOString().slice(0, 10);
+            return true;
+          }).map(order => {
             const badge = STATUS_BADGE[order.status] || { label: order.status, className: "bg-slate-500/20 text-slate-300" };
             const canManagerAuth = isManager && order.status === "pending_manager";
             const canDirectorAuth = isAdmin && order.status === "pending_director";

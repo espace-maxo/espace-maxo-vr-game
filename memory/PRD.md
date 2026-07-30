@@ -11,7 +11,21 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 25, 2026)
-- **↩ Ré-autorisation des bons refusés (Feb 25, 2026 — dernier)** :
+- **🎨 Refonte pro du menu Bons — 3 zones structurées (Feb 25, 2026 — dernier)** :
+  - **Demande utilisateur** : "Je veux que ces bulles [cartes rouges NON AUTORISÉ] disparaissent et laissent place aux bulles par employés plus haut. Propose une redisposition pro de ce menu" → choix "a" (refonte complète)
+  - **Zone 1 — Bandeau KPI sticky** : nouveau composant `BonsKpiHeader.jsx` avec 4 KPI (À retenir · En attente · Non autorisés · Mois), sticky top, thème violet/pink par onglet. Slots pour titre/actions et hint contextuel (plafond, etc.)
+  - **Zone 2 — Grille agents améliorée** : `PersonnelAgentRecap.jsx` gagne un **dot d'alerte ambre pulsant** au-dessus de la bulle quand l'agent a des bons en attente, avec compteur intégré (ex: "3" si 3 bons à valider)
+  - **Zone 3 — Fil d'activité épuré** :
+    - `BonsFilterChips.jsx` : chips pill-buttons (Tous · À valider · Autorisés · Ce jour) avec compteurs live
+    - `BonsBulkActionBanner.jsx` : bandeau ambre contextuel affiché uniquement si ≥3 bons en attente, avec CTA optionnel "Régulariser tout…"
+    - Les bons **cancelled** sont désormais **filtrés de la liste principale** (ils polluaient la vue avec les cartes rouges "BON PERSONNEL NON AUTORISÉ"). Ils restent gérables via la modale de détail agent (clic sur bulle) où l'admin peut les ré-autoriser en un clic
+  - **Intégration** :
+    - `ManagerOrdersTab.jsx` + `EmployeeOrdersTab.jsx` : ancienne grille stats 4-KPI supprimée, header + KPIs fusionnés dans `BonsKpiHeader` sticky, chips filtres au-dessus de la liste, bandeau contextuel entre KPI et agents
+    - Filtre chips connecté à la liste : `chipFilter === "pending"` → uniquement `pending_*`, `"authorized"` → `authorized`, `"today"` → bons créés aujourd'hui, `"all"` → tous sauf annulés
+  - **Bénéfices UX** : sticky top, hiérarchie claire (KPI → banner → agents → chips → liste), moins de bruit visuel (cartes rouges cachées), signaux d'alerte pulsants sur les agents concernés, mobile-friendly (grid → 2 col + carousel scroll horizontal)
+  - Build OK. À redéployer.
+
+- **↩ Ré-autorisation des bons refusés (Feb 25, 2026)** :
   - **Demande utilisateur** (avec screenshot Ronaldo SOSSA — 5 bons NON AUTORISÉ) : "Je veux pouvoir cliquer directement sur chaque ligne et l'autoriser"
   - **Backend** (`authorize-single`) :
     - Accepte désormais la transition `cancelled → authorized`

@@ -153,15 +153,28 @@ const PersonnelAgentRecap = ({
         </h4>
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-        {byAgent.map((a) => (
+        {byAgent.map((a) => {
+          const hasPending = a.orders.some(o => o.status === "pending_manager" || o.status === "pending_director");
+          const pendingCount = a.orders.filter(o => o.status === "pending_manager" || o.status === "pending_director").length;
+          return (
           <button
             key={a.name}
             type="button"
             onClick={() => setSelectedAgent(a)}
-            className={`text-left rounded-xl border bg-slate-800/40 ${c.ring} p-2.5 transition-all hover:bg-slate-800/70 hover:shadow-lg hover:-translate-y-0.5 cursor-pointer`}
+            className={`text-left rounded-xl border bg-slate-800/40 ${c.ring} p-2.5 transition-all hover:bg-slate-800/70 hover:shadow-lg hover:-translate-y-0.5 cursor-pointer relative`}
             data-testid={`recap-agent-${a.name}`}
             title="Cliquer pour voir le détail date par date"
           >
+            {/* 🆕 Dot d'alerte quand l'agent a des bons en attente de décision */}
+            {hasPending && (
+              <span
+                className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-amber-500 border-2 border-slate-900 text-slate-900 text-[10px] font-black flex items-center justify-center shadow-lg animate-pulse"
+                title={`${pendingCount} bon${pendingCount > 1 ? "s" : ""} en attente`}
+                data-testid={`recap-agent-alert-${a.name}`}
+              >
+                {pendingCount}
+              </span>
+            )}
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0 flex-1">
                 <p className="text-white font-bold text-[13px] truncate leading-tight">{a.name}</p>
@@ -172,7 +185,8 @@ const PersonnelAgentRecap = ({
               </div>
             </div>
           </button>
-        ))}
+          );
+        })}
       </div>
 
       {/* Modale détail agent avec actions cas par cas */}
