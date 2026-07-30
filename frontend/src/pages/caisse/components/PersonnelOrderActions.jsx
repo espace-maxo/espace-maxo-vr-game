@@ -35,7 +35,9 @@ const PersonnelOrderActions = ({ order, scope = "employee", adminName = "Admin",
   const [refuseReason, setRefuseReason] = useState("");
 
   const isPending = order?.status === "pending_manager" || order?.status === "pending_director";
-  if (!isPending) return null;
+  const isCancelled = order?.status === "cancelled";
+  // 🆕 Boutons visibles pour bons en attente ET bons refusés (ré-autorisation possible)
+  if (!isPending && !isCancelled) return null;
 
   const fmt = (v) => Number(v || 0).toLocaleString("fr-FR");
   const sub = Number(order.subtotal || 0);
@@ -84,9 +86,9 @@ const PersonnelOrderActions = ({ order, scope = "employee", adminName = "Admin",
           onClick={() => authorizeAtRate(0)}
           className="h-7 px-2 text-[11px] bg-emerald-600 hover:bg-emerald-700 text-white"
           data-testid={`inline-authorize-full-${order.id}`}
-          title="Autoriser au prix normal (aucune remise)"
+          title={isCancelled ? "Ré-autoriser au prix normal (annule le refus précédent)" : "Autoriser au prix normal (aucune remise)"}
         >
-          <ThumbsUp className="w-3 h-3 mr-1" /> Autoriser
+          <ThumbsUp className="w-3 h-3 mr-1" /> {isCancelled ? "Ré-autoriser" : "Autoriser"}
         </Button>
         <Button
           size="sm"
@@ -98,16 +100,19 @@ const PersonnelOrderActions = ({ order, scope = "employee", adminName = "Admin",
         >
           <Percent className="w-3 h-3 mr-1" /> Avec remise
         </Button>
-        <Button
-          size="sm"
-          disabled={busy}
-          onClick={() => { setRefuseOpen(true); setRefuseReason(""); }}
-          className="h-7 px-2 text-[11px] bg-red-600 hover:bg-red-700 text-white"
-          data-testid={`inline-refuse-${order.id}`}
-          title="Refuser ce bon (motif obligatoire)"
-        >
-          <Ban className="w-3 h-3 mr-1" /> Refuser
-        </Button>
+        {/* "Refuser" caché si déjà refusé (bon cancelled) */}
+        {!isCancelled && (
+          <Button
+            size="sm"
+            disabled={busy}
+            onClick={() => { setRefuseOpen(true); setRefuseReason(""); }}
+            className="h-7 px-2 text-[11px] bg-red-600 hover:bg-red-700 text-white"
+            data-testid={`inline-refuse-${order.id}`}
+            title="Refuser ce bon (motif obligatoire)"
+          >
+            <Ban className="w-3 h-3 mr-1" /> Refuser
+          </Button>
+        )}
       </div>
 
       {/* Modale REMISE */}

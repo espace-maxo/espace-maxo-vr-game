@@ -11,7 +11,21 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 25, 2026)
-- **⚡ Validation cas par cas DIRECTE dans la liste des bons (Feb 25, 2026 — dernier)** :
+- **↩ Ré-autorisation des bons refusés (Feb 25, 2026 — dernier)** :
+  - **Demande utilisateur** (avec screenshot Ronaldo SOSSA — 5 bons NON AUTORISÉ) : "Je veux pouvoir cliquer directement sur chaque ligne et l'autoriser"
+  - **Backend** (`authorize-single`) :
+    - Accepte désormais la transition `cancelled → authorized`
+    - Nettoie `cancellation_reason`, `cancelled_at`, `cancelled_by_role`
+    - Archive `previous_cancellation_reason` et flag `reauthorized_from_cancelled=true` (audit trail)
+    - Émission normale de la facture BONS-EMPLOYÉ + décrémentation stock (comme les autres autorisations)
+  - **Frontend** :
+    - `PersonnelOrderActions.jsx` : affiche les boutons pour statuts `pending_*` **ET** `cancelled`, avec libellé "Ré-autoriser" pour les bons refusés. Le bouton "Refuser" est caché quand le bon est déjà refusé (pas besoin).
+    - `PersonnelAgentRecap.jsx` (modale détail agent) : idem, boutons visibles aussi sur les bons annulés
+    - `EmployeeOrdersTab.jsx` + `ManagerOrdersTab.jsx` : condition étendue à `cancelled`
+  - **Tests curl** : Create → Cancel (motif archivé) → Re-authorize 25% → status=`authorized`, total=1125F, invoice EM-YYYYMMDD-NNNN émise, `reauthorized_from_cancelled=true`, `previous_cancellation_reason` conservé ✅
+  - Build OK. À redéployer.
+
+- **⚡ Validation cas par cas DIRECTE dans la liste des bons (Feb 25, 2026)** :
   - **Demande utilisateur** : "je veux une validation cas par cas et commande par commande avec un clic devant chaque commande de chaque agent et valider"
   - **Refacto** : les 3 boutons (`Autoriser prix normal` / `Avec remise…` / `Refuser`) étaient dans la modale de détail agent uniquement — extraction dans un composant réutilisable `PersonnelOrderActions.jsx`
   - **Nouveau composant** `PersonnelOrderActions.jsx` (~200 lignes) — props : `{ order, scope, adminName, onRefresh, variant }`

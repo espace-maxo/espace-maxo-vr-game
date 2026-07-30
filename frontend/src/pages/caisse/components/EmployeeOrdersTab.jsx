@@ -494,8 +494,8 @@ const EmployeeOrdersTab = ({ currentUser, formatPrice, products = [] }) => {
                       )}
                     </div>
                     <div className="flex items-center gap-1 flex-wrap justify-end">
-                      {/* 🆕 Admin — validation CAS PAR CAS direct (Autoriser / Avec remise / Refuser) */}
-                      {isAdmin && (order.status === "pending_manager" || order.status === "pending_director") && (
+                      {/* 🆕 Admin — validation CAS PAR CAS direct (Autoriser / Avec remise / Refuser) — inclut ré-autorisation des bons refusés */}
+                      {isAdmin && (order.status === "pending_manager" || order.status === "pending_director" || order.status === "cancelled") && (
                         <PersonnelOrderActions
                           order={order}
                           scope="employee"

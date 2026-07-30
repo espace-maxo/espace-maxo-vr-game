@@ -269,8 +269,8 @@ const PersonnelAgentRecap = ({
                           </div>
                         </div>
 
-                        {/* 🆕 Actions admin cas par cas — visibles seulement pour les bons en attente */}
-                        {isAdmin && isPending && (
+                        {/* 🆕 Actions admin cas par cas — visibles pour bons en attente ET annulés (ré-autorisation) */}
+                        {isAdmin && (isPending || isCancelled) && (
                           <div className="mt-2 pt-2 border-t border-amber-500/20 flex flex-wrap gap-1.5" data-testid={`agent-detail-actions-${o.id}`}>
                             <Button
                               size="sm"
@@ -278,9 +278,9 @@ const PersonnelAgentRecap = ({
                               onClick={() => authorizeAtRate(o, 0)}
                               className="h-7 px-2 text-[11px] bg-emerald-600 hover:bg-emerald-700 text-white"
                               data-testid={`authorize-full-${o.id}`}
-                              title="Autoriser au prix normal (aucune remise)"
+                              title={isCancelled ? "Ré-autoriser au prix normal" : "Autoriser au prix normal (aucune remise)"}
                             >
-                              <ThumbsUp className="w-3 h-3 mr-1" /> Autoriser (prix normal)
+                              <ThumbsUp className="w-3 h-3 mr-1" /> {isCancelled ? "Ré-autoriser" : "Autoriser"} (prix normal)
                             </Button>
                             <Button
                               size="sm"
@@ -292,16 +292,18 @@ const PersonnelAgentRecap = ({
                             >
                               <Percent className="w-3 h-3 mr-1" /> Avec remise…
                             </Button>
-                            <Button
-                              size="sm"
-                              disabled={busy}
-                              onClick={() => { setRefuseOrder(o); setRefuseReason(""); }}
-                              className="h-7 px-2 text-[11px] bg-red-600 hover:bg-red-700 text-white"
-                              data-testid={`refuse-single-${o.id}`}
-                              title="Refuser ce bon (motif obligatoire)"
-                            >
-                              <Ban className="w-3 h-3 mr-1" /> Refuser
-                            </Button>
+                            {!isCancelled && (
+                              <Button
+                                size="sm"
+                                disabled={busy}
+                                onClick={() => { setRefuseOrder(o); setRefuseReason(""); }}
+                                className="h-7 px-2 text-[11px] bg-red-600 hover:bg-red-700 text-white"
+                                data-testid={`refuse-single-${o.id}`}
+                                title="Refuser ce bon (motif obligatoire)"
+                              >
+                                <Ban className="w-3 h-3 mr-1" /> Refuser
+                              </Button>
+                            )}
                           </div>
                         )}
                       </div>

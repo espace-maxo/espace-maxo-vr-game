@@ -6994,8 +6994,11 @@ async def authorize_single_personnel_order(
     order = await collection.find_one({"id": order_id})
     if not order:
         raise HTTPException(404, "Bon introuvable")
-    if order.get("status") in ("settled", "cancelled"):
-        raise HTTPException(409, f"Bon déjà en statut '{order.get('status')}' — action impossible")
+    if order.get("status") == "settled":
+        raise HTTPException(409, "Bon déjà réglé sur salaire — action impossible")
+    # 🆕 Statut "cancelled" (NON AUTORISÉ) est désormais ré-autorisable :
+    # l'admin peut donner le feu vert à un bon qui avait été refusé auparavant.
+    was_cancelled = order.get("status") == "cancelled"
 
     now_iso = datetime.now(timezone.utc).isoformat()
     sub = float(order.get("subtotal", 0) or 0)
@@ -7016,6 +7019,15 @@ async def authorize_single_personnel_order(
         "regularization_discount_rate": discount_rate,
         "regularized_by_role": "admin",
     }
+
+    # 🆕 Ré-autorisation d'un bon précédemment annulé : nettoyage des champs cancellation
+    if was_cancelled:
+        update["cancellation_reason"] = None
+        update["cancelled_at"] = None
+        update["cancelled_by_role"] = None
+        update["reauthorized_from_cancelled"] = True
+        update["reauthorized_at"] = now_iso
+        update["previous_cancellation_reason"] = order.get("cancellation_reason") or ""
 
     # Auto-complète les deux autorisations (manager + director) pour cohérence
     auths = order.get("authorizations") or {"manager": None, "director": None}

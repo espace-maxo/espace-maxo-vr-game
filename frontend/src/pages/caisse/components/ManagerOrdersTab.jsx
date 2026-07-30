@@ -412,8 +412,8 @@ const ManagerOrdersTab = ({ currentUser, formatPrice, products = [] }) => {
                       )}
                     </div>
                     <div className="flex items-center gap-1 flex-wrap justify-end">
-                      {/* 🆕 Admin — validation CAS PAR CAS direct */}
-                      {isAdmin && (order.status === "pending_manager" || order.status === "pending_director") && (
+                      {/* 🆕 Admin — validation CAS PAR CAS direct — inclut ré-autorisation des bons refusés */}
+                      {isAdmin && (order.status === "pending_manager" || order.status === "pending_director" || order.status === "cancelled") && (
                         <PersonnelOrderActions
                           order={order}
                           scope="manager"
