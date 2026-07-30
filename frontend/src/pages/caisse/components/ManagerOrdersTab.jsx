@@ -256,14 +256,7 @@ const ManagerOrdersTab = ({ currentUser, formatPrice, products = [] }) => {
       <BonsKpiHeader
         accent="violet"
         filterMonth={filterMonth}
-        totalAuthorized={stats.total_authorized || 0}
-        totalPending={stats.total_pending || 0}
-        totalNotAuthorized={stats.total_cancelled || 0}
-        countAuthorized={stats.count_authorized || 0}
-        countPending={(stats.count_pending_manager || 0) + (stats.count_pending_director || 0)}
-        countNotAuthorized={stats.count_cancelled || 0}
-        countSettled={stats.count_settled || 0}
-        totalSettled={stats.total_settled || 0}
+        orders={orders}
         maxPerMonth={maxPerMonth}
         formatPrice={formatPrice}
         dataTestId="mgr-kpi-header"

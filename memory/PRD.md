@@ -11,7 +11,20 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 25, 2026)
-- **🎨 Refonte pro du menu Bons — 3 zones structurées (Feb 25, 2026 — dernier)** :
+- **🔢 Fix totaux KPI + KPI cliquables → détail (Feb 25, 2026 — dernier)** :
+  - **Demande utilisateur** : "le récapitulatif total dans les bulles tout à fait en haut ne sont pas justes. je veux qu'un clic sur ces bulles donne le détail" (tous les 3 KPI incorrects, veut voir répartition agents + liste complète au clic)
+  - **Cause racine** : le backend ne renvoyait **pas** `count_cancelled` / `total_cancelled` dans `/employee-orders` et `/manager-orders` → le KPI "Non autorisés (dû)" affichait toujours 0 alors que des bons annulés existaient. Les 2 autres KPI dépendaient de calculs backend potentiellement désynchronisés du frontend.
+  - **Fix backend** : ajout de `count_cancelled` + `total_cancelled` dans les stats (basé sur `subtotal` = prix normal dû, sans remise)
+  - **Fix frontend — source unique** : `BonsKpiHeader.jsx` recalcule désormais TOUS les KPI à partir de la prop `orders` (même source que les bulles agents). Fini les désynchronisations backend/frontend. Chaque KPI a un `matches` prédicat et un `amountKey` (`total` pour autorisés/réglés, `subtotal` pour en attente/annulés).
+  - **KPI cliquables** : les 3 KPI (Autorisés / En attente / Non autorisés) s'ouvrent en modale avec :
+    - Récapitulatif titre + montant total dans le header de la modale (tone-colorée)
+    - **Répartition par agent** : grille 2 colonnes avec agent + poste + nb bons + total
+    - **Détail chronologique** : liste triée date DESC, une ligne par bon (date · heure · agent · items · montant)
+    - Bouton Fermer explicite
+  - Le KPI "Mois" reste non-cliquable (info seulement)
+  - Build OK + backend restarted. À redéployer.
+
+- **🎨 Refonte pro du menu Bons — 3 zones structurées (Feb 25, 2026)** :
   - **Demande utilisateur** : "Je veux que ces bulles [cartes rouges NON AUTORISÉ] disparaissent et laissent place aux bulles par employés plus haut. Propose une redisposition pro de ce menu" → choix "a" (refonte complète)
   - **Zone 1 — Bandeau KPI sticky** : nouveau composant `BonsKpiHeader.jsx` avec 4 KPI (À retenir · En attente · Non autorisés · Mois), sticky top, thème violet/pink par onglet. Slots pour titre/actions et hint contextuel (plafond, etc.)
   - **Zone 2 — Grille agents améliorée** : `PersonnelAgentRecap.jsx` gagne un **dot d'alerte ambre pulsant** au-dessus de la bulle quand l'agent a des bons en attente, avec compteur intégré (ex: "3" si 3 bons à valider)
