@@ -6039,6 +6039,9 @@ async def create_employee_order(
     lien fort employé → bon à crédit, indépendant de la casse du nom.
     """
     try:
+        # 🆕 Vérifie qu'aucun blocage temporaire des bons n'est actif (Fév 2026)
+        await _check_personnel_bon_block("employee")
+
         # Validations
         if not employee_name or not employee_name.strip():
             raise HTTPException(status_code=400, detail="Le nom de l'employé est obligatoire")
@@ -6522,6 +6525,9 @@ async def create_manager_order(
     created_by: str = Body(...),
 ):
     try:
+        # 🆕 Vérifie qu'aucun blocage temporaire des bons n'est actif (Fév 2026)
+        await _check_personnel_bon_block("manager")
+
         if not employee_name or not employee_name.strip():
             raise HTTPException(status_code=400, detail="Le nom de la responsable op. & log est obligatoire")
         if not items or len(items) == 0:
@@ -6966,6 +6972,90 @@ async def regularize_authorizations(
         "manager": results["manager"],
         "employee": results["employee"],
     }
+
+
+# ============================================================================
+# 🆕 Fév 2026 — Blocage temporaire des demandes de bons personnel
+# Permet à l'admin de suspendre TOUTES les nouvelles créations de bons (employés
+# et/ou managers) pendant X heures ou jusqu'à déblocage manuel.
+# Stocké dans la collection `system_settings` sous la clé `personnel_bon_block`.
+# ============================================================================
+
+async def _get_personnel_bon_block() -> dict:
+    """Retourne l'état actuel du blocage. `{active: bool, scope, blocked_until, reason, blocked_by, blocked_at}`."""
+    doc = await db.system_settings.find_one({"key": "personnel_bon_block"}, {"_id": 0})
+    if not doc:
+        return {"active": False, "scope": None, "blocked_until": None, "reason": "", "blocked_by": "", "blocked_at": None}
+    # Auto-expire si blocked_until dépassé
+    if doc.get("active") and doc.get("blocked_until"):
+        try:
+            until = datetime.fromisoformat(doc["blocked_until"].replace("Z", "+00:00"))
+            if datetime.now(timezone.utc) >= until:
+                # Marquer inactif (mais on garde l'historique)
+                await db.system_settings.update_one({"key": "personnel_bon_block"}, {"$set": {"active": False, "auto_expired_at": datetime.now(timezone.utc).isoformat()}})
+                doc["active"] = False
+        except Exception:
+            pass
+    return {k: v for k, v in doc.items() if k != "key"}
+
+
+async def _check_personnel_bon_block(scope: str):
+    """Lève 403 si un blocage actif couvre le scope demandé."""
+    b = await _get_personnel_bon_block()
+    if not b.get("active"):
+        return
+    blk_scope = (b.get("scope") or "both").lower()
+    if blk_scope in ("both", scope):
+        until = b.get("blocked_until") or ""
+        raise HTTPException(status_code=403, detail={
+            "code": "personnel_bon_blocked",
+            "message": "DEMANDES DE BONS TEMPORAIREMENT NON AUTORISÉES",
+            "blocked_until": until,
+            "reason": b.get("reason") or "",
+        })
+
+
+@api_router.get("/admin/personnel-bon-block")
+async def get_personnel_bon_block():
+    return await _get_personnel_bon_block()
+
+
+@api_router.post("/admin/personnel-bon-block")
+async def activate_personnel_bon_block(
+    scope: str = Body("both"),                # "employee" | "manager" | "both"
+    duration_hours: float = Body(...),        # >0 = temporaire, <=0 = jusqu'à déblocage manuel
+    reason: str = Body(""),
+    blocked_by: str = Body("Admin"),
+):
+    if scope not in ("employee", "manager", "both"):
+        raise HTTPException(400, "scope invalide (employee | manager | both)")
+    now = datetime.now(timezone.utc)
+    blocked_until = None
+    if duration_hours and duration_hours > 0:
+        blocked_until = (now + timedelta(hours=float(duration_hours))).isoformat()
+    doc = {
+        "key": "personnel_bon_block",
+        "active": True,
+        "scope": scope,
+        "blocked_until": blocked_until,
+        "duration_hours": duration_hours,
+        "reason": (reason or "").strip(),
+        "blocked_by": blocked_by or "Admin",
+        "blocked_at": now.isoformat(),
+    }
+    await db.system_settings.update_one({"key": "personnel_bon_block"}, {"$set": doc}, upsert=True)
+    return {"success": True, "block": {k: v for k, v in doc.items() if k != "key"}}
+
+
+@api_router.delete("/admin/personnel-bon-block")
+async def deactivate_personnel_bon_block(unblocked_by: str = "Admin"):
+    now_iso = datetime.now(timezone.utc).isoformat()
+    await db.system_settings.update_one(
+        {"key": "personnel_bon_block"},
+        {"$set": {"active": False, "unblocked_at": now_iso, "unblocked_by": unblocked_by}},
+        upsert=True,
+    )
+    return {"success": True, "unblocked_at": now_iso}
 
 
 @api_router.post("/admin/personnel-orders/authorize-single")

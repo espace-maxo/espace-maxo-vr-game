@@ -19,6 +19,7 @@ import PersonnelOrderActions from "./PersonnelOrderActions";
 import BonsKpiHeader from "./BonsKpiHeader";
 import BonsFilterChips from "./BonsFilterChips";
 import BonsBulkActionBanner from "./BonsBulkActionBanner";
+import BonBlockToggle, { BonBlockActiveBanner } from "./BonBlockToggle";
 
 const API = process.env.REACT_APP_BACKEND_URL + "/api";
 
@@ -48,6 +49,8 @@ const ManagerOrdersTab = ({ currentUser, formatPrice, products = [] }) => {
   const [filterMonth, setFilterMonth] = useState(monthKey());
   // 🆕 Filtre chips du fil d'activité (all | pending | authorized | today)
   const [chipFilter, setChipFilter] = useState("all");
+  // 🆕 État du blocage temporaire des demandes de bons
+  const [bonBlock, setBonBlock] = useState({ active: false });
 
   const [showModal, setShowModal] = useState(false);
   const [editingOrder, setEditingOrder] = useState(null);
@@ -277,9 +280,16 @@ const ManagerOrdersTab = ({ currentUser, formatPrice, products = [] }) => {
                 className="bg-slate-800 border-slate-700 text-white h-9 w-40"
                 data-testid="mgr-filter-month"
               />
-              <Button onClick={openCreateModal} className="bg-violet-600 hover:bg-violet-700 h-9" data-testid="mgr-create-btn">
+              <Button onClick={openCreateModal} className="bg-violet-600 hover:bg-violet-700 h-9" data-testid="mgr-create-btn" disabled={bonBlock.active}>
                 <Plus className="w-4 h-4 mr-1" /> Nouvelle commande
               </Button>
+              {/* Toujours monté pour synchroniser bonBlock ; le bouton se masque tout seul si !isAdmin */}
+              <BonBlockToggle
+                isAdmin={isAdmin}
+                adminName={currentUser?.full_name || currentUser?.username || "Admin"}
+                onChange={setBonBlock}
+                dataTestId="mgr-bon-block"
+              />
               {isAdmin && (
                 <Button onClick={previewClosure} variant="outline" className="border-purple-500/50 text-purple-300 hover:bg-purple-500/10 h-9" data-testid="mgr-close-month-btn">
                   <Lock className="w-4 h-4 mr-1" /> Clôturer le mois
@@ -289,6 +299,9 @@ const ManagerOrdersTab = ({ currentUser, formatPrice, products = [] }) => {
           </div>
         }
       />
+
+      {/* 🆕 Bandeau ROUGE si le blocage est actif (visible pour TOUS) */}
+      <BonBlockActiveBanner block={bonBlock} dataTestId="mgr-block-banner" />
 
       {/* 🆕 ZONE 3 (banner) · Alerte contextuelle si ≥3 bons en attente */}
       <BonsBulkActionBanner

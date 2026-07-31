@@ -11,7 +11,28 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 25, 2026)
-- **🔢 Fix totaux KPI + KPI cliquables → détail (Feb 25, 2026 — dernier)** :
+- **🔒 Blocage temporaire des demandes de bons personnel (Feb 25, 2026 — dernier)** :
+  - **Demande utilisateur** : "propose moi un bouton pour bloquer les demandes de bons employés" — bloquer TOUTES les demandes, durée personnalisable (1h/3h/8h/24h/illimité), scope personnalisable (Employés/Resp. Op./Les deux), admin uniquement, message "DEMANDES DE BONS TEMPORAIREMENT NON AUTORISÉES", bouton dans le bandeau KPI
+  - **Backend** :
+    - Nouveau document `system_settings.personnel_bon_block` avec `active`, `scope`, `blocked_until`, `duration_hours`, `reason`, `blocked_by`, `blocked_at`
+    - Endpoints admin :
+      - `GET /admin/personnel-bon-block` — état actuel (auto-expire si `blocked_until` dépassé)
+      - `POST /admin/personnel-bon-block` — active un blocage `{scope, duration_hours, reason, blocked_by}`
+      - `DELETE /admin/personnel-bon-block` — lève le blocage manuellement
+    - Helper `_check_personnel_bon_block(scope)` appelé au début de `POST /employee-orders` et `POST /manager-orders` → 403 avec `{code, message, blocked_until, reason}` si actif et couvre le scope
+  - **Frontend** :
+    - Nouveau composant `BonBlockToggle.jsx` + export `BonBlockActiveBanner`
+    - **Bouton d'activation** (admin uniquement) dans le bandeau KPI en haut :
+      - État normal : bouton orange outline "🔒 Bloquer les demandes"
+      - État actif : bouton rouge pulsant "🛡 BONS BLOQUÉS · Xh42m" (countdown live) → clic = déblocage instantané
+    - **Modale d'activation** : sélection scope (3 pills) · durée (5 presets) · motif · warning explicite
+    - **Bannière rouge globale** `BonBlockActiveBanner` affichée sur les 2 onglets (Employés + Resp. Op.) avec countdown en direct — visible pour TOUS les utilisateurs
+    - Bouton "Nouvelle commande" désactivé quand `bonBlock.active === true`
+    - Le composant fait un poll GET au montage + tick 1s pour maintenir le countdown à jour
+  - **Tests curl end-to-end** : GET état vide → POST activate 2h scope=both → GET actif → POST create order → 403 avec message "DEMANDES DE BONS TEMPORAIREMENT NON AUTORISÉES" ✅ → DELETE → état final inactif ✅
+  - Build + backend restart OK. À redéployer.
+
+- **🔢 Fix totaux KPI + KPI cliquables → détail (Feb 25, 2026)** :
   - **Demande utilisateur** : "le récapitulatif total dans les bulles tout à fait en haut ne sont pas justes. je veux qu'un clic sur ces bulles donne le détail" (tous les 3 KPI incorrects, veut voir répartition agents + liste complète au clic)
   - **Cause racine** : le backend ne renvoyait **pas** `count_cancelled` / `total_cancelled` dans `/employee-orders` et `/manager-orders` → le KPI "Non autorisés (dû)" affichait toujours 0 alors que des bons annulés existaient. Les 2 autres KPI dépendaient de calculs backend potentiellement désynchronisés du frontend.
   - **Fix backend** : ajout de `count_cancelled` + `total_cancelled` dans les stats (basé sur `subtotal` = prix normal dû, sans remise)
