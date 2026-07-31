@@ -20,11 +20,11 @@ import { Wallet, Clock, XCircle, Calendar as CalIcon, X, Users, ChefHat } from "
 
 const KPI_META = {
   authorized: {
-    Icon: Wallet, tone: "emerald", label: "À retenir sur salaire",
+    Icon: Wallet, tone: "emerald", label: "Achats autorisés",
     // Un bon est "à retenir" quand il est autorisé ou déjà réglé
     matches: (o) => o.status === "authorized" || o.status === "settled",
     amountKey: "total", // montant réel appliqué (avec remise)
-    title: "À retenir sur salaire — détail",
+    title: "Achats autorisés — détail",
   },
   pending: {
     Icon: Clock, tone: "amber", label: "En attente de décision",
