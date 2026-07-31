@@ -9,8 +9,10 @@ import React, { useEffect, useState } from "react";
 import axios from "axios";
 import {
   Wallet, ClipboardList, PackageCheck, AlertTriangle,
-  TrendingUp, Award, Truck, Loader2, RefreshCw, Layers,
+  TrendingUp, Award, Truck, Loader2, RefreshCw, Layers, X, Info,
 } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
 
 const API = (process.env.REACT_APP_BACKEND_URL || "") + "/api";
 const fmt = (n) => Math.round(n || 0).toLocaleString("fr-FR");
@@ -25,11 +27,14 @@ const KPI_STYLES = {
 };
 
 /** Grande carte KPI — pour les indicateurs prioritaires (responsive) */
-function KpiCardLarge({ color = "slate", icon: Icon, label, value, hint, testid }) {
+function KpiCardLarge({ color = "slate", icon: Icon, label, value, hint, testid, onClick }) {
   const s = KPI_STYLES[color] || KPI_STYLES.slate;
+  const Wrapper = onClick ? "button" : "div";
   return (
-    <div
-      className="relative overflow-hidden rounded-2xl p-3 sm:p-4 border transition-transform hover:-translate-y-0.5 min-w-0"
+    <Wrapper
+      type={onClick ? "button" : undefined}
+      onClick={onClick}
+      className={`relative overflow-hidden rounded-2xl p-3 sm:p-4 border transition-transform hover:-translate-y-0.5 min-w-0 w-full text-left ${onClick ? "cursor-pointer hover:shadow-xl" : ""}`}
       style={{
         background: `linear-gradient(135deg, ${s.accent}, rgba(15,23,42,0.85))`,
         borderColor: "rgba(71,85,105,0.5)",
@@ -47,7 +52,7 @@ function KpiCardLarge({ color = "slate", icon: Icon, label, value, hint, testid 
           </p>
           {hint && (
             <p className="text-[10.5px] sm:text-[11.5px] text-slate-400 mt-1 sm:mt-1.5 truncate font-medium">
-              {hint}
+              {hint}{onClick && <span className="ml-1 opacity-60">· cliquer →</span>}
             </p>
           )}
         </div>
@@ -55,7 +60,7 @@ function KpiCardLarge({ color = "slate", icon: Icon, label, value, hint, testid 
           <Icon className={`w-4 h-4 sm:w-5 sm:h-5 ${s.text}`} strokeWidth={2.2} />
         </div>
       </div>
-    </div>
+    </Wrapper>
   );
 }
 
@@ -83,6 +88,10 @@ function KpiTileCompact({ color = "slate", icon: Icon, label, value, hint, testi
 export default function AchatsDashboard() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
+  // 🆕 Modale détail KPI
+  const [detailKpi, setDetailKpi] = useState(null); // "total_month" | "to_process" | "to_pay" | "to_receive"
+  const [detailData, setDetailData] = useState(null);
+  const [detailLoading, setDetailLoading] = useState(false);
 
   const load = async () => {
     setLoading(true);
@@ -91,6 +100,17 @@ export default function AchatsDashboard() {
       setData(r.data);
     } catch (_) { /* silent */ }
     finally { setLoading(false); }
+  };
+
+  const openDetail = async (kpi) => {
+    setDetailKpi(kpi);
+    setDetailData(null);
+    setDetailLoading(true);
+    try {
+      const r = await axios.get(`${API}/expenses/dashboard/detail`, { params: { kpi } });
+      setDetailData(r.data);
+    } catch (e) { /* silent */ }
+    finally { setDetailLoading(false); }
   };
 
   useEffect(() => {
@@ -126,7 +146,7 @@ export default function AchatsDashboard() {
         </button>
       </div>
 
-      {/* LIGNE 1 — KPI prioritaires (grand format) */}
+      {/* LIGNE 1 — KPI prioritaires (grand format) — CLIQUABLES */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <KpiCardLarge
           color="emerald"
@@ -135,6 +155,7 @@ export default function AchatsDashboard() {
           value={`${fmt(data.total_month)} F`}
           hint={`${data.count_month} achat${data.count_month > 1 ? 's' : ''}`}
           testid="kpi-total-month"
+          onClick={() => openDetail("total_month")}
         />
         <KpiCardLarge
           color="amber"
@@ -143,6 +164,7 @@ export default function AchatsDashboard() {
           value={`${fmt(data.to_process.total)} F`}
           hint={`${data.to_process.count} demande${data.to_process.count > 1 ? 's' : ''} en attente`}
           testid="kpi-to-process"
+          onClick={() => openDetail("to_process")}
         />
         <KpiCardLarge
           color="rose"
@@ -151,6 +173,7 @@ export default function AchatsDashboard() {
           value={`${fmt(data.to_pay.total)} F`}
           hint={`${data.to_pay.count} facture${data.to_pay.count > 1 ? 's' : ''}`}
           testid="kpi-to-pay"
+          onClick={() => openDetail("to_pay")}
         />
         <KpiCardLarge
           color="sky"
@@ -159,6 +182,7 @@ export default function AchatsDashboard() {
           value={`${fmt(data.to_receive.total)} F`}
           hint={`${data.to_receive.count} attendu${data.to_receive.count > 1 ? 's' : ''}`}
           testid="kpi-to-receive"
+          onClick={() => openDetail("to_receive")}
         />
       </div>
 
@@ -197,6 +221,99 @@ export default function AchatsDashboard() {
           <KpiTileCompact color="slate" icon={Layers} label="Catégories" value="—" hint="Aucun achat classé" />
         )}
       </div>
+
+      {/* 🆕 Modale de détail KPI (clic sur une bulle) */}
+      <Dialog open={!!detailKpi} onOpenChange={(v) => { if (!v) { setDetailKpi(null); setDetailData(null); } }}>
+        <DialogContent
+          className="bg-slate-900 border-slate-700 text-white rounded-2xl max-h-[92vh] overflow-y-auto p-4 sm:p-6"
+          style={{ width: "min(calc(100vw - 1.5rem), 56rem)" }}
+          data-testid="achats-kpi-detail"
+        >
+          <DialogHeader>
+            <DialogTitle className="text-purple-300 flex items-center gap-2 text-lg">
+              <Info className="w-5 h-5" />
+              {detailData?.title || "Détail"}
+              {detailData && (
+                <span className="ml-auto rounded-full px-3 py-1 border bg-purple-500/20 border-purple-500/40 text-purple-100 text-[13px] font-black tabular-nums">
+                  {fmt(detailData.total)} F · {detailData.count}
+                </span>
+              )}
+            </DialogTitle>
+            {detailData?.hint && (
+              <p className="text-slate-400 text-[11.5px] pt-1 leading-snug">{detailData.hint}</p>
+            )}
+          </DialogHeader>
+
+          <div className="mt-3">
+            {detailLoading && (
+              <p className="text-slate-500 text-[12px] text-center py-6">
+                <Loader2 className="w-4 h-4 animate-spin inline mr-2" /> Chargement du détail…
+              </p>
+            )}
+            {detailData && detailData.items?.length === 0 && (
+              <p className="text-slate-500 text-[12px] italic text-center py-6">Aucun document dans cette catégorie.</p>
+            )}
+            {detailData && detailData.items?.length > 0 && (
+              <div className="overflow-x-auto rounded-lg border border-slate-700">
+                <table className="w-full text-[12px]" data-testid="achats-kpi-detail-table">
+                  <thead className="bg-slate-800/70 text-slate-400 uppercase text-[10px] tracking-wider">
+                    <tr>
+                      <th className="text-left px-2 py-2">Date</th>
+                      <th className="text-left px-2 py-2">Nº</th>
+                      <th className="text-left px-2 py-2">Fournisseur</th>
+                      <th className="text-left px-2 py-2">Catégorie</th>
+                      <th className="text-left px-2 py-2">Type</th>
+                      <th className="text-left px-2 py-2">Statut</th>
+                      <th className="text-right px-2 py-2">Montant</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-800">
+                    {detailData.items.map((it) => (
+                      <tr key={it.id} className="hover:bg-slate-800/40 transition-colors">
+                        <td className="px-2 py-1.5 text-slate-400 tabular-nums whitespace-nowrap">{(it.created_at || "").slice(0, 10)}</td>
+                        <td className="px-2 py-1.5 text-slate-300 whitespace-nowrap font-mono">{it.invoice_number || "—"}</td>
+                        <td className="px-2 py-1.5 text-white font-semibold">{it.supplier || "—"}</td>
+                        <td className="px-2 py-1.5 text-slate-400 capitalize">{it.category || "—"}</td>
+                        <td className="px-2 py-1.5">
+                          <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase ${
+                            it.expense_type === "paiement" ? "bg-amber-500/20 text-amber-300 border border-amber-500/40"
+                            : "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
+                          }`}>
+                            {it.expense_type === "paiement" ? "Paiement" : "Achat"}
+                          </span>
+                        </td>
+                        <td className="px-2 py-1.5">
+                          <span className="text-slate-300 text-[10.5px] uppercase">{it.status}</span>
+                          {it.is_paid && <span className="ml-1 px-1 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[9.5px]">payé</span>}
+                          {it.to_stock && !it.stock_received_at && <span className="ml-1 px-1 py-0.5 rounded bg-sky-500/20 text-sky-300 text-[9.5px]">à recevoir</span>}
+                        </td>
+                        <td className="px-2 py-1.5 text-right text-white font-black tabular-nums">{fmt(it.amount)} F</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot className="bg-slate-800/50">
+                    <tr>
+                      <td colSpan={6} className="px-2 py-2 text-right text-slate-400 font-bold uppercase text-[10.5px] tracking-wider">Total</td>
+                      <td className="px-2 py-2 text-right text-purple-200 font-black text-[13px] tabular-nums">{fmt(detailData.total)} F</td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            )}
+          </div>
+
+          <div className="mt-3 flex justify-end">
+            <Button
+              variant="outline"
+              onClick={() => { setDetailKpi(null); setDetailData(null); }}
+              className="border-slate-600 text-slate-300 hover:bg-slate-700 h-9"
+              data-testid="achats-kpi-detail-close"
+            >
+              <X className="w-4 h-4 mr-1.5" /> Fermer
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

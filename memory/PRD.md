@@ -11,7 +11,21 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 25, 2026)
-- **🔒 Blocage temporaire des demandes de bons personnel (Feb 25, 2026 — dernier)** :
+- **📋 KPI Achats & Dépenses cliquables → détail ligne à ligne (Feb 25, 2026 — dernier)** :
+  - **Demande utilisateur** (screenshot Achats & Dépenses) : "Les totaux des bulles ne sont pas exactes. Je veux qu'ils soient cliquables pour obtenir les détails"
+  - **Contexte** : sur le dashboard Achats, l'utilisateur voit "Total du mois 293 980 F (51 achats)" mais "À payer 450 805 F (57 factures)" — la différence de 6 documents / 156 825 F l'inquiète (dépenses de type `paiement` incluses dans "à payer" mais exclues du "total du mois")
+  - **Backend** (`routers/expenses.py`) :
+    - Nouvel endpoint `GET /expenses/dashboard/detail?kpi=<total_month|to_process|to_pay|to_receive>&year&month`
+    - Retourne `{title, hint (explication du filtre), count, total, items[]}` avec pour chaque item : `id, invoice_number, supplier, category, description, amount, status, expense_type, is_paid, to_stock, stock_received_at, created_at`
+    - Chaque KPI a un `hint` explicite qui dit pourquoi le doc est compté (ex : "les 'paiements' sont exclus pour éviter le double comptage")
+  - **Frontend** (`AchatsDashboard.jsx`) :
+    - `KpiCardLarge` accepte désormais `onClick` optionnel (bouton avec `cursor-pointer hover:shadow-xl`)
+    - Les 4 grandes bulles (Total du mois · À traiter · À payer · À réceptionner) sont cliquables → ouvrent une modale
+    - Modale de détail large (56rem) avec table complète : Date · Nº · Fournisseur · Catégorie · Type (badge Paiement/Achat) · Statut (badges payé / à recevoir) · Montant, plus le total en tfoot
+    - Hint contextuel affiché en haut pour expliquer ce qui est compté et ce qui ne l'est pas
+  - Build OK + backend restart OK. À redéployer.
+
+- **🔒 Blocage temporaire des demandes de bons personnel (Feb 25, 2026)** :
   - **Demande utilisateur** : "propose moi un bouton pour bloquer les demandes de bons employés" — bloquer TOUTES les demandes, durée personnalisable (1h/3h/8h/24h/illimité), scope personnalisable (Employés/Resp. Op./Les deux), admin uniquement, message "DEMANDES DE BONS TEMPORAIREMENT NON AUTORISÉES", bouton dans le bandeau KPI
   - **Backend** :
     - Nouveau document `system_settings.personnel_bon_block` avec `active`, `scope`, `blocked_until`, `duration_hours`, `reason`, `blocked_by`, `blocked_at`

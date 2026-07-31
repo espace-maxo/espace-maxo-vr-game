@@ -1867,6 +1867,81 @@ async def expenses_dashboard(year: Optional[int] = None, month: Optional[int] = 
     }
 
 
+# 🆕 Fév 2026 — Détail par KPI (clic sur bulle du dashboard)
+def _slim_expense(d: dict) -> dict:
+    """Version light d'un doc expenses pour l'UI (évite les champs volumineux)."""
+    return {
+        "id": d.get("id"),
+        "invoice_number": d.get("invoice_number") or "",
+        "supplier": d.get("supplier") or "",
+        "category": d.get("category") or "",
+        "description": (d.get("description") or "")[:120],
+        "amount": float(d.get("amount") or 0),
+        "status": d.get("status") or "",
+        "expense_type": d.get("expense_type") or "achat",
+        "is_paid": bool(d.get("is_paid")),
+        "to_stock": bool(d.get("to_stock")),
+        "stock_received_at": d.get("stock_received_at") or None,
+        "created_at": (d.get("created_at") or "")[:19],
+    }
+
+
+@router.get("/expenses/dashboard/detail")
+async def expenses_dashboard_detail(
+    kpi: str,
+    year: Optional[int] = None,
+    month: Optional[int] = None,
+):
+    """Liste détaillée des documents comptés dans un KPI du dashboard.
+    kpi ∈ { "total_month", "to_process", "to_pay", "to_receive" }.
+    Permet à l'admin de vérifier ce qui alimente chaque bulle du tableau de bord.
+    """
+    if kpi not in ("total_month", "to_process", "to_pay", "to_receive"):
+        raise HTTPException(400, "kpi invalide")
+    now = datetime.now(timezone.utc)
+    y = year or now.year
+    m = month or now.month
+    period = f"{y:04d}-{m:02d}"
+
+    docs = await db.expenses.find(
+        {"archived": {"$ne": True}, "created_at": {"$regex": f"^{period}"}},
+        {"_id": 0},
+    ).sort("created_at", -1).to_list(2000)
+
+    if kpi == "total_month":
+        matched = [d for d in docs if (d.get("expense_type") or "achat") == "achat"]
+        title = "Total du mois — Achats uniquement"
+        hint = "Somme des dépenses de type 'achat' du mois (les 'paiements' sont exclus pour éviter le double comptage)."
+    elif kpi == "to_process":
+        matched = [d for d in docs if d.get("status") in ("pending", "admin_review", "revision_requested")]
+        title = "À traiter — demandes en attente"
+        hint = "Dépenses en attente de validation (pending, admin_review, revision_requested)."
+    elif kpi == "to_pay":
+        matched = [d for d in docs if d.get("status") == "approved" and not d.get("is_paid")]
+        title = "À payer — factures approuvées non réglées"
+        hint = "Toutes catégories confondues (achats + paiements). Compte 57 vs 51 pour Total : les 6 différences sont des dépenses de type 'paiement'."
+    elif kpi == "to_receive":
+        matched = [
+            d for d in docs
+            if d.get("status") in ("approved", "completed")
+            and d.get("to_stock")
+            and not d.get("stock_received_at")
+        ]
+        title = "À réceptionner — attendus en stock"
+        hint = "Approuvés avec `to_stock=true` mais pas encore réceptionnés."
+
+    total = sum(float(d.get("amount") or 0) for d in matched)
+    return {
+        "period": period,
+        "kpi": kpi,
+        "title": title,
+        "hint": hint,
+        "count": len(matched),
+        "total": round(total, 2),
+        "items": [_slim_expense(d) for d in matched],
+    }
+
+
 @router.get("/expenses/suppliers")
 async def list_suppliers():
     """Liste distincte des fournisseurs déjà utilisés (pour auto-complétion), avec compteur."""
