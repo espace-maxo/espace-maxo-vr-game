@@ -407,6 +407,15 @@ export const printTicket = async (invoice, currentUser = null) => {
     </tr>
   `).join('');
 
+  // 🆕 Fév 2026 — Message admin (petit mot) affiché sur le ticket thermique
+  let adminMessage = "";
+  try {
+    const res = await axios.get(`${API}/admin/customer-bon-message`);
+    if (res.data && res.data.active && (res.data.message || "").trim()) {
+      adminMessage = res.data.message.trim();
+    }
+  } catch (e) { /* silencieux */ }
+
   // QR code "Mon ticket" (avis client) — uniquement pour les BON CLIENT validés
   // pointant vers la page publique /ticket/:id
   let qrDataUrl = "";
@@ -507,6 +516,13 @@ export const printTicket = async (invoice, currentUser = null) => {
         `}
         
         <div class="footer">
+          ${adminMessage ? `
+            <div style="margin: 10px 0 8px; padding: 6px 4px; border: 2px solid #000; background: #f5f5f5; border-radius: 3px;">
+              <p style="font-size: 12px; font-weight: bold; text-align: center; line-height: 1.35;">
+                ${adminMessage}
+              </p>
+            </div>
+          ` : ''}
           ${qrDataUrl ? `
             <div style="margin: 10px auto 8px; padding: 8px 4px; border: 1px dashed #000; border-radius: 4px;">
               <p style="font-size: 10px; font-weight: bold; margin-bottom: 4px;">Scannez pour donner votre avis</p>
