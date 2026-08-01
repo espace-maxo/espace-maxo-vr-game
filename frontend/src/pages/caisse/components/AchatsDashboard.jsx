@@ -101,15 +101,17 @@ export default function AchatsDashboard({ dateFilter: extDateFilter = null, onDa
   const [startDate, setStartDate] = useState(extDateFilter?.start_date || "");
   const [endDate, setEndDate] = useState(extDateFilter?.end_date || "");
 
-  // Params dérivés pour les appels API
-  const buildParams = () => {
+  // Params dérivés pour les appels API — mémorisés pour utilisation dans useEffect
+  const dashboardParams = React.useMemo(() => {
     if (dateMode === "range" && startDate && endDate) {
       return { start_date: startDate, end_date: endDate };
     }
     // Mode mois
-    const [y, m] = monthValue.split("-");
+    const [y, m] = (monthValue || "").split("-");
     return { year: parseInt(y, 10), month: parseInt(m, 10) };
-  };
+  }, [dateMode, monthValue, startDate, endDate]);
+
+  const buildParams = () => dashboardParams;
 
   // 🆕 Propagation vers le parent (list sync)
   useEffect(() => {
@@ -124,21 +126,21 @@ export default function AchatsDashboard({ dateFilter: extDateFilter = null, onDa
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dateMode, monthValue, startDate, endDate]);
 
-  const load = async () => {
+  const load = React.useCallback(async () => {
     setLoading(true);
     try {
-      const r = await axios.get(`${API}/expenses/dashboard`, { params: buildParams() });
+      const r = await axios.get(`${API}/expenses/dashboard`, { params: dashboardParams });
       setData(r.data);
     } catch (_) { /* silent */ }
     finally { setLoading(false); }
-  };
+  }, [dashboardParams]);
 
   const openDetail = async (kpi) => {
     setDetailKpi(kpi);
     setDetailData(null);
     setDetailLoading(true);
     try {
-      const r = await axios.get(`${API}/expenses/dashboard/detail`, { params: { kpi, ...buildParams() } });
+      const r = await axios.get(`${API}/expenses/dashboard/detail`, { params: { kpi, ...dashboardParams } });
       setDetailData(r.data);
     } catch (e) { /* silent */ }
     finally { setDetailLoading(false); }
@@ -148,8 +150,7 @@ export default function AchatsDashboard({ dateFilter: extDateFilter = null, onDa
     load();
     const t = setInterval(load, 60000); // refresh 1min
     return () => clearInterval(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dateMode, monthValue, startDate, endDate]);
+  }, [load]);
 
   if (!data) {
     return (
@@ -181,7 +182,19 @@ export default function AchatsDashboard({ dateFilter: extDateFilter = null, onDa
             </button>
             <button
               type="button"
-              onClick={() => setDateMode("range")}
+              onClick={() => {
+                setDateMode("range");
+                // 🆕 Auto-remplissage si dates vides — 1er et dernier jour du mois courant
+                if (!startDate || !endDate) {
+                  const [y, m] = (monthValue || "").split("-").map(Number);
+                  if (y && m) {
+                    const firstDay = `${monthValue}-01`;
+                    const lastDay = new Date(y, m, 0).getDate();
+                    setStartDate(firstDay);
+                    setEndDate(`${monthValue}-${String(lastDay).padStart(2, "0")}`);
+                  }
+                }
+              }}
               className={`px-2.5 text-[10.5px] font-bold uppercase tracking-wider border-l border-slate-700 transition-colors ${
                 dateMode === "range" ? "bg-purple-500/25 text-purple-100" : "bg-slate-800/60 text-slate-400 hover:text-purple-200"
               }`}
