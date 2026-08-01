@@ -85,7 +85,7 @@ function KpiTileCompact({ color = "slate", icon: Icon, label, value, hint, testi
   );
 }
 
-export default function AchatsDashboard() {
+export default function AchatsDashboard({ dateFilter: extDateFilter = null, onDateFilterChange = null }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
   // 🆕 Modale détail KPI
@@ -93,10 +93,41 @@ export default function AchatsDashboard() {
   const [detailData, setDetailData] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
 
+  // 🆕 Sélection de date : mode "month" (par défaut) | "range" (personnalisé)
+  const now = new Date();
+  const defaultMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  const [dateMode, setDateMode] = useState(extDateFilter?.mode || "month");
+  const [monthValue, setMonthValue] = useState(extDateFilter?.month || defaultMonth);
+  const [startDate, setStartDate] = useState(extDateFilter?.start_date || "");
+  const [endDate, setEndDate] = useState(extDateFilter?.end_date || "");
+
+  // Params dérivés pour les appels API
+  const buildParams = () => {
+    if (dateMode === "range" && startDate && endDate) {
+      return { start_date: startDate, end_date: endDate };
+    }
+    // Mode mois
+    const [y, m] = monthValue.split("-");
+    return { year: parseInt(y, 10), month: parseInt(m, 10) };
+  };
+
+  // 🆕 Propagation vers le parent (list sync)
+  useEffect(() => {
+    if (onDateFilterChange) {
+      onDateFilterChange({
+        mode: dateMode,
+        month: monthValue,
+        start_date: startDate,
+        end_date: endDate,
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dateMode, monthValue, startDate, endDate]);
+
   const load = async () => {
     setLoading(true);
     try {
-      const r = await axios.get(`${API}/expenses/dashboard`);
+      const r = await axios.get(`${API}/expenses/dashboard`, { params: buildParams() });
       setData(r.data);
     } catch (_) { /* silent */ }
     finally { setLoading(false); }
@@ -107,7 +138,7 @@ export default function AchatsDashboard() {
     setDetailData(null);
     setDetailLoading(true);
     try {
-      const r = await axios.get(`${API}/expenses/dashboard/detail`, { params: { kpi } });
+      const r = await axios.get(`${API}/expenses/dashboard/detail`, { params: { kpi, ...buildParams() } });
       setDetailData(r.data);
     } catch (e) { /* silent */ }
     finally { setDetailLoading(false); }
@@ -117,7 +148,8 @@ export default function AchatsDashboard() {
     load();
     const t = setInterval(load, 60000); // refresh 1min
     return () => clearInterval(t);
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dateMode, monthValue, startDate, endDate]);
 
   if (!data) {
     return (
@@ -129,21 +161,78 @@ export default function AchatsDashboard() {
 
   return (
     <div className="space-y-3" data-testid="achats-dashboard">
-      <div className="flex items-center justify-between px-1">
+      <div className="flex items-center justify-between px-1 gap-2 flex-wrap">
         <p className="text-[11px] uppercase tracking-[0.14em] font-extrabold text-purple-300 flex items-center gap-2">
           <span className="inline-block w-1.5 h-1.5 rounded-full bg-purple-400 animate-pulse" />
           Tableau de bord — {data.period}
         </p>
-        <button
-          type="button"
-          onClick={load}
-          disabled={loading}
-          className="w-8 h-8 rounded-lg flex items-center justify-center bg-slate-800/60 border border-slate-700 text-slate-400 hover:text-white hover:bg-slate-700/70 transition-colors"
-          title="Actualiser"
-          data-testid="achats-dashboard-refresh"
-        >
-          {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" strokeWidth={2.4} />}
-        </button>
+        <div className="flex items-center gap-1.5 flex-wrap" data-testid="achats-date-picker">
+          {/* Toggle mode : Mois / Personnalisé */}
+          <div className="inline-flex rounded-md overflow-hidden border border-slate-700 h-8">
+            <button
+              type="button"
+              onClick={() => setDateMode("month")}
+              className={`px-2.5 text-[10.5px] font-bold uppercase tracking-wider transition-colors ${
+                dateMode === "month" ? "bg-purple-500/25 text-purple-100" : "bg-slate-800/60 text-slate-400 hover:text-purple-200"
+              }`}
+              data-testid="achats-date-mode-month"
+            >
+              Mois
+            </button>
+            <button
+              type="button"
+              onClick={() => setDateMode("range")}
+              className={`px-2.5 text-[10.5px] font-bold uppercase tracking-wider border-l border-slate-700 transition-colors ${
+                dateMode === "range" ? "bg-purple-500/25 text-purple-100" : "bg-slate-800/60 text-slate-400 hover:text-purple-200"
+              }`}
+              data-testid="achats-date-mode-range"
+            >
+              Personnalisé
+            </button>
+          </div>
+
+          {/* Sélecteur adapté au mode */}
+          {dateMode === "month" ? (
+            <input
+              type="month"
+              value={monthValue}
+              onChange={(e) => setMonthValue(e.target.value)}
+              className="h-8 bg-slate-800 border border-slate-700 rounded-md px-2 text-white text-[12px] focus:border-purple-500/60 focus:outline-none"
+              data-testid="achats-date-month-input"
+            />
+          ) : (
+            <div className="inline-flex items-center gap-1">
+              <input
+                type="date"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+                className="h-8 bg-slate-800 border border-slate-700 rounded-md px-2 text-white text-[12px] focus:border-purple-500/60 focus:outline-none"
+                data-testid="achats-date-start"
+                title="Date de début"
+              />
+              <span className="text-slate-500 text-[11px]">→</span>
+              <input
+                type="date"
+                value={endDate}
+                onChange={(e) => setEndDate(e.target.value)}
+                className="h-8 bg-slate-800 border border-slate-700 rounded-md px-2 text-white text-[12px] focus:border-purple-500/60 focus:outline-none"
+                data-testid="achats-date-end"
+                title="Date de fin"
+              />
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={load}
+            disabled={loading}
+            className="w-8 h-8 rounded-lg flex items-center justify-center bg-slate-800/60 border border-slate-700 text-slate-400 hover:text-white hover:bg-slate-700/70 transition-colors"
+            title="Actualiser"
+            data-testid="achats-dashboard-refresh"
+          >
+            {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" strokeWidth={2.4} />}
+          </button>
+        </div>
       </div>
 
       {/* LIGNE 1 — KPI prioritaires (grand format) — CLIQUABLES */}

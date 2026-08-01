@@ -11,7 +11,23 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 25, 2026)
-- **💬 Petit mot admin sur les bons client (Feb 25, 2026 — dernier)** :
+- **📅 Sélecteur de date Achats & Dépenses (Feb 25, 2026 — dernier)** :
+  - **Demande utilisateur** : "DANS ACHATS & DEPENSES POUVOIR SELECTIONNER LA DATE" — mode mois par défaut + mode personnalisé plage, dans le header à côté du refresh, et la liste en bas doit se synchroniser
+  - **Backend** (`expenses.py`) :
+    - `/expenses/dashboard` et `/expenses/dashboard/detail` acceptent désormais 2 modes de filtrage :
+      1. `start_date` + `end_date` (YYYY-MM-DD, prioritaire) → plage personnalisée inclusive
+      2. `year` + `month` → mois précis (fallback existant)
+      3. Aucun → mois courant
+    - Recalcul du nb de jours pour `avg_daily` selon la plage sélectionnée
+  - **Frontend** :
+    - `AchatsDashboard.jsx` : nouveau toggle Mois/Personnalisé à côté du bouton Refresh + inputs adaptés (`type="month"` en mode mois, 2 `type="date"` avec `→` en mode plage). Params dérivés via `buildParams()`
+    - Nouveau prop `onDateFilterChange({mode, month, start_date, end_date})` — propage la sélection au parent
+    - `AchatsTab.jsx` : nouveau state `dashboardDateFilter` alimenté par le callback ; le `useMemo` des `expenses` applique le filtre AVANT le filtre de recherche → la liste (À valider / Validés / Historique) se synchronise automatiquement avec le picker
+    - Refresh auto toutes les 60s préservé + rechargement immédiat sur changement de date
+  - **Tests curl** : mois 2026-07 (period=2026-07) ✅, plage 2026-07-01→2026-07-15 (period="2026-07-01 → 2026-07-15") ✅, detail range ✅
+  - Build + backend OK. À redéployer.
+
+- **💬 Petit mot admin sur les bons client (Feb 25, 2026)** :
   - **Demande utilisateur** : "donner la possibilité de mettre un petit mot sur les bons clients par l'administrateur. Aujourd'hui mettre 'Bonne fête de l'indépendance' sur tous les bons clients"
   - **Backend** :
     - Document `system_settings.customer_bon_message` avec `{message, active, updated_by, updated_at}`

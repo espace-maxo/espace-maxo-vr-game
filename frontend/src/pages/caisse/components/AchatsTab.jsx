@@ -174,11 +174,26 @@ const AchatsTab = ({ ctx }) => {
 
   // 🆕 Toolbar filter — si l'utilisateur active recherche/filtres, on limite la liste
   const [filteredIds, setFilteredIds] = React.useState(null);
+  // 🆕 Filtre de date issu du picker AchatsDashboard (sync liste)
+  const [dashboardDateFilter, setDashboardDateFilter] = React.useState(null);
   const expenses = React.useMemo(() => {
-    if (!filteredIds) return _rawExpenses || [];
+    let base = _rawExpenses || [];
+    // Application du filtre de date du dashboard (mois OU plage personnalisée)
+    if (dashboardDateFilter) {
+      const { mode, month, start_date, end_date } = dashboardDateFilter;
+      if (mode === "range" && start_date && end_date) {
+        base = base.filter(e => {
+          const d = (e.created_at || "").slice(0, 10);
+          return d >= start_date && d <= end_date;
+        });
+      } else if (mode === "month" && month) {
+        base = base.filter(e => (e.created_at || "").slice(0, 7) === month);
+      }
+    }
+    if (!filteredIds) return base;
     const set = new Set(filteredIds);
-    return (_rawExpenses || []).filter(e => set.has(e.id));
-  }, [_rawExpenses, filteredIds]);
+    return base.filter(e => set.has(e.id));
+  }, [_rawExpenses, filteredIds, dashboardDateFilter]);
 
   // Local state for "rayer une ligne" edits per pending grouped expense.
   // Shape: { [expenseId]: [ { ...item, struck, strike_reason, strike_note } ] }
@@ -679,9 +694,11 @@ const AchatsTab = ({ ctx }) => {
                 )}
               </div>
 
-              {/* 🆕 Dashboard KPI Achats (Feb 2026) — admin & manager */}
+              {/* 🆕 Dashboard KPI Achats (Feb 2026) — admin & manager
+                  Le picker de date propage sa sélection au parent via `onDateFilterChange`
+                  pour synchroniser la liste (À valider / Validés / Historique). */}
               {(currentUser?.role === 'admin' || currentUser?.role === 'manager') && (
-                <AchatsDashboard />
+                <AchatsDashboard onDateFilterChange={setDashboardDateFilter} />
               )}
 
               {/* 🆕 Toolbar recherche + filtres (Feb 2026) */}

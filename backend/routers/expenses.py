@@ -1793,21 +1793,47 @@ async def get_expenses_by_product(
 # ==================== 🆕 DASHBOARD & PRO ENDPOINTS (Feb 2026) ====================
 
 @router.get("/expenses/dashboard")
-async def expenses_dashboard(year: Optional[int] = None, month: Optional[int] = None):
-    """KPI Achats pour le dashboard : total mois, à payer, à réceptionner, top catégorie/fournisseur.
+async def expenses_dashboard(
+    year: Optional[int] = None,
+    month: Optional[int] = None,
+    start_date: Optional[str] = None,   # 🆕 YYYY-MM-DD (mode plage personnalisée)
+    end_date: Optional[str] = None,     # 🆕 YYYY-MM-DD (inclus)
+):
+    """KPI Achats pour le dashboard : total, à payer, à réceptionner, top catégorie/fournisseur.
 
-    - Si year/month omis → mois courant.
-    - Filtre uniquement les expense_type == 'achat' (exclut les 'paiement' pour éviter le double-comptage).
+    Modes de filtrage :
+    - `start_date` + `end_date` (prioritaire) → plage personnalisée (inclus des deux côtés)
+    - Sinon `year`/`month` → mois précis
+    - Sinon → mois courant
     """
     now = datetime.now(timezone.utc)
-    y = year or now.year
-    m = month or now.month
-    period = f"{y:04d}-{m:02d}"
-
-    docs = await db.expenses.find(
-        {"archived": {"$ne": True}, "created_at": {"$regex": f"^{period}"}},
-        {"_id": 0},
-    ).to_list(2000)
+    if start_date and end_date:
+        # Mode plage personnalisée
+        period = f"{start_date} → {end_date}"
+        docs = await db.expenses.find(
+            {
+                "archived": {"$ne": True},
+                "created_at": {"$gte": start_date, "$lte": end_date + "T23:59:59Z"},
+            },
+            {"_id": 0},
+        ).to_list(5000)
+        # Nb jours pour moyenne
+        try:
+            d0 = datetime.strptime(start_date, "%Y-%m-%d").date()
+            d1 = datetime.strptime(end_date, "%Y-%m-%d").date()
+            days_elapsed = max(1, (d1 - d0).days + 1)
+        except Exception:
+            days_elapsed = 30
+    else:
+        # Mode mois
+        y = year or now.year
+        m = month or now.month
+        period = f"{y:04d}-{m:02d}"
+        docs = await db.expenses.find(
+            {"archived": {"$ne": True}, "created_at": {"$regex": f"^{period}"}},
+            {"_id": 0},
+        ).to_list(5000)
+        days_elapsed = min(now.day, 31) if (y == now.year and m == now.month) else 30
 
     achats = [d for d in docs if (d.get("expense_type") or "achat") == "achat"]
     total_month = sum(float(d.get("amount") or 0) for d in achats)
@@ -1846,8 +1872,7 @@ async def expenses_dashboard(year: Optional[int] = None, month: Optional[int] = 
         supp_totals[s] = supp_totals.get(s, 0) + float(d.get("amount") or 0)
     top_supp = max(supp_totals.items(), key=lambda x: x[1]) if supp_totals else ("—", 0.0)
 
-    # Moyenne journalière (jours écoulés dans le mois)
-    days_elapsed = min(now.day, 31) if (y == now.year and m == now.month) else 30
+    # Moyenne journalière (jours écoulés dans la période)
     avg_daily = total_month / days_elapsed if days_elapsed > 0 else 0
 
     return {
@@ -1891,22 +1916,33 @@ async def expenses_dashboard_detail(
     kpi: str,
     year: Optional[int] = None,
     month: Optional[int] = None,
+    start_date: Optional[str] = None,   # 🆕 YYYY-MM-DD (mode plage)
+    end_date: Optional[str] = None,     # 🆕 YYYY-MM-DD (inclus)
 ):
     """Liste détaillée des documents comptés dans un KPI du dashboard.
     kpi ∈ { "total_month", "to_process", "to_pay", "to_receive" }.
-    Permet à l'admin de vérifier ce qui alimente chaque bulle du tableau de bord.
+    Filtrage identique à `/expenses/dashboard` (plage prioritaire sur mois).
     """
     if kpi not in ("total_month", "to_process", "to_pay", "to_receive"):
         raise HTTPException(400, "kpi invalide")
     now = datetime.now(timezone.utc)
-    y = year or now.year
-    m = month or now.month
-    period = f"{y:04d}-{m:02d}"
-
-    docs = await db.expenses.find(
-        {"archived": {"$ne": True}, "created_at": {"$regex": f"^{period}"}},
-        {"_id": 0},
-    ).sort("created_at", -1).to_list(2000)
+    if start_date and end_date:
+        period = f"{start_date} → {end_date}"
+        docs = await db.expenses.find(
+            {
+                "archived": {"$ne": True},
+                "created_at": {"$gte": start_date, "$lte": end_date + "T23:59:59Z"},
+            },
+            {"_id": 0},
+        ).sort("created_at", -1).to_list(5000)
+    else:
+        y = year or now.year
+        m = month or now.month
+        period = f"{y:04d}-{m:02d}"
+        docs = await db.expenses.find(
+            {"archived": {"$ne": True}, "created_at": {"$regex": f"^{period}"}},
+            {"_id": 0},
+        ).sort("created_at", -1).to_list(5000)
 
     if kpi == "total_month":
         matched = [d for d in docs if (d.get("expense_type") or "achat") == "achat"]
