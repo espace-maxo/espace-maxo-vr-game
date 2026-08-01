@@ -22,14 +22,14 @@ import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { toast } from "sonner";
 
-// Format currency in FCFA
+// Format currency in CAD
 const formatCurrency = (amount) => {
-  if (amount === null || amount === undefined) return '0 FCFA';
-  const formatted = new Intl.NumberFormat('fr-FR', {
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0
+  if (amount === null || amount === undefined) return '0,00 $';
+  const formatted = new Intl.NumberFormat('fr-CA', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
   }).format(Math.abs(amount));
-  return `${formatted} FCFA`;
+  return `${formatted} $`;
 };
 
 // Generate PDF Report

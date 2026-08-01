@@ -43,23 +43,23 @@ import {
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
 
-// Format currency in FCFA
+// Format currency in CAD
 const formatCurrency = (amount, compact = false) => {
-  if (amount === null || amount === undefined) return '0 FCFA';
+  if (amount === null || amount === undefined) return '0,00 $';
   const absAmount = Math.abs(amount);
   
   if (compact && absAmount >= 1000000) {
-    return `${(absAmount / 1000000).toFixed(1)}M FCFA`;
+    return `${(absAmount / 1000000).toFixed(1)}M $`;
   }
   if (compact && absAmount >= 1000) {
-    return `${Math.round(absAmount / 1000)}k FCFA`;
+    return `${(absAmount / 1000).toFixed(1)}k $`;
   }
   
-  const formatted = new Intl.NumberFormat('fr-FR', {
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0
+  const formatted = new Intl.NumberFormat('fr-CA', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
   }).format(absAmount);
-  return `${formatted} FCFA`;
+  return `${formatted} $`;
 };
 
 // Format date in French
@@ -69,7 +69,7 @@ const formatDateFr = (dateStr) => {
   return format(date, "d MMM yyyy", { locale: fr });
 };
 
-// =============== COMPTES (MoMo & Banque) ===============
+// =============== COMPTES (Banque & Carte de crédit) ===============
 
 const AccountForm = ({ account, accountType, onSave, onClose }) => {
   const [formData, setFormData] = useState({
@@ -108,22 +108,22 @@ const AccountForm = ({ account, accountType, onSave, onClose }) => {
           data-testid="account-name"
           value={formData.name}
           onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-          placeholder={accountType === 'momo' ? "Ex: Orange Money" : "Ex: Compte courant SGBCI"}
+          placeholder={accountType === 'credit' ? "Ex: Visa TD" : accountType === 'banque' ? "Ex: Compte chèques TD" : "Ex: Comptant"}
         />
       </div>
 
       <div className="space-y-2">
-        <Label>Numéro {accountType === 'momo' ? 'de téléphone' : 'de compte'}</Label>
+        <Label>Numéro {accountType === 'credit' ? 'de carte' : 'de compte'}</Label>
         <Input
           data-testid="account-number"
           value={formData.account_number}
           onChange={(e) => setFormData({ ...formData, account_number: e.target.value })}
-          placeholder={accountType === 'momo' ? "Ex: +225 07 XX XX XX" : "Ex: CI XXX XXXX XXXX"}
+          placeholder={accountType === 'credit' ? "Ex: **** **** **** 1234" : "Ex: 12345-67890"}
         />
       </div>
 
       <div className="space-y-2">
-        <Label>Solde initial (FCFA)</Label>
+        <Label>Solde initial ($)</Label>
         <Input
           data-testid="account-initial-balance"
           type="number"
@@ -146,11 +146,11 @@ const AccountForm = ({ account, accountType, onSave, onClose }) => {
 };
 
 const AccountCard = ({ account, onEdit, onDelete, linkedTransactions, transfers = [] }) => {
-  const isMomo = account.account_type === 'momo';
-  const isEspeces = account.account_type === 'especes';
-  const Icon = isEspeces ? Banknote : (isMomo ? Smartphone : Landmark);
-  const iconBgColor = isEspeces ? 'bg-green-100' : (isMomo ? 'bg-orange-100' : 'bg-blue-100');
-  const iconTextColor = isEspeces ? 'text-green-600' : (isMomo ? 'text-orange-600' : 'text-blue-600');
+  const isCredit = account.account_type === 'credit';
+  const isComptant = account.account_type === 'comptant';
+  const Icon = isComptant ? Banknote : (isCredit ? CreditCard : Landmark);
+  const iconBgColor = isComptant ? 'bg-green-100 dark:bg-green-900/30' : (isCredit ? 'bg-orange-100 dark:bg-orange-900/30' : 'bg-blue-100 dark:bg-blue-900/30');
+  const iconTextColor = isComptant ? 'text-green-600' : (isCredit ? 'text-orange-600' : 'text-blue-600');
   
   // Calculate current balance from initial + linked transactions + transfers
   const linkedIncome = linkedTransactions
@@ -244,14 +244,14 @@ const TransferForm = ({ accounts, onSave, onClose }) => {
 
   // Get account icon
   const getAccountIcon = (accountType) => {
-    if (accountType === 'especes') return Banknote;
-    if (accountType === 'momo') return Smartphone;
+    if (accountType === 'comptant') return Banknote;
+    if (accountType === 'credit') return CreditCard;
     return Landmark;
   };
 
   const getAccountColor = (accountType) => {
-    if (accountType === 'especes') return 'text-green-600';
-    if (accountType === 'momo') return 'text-orange-500';
+    if (accountType === 'comptant') return 'text-green-600';
+    if (accountType === 'credit') return 'text-orange-500';
     return 'text-blue-500';
   };
 
@@ -329,7 +329,7 @@ const TransferForm = ({ accounts, onSave, onClose }) => {
 
       {/* Amount */}
       <div className="space-y-2">
-        <Label>Montant (FCFA) *</Label>
+        <Label>Montant ($) *</Label>
         <Input
           data-testid="transfer-amount"
           type="number"
@@ -418,7 +418,7 @@ const QuickBalanceForm = ({ account, onSave, onClose }) => {
       </div>
       
       <div className="space-y-2">
-        <Label>Nouveau solde initial (FCFA)</Label>
+        <Label>Nouveau solde initial ($)</Label>
         <Input
           data-testid="quick-balance-input"
           type="number"
@@ -527,7 +527,7 @@ const DebtForm = ({ debt, onSave, onClose }) => {
       </div>
 
       <div className="space-y-2">
-        <Label>Montant (FCFA) *</Label>
+        <Label>Montant ($) *</Label>
         <Input
           data-testid="debt-amount"
           type="number"
@@ -860,13 +860,13 @@ export default function Portefeuille() {
   const [editingDebt, setEditingDebt] = useState(null);
   const [selectedDebt, setSelectedDebt] = useState(null);
   const [selectedAccountForBalance, setSelectedAccountForBalance] = useState(null);
-  const [accountTypeToCreate, setAccountTypeToCreate] = useState('momo');
+  const [accountTypeToCreate, setAccountTypeToCreate] = useState('credit');
 
   // Fetch data
   const fetchData = async () => {
     try {
       setLoading(true);
-      // Seed default accounts first (Espèces)
+      // Seed default accounts first (Comptant)
       await axios.post(`${API}/seed-accounts`);
       const [accountsRes, debtsRes, transfersRes] = await Promise.all([
         axios.get(`${API}/accounts`),
@@ -898,8 +898,8 @@ export default function Portefeuille() {
   }, []);
 
   // Filter data
-  const especesAccounts = accounts.filter(a => a.account_type === 'especes');
-  const momoAccounts = accounts.filter(a => a.account_type === 'momo');
+  const comptantAccounts = accounts.filter(a => a.account_type === 'comptant');
+  const creditAccounts = accounts.filter(a => a.account_type === 'credit');
   const bankAccounts = accounts.filter(a => a.account_type === 'banque');
   const activeDebts = debts.filter(d => !d.is_settled && (d.amount - (d.amount_paid || 0)) > 0);
   const settledDebts = debts.filter(d => d.is_settled || (d.amount - (d.amount_paid || 0)) <= 0);
@@ -917,7 +917,7 @@ export default function Portefeuille() {
   };
 
   // Calculate totals including transfers
-  const totalEspecesBalance = especesAccounts.reduce((sum, acc) => {
+  const totalComptantBalance = comptantAccounts.reduce((sum, acc) => {
     const linked = getLinkedTransactions(acc.id);
     const income = linked.filter(t => t.type === 'income' && t.is_paid).reduce((s, t) => s + t.amount, 0);
     const expense = linked.filter(t => t.type === 'expense' && t.is_paid).reduce((s, t) => s + t.amount, 0);
@@ -925,7 +925,7 @@ export default function Portefeuille() {
     return sum + acc.initial_balance + income - expense + transferBalance;
   }, 0);
 
-  const totalMomoBalance = momoAccounts.reduce((sum, acc) => {
+  const totalCreditBalance = creditAccounts.reduce((sum, acc) => {
     const linked = getLinkedTransactions(acc.id);
     const income = linked.filter(t => t.type === 'income' && t.is_paid).reduce((s, t) => s + t.amount, 0);
     const expense = linked.filter(t => t.type === 'expense' && t.is_paid).reduce((s, t) => s + t.amount, 0);
@@ -1082,29 +1082,29 @@ export default function Portefeuille() {
             </Button>
           </div>
           <p className="text-3xl sm:text-4xl font-bold text-primary mb-4">
-            {formatCurrency(totalEspecesBalance + totalMomoBalance + totalBankBalance)}
+            {formatCurrency(totalComptantBalance + totalCreditBalance + totalBankBalance)}
           </p>
           
           {/* Breakdown - clickable to adjust balance */}
           <div className="grid grid-cols-3 gap-2 sm:gap-4 pt-3 border-t border-border">
             <button 
               className="text-center hover:bg-primary/10 rounded-lg p-2 transition-colors"
-              onClick={() => especesAccounts[0] && openQuickBalance(especesAccounts[0])}
-              data-testid="adjust-especes"
+              onClick={() => comptantAccounts[0] && openQuickBalance(comptantAccounts[0])}
+              data-testid="adjust-comptant"
             >
               <div className="flex items-center justify-center gap-1 mb-1">
                 <Banknote className="w-3 h-3 text-green-500 dark:text-green-400" />
-                <span className="text-xs font-medium text-foreground">Espèces</span>
+                <span className="text-xs font-medium text-foreground">Comptant</span>
               </div>
-              <p className="text-sm font-bold text-foreground">{formatCurrency(totalEspecesBalance, true)}</p>
+              <p className="text-sm font-bold text-foreground">{formatCurrency(totalComptantBalance, true)}</p>
               <p className="text-[10px] text-muted-foreground mt-1">Cliquer pour ajuster</p>
             </button>
             <div className="text-center border-x border-border p-2">
               <div className="flex items-center justify-center gap-1 mb-1">
-                <Smartphone className="w-3 h-3 text-orange-500 dark:text-orange-400" />
-                <span className="text-xs font-medium text-foreground">MoMo</span>
+                <CreditCard className="w-3 h-3 text-orange-500 dark:text-orange-400" />
+                <span className="text-xs font-medium text-foreground">Crédit</span>
               </div>
-              <p className="text-sm font-bold text-foreground">{formatCurrency(totalMomoBalance, true)}</p>
+              <p className="text-sm font-bold text-foreground">{formatCurrency(totalCreditBalance, true)}</p>
             </div>
             <div className="text-center p-2">
               <div className="flex items-center justify-center gap-1 mb-1">
@@ -1143,13 +1143,13 @@ export default function Portefeuille() {
       {/* Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
         <TabsList className="grid w-full grid-cols-4">
-          <TabsTrigger value="especes" className="gap-1 sm:gap-2 text-xs sm:text-sm" data-testid="tab-especes">
+          <TabsTrigger value="comptant" className="gap-1 sm:gap-2 text-xs sm:text-sm" data-testid="tab-comptant">
             <Banknote className="w-4 h-4" />
-            <span className="hidden sm:inline">Espèces</span>
+            <span className="hidden sm:inline">Comptant</span>
           </TabsTrigger>
-          <TabsTrigger value="momo" className="gap-1 sm:gap-2 text-xs sm:text-sm" data-testid="tab-momo">
-            <Smartphone className="w-4 h-4" />
-            <span className="hidden sm:inline">MoMo</span>
+          <TabsTrigger value="credit" className="gap-1 sm:gap-2 text-xs sm:text-sm" data-testid="tab-credit">
+            <CreditCard className="w-4 h-4" />
+            <span className="hidden sm:inline">Crédit</span>
           </TabsTrigger>
           <TabsTrigger value="banque" className="gap-1 sm:gap-2 text-xs sm:text-sm" data-testid="tab-banque">
             <Landmark className="w-4 h-4" />
@@ -1161,13 +1161,13 @@ export default function Portefeuille() {
           </TabsTrigger>
         </TabsList>
 
-        {/* Espèces Tab */}
-        <TabsContent value="especes" className="space-y-4">
+        {/* Comptant Tab */}
+        <TabsContent value="comptant" className="space-y-4">
           <div className="flex justify-between items-center">
-            <h2 className="text-lg font-semibold">Argent Liquide (Espèces)</h2>
+            <h2 className="text-lg font-semibold">Argent comptant</h2>
           </div>
           
-          {especesAccounts.length === 0 ? (
+          {comptantAccounts.length === 0 ? (
             <Card className="bento-card">
               <CardContent className="p-8 text-center">
                 <Banknote className="w-12 h-12 mx-auto mb-4 text-muted-foreground/30" />
@@ -1176,7 +1176,7 @@ export default function Portefeuille() {
             </Card>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {especesAccounts.map(account => (
+              {comptantAccounts.map(account => (
                 <AccountCard
                   key={account.id}
                   account={account}
@@ -1190,30 +1190,30 @@ export default function Portefeuille() {
           )}
         </TabsContent>
 
-        {/* MoMo Tab */}
-        <TabsContent value="momo" className="space-y-4">
+        {/* Carte de crédit Tab */}
+        <TabsContent value="credit" className="space-y-4">
           <div className="flex justify-between items-center">
-            <h2 className="text-lg font-semibold">Comptes Mobile Money</h2>
-            <Button onClick={() => openAccountForm('momo')} data-testid="add-momo-btn">
+            <h2 className="text-lg font-semibold">Cartes de crédit</h2>
+            <Button onClick={() => openAccountForm('credit')} data-testid="add-credit-btn">
               <Plus className="w-4 h-4 mr-2" />
-              Ajouter MoMo
+              Ajouter carte
             </Button>
           </div>
           
-          {momoAccounts.length === 0 ? (
+          {creditAccounts.length === 0 ? (
             <Card className="bento-card">
               <CardContent className="p-8 text-center">
-                <Smartphone className="w-12 h-12 mx-auto mb-4 text-muted-foreground/30" />
-                <p className="text-muted-foreground">Aucun compte MoMo</p>
-                <Button className="mt-4" onClick={() => openAccountForm('momo')}>
+                <CreditCard className="w-12 h-12 mx-auto mb-4 text-muted-foreground/30" />
+                <p className="text-muted-foreground">Aucune carte de crédit</p>
+                <Button className="mt-4" onClick={() => openAccountForm('credit')}>
                   <Plus className="w-4 h-4 mr-2" />
-                  Ajouter un compte MoMo
+                  Ajouter une carte de crédit
                 </Button>
               </CardContent>
             </Card>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {momoAccounts.map(account => (
+              {creditAccounts.map(account => (
                 <AccountCard
                   key={account.id}
                   account={account}
@@ -1338,8 +1338,8 @@ export default function Portefeuille() {
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="font-heading flex items-center gap-2">
-              {accountTypeToCreate === 'momo' ? <Smartphone className="w-5 h-5" /> : <Landmark className="w-5 h-5" />}
-              {editingAccount ? "Modifier le compte" : `Nouveau compte ${accountTypeToCreate === 'momo' ? 'MoMo' : 'Bancaire'}`}
+              {accountTypeToCreate === 'credit' ? <CreditCard className="w-5 h-5" /> : <Landmark className="w-5 h-5" />}
+              {editingAccount ? "Modifier le compte" : `Nouveau compte ${accountTypeToCreate === 'credit' ? 'carte de crédit' : 'bancaire'}`}
             </DialogTitle>
           </DialogHeader>
           <AccountForm

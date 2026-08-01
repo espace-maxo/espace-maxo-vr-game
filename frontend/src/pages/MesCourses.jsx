@@ -61,9 +61,10 @@ const categoryColors = {
 
 // Format currency
 const formatCurrency = (amount) => {
-  return new Intl.NumberFormat('fr-FR', { 
-    maximumFractionDigits: 0 
-  }).format(amount) + ' FCFA';
+  return new Intl.NumberFormat('fr-CA', { 
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2 
+  }).format(amount) + ' $';
 };
 
 // Folder colors

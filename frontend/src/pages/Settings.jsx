@@ -40,14 +40,14 @@ export default function SettingsPage() {
   const fileInputRef = useRef(null);
   const [settings, setSettings] = useState({
     profile: {
-      name: "Omolade",
+      name: "Utilisateur",
       photo_url: ""
     },
     reminders: {
       enabled: true,
       days_before: [10, 5, 3, 1]
     },
-    currency: "FCFA",
+    currency: "CAD",
     language: "fr",
     theme: "light"
   });

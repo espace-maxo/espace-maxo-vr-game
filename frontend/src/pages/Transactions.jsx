@@ -24,7 +24,7 @@ import {
   CheckCircle2,
   Filter,
   Save,
-  Smartphone,
+  CreditCard,
   Landmark,
   Wallet,
   Banknote
@@ -33,21 +33,21 @@ import {
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const ACCOUNTS_API = `${BACKEND_URL}/api/accounts`;
 
-// Format currency in FCFA
+// Format currency in CAD
 const formatCurrency = (amount, compact = false) => {
-  if (amount === null || amount === undefined) return '0 FCFA';
+  if (amount === null || amount === undefined) return '0,00 $';
   const absAmount = Math.abs(amount);
   
   if (compact && absAmount >= 1000) {
     const thousands = absAmount / 1000;
-    return `${Math.round(thousands)}k FCFA`;
+    return `${thousands.toFixed(1)}k $`;
   }
   
-  const formatted = new Intl.NumberFormat('fr-FR', {
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0
+  const formatted = new Intl.NumberFormat('fr-CA', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
   }).format(absAmount);
-  return `${formatted} FCFA`;
+  return `${formatted} $`;
 };
 
 // Format date in French
@@ -290,7 +290,7 @@ const TransactionForm = ({ transaction, categories, accounts, onSave, onClose })
 
       {/* Amount */}
       <div className="space-y-2">
-        <Label htmlFor="amount">Montant (FCFA) *</Label>
+        <Label htmlFor="amount">Montant ($) *</Label>
         <Input
           id="amount"
           data-testid="transaction-amount"
@@ -360,10 +360,10 @@ const TransactionForm = ({ transaction, categories, accounts, onSave, onClose })
             <SelectItem value="none">
               <span className="text-muted-foreground">Aucune liaison</span>
             </SelectItem>
-            {accounts && accounts.filter(a => a.account_type === 'especes').length > 0 && (
+            {accounts && accounts.filter(a => a.account_type === 'comptant').length > 0 && (
               <>
-                <div className="px-2 py-1 text-xs font-semibold text-muted-foreground bg-muted">Espèces</div>
-                {accounts.filter(a => a.account_type === 'especes').map(acc => (
+                <div className="px-2 py-1 text-xs font-semibold text-muted-foreground bg-muted">Comptant</div>
+                {accounts.filter(a => a.account_type === 'comptant').map(acc => (
                   <SelectItem key={acc.id} value={acc.id}>
                     <div className="flex items-center gap-2">
                       <Banknote className="w-4 h-4 text-green-600" />
@@ -373,13 +373,13 @@ const TransactionForm = ({ transaction, categories, accounts, onSave, onClose })
                 ))}
               </>
             )}
-            {accounts && accounts.filter(a => a.account_type === 'momo').length > 0 && (
+            {accounts && accounts.filter(a => a.account_type === 'credit').length > 0 && (
               <>
-                <div className="px-2 py-1 text-xs font-semibold text-muted-foreground bg-muted">MoMo</div>
-                {accounts.filter(a => a.account_type === 'momo').map(acc => (
+                <div className="px-2 py-1 text-xs font-semibold text-muted-foreground bg-muted">Carte de crédit</div>
+                {accounts.filter(a => a.account_type === 'credit').map(acc => (
                   <SelectItem key={acc.id} value={acc.id}>
                     <div className="flex items-center gap-2">
-                      <Smartphone className="w-4 h-4 text-orange-500" />
+                      <CreditCard className="w-4 h-4 text-orange-500" />
                       {acc.name}
                     </div>
                   </SelectItem>
@@ -504,7 +504,7 @@ export default function Transactions() {
   useEffect(() => {
     const fetchAccounts = async () => {
       try {
-        // First seed default accounts (Espèces)
+        // First seed default accounts (Comptant)
         await axios.post(`${BACKEND_URL}/api/seed-accounts`);
         // Then fetch all accounts
         const res = await axios.get(ACCOUNTS_API);

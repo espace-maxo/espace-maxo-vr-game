@@ -255,7 +255,7 @@ const TodoCard = ({ todo, onToggle, onEdit, onDelete }) => {
           
           {todo.todo_type === "number" && todo.number_value && (
             <p className="text-lg font-bold text-primary mb-2">
-              {todo.number_value.toLocaleString('fr-FR')} FCFA
+              {todo.number_value.toLocaleString('fr-CA', { minimumFractionDigits: 2 })} $
             </p>
           )}
           

@@ -44,23 +44,23 @@ import {
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
 
-// Format currency in FCFA
+// Format currency in CAD
 const formatCurrency = (amount, compact = false) => {
-  if (amount === null || amount === undefined) return '0 FCFA';
+  if (amount === null || amount === undefined) return '0,00 $';
   const absAmount = Math.abs(amount);
   
   if (compact && absAmount >= 1000000) {
-    return `${(absAmount / 1000000).toFixed(1)}M FCFA`;
+    return `${(absAmount / 1000000).toFixed(1)}M $`;
   }
   if (compact && absAmount >= 1000) {
-    return `${Math.round(absAmount / 1000)}k FCFA`;
+    return `${(absAmount / 1000).toFixed(1)}k $`;
   }
   
-  const formatted = new Intl.NumberFormat('fr-FR', {
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0
+  const formatted = new Intl.NumberFormat('fr-CA', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
   }).format(absAmount);
-  return `${formatted} FCFA`;
+  return `${formatted} $`;
 };
 
 // Format date in French
@@ -170,7 +170,7 @@ const ProjectForm = ({ project, onSave, onClose }) => {
       </div>
 
       <div className="space-y-2">
-        <Label>Budget prévisionnel (FCFA)</Label>
+        <Label>Budget prévisionnel ($)</Label>
         <Input
           data-testid="project-budget"
           type="number"
@@ -319,7 +319,7 @@ const ExpenseForm = ({ expense, onSave, onClose }) => {
       </div>
 
       <div className="space-y-2">
-        <Label>Montant (FCFA) *</Label>
+        <Label>Montant ($) *</Label>
         <Input
           data-testid="expense-amount"
           type="number"

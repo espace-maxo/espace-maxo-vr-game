@@ -24,14 +24,14 @@ import { toast } from "sonner";
 import { format, parseISO, isToday, isYesterday } from "date-fns";
 import { fr } from "date-fns/locale";
 
-// Format currency in FCFA
+// Format currency in CAD
 const formatCurrency = (amount) => {
-  if (amount === null || amount === undefined) return '0 FCFA';
-  const formatted = new Intl.NumberFormat('fr-FR', {
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0
+  if (amount === null || amount === undefined) return '0,00 $';
+  const formatted = new Intl.NumberFormat('fr-CA', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
   }).format(Math.abs(amount));
-  return `${formatted} FCFA`;
+  return `${formatted} $`;
 };
 
 // Format date in French

@@ -134,7 +134,7 @@ const Sidebar = ({ isOpen, setIsOpen, alerts, userProfile }) => {
               <div>
                 <p className="font-medium text-sm">Bonjour,</p>
                 <p className="font-heading font-bold text-primary">
-                  {userProfile?.name || "Omolade"}
+                  {userProfile?.name || "Utilisateur"}
                 </p>
               </div>
             </div>
@@ -360,9 +360,9 @@ const BudgetAlertBanner = ({ totalBalance, recurringTotal, show }) => {
 
 // Helper to format currency compact
 const formatCompact = (amount) => {
-  if (amount >= 1000000) return `${(amount / 1000000).toFixed(1)}M FCFA`;
-  if (amount >= 1000) return `${Math.round(amount / 1000)}k FCFA`;
-  return `${amount} FCFA`;
+  if (amount >= 1000000) return `${(amount / 1000000).toFixed(1)}M $`;
+  if (amount >= 1000) return `${(amount / 1000).toFixed(1)}k $`;
+  return `${amount.toFixed(2)} $`;
 };
 
 function AppContent() {
@@ -376,7 +376,7 @@ function AppContent() {
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [accounts, setAccounts] = useState([]);
   const [budgetAlertData, setBudgetAlertData] = useState({ show: false, totalBalance: 0, recurringTotal: 0 });
-  const [userProfile, setUserProfile] = useState({ name: "Omolade", photo_url: "" });
+  const [userProfile, setUserProfile] = useState({ name: "Utilisateur", photo_url: "" });
   
   const location = useLocation();
   const { isOnline, saveCache, getCache, pendingCount } = useOfflineMode();

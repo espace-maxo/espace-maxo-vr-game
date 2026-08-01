@@ -27,14 +27,14 @@ import {
   Save
 } from "lucide-react";
 
-// Format currency in FCFA
+// Format currency in CAD
 const formatCurrency = (amount) => {
-  if (amount === null || amount === undefined) return '0 FCFA';
-  const formatted = new Intl.NumberFormat('fr-FR', {
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0
+  if (amount === null || amount === undefined) return '0,00 $';
+  const formatted = new Intl.NumberFormat('fr-CA', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
   }).format(Math.abs(amount));
-  return `${formatted} FCFA`;
+  return `${formatted} $`;
 };
 
 const frequencyLabels = {
@@ -187,7 +187,7 @@ const RecurringForm = ({ recurring, categories, onSave, onClose }) => {
 
       {/* Amount */}
       <div className="space-y-2">
-        <Label>Montant (FCFA) *</Label>
+        <Label>Montant ($) *</Label>
         <Input data-testid="recurring-amount" type="number" step="1" min="0" value={formData.amount} onChange={(e) => setFormData({ ...formData, amount: e.target.value })} placeholder="0" />
       </div>
 

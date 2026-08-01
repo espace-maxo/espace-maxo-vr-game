@@ -92,9 +92,9 @@ class DebtType(str, Enum):
     PRET = "pret"  # J'ai prêté (on me doit)
 
 class AccountType(str, Enum):
-    MOMO = "momo"
+    CREDIT = "credit"  # Carte de crédit
     BANQUE = "banque"
-    ESPECES = "especes"
+    COMPTANT = "comptant"  # Cash / Comptant
 
 class ProjectCategory(str, Enum):
     ACHAT = "achat"
@@ -179,7 +179,7 @@ class Debt(DebtBase):
 class DebtCreate(DebtBase):
     pass
 
-# Models - Comptes (MoMo & Banque)
+# Models - Comptes (Banque, Crédit & Comptant)
 class AccountBase(BaseModel):
     name: str
     account_type: AccountType
@@ -231,7 +231,7 @@ class TransactionBase(BaseModel):
     date: str  # ISO format date
     is_paid: bool = False
     notes: Optional[str] = None
-    wallet_source: Optional[str] = None  # Optional link to account (momo/banque)
+    wallet_source: Optional[str] = None  # Optional link to account (banque/credit/comptant)
 
 class Transaction(TransactionBase):
     model_config = ConfigDict(extra="ignore")
@@ -303,7 +303,7 @@ class DashboardStats(BaseModel):
 
 # Models - User Settings (Profil & Paramètres)
 class UserProfile(BaseModel):
-    name: str = "Omolade"
+    name: str = "Utilisateur"
     photo_url: Optional[str] = None
     
 class ReminderSettings(BaseModel):
@@ -315,7 +315,7 @@ class AppSettings(BaseModel):
     id: str = "user_settings"
     profile: UserProfile = Field(default_factory=UserProfile)
     reminders: ReminderSettings = Field(default_factory=ReminderSettings)
-    currency: str = "FCFA"
+    currency: str = "CAD"
     language: str = "fr"
     theme: str = "light"
     updated_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
@@ -928,22 +928,22 @@ async def seed_default_categories():
         {"name": "Freelance", "type": "income", "color": "#4A8C6F", "icon": "briefcase"},
         {"name": "Investissements", "type": "income", "color": "#6BAF92", "icon": "trending-up"},
         {"name": "Autres revenus", "type": "income", "color": "#D4A373", "icon": "plus-circle"},
-        {"name": "Loyer", "type": "expense", "color": "#BC4B51", "icon": "home"},
-        {"name": "Électricité", "type": "expense", "color": "#D4774C", "icon": "zap"},
-        {"name": "Courses", "type": "expense", "color": "#E09F3E", "icon": "shopping-cart"},
-        {"name": "Transport", "type": "expense", "color": "#9B5DE5", "icon": "car"},
-        {"name": "Santé", "type": "expense", "color": "#F15BB5", "icon": "heart"},
-        {"name": "Loisirs", "type": "expense", "color": "#00BBF9", "icon": "music"},
+        {"name": "Loyer / Hypothèque", "type": "expense", "color": "#BC4B51", "icon": "home"},
+        {"name": "Hydro-Ottawa", "type": "expense", "color": "#D4774C", "icon": "zap"},
+        {"name": "Épicerie", "type": "expense", "color": "#E09F3E", "icon": "shopping-cart"},
+        {"name": "Transport / Essence", "type": "expense", "color": "#9B5DE5", "icon": "car"},
+        {"name": "Santé / Pharmacie", "type": "expense", "color": "#F15BB5", "icon": "heart"},
+        {"name": "Loisirs / Sorties", "type": "expense", "color": "#00BBF9", "icon": "music"},
         {"name": "Abonnements", "type": "expense", "color": "#00F5D4", "icon": "repeat"},
+        {"name": "Internet / Téléphone", "type": "expense", "color": "#6366F1", "icon": "smartphone"},
+        {"name": "Assurance", "type": "expense", "color": "#8B5CF6", "icon": "shield"},
+        {"name": "Garderie / Éducation", "type": "expense", "color": "#EC4899", "icon": "book-open"},
+        {"name": "Restaurants", "type": "expense", "color": "#F97316", "icon": "utensils"},
+        {"name": "Vêtements", "type": "expense", "color": "#14B8A6", "icon": "shirt"},
+        {"name": "OC Transpo", "type": "expense", "color": "#3B82F6", "icon": "bus"},
+        {"name": "Chauffage / Gaz", "type": "expense", "color": "#EF4444", "icon": "flame"},
+        {"name": "Impôts / Taxes", "type": "expense", "color": "#F59E0B", "icon": "file-text"},
         {"name": "Autres dépenses", "type": "expense", "color": "#686866", "icon": "more-horizontal"},
-        # Catégories personnalisées
-        {"name": "Salaires agents de maison", "type": "expense", "color": "#8B5CF6", "icon": "home"},
-        {"name": "Salaires restaurant", "type": "expense", "color": "#EC4899", "icon": "briefcase"},
-        {"name": "Agents de sécurité", "type": "expense", "color": "#3B82F6", "icon": "shield"},
-        {"name": "Pharmacie", "type": "expense", "color": "#10B981", "icon": "heart"},
-        {"name": "Essence MAZDA", "type": "expense", "color": "#F59E0B", "icon": "car"},
-        {"name": "Essence RAV4", "type": "expense", "color": "#EF4444", "icon": "car"},
-        {"name": "Nikeland", "type": "expense", "color": "#6366F1", "icon": "shopping-cart"},
     ]
     
     created = []
@@ -957,7 +957,7 @@ async def seed_default_categories():
     
     return {"message": f"Catégories créées: {', '.join(created) if created else 'Toutes les catégories existent déjà'}"}
 
-# ==================== ACCOUNTS ENDPOINTS (MoMo & Banque) ====================
+# ==================== ACCOUNTS ENDPOINTS (Banque, Crédit & Comptant) ====================
 
 @api_router.post("/accounts", response_model=Account)
 async def create_account(account: AccountCreate):
@@ -1003,9 +1003,9 @@ async def delete_account(account_id: str):
 
 @api_router.post("/seed-accounts")
 async def seed_default_accounts():
-    """Create default accounts if they don't exist (Espèces)"""
+    """Create default accounts if they don't exist (Comptant)"""
     default_accounts = [
-        {"name": "Espèces", "account_type": "especes", "account_number": None, "initial_balance": 0},
+        {"name": "Comptant", "account_type": "comptant", "account_number": None, "initial_balance": 0},
     ]
     
     created = []
@@ -1017,7 +1017,7 @@ async def seed_default_accounts():
             await db.accounts.insert_one(doc)
             created.append(acc_data["name"])
     
-    return {"message": f"Comptes créés: {', '.join(created) if created else 'Le compte Espèces existe déjà'}"}
+    return {"message": f"Comptes créés: {', '.join(created) if created else 'Le compte Comptant existe déjà'}"}
 
 # ==================== TRANSFERS ENDPOINTS ====================
 
@@ -1338,8 +1338,8 @@ async def seed_settings():
     
     default_settings = AppSettings(
         profile=UserProfile(
-            name="Omolade",
-            photo_url="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&h=200&fit=crop&crop=face"
+            name="Utilisateur",
+            photo_url=""
         )
     )
     doc = default_settings.model_dump()
