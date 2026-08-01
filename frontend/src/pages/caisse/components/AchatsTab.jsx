@@ -611,7 +611,21 @@ const AchatsTab = ({ ctx }) => {
                 <div className="flex-1 min-w-0">
                   <div className="ach-title truncate">Achats &amp; Dépenses</div>
                   <div className="ach-subtitle">
-                    Tableau de bord — {new Date().toLocaleDateString("fr-FR", { month: "long", year: "numeric" })}
+                    {(() => {
+                      // 🆕 Titre synchronisé avec le picker de date du dashboard
+                      const df = dashboardDateFilter;
+                      if (df?.mode === "range" && df?.start_date && df?.end_date) {
+                        return `Tableau de bord — ${df.start_date} → ${df.end_date}`;
+                      }
+                      if (df?.mode === "month" && df?.month) {
+                        const [y, m] = df.month.split("-").map(Number);
+                        if (y && m) {
+                          const d = new Date(y, m - 1, 1);
+                          return `Tableau de bord — ${d.toLocaleDateString("fr-FR", { month: "long", year: "numeric" })}`;
+                        }
+                      }
+                      return `Tableau de bord — ${new Date().toLocaleDateString("fr-FR", { month: "long", year: "numeric" })}`;
+                    })()}
                   </div>
                 </div>
                 {expenses.length > 0 && (
