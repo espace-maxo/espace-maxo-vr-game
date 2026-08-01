@@ -87,6 +87,7 @@ import { trySync } from "../lib/offlineSync";
 import RegularizationModal from "../components/RegularizationModal";
 import KitchenTrackerModal from "./caisse/components/KitchenTrackerModal";
 import JeuxBonsModal from "./caisse/components/JeuxBonsModal";
+import CustomerBonMessageButton from "./caisse/components/CustomerBonMessageButton";
 import CuisinePage from "./CuisinePage";
 import CoachJeuxPage from "./CoachJeuxPage";
 import useReadyNotifications from "../hooks/useReadyNotifications";
@@ -4837,6 +4838,13 @@ _Responsable Op. & Log - Espace Maxo_
                   <span className="hidden sm:inline text-[12px] font-bold">Bons Coach</span>
                 </Button>
               )}
+
+              {/* 🆕 Petit mot admin sur les bons client (admin uniquement) */}
+              <CustomerBonMessageButton
+                isAdmin={currentUser?.role === 'admin'}
+                adminName={currentUser?.full_name || currentUser?.username || 'Admin'}
+                dataTestId="customer-bon-msg-btn"
+              />
 
               {/* Share QR Code Button — caché mobile (accessible via menu/écran de partage dédié) */}
               <div className="hidden sm:block">

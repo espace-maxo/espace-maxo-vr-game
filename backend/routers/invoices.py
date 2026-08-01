@@ -1251,6 +1251,16 @@ async def generate_invoice_pdf(invoice_id: str):
         elements.append(Spacer(1, 15*mm))
 
         footer_style = ParagraphStyle('Footer', parent=styles['Normal'], fontSize=9, alignment=1, textColor=colors.grey)
+
+        # 🆕 Petit mot admin (facultatif) — affiché en gras au-dessus du footer standard
+        try:
+            admin_msg_doc = await db.system_settings.find_one({"key": "customer_bon_message"}, {"_id": 0})
+            if admin_msg_doc and admin_msg_doc.get("active") and (admin_msg_doc.get("message") or "").strip():
+                highlight_style = ParagraphStyle('AdminMsg', parent=styles['Normal'], fontSize=11, alignment=1, textColor=colors.HexColor('#7c3aed'), fontName='Helvetica-Bold', spaceAfter=8)
+                elements.append(Paragraph(admin_msg_doc["message"].strip(), highlight_style))
+        except Exception:
+            pass
+
         elements.append(Paragraph("Merci de votre visite chez Espace Maxo!", footer_style))
         elements.append(Paragraph("Adresse: À côté de la Pharmacie Fidjrossè Plage, Cotonou", footer_style))
         elements.append(Paragraph("Tél: 01 41 47 00 00 / 01 62 39 62 39", footer_style))

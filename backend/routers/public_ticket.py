@@ -87,10 +87,17 @@ async def get_public_ticket(invoice_id: str):
         {"invoice_id": invoice_id}, {"_id": 0}
     )
 
+    # 🆕 Fév 2026 — Message admin (petit mot) affiché sur le ticket
+    admin_msg_doc = await db.system_settings.find_one({"key": "customer_bon_message"}, {"_id": 0})
+    admin_message = ""
+    if admin_msg_doc and admin_msg_doc.get("active") and (admin_msg_doc.get("message") or "").strip():
+        admin_message = admin_msg_doc["message"].strip()
+
     return {
         "ticket": _sanitize_invoice_for_public(inv),
         "review": review,
         "review_submitted": review is not None,
+        "admin_message": admin_message,
     }
 
 

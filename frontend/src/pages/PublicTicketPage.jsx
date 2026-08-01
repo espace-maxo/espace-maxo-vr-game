@@ -62,6 +62,8 @@ export default function PublicTicketPage() {
   const [ticket, setTicket] = useState(null);
   const [alreadyReviewed, setAlreadyReviewed] = useState(false);
   const [existingReview, setExistingReview] = useState(null);
+  // 🆕 Petit mot admin affiché sur le ticket
+  const [adminMessage, setAdminMessage] = useState("");
 
   const [rating, setRating] = useState(0);
   const [comment, setComment] = useState("");
@@ -79,6 +81,7 @@ export default function PublicTicketPage() {
         setTicket(r.data.ticket);
         setAlreadyReviewed(!!r.data.review_submitted);
         setExistingReview(r.data.review);
+        setAdminMessage((r.data.admin_message || "").trim());
       } catch (e) {
         if (!mounted) return;
         setError(e?.response?.data?.detail || "Ticket introuvable");
@@ -152,6 +155,18 @@ export default function PublicTicketPage() {
             <CheckCircle2 className="w-4 h-4" /> Merci pour votre visite — voici votre ticket
           </p>
         </div>
+
+        {/* 🆕 Petit mot admin (facultatif) */}
+        {adminMessage && (
+          <div
+            className="bg-gradient-to-r from-purple-600 to-fuchsia-700 text-white rounded-2xl shadow-lg p-4 border border-purple-400/50"
+            data-testid="public-ticket-admin-message"
+          >
+            <p className="text-center text-base sm:text-lg font-black leading-snug tracking-wide">
+              {adminMessage}
+            </p>
+          </div>
+        )}
 
         {/* Ticket */}
         <div className="bg-white rounded-2xl shadow-lg p-5" data-testid="public-ticket-body">

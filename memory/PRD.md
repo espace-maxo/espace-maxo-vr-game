@@ -11,7 +11,27 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 25, 2026)
-- **📋 KPI Achats & Dépenses cliquables → détail ligne à ligne (Feb 25, 2026 — dernier)** :
+- **💬 Petit mot admin sur les bons client (Feb 25, 2026 — dernier)** :
+  - **Demande utilisateur** : "donner la possibilité de mettre un petit mot sur les bons clients par l'administrateur. Aujourd'hui mettre 'Bonne fête de l'indépendance' sur tous les bons clients"
+  - **Backend** :
+    - Document `system_settings.customer_bon_message` avec `{message, active, updated_by, updated_at}`
+    - Endpoints admin :
+      - `GET /admin/customer-bon-message` — lecture publique (utilisé par les tickets)
+      - `POST /admin/customer-bon-message` — set/update (body `{message, active, updated_by}`)
+      - `DELETE /admin/customer-bon-message` — efface le message
+    - `GET /public/ticket/{id}` retourne désormais un champ `admin_message` avec le texte actif (chaîne vide sinon)
+    - PDF facture (`generate_invoice_pdf`) : le message est affiché en violet gras au-dessus du footer standard "Merci de votre visite…"
+  - **Frontend** :
+    - Nouveau composant `CustomerBonMessageButton.jsx` — bouton compact dans le header Caisse Pro (admin uniquement, à côté de "Bons Coach")
+    - État inactif : bouton gris "Petit mot"
+    - État actif : bouton fuchsia pulsant "Mot actif" + dot d'alerte
+    - Modale : textarea 240 caractères max + compteur, 5 suggestions cliquables (dont "Bonne fête de l'indépendance !"), aperçu live du rendu bon client, bouton Effacer (rouge) + Enregistrer (fuchsia)
+    - `PublicTicketPage.jsx` : nouveau bloc violet/fuchsia centré affiché sous le header quand `admin_message` non vide
+    - Trace `updated_at` + `updated_by` affichés en pied de modale pour l'audit
+  - **Tests end-to-end** : POST → GET public ticket → admin_message présent ✅ → DELETE → vide ✅
+  - Message initial "Bonne fête de l'indépendance !" défini sur preview. À redéployer + reconfigurer sur production.
+
+- **📋 KPI Achats & Dépenses cliquables → détail ligne à ligne (Feb 25, 2026)** :
   - **Demande utilisateur** (screenshot Achats & Dépenses) : "Les totaux des bulles ne sont pas exactes. Je veux qu'ils soient cliquables pour obtenir les détails"
   - **Contexte** : sur le dashboard Achats, l'utilisateur voit "Total du mois 293 980 F (51 achats)" mais "À payer 450 805 F (57 factures)" — la différence de 6 documents / 156 825 F l'inquiète (dépenses de type `paiement` incluses dans "à payer" mais exclues du "total du mois")
   - **Backend** (`routers/expenses.py`) :

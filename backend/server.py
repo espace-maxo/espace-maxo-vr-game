@@ -7058,6 +7058,63 @@ async def deactivate_personnel_bon_block(unblocked_by: str = "Admin"):
     return {"success": True, "unblocked_at": now_iso}
 
 
+# ============================================================================
+# 🆕 Fév 2026 — Message admin sur les bons client
+# L'administrateur peut définir un petit mot qui s'affichera sur TOUS les bons
+# client émis (ticket public scanné via QR, PDF facture, etc.).
+# Ex : "Bonne fête de l'indépendance !", "Ouverts jusqu'à minuit ce vendredi",
+# "Promo -20% sur les cocktails cette semaine"…
+# ============================================================================
+
+@api_router.get("/admin/customer-bon-message")
+async def get_customer_bon_message():
+    """Retourne le message actuel affiché sur les bons client (endpoint public/read-only)."""
+    doc = await db.system_settings.find_one({"key": "customer_bon_message"}, {"_id": 0})
+    if not doc:
+        return {"active": False, "message": "", "updated_at": None, "updated_by": ""}
+    return {
+        "active": bool(doc.get("active")),
+        "message": doc.get("message") or "",
+        "updated_at": doc.get("updated_at"),
+        "updated_by": doc.get("updated_by") or "",
+    }
+
+
+@api_router.post("/admin/customer-bon-message")
+async def set_customer_bon_message(
+    message: str = Body(...),
+    active: bool = Body(True),
+    updated_by: str = Body("Admin"),
+):
+    """Définit le petit mot admin qui apparaîtra sur les bons client.
+
+    - `message` : le texte à afficher (max 240 caractères conseillé, pas de limite dure)
+    - `active` : `false` pour masquer sans supprimer (garde le brouillon en base)
+    - `updated_by` : nom de l'admin qui a modifié
+    """
+    msg = (message or "").strip()
+    doc = {
+        "key": "customer_bon_message",
+        "message": msg,
+        "active": bool(active) and len(msg) > 0,
+        "updated_by": updated_by or "Admin",
+        "updated_at": datetime.now(timezone.utc).isoformat(),
+    }
+    await db.system_settings.update_one({"key": "customer_bon_message"}, {"$set": doc}, upsert=True)
+    return {"success": True, "message": msg, "active": doc["active"]}
+
+
+@api_router.delete("/admin/customer-bon-message")
+async def clear_customer_bon_message(updated_by: str = "Admin"):
+    """Efface le message (désactivé + vide)."""
+    await db.system_settings.update_one(
+        {"key": "customer_bon_message"},
+        {"$set": {"message": "", "active": False, "updated_by": updated_by, "updated_at": datetime.now(timezone.utc).isoformat()}},
+        upsert=True,
+    )
+    return {"success": True}
+
+
 @api_router.post("/admin/personnel-orders/authorize-single")
 async def authorize_single_personnel_order(
     scope: str = Body(...),           # "manager" | "employee"
