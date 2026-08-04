@@ -174,26 +174,16 @@ const AchatsTab = ({ ctx }) => {
 
   // 🆕 Toolbar filter — si l'utilisateur active recherche/filtres, on limite la liste
   const [filteredIds, setFilteredIds] = React.useState(null);
-  // 🆕 Filtre de date issu du picker AchatsDashboard (sync liste)
+  // 🆕 Filtre de date issu du picker AchatsDashboard — conservé pour le TITRE
+  // uniquement, PAS pour filtrer la liste (l'onglet "Historique" doit toujours
+  // montrer tous les achats indépendamment du mois affiché dans les KPI).
   const [dashboardDateFilter, setDashboardDateFilter] = React.useState(null);
   const expenses = React.useMemo(() => {
-    let base = _rawExpenses || [];
-    // Application du filtre de date du dashboard (mois OU plage personnalisée)
-    if (dashboardDateFilter) {
-      const { mode, month, start_date, end_date } = dashboardDateFilter;
-      if (mode === "range" && start_date && end_date) {
-        base = base.filter(e => {
-          const d = (e.created_at || "").slice(0, 10);
-          return d >= start_date && d <= end_date;
-        });
-      } else if (mode === "month" && month) {
-        base = base.filter(e => (e.created_at || "").slice(0, 7) === month);
-      }
-    }
+    const base = _rawExpenses || [];
     if (!filteredIds) return base;
     const set = new Set(filteredIds);
     return base.filter(e => set.has(e.id));
-  }, [_rawExpenses, filteredIds, dashboardDateFilter]);
+  }, [_rawExpenses, filteredIds]);
 
   // Local state for "rayer une ligne" edits per pending grouped expense.
   // Shape: { [expenseId]: [ { ...item, struck, strike_reason, strike_note } ] }
