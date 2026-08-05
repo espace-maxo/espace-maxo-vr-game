@@ -1809,11 +1809,17 @@ async def expenses_dashboard(
     now = datetime.now(timezone.utc)
     if start_date and end_date:
         # Mode plage personnalisée
+        # 🆕 Utilise posting_date en priorité (régularisations comptables) — fallback created_at
         period = f"{start_date} → {end_date}"
         docs = await db.expenses.find(
             {
                 "archived": {"$ne": True},
-                "created_at": {"$gte": start_date, "$lte": end_date + "T23:59:59Z"},
+                "$expr": {
+                    "$and": [
+                        {"$gte": [{"$ifNull": ["$posting_date", {"$substr": ["$created_at", 0, 10]}]}, start_date]},
+                        {"$lte": [{"$ifNull": ["$posting_date", {"$substr": ["$created_at", 0, 10]}]}, end_date]},
+                    ]
+                },
             },
             {"_id": 0},
         ).to_list(5000)
@@ -1829,8 +1835,17 @@ async def expenses_dashboard(
         y = year or now.year
         m = month or now.month
         period = f"{y:04d}-{m:02d}"
+        # 🆕 Utilise posting_date en priorité (régularisations) — fallback created_at
         docs = await db.expenses.find(
-            {"archived": {"$ne": True}, "created_at": {"$regex": f"^{period}"}},
+            {
+                "archived": {"$ne": True},
+                "$expr": {
+                    "$eq": [
+                        {"$substr": [{"$ifNull": ["$posting_date", "$created_at"]}, 0, 7]},
+                        period,
+                    ]
+                },
+            },
             {"_id": 0},
         ).to_list(5000)
         days_elapsed = min(now.day, 31) if (y == now.year and m == now.month) else 30
@@ -1928,10 +1943,16 @@ async def expenses_dashboard_detail(
     now = datetime.now(timezone.utc)
     if start_date and end_date:
         period = f"{start_date} → {end_date}"
+        # 🆕 posting_date > created_at (régularisations)
         docs = await db.expenses.find(
             {
                 "archived": {"$ne": True},
-                "created_at": {"$gte": start_date, "$lte": end_date + "T23:59:59Z"},
+                "$expr": {
+                    "$and": [
+                        {"$gte": [{"$ifNull": ["$posting_date", {"$substr": ["$created_at", 0, 10]}]}, start_date]},
+                        {"$lte": [{"$ifNull": ["$posting_date", {"$substr": ["$created_at", 0, 10]}]}, end_date]},
+                    ]
+                },
             },
             {"_id": 0},
         ).sort("created_at", -1).to_list(5000)
@@ -1939,8 +1960,17 @@ async def expenses_dashboard_detail(
         y = year or now.year
         m = month or now.month
         period = f"{y:04d}-{m:02d}"
+        # 🆕 posting_date > created_at (régularisations)
         docs = await db.expenses.find(
-            {"archived": {"$ne": True}, "created_at": {"$regex": f"^{period}"}},
+            {
+                "archived": {"$ne": True},
+                "$expr": {
+                    "$eq": [
+                        {"$substr": [{"$ifNull": ["$posting_date", "$created_at"]}, 0, 7]},
+                        period,
+                    ]
+                },
+            },
             {"_id": 0},
         ).sort("created_at", -1).to_list(5000)
 
