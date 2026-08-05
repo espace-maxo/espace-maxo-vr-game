@@ -42,6 +42,34 @@ const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
 const formatPrice = (p) => new Intl.NumberFormat("fr-FR").format(p || 0);
 
+const MONTH_NAMES_FR = [
+  "Janvier", "Février", "Mars", "Avril", "Mai", "Juin",
+  "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre",
+];
+
+// 🆕 Fév 2026 — Regroupement par mois d'un tableau d'achats.
+// Utilise `posting_date` (date comptable des régularisations) en priorité,
+// sinon `created_at`. Retourne un tableau ordonné DESC par mois (récent d'abord).
+const groupExpensesByMonth = (items) => {
+  const byKey = new Map();
+  for (const e of items || []) {
+    const raw = (e?.posting_date || e?.created_at || "").slice(0, 10);
+    if (!raw || raw.length < 7) continue;
+    const key = raw.slice(0, 7); // YYYY-MM
+    if (!byKey.has(key)) byKey.set(key, { key, items: [], total: 0 });
+    const b = byKey.get(key);
+    b.items.push(e);
+    b.total += Number(e?.amount || 0);
+  }
+  return Array.from(byKey.values()).sort((a, b) => b.key.localeCompare(a.key));
+};
+
+const monthLabel = (ym) => {
+  const [y, m] = (ym || "").split("-").map(Number);
+  if (!y || !m) return ym || "—";
+  return `${MONTH_NAMES_FR[m - 1]} ${y}`;
+};
+
 const STATUS_GROUPS = [
   {
     key: "pending",
@@ -194,7 +222,23 @@ const ExpenseCompactList = ({
                 </CardTitle>
               </CardHeader>
               <CardContent className="pt-0 pb-3 space-y-0.5">
-                {g.items.map((e) => {
+                {/* 🆕 Sous-groupement par MOIS (posting_date || created_at) — style Historique mensuel */}
+                {groupExpensesByMonth(g.items).map((mgroup) => (
+                <React.Fragment key={mgroup.key}>
+                  <div
+                    className="flex items-center justify-between px-2 py-1 mt-1.5 first:mt-0 rounded bg-slate-900/40 border border-slate-700/50"
+                    data-testid={`expense-month-header-${mgroup.key}`}
+                  >
+                    <span className="text-[10.5px] font-black uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
+                      <span className="inline-block w-1.5 h-1.5 rounded-full bg-slate-500"></span>
+                      {monthLabel(mgroup.key)}
+                      <span className="text-slate-500 font-normal normal-case tracking-normal">· {mgroup.items.length} achat{mgroup.items.length > 1 ? "s" : ""}</span>
+                    </span>
+                    <span className="text-[11px] font-black tabular-nums text-white/90">
+                      {formatPrice(mgroup.total)} F
+                    </span>
+                  </div>
+                {mgroup.items.map((e) => {
                   const isSelected = selectionMode && selectedIds?.has?.(e.id);
                   return (
                   <button
@@ -255,6 +299,8 @@ const ExpenseCompactList = ({
                   </button>
                   );
                 })}
+                </React.Fragment>
+                ))}
               </CardContent>
             </Card>
           );
