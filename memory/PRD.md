@@ -11,7 +11,19 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 25, 2026)
-- **🐛 FIX P0 — Dépenses invisibles dans Statistiques → Historique mensuel (Feb 25, 2026 — dernier)** :
+- **📂 Achats — Mois pliables avec mini-ventilation (Feb 25, 2026 — dernier)** :
+  - **Demande utilisateur** : "POUVOIR une liste déroulante des achats de telle sorte qu'on voit les totaux mois par mois"
+  - **Frontend** (`ExpenseCompactList.jsx`) :
+    - Chaque en-tête de mois devient un bouton cliquable avec chevron droit/bas
+    - État `openMonths` (Set de clés composées `statusKey::YYYY-MM`) — **tous les mois REPLIÉS par défaut**
+    - Ligne 1 en-tête : chevron + Mois YYYY + "· N achats" + Total en gras
+    - Ligne 2 en-tête : mini-ventilation top-3 catégories (chips compacts avec montant) + "+X autres" si plus
+    - Les items du mois ne sont rendus QUE si `monthOpen === true`
+    - `groupExpensesByMonth` retourne maintenant aussi `by_category` et `top_categories` pré-calculés
+  - **UX** : hover sur l'en-tête, `aria-expanded`, data-testid `expense-month-header-{ym}` et `expense-month-cat-{ym}-{cat}`
+  - **⚠️ À REDÉPLOYER** pour visible sur PROD
+
+- **🐛 FIX P0 — Dépenses invisibles dans Statistiques → Historique mensuel (Feb 25, 2026)** :
   - **Rapport utilisateur** : "les dépenses ne s'affichent plus dans statistiques historique mensuel"
   - **Cause racine** : L'endpoint `/reports/monthly-history` (dans `routers/reports.py`) filtrait `archived: {$ne: True}` et utilisait `assigned_date` (champ inexistant) au lieu de `posting_date`. Après la désactivation de l'auto-archivage, d'anciennes dépenses restaient marquées `archived=true` en DB et disparaissaient donc de l'onglet Statistiques → Historique mensuel (même bug que celui corrigé plus tôt pour l'onglet Achats).
   - **Fix backend** (`routers/reports.py`) :

@@ -32,6 +32,8 @@ import {
   PackagePlus,
   Eye,
   Archive,
+  ChevronDown,
+  ChevronRight,
 } from "lucide-react";
 import axios from "axios";
 import { toast } from "sonner";
@@ -52,6 +54,8 @@ const MONTH_NAMES_FR = [
 // sinon `created_at`. Retourne un tableau ordonné DESC par mois (récent d'abord).
 // 🆕 Fallback : les items sans date valide sont placés dans un bucket "sans_date"
 // pour ne JAMAIS disparaître de l'UI (Android / anciens records).
+// 🆕 Fév 2026 — Chaque bucket calcule aussi une mini-ventilation par catégorie
+//   (top 3) pour affichage compact quand replié.
 const groupExpensesByMonth = (items) => {
   const byKey = new Map();
   for (const e of items || []) {
@@ -62,10 +66,18 @@ const groupExpensesByMonth = (items) => {
     } else {
       key = "sans_date";
     }
-    if (!byKey.has(key)) byKey.set(key, { key, items: [], total: 0 });
+    if (!byKey.has(key)) byKey.set(key, { key, items: [], total: 0, by_category: {} });
     const b = byKey.get(key);
     b.items.push(e);
     b.total += Number(e?.amount || 0);
+    const cat = (e?.category || "Autre").trim() || "Autre";
+    b.by_category[cat] = (b.by_category[cat] || 0) + Number(e?.amount || 0);
+  }
+  // Trie les catégories par montant DESC pour chaque bucket → conservera le top-3 à l'affichage
+  for (const b of byKey.values()) {
+    b.top_categories = Object.entries(b.by_category)
+      .sort((a, b2) => b2[1] - a[1])
+      .slice(0, 3);
   }
   return Array.from(byKey.values()).sort((a, b) => {
     if (a.key === "sans_date") return 1;
@@ -152,6 +164,16 @@ const ExpenseCompactList = ({
   toggleSelection,
 }) => {
   const [selected, setSelected] = useState(null);
+  // 🆕 Fév 2026 — Mois dépliés (Set de clés composées "statusKey::YYYY-MM").
+  // Vide au premier rendu → tous les mois sont REPLIÉS par défaut.
+  const [openMonths, setOpenMonths] = useState(new Set());
+  const toggleMonth = (compoundKey) => {
+    setOpenMonths((prev) => {
+      const next = new Set(prev);
+      if (next.has(compoundKey)) next.delete(compoundKey); else next.add(compoundKey);
+      return next;
+    });
+  };
   const isAdmin = currentUser?.role === "admin";
 
   // Filtre principal : selon sous-onglet
@@ -234,22 +256,56 @@ const ExpenseCompactList = ({
               </CardHeader>
               <CardContent className="pt-0 pb-3 space-y-0.5">
                 {/* 🆕 Sous-groupement par MOIS (posting_date || created_at) — style Historique mensuel */}
-                {groupExpensesByMonth(g.items).map((mgroup) => (
+                {/* 🆕 Fév 2026 — En-tête cliquable (chevron + mini-ventilation top-3 catégories). */}
+                {/*     Tous les mois sont REPLIÉS par défaut ; l'utilisateur ouvre ce qu'il veut. */}
+                {groupExpensesByMonth(g.items).map((mgroup) => {
+                  const compoundKey = `${g.key}::${mgroup.key}`;
+                  const monthOpen = openMonths.has(compoundKey);
+                  return (
                 <React.Fragment key={mgroup.key}>
-                  <div
-                    className="flex items-center justify-between gap-2 px-2 py-1 mt-1.5 first:mt-0 rounded bg-slate-900/40 border border-slate-700/50 flex-wrap"
+                  <button
+                    type="button"
+                    onClick={() => toggleMonth(compoundKey)}
+                    className="w-full flex flex-col items-stretch gap-1 px-2 py-1.5 mt-1.5 first:mt-0 rounded bg-slate-900/40 border border-slate-700/50 hover:bg-slate-900/60 hover:border-slate-600 transition-colors text-left"
                     data-testid={`expense-month-header-${mgroup.key}`}
+                    aria-expanded={monthOpen}
                   >
-                    <span className="text-[10.5px] font-black uppercase tracking-wider text-slate-300 flex items-center gap-1.5 min-w-0 flex-1">
-                      <span className="inline-block w-1.5 h-1.5 rounded-full bg-slate-500 flex-shrink-0"></span>
-                      <span className="truncate">{monthLabel(mgroup.key)}</span>
-                      <span className="text-slate-500 font-normal normal-case tracking-normal whitespace-nowrap">· {mgroup.items.length}</span>
-                    </span>
-                    <span className="text-[11px] font-black tabular-nums text-white/90 whitespace-nowrap">
-                      {formatPrice(mgroup.total)} F
-                    </span>
-                  </div>
-                {mgroup.items.map((e) => {
+                    {/* Ligne 1 : chevron + mois + count + total */}
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <span className="text-[10.5px] font-black uppercase tracking-wider text-slate-300 flex items-center gap-1.5 min-w-0 flex-1">
+                        {monthOpen
+                          ? <ChevronDown className="w-3.5 h-3.5 text-amber-300 flex-shrink-0" strokeWidth={2.4} />
+                          : <ChevronRight className="w-3.5 h-3.5 text-slate-500 flex-shrink-0" strokeWidth={2.4} />}
+                        <span className="truncate">{monthLabel(mgroup.key)}</span>
+                        <span className="text-slate-500 font-normal normal-case tracking-normal whitespace-nowrap">· {mgroup.items.length} achat{mgroup.items.length > 1 ? "s" : ""}</span>
+                      </span>
+                      <span className="text-[11px] font-black tabular-nums text-white/90 whitespace-nowrap">
+                        {formatPrice(mgroup.total)} F
+                      </span>
+                    </div>
+                    {/* Ligne 2 : mini-ventilation top-3 catégories */}
+                    {mgroup.top_categories && mgroup.top_categories.length > 0 && (
+                      <div className="flex items-center gap-1 flex-wrap pl-5">
+                        {mgroup.top_categories.map(([cat, val]) => (
+                          <span
+                            key={cat}
+                            className="inline-flex items-center gap-1 text-[9.5px] font-semibold text-slate-400 bg-slate-800/60 border border-slate-700/60 rounded px-1.5 py-0.5 normal-case tracking-normal"
+                            title={`${cat} · ${formatPrice(val)} F`}
+                            data-testid={`expense-month-cat-${mgroup.key}-${cat}`}
+                          >
+                            <span className="truncate max-w-[110px]">{cat}</span>
+                            <span className="font-mono text-slate-300">{formatPrice(val)}</span>
+                          </span>
+                        ))}
+                        {Object.keys(mgroup.by_category).length > 3 && (
+                          <span className="text-[9.5px] text-slate-500 italic normal-case tracking-normal">
+                            + {Object.keys(mgroup.by_category).length - 3} autre{Object.keys(mgroup.by_category).length - 3 > 1 ? "s" : ""}
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </button>
+                {monthOpen && mgroup.items.map((e) => {
                   const isSelected = selectionMode && selectedIds?.has?.(e.id);
                   return (
                   <button
@@ -311,7 +367,8 @@ const ExpenseCompactList = ({
                   );
                 })}
                 </React.Fragment>
-                ))}
+                  );
+                })}
               </CardContent>
             </Card>
           );
