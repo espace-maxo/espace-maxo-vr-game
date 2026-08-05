@@ -11,7 +11,16 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 25, 2026)
-- **📅 Sélecteur de date Achats & Dépenses (Feb 25, 2026 — dernier)** :
+- **🐛 FIX P0 — Dépenses invisibles dans Statistiques → Historique mensuel (Feb 25, 2026 — dernier)** :
+  - **Rapport utilisateur** : "les dépenses ne s'affichent plus dans statistiques historique mensuel"
+  - **Cause racine** : L'endpoint `/reports/monthly-history` (dans `routers/reports.py`) filtrait `archived: {$ne: True}` et utilisait `assigned_date` (champ inexistant) au lieu de `posting_date`. Après la désactivation de l'auto-archivage, d'anciennes dépenses restaient marquées `archived=true` en DB et disparaissaient donc de l'onglet Statistiques → Historique mensuel (même bug que celui corrigé plus tôt pour l'onglet Achats).
+  - **Fix backend** (`routers/reports.py`) :
+    - `/reports/monthly-history` : suppression du filtre `archived`, utilisation de `posting_date` (fallback `created_at`) via `$expr` avec `$ifNull` — aligné sur la logique déjà utilisée dans `expenses.py` `/expenses/dashboard`
+    - `/reports/diagnostic-expenses/{y}/{m}` : mêmes corrections + expose désormais `posting_date` et `effective_date`
+  - **Vérification curl** : la dépense archivée d'avril 2026 (57 500 F, cuisine) apparaît maintenant correctement — `expenses_total 2026-04 = 357 500 F` (300k salaires + 57.5k cuisine archivée)
+  - **⚠️ À REDÉPLOYER** pour visible sur PROD
+
+- **📅 Sélecteur de date Achats & Dépenses (Feb 25, 2026)** :
   - **Demande utilisateur** : "DANS ACHATS & DEPENSES POUVOIR SELECTIONNER LA DATE" — mode mois par défaut + mode personnalisé plage, dans le header à côté du refresh, et la liste en bas doit se synchroniser
   - **Backend** (`expenses.py`) :
     - `/expenses/dashboard` et `/expenses/dashboard/detail` acceptent désormais 2 modes de filtrage :

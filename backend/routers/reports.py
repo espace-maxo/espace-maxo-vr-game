@@ -737,26 +737,23 @@ async def get_monthly_history(start_year: int = 2026, start_month: int = 1):
                     "status": loc.get("status"),
                 })
 
-            # Expenses (achats + dépenses validés / payés) — on exclut les archivés.
-            # Période effective = assigned_date si défini, sinon created_at.
+            # Expenses (achats + dépenses validés / payés).
+            # 🆕 Inclut les archivés (historique d'achat = historique comptable).
+            # 🆕 Période effective = posting_date (régularisations) si défini, sinon created_at.
             expenses = await db.expenses.find({
                 "status": {"$in": ["paid", "approved", "purchased", "fulfilled", "completed"]},
-                "archived": {"$ne": True},
-                "$or": [
-                    # Cas 1 : rattaché manuellement à ce mois
-                    {"assigned_date": {"$gte": month_start, "$lte": month_end}},
-                    # Cas 2 : pas de rattachement manuel → date d'origine doit être dans le mois
-                    {
-                        "$and": [
-                            {"$or": [
-                                {"assigned_date": {"$exists": False}},
-                                {"assigned_date": None},
-                                {"assigned_date": ""},
-                            ]},
-                            {"created_at": {"$gte": month_start, "$lte": month_end + "T23:59:59"}},
-                        ]
-                    },
-                ],
+                "$expr": {
+                    "$and": [
+                        {"$gte": [
+                            {"$ifNull": ["$posting_date", {"$substr": ["$created_at", 0, 10]}]},
+                            month_start,
+                        ]},
+                        {"$lte": [
+                            {"$ifNull": ["$posting_date", {"$substr": ["$created_at", 0, 10]}]},
+                            month_end,
+                        ]},
+                    ]
+                },
             }, {"_id": 0}).to_list(5000)
             expenses_total = 0
             expenses_count = 0
@@ -873,6 +870,7 @@ async def diagnostic_expenses(year: int, month: int):
         # Prend TOUT ce qui a une piste vers ce mois
         docs = await db.expenses.find({
             "$or": [
+                {"posting_date":  {"$regex": f"^{date_prefix}"}},
                 {"assigned_date": {"$regex": f"^{date_prefix}"}},
                 {"created_at":    {"$regex": f"^{date_prefix}"}},
                 {"paid_at":       {"$regex": f"^{date_prefix}"}},
@@ -885,25 +883,20 @@ async def diagnostic_expenses(year: int, month: int):
         for d in docs:
             status = d.get("status") or ""
             archived = bool(d.get("archived"))
+            posting_date = d.get("posting_date") or ""
             assigned_date = d.get("assigned_date") or ""
             created_at = d.get("created_at") or ""
-            in_month_by_assigned = bool(assigned_date) and month_start <= assigned_date <= month_end
-            in_month_by_created = (not assigned_date) and month_start <= created_at[:10] <= month_end
-            counted = (
-                status in valid_statuses and not archived
-                and (in_month_by_assigned or in_month_by_created)
-            )
+            # 🆕 effective_date = posting_date > created_at (aligné sur monthly-history)
+            effective_date = posting_date or created_at[:10]
+            in_month = bool(effective_date) and month_start <= effective_date <= month_end
+            # 🆕 On n'exclut plus les archivés (historique comptable)
+            counted = status in valid_statuses and in_month
             reasons = []
             if not counted:
                 if status not in valid_statuses:
                     reasons.append(f"status='{status}' non validé (attendu : {sorted(valid_statuses)})")
-                if archived:
-                    reasons.append("archived=true")
-                if not (in_month_by_assigned or in_month_by_created):
-                    if assigned_date and not in_month_by_assigned:
-                        reasons.append(f"assigned_date='{assigned_date}' hors {month_start}..{month_end}")
-                    elif not assigned_date and not in_month_by_created:
-                        reasons.append(f"created_at='{created_at[:10]}' hors {month_start}..{month_end}")
+                if not in_month:
+                    reasons.append(f"effective_date='{effective_date}' hors {month_start}..{month_end}")
             results.append({
                 "id": d.get("id"),
                 "description": d.get("description") or d.get("name"),
@@ -911,11 +904,13 @@ async def diagnostic_expenses(year: int, month: int):
                 "category": d.get("category"),
                 "status": status,
                 "archived": archived,
+                "posting_date": posting_date,
                 "assigned_date": assigned_date,
                 "assigned_precision": d.get("assignment_precision"),
                 "assigned_by": d.get("assigned_by"),
                 "created_at": created_at,
                 "paid_at": d.get("paid_at"),
+                "effective_date": effective_date,
                 "counted_in_monthly_report": counted,
                 "exclusion_reasons": reasons,
             })
