@@ -1810,10 +1810,10 @@ async def expenses_dashboard(
     if start_date and end_date:
         # Mode plage personnalisée
         # 🆕 Utilise posting_date en priorité (régularisations comptables) — fallback created_at
+        # 🆕 Inclut les archivés (auto-archive désactivé mais historique DB à ne pas cacher)
         period = f"{start_date} → {end_date}"
         docs = await db.expenses.find(
             {
-                "archived": {"$ne": True},
                 "$expr": {
                     "$and": [
                         {"$gte": [{"$ifNull": ["$posting_date", {"$substr": ["$created_at", 0, 10]}]}, start_date]},
@@ -1836,9 +1836,9 @@ async def expenses_dashboard(
         m = month or now.month
         period = f"{y:04d}-{m:02d}"
         # 🆕 Utilise posting_date en priorité (régularisations) — fallback created_at
+        # 🆕 Inclut les archivés (voir dashboard : ne rien cacher côté historique)
         docs = await db.expenses.find(
             {
-                "archived": {"$ne": True},
                 "$expr": {
                     "$eq": [
                         {"$substr": [{"$ifNull": ["$posting_date", "$created_at"]}, 0, 7]},
@@ -1943,10 +1943,9 @@ async def expenses_dashboard_detail(
     now = datetime.now(timezone.utc)
     if start_date and end_date:
         period = f"{start_date} → {end_date}"
-        # 🆕 posting_date > created_at (régularisations)
+        # 🆕 posting_date > created_at (régularisations) + inclut archivés (historique)
         docs = await db.expenses.find(
             {
-                "archived": {"$ne": True},
                 "$expr": {
                     "$and": [
                         {"$gte": [{"$ifNull": ["$posting_date", {"$substr": ["$created_at", 0, 10]}]}, start_date]},
@@ -1960,10 +1959,9 @@ async def expenses_dashboard_detail(
         y = year or now.year
         m = month or now.month
         period = f"{y:04d}-{m:02d}"
-        # 🆕 posting_date > created_at (régularisations)
+        # 🆕 posting_date > created_at + inclut archivés (historique)
         docs = await db.expenses.find(
             {
-                "archived": {"$ne": True},
                 "$expr": {
                     "$eq": [
                         {"$substr": [{"$ifNull": ["$posting_date", "$created_at"]}, 0, 7]},

@@ -1283,7 +1283,10 @@ const CaissePage = () => {
   
   const fetchExpenses = async () => {
     try {
-      const res = await axios.get(`${API}/expenses`);
+      // 🆕 Fév 2026 — Inclut les achats archivés (auto-archivage désactivé mais
+      // les archives historiques existent en DB — les afficher partout pour ne
+      // pas cacher les achats des mois passés).
+      const res = await axios.get(`${API}/expenses`, { params: { include_archived: true } });
       const expensesList = res.data.expenses || [];
       setExpenses(expensesList);
       // Update revision count for manager

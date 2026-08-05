@@ -1,0 +1,24 @@
+{
+  "summary": "Targeted regression validation of the 'past achats no longer visible' bug fix (Feb 2026). Verified both backend + frontend: (1) GET /expenses/dashboard and /expenses/dashboard/detail now include archived docs; (2) GET /expenses defaults to hiding archived but include_archived=true reveals them; (3) UI (CaissePage & HebdoReport) actually issues /api/expenses?include_archived=true; (4) An archived past-month seed (Nov 2025, archived=true) is visible under 'NOVEMBRE 2025' in the Validés tab and its amount (55 555 F) is counted in the dashboard KPIs.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": [
+    "/app/backend/tests/test_archived_expenses_dashboard.py",
+    "/app/test_reports/pytest/archived_dashboard.xml",
+    "/app/test_reports/achats_valides_nov2025.png"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "Note: /expenses/dashboard uses posting_date fallback via $ifNull but /expenses/dashboard (range mode) uses {$substr:['$created_at',0,10]} while month mode uses $ifNull on full string then $substr — inconsistency is harmless but consider aligning for clarity.",
+    "The default GET /expenses response is capped at 500 docs (sort desc by created_at). Now that include_archived=true is the default frontend call for the Achats page, on tenants with a long history this cap may hide older months entirely. Consider a higher limit (e.g. 2000) or server-side pagination.",
+    "useAutoArchivePastMonths hook is still wired though it's a no-op (as flagged in iter_149). Safe to remove — dead code."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "100% (4/4)", "frontend": "100%"},
+  "test_credentials": "Admin / Nikeland2026 (Admin tab on /caisse login screen — Admin login only asks for password, no username).",
+  "seed_data_creation": "Two archived test expenses in Nov 2025 via direct mongo insert (id-tagged with TEST_ARCHIVED_REGR_* and TESTUIARCH55555). Both cleaned up post-test.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "The fix is verified. Frontend hits /api/expenses?include_archived=true from CaissePage.fetchExpenses and HebdoReport. Backend dashboard endpoints no longer filter archived. To re-seed archived past-month data for future UI checks: insert into db.expenses with archived=true, status='completed', created_at set to a past ISO date within the desired YYYY-MM window, expense_type='achat'. Admin login is password-only via the 'Admin' toggle on the login card.",
+  "rca of the issue": "Root cause was two-fold: (a) legacy auto-archive job flagged past achats archived=true, and (b) after removal of the Historique tab, the frontend fetched via GET /expenses which defaults archived != true, so all past achats disappeared from Validés + KPIs. Fix: send include_archived=true from fetchExpenses (CaissePage) and HebdoReport, and drop the archived filter in /expenses/dashboard + /expenses/dashboard/detail. Verified with a Nov-2025 archived seed doc appearing in Validés > NOVEMBRE 2025 and counted in KPIs."
+}

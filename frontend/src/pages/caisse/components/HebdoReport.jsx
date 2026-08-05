@@ -124,7 +124,7 @@ const HebdoReport = ({
       // Fetch invoices and expenses for the date range
       const [invRes, expRes] = await Promise.all([
         axios.get(`${API}/invoices`, { params: { date_from: from, date_to: to } }),
-        axios.get(`${API}/expenses`)
+        axios.get(`${API}/expenses`, { params: { include_archived: true } })
       ]);
       const allInv = (invRes.data.invoices || []).filter(i => i.validation_status === "validated");
       const allExp = (expRes.data.expenses || []);
