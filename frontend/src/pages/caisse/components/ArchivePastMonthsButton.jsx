@@ -24,32 +24,13 @@ const AUTO_KEY = "achats_auto_archive_past_months_last";
 export const useAutoArchivePastMonths = (currentUser, onDone) => {
   const [ranOnce, setRanOnce] = React.useState(false);
   React.useEffect(() => {
-    if (ranOnce) return;
-    if (!currentUser) return;
-    // Only admin/manager kick off the auto-archive to avoid noisy calls.
-    const role = (currentUser?.role || "").toLowerCase();
-    if (!["admin", "manager"].includes(role)) return;
-    try {
-      const today = new Date().toISOString().slice(0, 10);
-      const last = localStorage.getItem(AUTO_KEY);
-      if (last === today) { setRanOnce(true); return; }
-      localStorage.setItem(AUTO_KEY, today);
-      axios.post(`${API}/expenses/archive-past-months`, {
-        actor_name: currentUser?.full_name || currentUser?.username || "Système",
-        actor_role: role,
-      }).then((r) => {
-        const count = r?.data?.archived_count || 0;
-        if (count > 0) {
-          toast.success(
-            `📦 ${count} achat${count > 1 ? "s" : ""} des mois passés archivé${count > 1 ? "s" : ""} automatiquement`,
-            { duration: 4000 }
-          );
-          if (typeof onDone === "function") onDone();
-        }
-      }).catch(() => { /* silencieux */ });
-      setRanOnce(true);
-    } catch (_) { setRanOnce(true); }
-  }, [currentUser, ranOnce, onDone]);
+    // 🗑 Fév 2026 — Auto-archivage désactivé sur demande utilisateur.
+    // Les achats des mois passés restent visibles indéfiniment dans les onglets.
+    // Le endpoint backend reste actif si un archivage manuel est nécessaire.
+    setRanOnce(true);
+    if (typeof onDone === "function") { /* no-op — pas d'appel auto */ }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentUser]);
 };
 
 const ArchivePastMonthsButton = ({ currentUser, onArchived, compact = false }) => {

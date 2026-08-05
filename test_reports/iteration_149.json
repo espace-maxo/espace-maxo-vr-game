@@ -1,0 +1,34 @@
+{
+  "summary": "UI-only refactor verification of the Achats (Stock & Appro > Achats) module. Logged in as Admin (Nikeland2026), navigated to Stock & Appro > Achats and validated: removal of the 'Historique' main tab + all its sub-filters (Rejetés, Répertoire prix, Par produit, Archives), no auto-archive toast on login, remaining tabs still function, month grouping preserved in Validés, and KPI + date picker still render.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "AchatsTab.jsx line ~797 still contains a branch checking ['rejetes','repertoire_prix','par_produit','archives'] for groupKey resolution. Since those sub-tabs no longer exist in UI, the branch is dead code. Safe to remove for cleanliness (non-blocking).",
+    "subFilters object still contains an empty 'historique: []' entry — cosmetic dead code to clean up (non-blocking).",
+    "useAutoArchivePastMonths is now a no-op but still keeps a setRanOnce state and useEffect. Could be simplified/removed later but functionally correct (no auto-archive fires)."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "None",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Achats module lives under top-level 'Stock & Appro' section (data-testid discoverable). Admin login: Admin / Nikeland2026. Main tabs use data-testid=achats-maintab-{a_valider|valides_group|achats_manager}. Sub-tabs use achats-subtab-{en-cours|a-reviser|mes-demandes|valides|achete}. Date picker testids: achats-date-picker, achats-date-mode-month, achats-date-mode-range, achats-date-month-input. KPI cards render as one wrapper achats-kpi-cards.",
+  "verification_details": {
+    "historique_maintab_absent": true,
+    "removed_subtabs_absent": ["rejetes", "repertoire-prix", "par-produit", "archives"],
+    "present_maintabs": ["a_valider", "valides_group", "achats_manager"],
+    "present_subtabs_a_valider": ["en-cours", "a-reviser", "mes-demandes"],
+    "historique_text_occurrences_on_achats_page": 0,
+    "auto_archive_toast_on_login": "NOT fired (only 'numéros pré-alloués' toast observed)",
+    "month_headers_in_validés_tab": ["AOÛT 2026"],
+    "month_headers_in_a_valider": ["FÉVRIER 2026 (visible in screenshot with 8 500 F entry)"],
+    "kpi_bubbles_present": true,
+    "date_picker_mois_personnalise_present": true
+  }
+}

@@ -735,11 +735,8 @@ const AchatsTab = ({ ctx }) => {
                       sub: ['valides'],
                       countFn: () => expenses.filter(e => e.status === 'approved').length,
                     },
-                    {
-                      key: 'historique', label: 'Historique', color: '#06b6d4',
-                      sub: ['rejetes', 'repertoire_prix', 'par_produit'],
-                      countFn: () => expenses.filter(e => e.status === 'rejected').length,
-                    },
+                    // 🗑 Fév 2026 — Onglets "Historique" (Rejetés, Répertoire prix, Archives) supprimés
+                    // à la demande utilisateur. Le code backend reste actif mais l'accès UI est retiré.
                     ...(isAdminUser ? [{
                       key: 'achats_manager', label: 'Achats Manager', color: '#f59e0b',
                       sub: ['achete'],
@@ -788,10 +785,7 @@ const AchatsTab = ({ ctx }) => {
                     { key: 'valides', label: 'Validés', count: expenses.filter(e => e.status === 'approved').length },
                   ],
                   historique: [
-                    { key: 'rejetes', label: 'Rejetés', count: expenses.filter(e => e.status === 'rejected').length },
-                    { key: 'repertoire_prix', label: 'Répertoire prix' },
-                    { key: 'par_produit', label: 'Par produit' },
-                    ...(currentUser?.role === 'admin' ? [{ key: 'archives', label: 'Archives' }] : []),
+                    // 🗑 Fév 2026 — Sous-filtres retirés (Rejetés, Répertoire prix, Par produit, Archives)
                   ],
                   achats_manager: [
                     { key: 'achete', label: 'Produits achetés', count: expenses.filter(e => e.source === 'appro_manager' && e.payment_mode).length },
