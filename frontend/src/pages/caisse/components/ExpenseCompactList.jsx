@@ -50,23 +50,34 @@ const MONTH_NAMES_FR = [
 // 🆕 Fév 2026 — Regroupement par mois d'un tableau d'achats.
 // Utilise `posting_date` (date comptable des régularisations) en priorité,
 // sinon `created_at`. Retourne un tableau ordonné DESC par mois (récent d'abord).
+// 🆕 Fallback : les items sans date valide sont placés dans un bucket "sans_date"
+// pour ne JAMAIS disparaître de l'UI (Android / anciens records).
 const groupExpensesByMonth = (items) => {
   const byKey = new Map();
   for (const e of items || []) {
-    const raw = (e?.posting_date || e?.created_at || "").slice(0, 10);
-    if (!raw || raw.length < 7) continue;
-    const key = raw.slice(0, 7); // YYYY-MM
+    const raw = (e?.posting_date || e?.created_at || e?.approved_at || e?.completed_at || "").slice(0, 10);
+    let key;
+    if (raw && raw.length >= 7 && /^\d{4}-\d{2}/.test(raw)) {
+      key = raw.slice(0, 7); // YYYY-MM
+    } else {
+      key = "sans_date";
+    }
     if (!byKey.has(key)) byKey.set(key, { key, items: [], total: 0 });
     const b = byKey.get(key);
     b.items.push(e);
     b.total += Number(e?.amount || 0);
   }
-  return Array.from(byKey.values()).sort((a, b) => b.key.localeCompare(a.key));
+  return Array.from(byKey.values()).sort((a, b) => {
+    if (a.key === "sans_date") return 1;
+    if (b.key === "sans_date") return -1;
+    return b.key.localeCompare(a.key);
+  });
 };
 
 const monthLabel = (ym) => {
-  const [y, m] = (ym || "").split("-").map(Number);
-  if (!y || !m) return ym || "—";
+  if (!ym || ym === "sans_date") return "Sans date";
+  const [y, m] = ym.split("-").map(Number);
+  if (!y || !m) return ym;
   return `${MONTH_NAMES_FR[m - 1]} ${y}`;
 };
 
@@ -226,15 +237,15 @@ const ExpenseCompactList = ({
                 {groupExpensesByMonth(g.items).map((mgroup) => (
                 <React.Fragment key={mgroup.key}>
                   <div
-                    className="flex items-center justify-between px-2 py-1 mt-1.5 first:mt-0 rounded bg-slate-900/40 border border-slate-700/50"
+                    className="flex items-center justify-between gap-2 px-2 py-1 mt-1.5 first:mt-0 rounded bg-slate-900/40 border border-slate-700/50 flex-wrap"
                     data-testid={`expense-month-header-${mgroup.key}`}
                   >
-                    <span className="text-[10.5px] font-black uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
-                      <span className="inline-block w-1.5 h-1.5 rounded-full bg-slate-500"></span>
-                      {monthLabel(mgroup.key)}
-                      <span className="text-slate-500 font-normal normal-case tracking-normal">· {mgroup.items.length} achat{mgroup.items.length > 1 ? "s" : ""}</span>
+                    <span className="text-[10.5px] font-black uppercase tracking-wider text-slate-300 flex items-center gap-1.5 min-w-0 flex-1">
+                      <span className="inline-block w-1.5 h-1.5 rounded-full bg-slate-500 flex-shrink-0"></span>
+                      <span className="truncate">{monthLabel(mgroup.key)}</span>
+                      <span className="text-slate-500 font-normal normal-case tracking-normal whitespace-nowrap">· {mgroup.items.length}</span>
                     </span>
-                    <span className="text-[11px] font-black tabular-nums text-white/90">
+                    <span className="text-[11px] font-black tabular-nums text-white/90 whitespace-nowrap">
                       {formatPrice(mgroup.total)} F
                     </span>
                   </div>
