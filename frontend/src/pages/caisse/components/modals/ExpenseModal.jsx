@@ -1,4 +1,6 @@
 import React from "react";
+import axios from "axios";
+import { toast } from "sonner";
 import { format } from "date-fns";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -8,9 +10,141 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ShoppingCart, Plus, Trash2, Wallet, X } from "lucide-react";
+import { ShoppingCart, Plus, Trash2, Wallet, X, Camera, Loader2, Sparkles } from "lucide-react";
 import InlinePriceHint from "../InlinePriceHint";
 import ConditioningSuggester from "../ConditioningSuggester";
+
+const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
+
+// 🆕 Fév 2026 — Scan de facture par IA (Gemini 3.1 Pro).
+// Redimensionne l'image ≤ 1600 px et encode en base64 avant envoi au backend.
+async function fileToScaledBase64(file, maxDim = 1600, quality = 0.85) {
+  return await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const img = new Image();
+      img.onload = () => {
+        let { width, height } = img;
+        if (width > maxDim || height > maxDim) {
+          const ratio = Math.min(maxDim / width, maxDim / height);
+          width = Math.round(width * ratio);
+          height = Math.round(height * ratio);
+        }
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, width, height);
+        const dataUrl = canvas.toDataURL("image/jpeg", quality);
+        resolve(dataUrl.split(",")[1]); // base64 pur (sans "data:image/...")
+      };
+      img.onerror = reject;
+      img.src = ev.target.result;
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+const InvoiceScanner = ({ onScanned, disabled }) => {
+  const [loading, setLoading] = React.useState(false);
+  const fileRef = React.useRef(null);
+
+  const handleFile = async (file) => {
+    if (!file) return;
+    if (!/^image\//.test(file.type)) {
+      toast.error("Merci de choisir une image (JPEG, PNG, WebP).");
+      return;
+    }
+    setLoading(true);
+    const toastId = toast.loading("Analyse de la facture par l'IA…");
+    try {
+      const image_base64 = await fileToScaledBase64(file);
+      const res = await axios.post(
+        `${API}/receipt-scan/extract`,
+        {
+          image_base64,
+          mime_type: "image/jpeg",
+          auto_create_expense: false,
+          receipt_type: "auto",
+        },
+        { timeout: 60000 }
+      );
+      const extracted = res?.data?.extracted;
+      if (!extracted || !Array.isArray(extracted.items) || extracted.items.length === 0) {
+        toast.error("Aucun article détecté sur la facture.", { id: toastId });
+        return;
+      }
+      onScanned(extracted);
+      toast.success(
+        `Facture lue — ${extracted.items.length} article${extracted.items.length > 1 ? "s" : ""} extrait${extracted.items.length > 1 ? "s" : ""}${extracted.confidence ? ` (fiabilité : ${extracted.confidence})` : ""}`,
+        { id: toastId }
+      );
+    } catch (e) {
+      const msg = e?.response?.data?.detail || e?.message || "Erreur lors du scan";
+      toast.error(String(msg), { id: toastId });
+    } finally {
+      setLoading(false);
+      if (fileRef.current) fileRef.current.value = "";
+    }
+  };
+
+  return (
+    <div className="bg-gradient-to-br from-cyan-900/30 to-blue-900/20 border border-cyan-500/40 rounded-lg p-3">
+      <div className="flex items-start gap-3">
+        <div className="w-10 h-10 rounded-lg bg-cyan-500/20 border border-cyan-500/40 flex items-center justify-center flex-shrink-0">
+          <Sparkles className="w-5 h-5 text-cyan-300" strokeWidth={2.4} />
+        </div>
+        <div className="flex-1 min-w-0">
+          <p className="text-sm font-semibold text-cyan-200 flex items-center gap-1.5">
+            Scanner une facture (IA)
+            <span className="text-[9.5px] bg-cyan-500/30 text-cyan-100 px-1.5 py-0.5 rounded-full uppercase tracking-wide font-bold">Gemini</span>
+          </p>
+          <p className="text-[11px] text-cyan-100/70 mt-0.5">
+            Prenez ou choisissez une photo — l&apos;IA remplit automatiquement le fournisseur et les articles. Vous relisez et validez.
+          </p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              className="hidden"
+              onChange={(e) => handleFile(e.target.files?.[0])}
+              data-testid="scan-invoice-camera-input"
+            />
+            <input
+              type="file"
+              accept="image/*"
+              className="hidden"
+              id="scan-invoice-gallery"
+              onChange={(e) => handleFile(e.target.files?.[0])}
+              data-testid="scan-invoice-gallery-input"
+            />
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => fileRef.current?.click()}
+              disabled={disabled || loading}
+              className="bg-cyan-600 hover:bg-cyan-700 text-white h-8 text-xs font-bold"
+              data-testid="scan-invoice-camera-btn"
+            >
+              {loading ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <Camera className="w-4 h-4 mr-1" strokeWidth={2.4} />}
+              {loading ? "Analyse en cours…" : "Prendre / choisir une photo"}
+            </Button>
+            <label
+              htmlFor="scan-invoice-gallery"
+              className={`inline-flex items-center gap-1 h-8 px-3 rounded-md border text-xs font-semibold cursor-pointer ${loading || disabled ? "opacity-50 pointer-events-none" : ""} border-cyan-500/40 text-cyan-200 hover:bg-cyan-500/10`}
+              data-testid="scan-invoice-gallery-btn"
+            >
+              Galerie
+            </label>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
 
 const ExpenseModal = ({
   open,
@@ -192,6 +326,35 @@ const ExpenseModal = ({
           ) : (
             /* --- CREATE MODE (multi-items + Achat / Paiement) --- */
             <>
+              {/* 🆕 Fév 2026 — Scan de facture par IA (extraction auto des articles). */}
+              {expenseForm.expense_type !== "paiement" && (
+                <InvoiceScanner
+                  disabled={expenseSubmitLoading}
+                  onScanned={(extracted) => {
+                    // Pré-remplit fournisseur si vide
+                    setExpenseForm((p) => ({
+                      ...p,
+                      supplier: p.supplier || extracted.supplier || "",
+                      description: p.description || `Scan facture — ${extracted.supplier || "Fournisseur"}`,
+                    }));
+                    // Ajoute chaque item extrait dans commonItems (avec catégorie par défaut = destination courante).
+                    const defaultCategory = (expenseForm.destination === "bar" || expenseForm.category === "bar") ? "bar" : "cuisine";
+                    const now = Date.now();
+                    const newItems = (extracted.items || []).map((it, idx) => ({
+                      id: `scan-${now}-${idx}`,
+                      category: defaultCategory,
+                      description: it.description || "",
+                      quantity: Number(it.quantity) || 1,
+                      unit_price: Number(it.unit_price) || 0,
+                      amount: Number(it.amount) || (Number(it.quantity) || 1) * (Number(it.unit_price) || 0),
+                      expense_type: "achat",
+                      passer_en_stock: null,
+                    }));
+                    setCommonItems((prev) => [...(prev || []), ...newItems]);
+                  }}
+                />
+              )}
+
               <div className="bg-slate-800/50 rounded-lg p-3 border border-slate-700">
                 <Label className="text-slate-300 text-xs uppercase tracking-wide mb-2 block">Type d'opération</Label>
                 <div className="grid grid-cols-2 gap-2">

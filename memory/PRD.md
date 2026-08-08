@@ -11,7 +11,16 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 25, 2026)
-- **📂 Achats — Mois pliables avec mini-ventilation (Feb 25, 2026 — dernier)** :
+- **📷 Scan de facture par IA (Feb 25, 2026 — dernier)** :
+  - **Demande utilisateur** : "dans achat direct, mets une option où tu peux récupérer toutes les informations d'une photo ou scan de facture"
+  - **Fonctionnement** : Nouveau bloc "Scanner une facture (IA)" en haut du modal Achat direct. L'utilisateur prend/choisit une photo, Gemini 3.1 Pro extrait fournisseur + articles (désignation, quantité, prix unitaire, montant) + total. Le modal est pré-rempli et l'utilisateur relit avant validation.
+  - **Backend** : réutilisation de `/api/receipt-scan/extract` (déjà existant, alimenté par la clé universelle Emergent LLM). Appel avec `auto_create_expense=false` pour uniquement extraire sans créer l'achat.
+  - **Frontend** (`modals/ExpenseModal.jsx`) : nouveau composant `InvoiceScanner` (carte cyan avec Sparkles/Camera). Redimensionnement client à 1600 px + JPEG q=0.85 avant envoi. Deux boutons : "Prendre / choisir une photo" (capture caméra) et "Galerie" (fichier). Sur succès : `supplier` et items poussés dans `commonItems` avec `category` par défaut (bar/cuisine selon la destination courante). Toasters de progression via `sonner`.
+  - **Aucune sauvegarde de l'image** — analyse en mémoire uniquement (conforme à la demande utilisateur).
+  - **Test end-to-end validé** : fausse facture "Champion Supermarché" (3 articles, 10 000 F) → extraction correcte, `confidence: high`.
+  - **⚠️ À REDÉPLOYER** pour visible sur PROD.
+
+- **📂 Achats — Mois pliables avec mini-ventilation (Feb 25, 2026)** :
   - **Demande utilisateur** : "POUVOIR une liste déroulante des achats de telle sorte qu'on voit les totaux mois par mois"
   - **Frontend** (`ExpenseCompactList.jsx`) :
     - Chaque en-tête de mois devient un bouton cliquable avec chevron droit/bas
