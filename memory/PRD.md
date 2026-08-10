@@ -11,7 +11,20 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 25, 2026)
-- **📜 Historique des mouvements par produit (Feb 25, 2026 — dernier)** :
+- **🎫 Bons personnel exclus du CA + rubrique dédiée (Feb 25, 2026 — dernier)** :
+  - **Demande utilisateur** : "les bons autorisés par l'admin ne doivent pas passer en recette mais s'afficher dans Faire mon point dans une rubrique BONS DU PERSONNEL. Ce montant ne doit pas avoir d'incidence sur le CA total"
+  - **Backend** (`routers/reports.py`) : nouveau helper `_is_personnel_bon(inv)` qui détecte les factures avec `is_personnel_bon=true`, `non_encaisse=true` ou `payment_method` dans `{bons_employe, bon_employe, personnel_bon}`. Appliqué aux 4 endpoints qui somment le CA :
+    - `/api/invoice-stats` (stats jour/période) → exclut du `total_revenue`, `by_department`, `by_revenue_group` + expose `bons_personnel: {count, total}`
+    - `/api/monthly-stats` (agrégat mensuel) → exclut du CA + expose `bons_personnel`
+    - `/api/analytics/dashboard` (dashboard admin) → exclut du `total_revenue`, `by_server`, `by_payment_method`, `by_department`, `top_products` + expose `bons_personnel`
+    - `/api/reports/monthly-history` (Historique mensuel) → exclut du CA + expose `bons_personnel` par mois
+  - **Test end-to-end validé** ✅ : insertion d'un bon personnel de 5000 F → total_revenue et invoice_count inchangés, bons_personnel = {count: 1, total: 5000}
+  - **Frontend** :
+    - `PointFinancierTab.jsx` : renommage du bloc "BONS-EMPLOYÉ" → **"BONS DU PERSONNEL"** (message : "hors chiffre d'affaires, à retenir sur salaire")
+    - `AnalyticsTab.jsx` (Dashboard admin) : nouvelle carte fuchsia **"BONS DU PERSONNEL"** sous les 4 KPI, affichée uniquement si count>0, ne modifie pas le KPI "Chiffre d'affaires"
+  - **⚠️ À REDÉPLOYER** pour visible sur PROD.
+
+- **📜 Historique des mouvements par produit (Feb 25, 2026)** :
   - **Demande utilisateur** : "dans stock, produits permettre d'avoir l'historique de chaque mouvement"
   - **Backend** : réutilisation de `GET /api/stock/movements?product_id={id}` (déjà existant, retourne `movement_type`, `quantity`, `previous_quantity`, `new_quantity`, `unit`, `unit_price`, `total_value`, `reason`, `user_name`, `source`, `created_at`, etc.)
   - **Frontend** :

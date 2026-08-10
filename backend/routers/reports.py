@@ -47,6 +47,18 @@ def extract_department_totals(invoice: dict) -> dict:
     }
 
 
+# 🆕 Fév 2026 — Distingue les bons personnel (NON-ENCAISSÉ, autorisés par admin,
+# à retenir sur salaire) des vraies factures encaissées. Ces bons NE DOIVENT PAS
+# entrer dans le chiffre d'affaires du jour / du mois.
+def _is_personnel_bon(inv: dict) -> bool:
+    if not inv:
+        return False
+    if inv.get("is_personnel_bon") or inv.get("non_encaisse"):
+        return True
+    pm = (inv.get("payment_method") or "").lower().replace(" ", "_").replace("-", "_")
+    return pm in ("bons_employe", "bon_employe", "personnel_bon", "bonemploye")
+
+
 # Regroupement métier pour "Faire le point" et "Statistiques & Rapport"
 # - bar         : boissons
 # - menu_combos : Plats (salle_jardin / jardin) + Accompagnements (frites, sauces…)
@@ -169,6 +181,10 @@ async def get_invoice_stats(date: str = Query(None), include_pending: bool = Que
         else:
             invoices = await db.invoices.find(status_filter, {"_id": 0}).to_list(1000)
 
+        # 🆕 Fév 2026 — Exclusion des bons personnel du CA (à afficher séparément)
+        personnel_bons = [inv for inv in invoices if _is_personnel_bon(inv)]
+        invoices = [inv for inv in invoices if not _is_personnel_bon(inv)]
+
         total_revenue = sum(inv.get("total", 0) for inv in invoices)
         total_discounts = sum(inv.get("discount_amount", 0) for inv in invoices)
 
@@ -185,13 +201,21 @@ async def get_invoice_stats(date: str = Query(None), include_pending: bool = Que
         invoice_count = len(invoices)
         average_ticket = total_revenue / invoice_count if invoice_count > 0 else 0
 
+        # 🆕 Bloc info "BONS DU PERSONNEL" — n'entre pas dans total_revenue.
+        bons_personnel_total = sum(inv.get("total", 0) for inv in personnel_bons)
+        bons_personnel = {
+            "count": len(personnel_bons),
+            "total": bons_personnel_total,
+        }
+
         return {
             "total_revenue": total_revenue,
             "total_discounts": total_discounts,
             "by_department": by_department,
             "by_revenue_group": by_revenue_group,
             "invoice_count": invoice_count,
-            "average_ticket": average_ticket
+            "average_ticket": average_ticket,
+            "bons_personnel": bons_personnel,
         }
     except Exception as e:
         logger.error(f"Error fetching invoice stats: {e}")
@@ -249,6 +273,10 @@ async def get_monthly_stats(year: int = Query(None), month: int = Query(None)):
         }, {"_id": 0, "id": 1}).to_list(10000)
         transferred_ids = {inv["id"] for inv in invoices_transferred_out}
         invoices = [inv for inv in invoices if inv.get("id") not in transferred_ids]
+
+        # 🆕 Fév 2026 — Exclusion des bons personnel (NON-ENCAISSÉ) du CA mensuel
+        personnel_bons = [inv for inv in invoices if _is_personnel_bon(inv)]
+        invoices = [inv for inv in invoices if not _is_personnel_bon(inv)]
 
         daily_stats = {}
         for inv in invoices:
@@ -330,7 +358,12 @@ async def get_monthly_stats(year: int = Query(None), month: int = Query(None)):
             "locations_income": locations_advances,
             # total_income = recettes RÉELLEMENT encaissées (CA + avances)
             "total_income": total_revenue + locations_advances,
-            "daily_stats": daily_stats
+            "daily_stats": daily_stats,
+            # 🆕 BONS DU PERSONNEL — hors CA, à retenir sur salaire
+            "bons_personnel": {
+                "count": len(personnel_bons),
+                "total": sum(inv.get("total", 0) for inv in personnel_bons),
+            },
         }
     except Exception as e:
         logger.error(f"Error fetching monthly stats: {e}")
@@ -391,6 +424,10 @@ async def get_analytics_dashboard(year: int = Query(None), month: int = Query(No
             invoices = [inv for inv in invoices if inv.get("id") not in transferred_out_ids]
 
             validated = [inv for inv in invoices if inv.get("validation_status") == "validated"]
+
+            # 🆕 Fév 2026 — Séparer les bons personnel (NON-ENCAISSÉ) du CA
+            personnel_bons = [inv for inv in validated if _is_personnel_bon(inv)]
+            validated = [inv for inv in validated if not _is_personnel_bon(inv)]
 
             total_revenue = sum(inv.get("total", 0) for inv in validated)
             invoice_count = len(validated)
@@ -463,6 +500,11 @@ async def get_analytics_dashboard(year: int = Query(None), month: int = Query(No
                 "by_revenue_group": by_revenue_group,
                 "daily_stats": daily,
                 "top_products": top_products,
+                # 🆕 BONS DU PERSONNEL — hors CA, à retenir sur salaire
+                "bons_personnel": {
+                    "count": len(personnel_bons),
+                    "total": sum(inv.get("total", 0) for inv in personnel_bons),
+                },
             }
 
         if month == 1:
@@ -687,6 +729,10 @@ async def get_monthly_history(start_year: int = 2026, start_month: int = 1):
             tids = {x["id"] for x in transferred_out}
             invoices = [inv for inv in invoices if inv.get("id") not in tids]
 
+            # 🆕 Fév 2026 — Séparer les bons personnel (NON-ENCAISSÉ) du CA
+            personnel_bons = [inv for inv in invoices if _is_personnel_bon(inv)]
+            invoices = [inv for inv in invoices if not _is_personnel_bon(inv)]
+
             total_revenue = sum(inv.get("total", 0) for inv in invoices)
             by_department = {"salle_jardin": 0, "accompagnements": 0, "jeux": 0, "bar": 0, "location": 0, "autres": 0}
             by_revenue_group = {"bar": 0, "menu_combos": 0, "jeux": 0, "autres": 0}
@@ -843,6 +889,11 @@ async def get_monthly_history(start_year: int = 2026, start_month: int = 1):
                 "expenses_count": expenses_count,
                 "by_expense_payment_mode": by_expense_payment_mode,
                 "by_expense_category": by_expense_category,
+                # 🆕 BONS DU PERSONNEL — hors CA, à retenir sur salaire
+                "bons_personnel": {
+                    "count": len(personnel_bons),
+                    "total": sum(inv.get("total", 0) for inv in personnel_bons),
+                },
             })
 
         # Plus récent en premier

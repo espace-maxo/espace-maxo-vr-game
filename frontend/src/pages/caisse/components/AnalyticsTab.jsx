@@ -149,6 +149,28 @@ const AnalyticsTab = () => {
         </Card>
       </div>
 
+      {/* 🆕 Fév 2026 — BONS DU PERSONNEL — hors CA, à retenir sur salaire */}
+      {cur.bons_personnel && cur.bons_personnel.total > 0 && (
+        <Card className="bg-fuchsia-900/15 border-fuchsia-500/40" data-testid="analytics-bons-personnel">
+          <CardContent className="p-4 flex items-center justify-between flex-wrap gap-3">
+            <div>
+              <p className="text-fuchsia-200 font-bold text-sm uppercase tracking-wider flex items-center gap-2">
+                BONS DU PERSONNEL
+                <span className="text-[10px] font-black px-2 py-0.5 rounded bg-fuchsia-500/25 text-fuchsia-100 border border-fuchsia-400/50">
+                  NON-ENCAISSÉ
+                </span>
+              </p>
+              <p className="text-fuchsia-300/70 text-[11.5px] mt-0.5">
+                {cur.bons_personnel.count} bon{cur.bons_personnel.count > 1 ? "s" : ""} autorisé{cur.bons_personnel.count > 1 ? "s" : ""} — hors chiffre d&apos;affaires, à retenir sur salaire.
+              </p>
+            </div>
+            <p className="text-fuchsia-200 font-black text-2xl tabular-nums">
+              {formatPrice(cur.bons_personnel.total)} F
+            </p>
+          </CardContent>
+        </Card>
+      )}
+
       {/* Daily revenue bar chart */}
       <Card className="bg-slate-800/50 border-slate-700" data-testid="analytics-daily-chart">
         <CardHeader className="pb-2">

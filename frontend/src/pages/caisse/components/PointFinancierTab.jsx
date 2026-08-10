@@ -1055,13 +1055,13 @@ export default function PointFinancierTab({ currentUser, onGotoHebdo, fixedCateg
             </div>
             <div>
               <p className="text-fuchsia-200 font-bold text-sm uppercase tracking-wider">
-                BONS-EMPLOYÉ
+                BONS DU PERSONNEL
                 <span className="ml-2 text-[10px] font-black px-2 py-0.5 rounded bg-fuchsia-500/25 text-fuchsia-100 border border-fuchsia-400/50 align-middle">
                   NON-ENCAISSÉ
                 </span>
               </p>
               <p className="text-fuchsia-300/70 text-[11.5px]">
-                {bonsEmploye.count} bon{bonsEmploye.count > 1 ? "s" : ""} personnel autorisé{bonsEmploye.count > 1 ? "s" : ""} — à retenir sur salaire (hors reversement).
+                {bonsEmploye.count} bon{bonsEmploye.count > 1 ? "s" : ""} personnel autorisé{bonsEmploye.count > 1 ? "s" : ""} — hors chiffre d&apos;affaires, à retenir sur salaire.
               </p>
             </div>
           </div>
