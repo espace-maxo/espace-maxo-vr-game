@@ -972,13 +972,21 @@ const CaissePage = () => {
         axios.get(`${API}/invoices/stats`, { params: { date: filterDate } })
       ]);
       
-      setInvoices(invoicesRes.data.invoices || []);
+      // 🆕 Fév 2026 — Les bons personnel (autorisés par l'admin, NON-ENCAISSÉ)
+      // ne doivent PAS apparaître dans le menu Factures ni dans aucune liste globale
+      // de factures. Ils restent visibles uniquement dans "Faire mon point" (via
+      // l'endpoint dédié `/reversements/auto-fill`).
+      const rawInvoices = invoicesRes.data.invoices || [];
+      const visibleInvoices = rawInvoices.filter(
+        (i) => !i.is_personnel_bon && !i.non_encaisse
+      );
+      setInvoices(visibleInvoices);
       setClients(clientsRes.data.clients || []);
       setUsers(usersRes.data.users || []);
       setStats(statsRes.data);
       
       // Check for new validated invoices (for servers)
-      const newInvoices = invoicesRes.data.invoices || [];
+      const newInvoices = visibleInvoices;
       const myValidatedInvoices = newInvoices.filter(i => 
         i.validation_status === 'validated' && 
         (currentUser?.role !== 'server' || i.created_by === (currentUser?.full_name || currentUser?.username))
@@ -1250,7 +1258,10 @@ const CaissePage = () => {
     try {
       const res = await axios.get(`${API}/invoices`, { params: { date: historyDate } });
       // Only show validated invoices in history
-      const validated = (res.data.invoices || []).filter(i => i.validation_status === 'validated');
+      // 🆕 Fév 2026 — Exclut aussi les bons personnel (NON-ENCAISSÉ, hors CA)
+      const validated = (res.data.invoices || []).filter(
+        (i) => i.validation_status === 'validated' && !i.is_personnel_bon && !i.non_encaisse
+      );
       setHistoryInvoices(validated);
     } catch (error) {
       console.error("Error fetching history invoices:", error);
@@ -3279,7 +3290,9 @@ const CaissePage = () => {
         axios.get(`${API}/invoices/stats`, { params: { date: rapportDate } })
       ]);
       
-      const dayInvoices = invoicesRes.data.invoices || [];
+      const dayInvoicesRaw = invoicesRes.data.invoices || [];
+      // 🆕 Fév 2026 — Bons personnel exclus du rapport journalier (hors CA)
+      const dayInvoices = dayInvoicesRaw.filter(i => !i.is_personnel_bon && !i.non_encaisse);
       const validatedInvoices = dayInvoices.filter(i => i.validation_status === 'validated');
       const pendingInvoices = dayInvoices.filter(i => i.validation_status === 'pending');
       

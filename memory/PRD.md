@@ -11,7 +11,17 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 25, 2026)
-- **🎫 Bons personnel exclus du CA + rubrique dédiée (Feb 25, 2026 — dernier)** :
+- **🚫 Bons du personnel filtrés du menu Factures (Feb 25, 2026 — dernier)** :
+  - **Demande utilisateur** : "les bons doivent disparaître du menu Factures"
+  - **Frontend** (`CaissePage.jsx`) : 3 points d'entrée qui alimentent l'UI des factures filtrent désormais les bons personnel (`is_personnel_bon` OU `non_encaisse`) :
+    - `fetchAll()` (setInvoices global) — élimine dès le fetch principal → aucune liste ne les voit
+    - `fetchHistoryInvoices()` — historique par date filtre également
+    - `fetchRapportData()` — rapport journalier admin exclut aussi
+  - **Résultat** : les bons personnel ne s'affichent plus dans la liste "Factures", ni dans l'historique, ni dans les rapports journaliers. Ils restent visibles uniquement dans **Faire mon point → BONS DU PERSONNEL** (via `/api/reversements/auto-fill`, source dédiée).
+  - **Test end-to-end validé** ✅ : insertion d'un bon personnel de 3000 F → renvoyé par l'API mais filtré côté frontend, ne pollue plus la liste.
+  - **⚠️ À REDÉPLOYER** pour visible sur PROD.
+
+- **🎫 Bons personnel exclus du CA + rubrique dédiée (Feb 25, 2026)** :
   - **Demande utilisateur** : "les bons autorisés par l'admin ne doivent pas passer en recette mais s'afficher dans Faire mon point dans une rubrique BONS DU PERSONNEL. Ce montant ne doit pas avoir d'incidence sur le CA total"
   - **Backend** (`routers/reports.py`) : nouveau helper `_is_personnel_bon(inv)` qui détecte les factures avec `is_personnel_bon=true`, `non_encaisse=true` ou `payment_method` dans `{bons_employe, bon_employe, personnel_bon}`. Appliqué aux 4 endpoints qui somment le CA :
     - `/api/invoice-stats` (stats jour/période) → exclut du `total_revenue`, `by_department`, `by_revenue_group` + expose `bons_personnel: {count, total}`
