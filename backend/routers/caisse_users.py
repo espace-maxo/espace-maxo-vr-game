@@ -96,13 +96,30 @@ async def caisse_login(credentials: dict = Body(...)):
       - Si le 'password' saisi est en réalité un PIN purement numérique (4-6 chiffres),
         on tente aussi de le matcher comme PIN — évite les blocages quand l'utilisateur
         clique par erreur sur l'onglet "Admin" et y saisit son code PIN à 4 chiffres.
+      - 🆕 Fév 2026 : le mot de passe admin peut être changé par l'admin lui-même
+        (stocké en SHA-256 dans `caisse_settings` avec la clé "admin_auth"). Les
+        deux valeurs hardcodées "Nikeland2026" / "Esp@ceM@xo2026" continuent de
+        fonctionner en secours TANT QUE l'admin n'a pas défini son propre mot de
+        passe → bootstrap safety.
     """
     try:
         pin = (credentials.get("pin") or "").strip()
         password = (credentials.get("password") or "").strip()
 
-        # Master admin password
-        if password == "Nikeland2026" or password == "Esp@ceM@xo2026":
+        # 🆕 Master admin password : d'abord contrôler le hash stocké en DB si présent
+        admin_settings = await db.caisse_settings.find_one({"key": "admin_auth"}) or {}
+        custom_admin_hash = admin_settings.get("admin_password_hash")
+
+        admin_ok = False
+        if password:
+            if custom_admin_hash:
+                # Le hash custom prend le PAS sur les valeurs hardcodées
+                admin_ok = hashlib.sha256(password.encode()).hexdigest() == custom_admin_hash
+            else:
+                # Bootstrap : accepte les valeurs hardcodées uniquement si aucun hash custom n'existe
+                admin_ok = password in ("Nikeland2026", "Esp@ceM@xo2026")
+
+        if admin_ok:
             return {
                 "success": True,
                 "user": {
@@ -222,4 +239,60 @@ async def delete_caisse_user(user_id: str):
         raise
     except Exception as e:
         logger.error(f"Error deleting caisse user: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+# 🆕 Fév 2026 — Changement du mot de passe MASTER ADMIN.
+# L'admin doit fournir son ancien mot de passe pour valider (defense-in-depth,
+# vu que les endpoints ne sont pas encore derrière une dépendance JWT admin).
+class AdminChangePasswordIn(BaseModel):
+    old_password: str
+    new_password: str
+
+
+@router.post("/caisse/admin/change-password")
+async def change_admin_password(body: AdminChangePasswordIn):
+    """Change the master admin password.
+
+    - Vérifie l'ancien mot de passe (soit contre le hash stocké en DB, soit contre
+      les valeurs hardcodées si aucun hash n'existe encore = bootstrap).
+    - Enregistre le nouveau hash SHA-256 dans `caisse_settings` (clé "admin_auth"),
+      ce qui désactive automatiquement les mots de passe hardcodés.
+    - Nouveau mot de passe minimum : 6 caractères.
+    """
+    try:
+        old_pw = (body.old_password or "").strip()
+        new_pw = (body.new_password or "").strip()
+
+        if len(new_pw) < 6:
+            raise HTTPException(status_code=400, detail="Le nouveau mot de passe doit faire au moins 6 caractères")
+        if new_pw == old_pw:
+            raise HTTPException(status_code=400, detail="Le nouveau mot de passe doit être différent de l'ancien")
+
+        settings_doc = await db.caisse_settings.find_one({"key": "admin_auth"}) or {}
+        current_hash = settings_doc.get("admin_password_hash")
+
+        # Vérifie l'ancien mot de passe (custom hash si présent, sinon hardcoded fallback)
+        if current_hash:
+            if hashlib.sha256(old_pw.encode()).hexdigest() != current_hash:
+                raise HTTPException(status_code=401, detail="Ancien mot de passe incorrect")
+        else:
+            if old_pw not in ("Nikeland2026", "Esp@ceM@xo2026"):
+                raise HTTPException(status_code=401, detail="Ancien mot de passe incorrect")
+
+        new_hash = hashlib.sha256(new_pw.encode()).hexdigest()
+        await db.caisse_settings.update_one(
+            {"key": "admin_auth"},
+            {"$set": {
+                "key": "admin_auth",
+                "admin_password_hash": new_hash,
+                "updated_at": datetime.now(timezone.utc).isoformat(),
+            }},
+            upsert=True,
+        )
+        return {"success": True, "message": "Mot de passe administrateur changé avec succès"}
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error changing admin password: {e}")
         raise HTTPException(status_code=500, detail=str(e))

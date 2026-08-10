@@ -73,6 +73,21 @@ const UserModal = ({ open, onOpenChange, editUser, userForm, setUserForm, onSave
               </Select>
             </div>
           </div>
+          {/* 🆕 Fév 2026 — Champ mot de passe (admin peut définir/changer). */}
+          <div className="space-y-2">
+            <Label>
+              Mot de passe {editUser ? <span className="text-slate-400 text-xs font-normal">(laisser vide pour ne pas changer)</span> : <span className="text-slate-500 text-xs font-normal">(optionnel — le PIN suffit)</span>}
+            </Label>
+            <Input
+              type="password"
+              value={userForm.password || ""}
+              onChange={(e) => setUserForm({ ...userForm, password: e.target.value })}
+              className="bg-slate-700 border-slate-600"
+              placeholder={editUser ? "Nouveau mot de passe" : "Mot de passe"}
+              autoComplete="new-password"
+              data-testid="user-password-input"
+            />
+          </div>
           <Button
             onClick={onSave}
             className="w-full bg-red-500 hover:bg-red-600"

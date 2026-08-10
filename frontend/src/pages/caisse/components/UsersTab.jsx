@@ -7,7 +7,8 @@ import React from 'react';
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { UserPlus, Edit2, Trash2 } from 'lucide-react';
+import { UserPlus, Edit2, Trash2, KeyRound } from 'lucide-react';
+import AdminPasswordModal from "./modals/AdminPasswordModal";
 
 const roleLabel = (role) => {
   switch (role) {
@@ -29,18 +30,35 @@ const roleBadgeClass = (role) => {
   }
 };
 
-const UsersTab = ({ users = [], onAddUser, onEditUser, onDeleteUser }) => (
+const UsersTab = ({ users = [], currentUser = null, onAddUser, onEditUser, onDeleteUser }) => {
+  const [showAdminPwModal, setShowAdminPwModal] = React.useState(false);
+  const isAdmin = currentUser?.role === "admin";
+
+  return (
   <div className="space-y-4" data-testid="users-tab">
-    <div className="flex justify-between items-center">
+    <div className="flex justify-between items-center gap-2 flex-wrap">
       <h2 className="text-xl font-bold text-white">Gestion des utilisateurs</h2>
-      <Button
-        onClick={onAddUser}
-        className="bg-red-500 hover:bg-red-600"
-        data-testid="add-user-btn"
-      >
-        <UserPlus className="w-4 h-4 mr-2" />
-        Ajouter un utilisateur
-      </Button>
+      <div className="flex gap-2 flex-wrap">
+        {isAdmin && (
+          <Button
+            onClick={() => setShowAdminPwModal(true)}
+            variant="outline"
+            className="border-amber-500/50 text-amber-300 hover:bg-amber-500/10"
+            data-testid="change-admin-password-btn"
+          >
+            <KeyRound className="w-4 h-4 mr-2" />
+            Mot de passe admin
+          </Button>
+        )}
+        <Button
+          onClick={onAddUser}
+          className="bg-red-500 hover:bg-red-600"
+          data-testid="add-user-btn"
+        >
+          <UserPlus className="w-4 h-4 mr-2" />
+          Ajouter un utilisateur
+        </Button>
+      </div>
     </div>
 
     <div className="grid gap-3">
@@ -86,7 +104,13 @@ const UsersTab = ({ users = [], onAddUser, onEditUser, onDeleteUser }) => (
         </Card>
       ))}
     </div>
+
+    <AdminPasswordModal
+      open={showAdminPwModal}
+      onOpenChange={setShowAdminPwModal}
+    />
   </div>
-);
+  );
+};
 
 export default UsersTab;

@@ -11,7 +11,22 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 25, 2026)
-- **📷 Scan de facture par IA (Feb 25, 2026 — dernier)** :
+- **🔒 Gestion des mots de passe admin & utilisateurs (Feb 25, 2026 — dernier)** :
+  - **Demande utilisateur** : "donne la possibilité a l'administrateur de changer ou modifier les mots de passe et de l'administrateur et de tous les autres utilisateurs"
+  - **Backend** (`routers/caisse_users.py`) :
+    - Nouveau endpoint `POST /api/caisse/admin/change-password` — l'admin fournit l'ancien mot de passe + nouveau ; le hash SHA-256 est stocké dans `caisse_settings` (clé `admin_auth`) et remplace définitivement les valeurs hardcodées "Nikeland2026" / "Esp@ceM@xo2026"
+    - `POST /api/caisse/login` mis à jour : vérifie d'abord le hash custom en DB ; fallback vers les valeurs hardcodées **uniquement** si aucun hash n'a été enregistré (bootstrap safety)
+    - Validations : ancien pw requis (defense-in-depth), min 6 chars, différent de l'ancien
+    - Les endpoints existants PUT/POST `/caisse/users/{id}` gèrent déjà les changements de mot de passe des utilisateurs (via SHA-256)
+  - **Frontend** :
+    - `UserModal.jsx` : nouveau champ **"Mot de passe (optionnel)"** — laisser vide = pas de changement, rempli = mot de passe remplacé (SHA-256 hashé côté backend)
+    - `UsersTab.jsx` : nouveau bouton amber **"🔑 Mot de passe admin"** (visible uniquement pour role=admin) à côté du bouton "Ajouter un utilisateur"
+    - Nouveau composant `modals/AdminPasswordModal.jsx` : formulaire à 3 champs (ancien / nouveau / confirmation) avec alerte de sécurité + reset du formulaire à l'ouverture
+    - `currentUser` prop transmis à UsersTab pour gate la visibilité du bouton
+  - **Test end-to-end backend validé** : wrong old pw → 401 ✅, too short → 400 ✅, change OK ✅, nouveau pw fonctionne ✅, ancien hardcoded pw désactivé après changement ✅, restore + relogin OK ✅
+  - **⚠️ À REDÉPLOYER** pour visible sur PROD.
+
+- **📷 Scan de facture par IA (Feb 25, 2026)** :
   - **Demande utilisateur** : "dans achat direct, mets une option où tu peux récupérer toutes les informations d'une photo ou scan de facture"
   - **Fonctionnement** : Nouveau bloc "Scanner une facture (IA)" en haut du modal Achat direct. L'utilisateur prend/choisit une photo, Gemini 3.1 Pro extrait fournisseur + articles (désignation, quantité, prix unitaire, montant) + total. Le modal est pré-rempli et l'utilisateur relit avant validation.
   - **Backend** : réutilisation de `/api/receipt-scan/extract` (déjà existant, alimenté par la clé universelle Emergent LLM). Appel avec `auto_create_expense=false` pour uniquement extraire sans créer l'achat.

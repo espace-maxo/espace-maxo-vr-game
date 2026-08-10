@@ -5485,6 +5485,7 @@ _Responsable Op. & Log - Espace Maxo_
             <TabsContent value="users">
               <UsersTab
                 users={users}
+                currentUser={currentUser}
                 onAddUser={() => {
                   setEditUser(null);
                   setUserForm({ username: "", email: "", password: "", pin: "", role: "server", full_name: "" });

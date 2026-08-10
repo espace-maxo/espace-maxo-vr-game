@@ -1,21 +1,20 @@
-# Test Credentials
+# Test Credentials — Caisse Pro
 
-## Caisse Pro (https://<preview>/caisse)
-- **Admin** : username `Admin` / password `Nikeland2026` (login Admin tab)  *(ancien : Caisse2026, changé en Mar 2026)*
-- **Resp. Op. & Log (ex-Gérante)** : `Mères AHOUANDJINOU` / PIN `2468`
-- **Cuisinier** : `cuisinier` / PIN `1357`
-- **Coach Jeux** : `coach` / PIN `9876`
+## Caisse Pro (backend `/api/caisse/login`)
+- **Admin (master, mot de passe)** : `Nikeland2026` (par défaut, tant que non changé via UI)
+  - Second bootstrap : `Esp@ceM@xo2026`
+  - 🆕 Fév 2026 : l'admin peut désormais changer ce mot de passe via l'onglet Utilisateurs → bouton "Mot de passe admin". Après changement, seul le nouveau fonctionne.
+- **Server (PIN)** : PIN à 4-6 chiffres — voir DB `caisse_users`. Exemples visibles :
+  - Chris_Maxo : PIN 1111 (role=server)
+  - marie : PIN 1234 (role=server)
+  - gerante : PIN 2468 (role=manager)
 
-## Accès Invité (Caisse Pro)
-- L'Admin peut générer un code à 6 chiffres depuis l'onglet "Codes Invité" (`/caisse` → onglet `tab-guest-codes`)
-- Workflow : Invité saisit le code → demande envoyée → Admin valide via bannière rouge → session active
-- Code à **usage unique** : devient inactif dès qu'il est validé par l'Admin
-- Session expire à 23:59 (UTC+1) ou à la révocation manuelle par l'Admin
-- LockScreen DÉSACTIVÉ pour les sessions invité
+## Espace Maxo (Booking admin) — séparé de Caisse Pro
+- Voir `/app/backend/routers/stock.py` pour les users stock (bcrypt).
 
-## Stock (https://<preview>/stock)
-- **Admin** : username `admin` / password `Admin2026`
-- **Gérante** : username `gerante` / password `Gerante2026`
-
-## Main Site Admin (https://<preview>/admin)
-Used for Espace Maxo booking admin (separate from Caisse Pro).
+## Bootstrap fallback (Fév 2026)
+Si `caisse_settings.admin_auth.admin_password_hash` existe en DB, les mots de passe hardcodés ci-dessus sont désactivés — seul le hash custom fonctionne.
+Pour restaurer le bootstrap en développement :
+```python
+await db.caisse_settings.delete_many({"key": "admin_auth"})
+```
