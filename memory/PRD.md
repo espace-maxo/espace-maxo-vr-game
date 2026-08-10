@@ -11,7 +11,16 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 25, 2026)
-- **🔒 Gestion des mots de passe admin & utilisateurs (Feb 25, 2026 — dernier)** :
+- **📜 Historique des mouvements par produit (Feb 25, 2026 — dernier)** :
+  - **Demande utilisateur** : "dans stock, produits permettre d'avoir l'historique de chaque mouvement"
+  - **Backend** : réutilisation de `GET /api/stock/movements?product_id={id}` (déjà existant, retourne `movement_type`, `quantity`, `previous_quantity`, `new_quantity`, `unit`, `unit_price`, `total_value`, `reason`, `user_name`, `source`, `created_at`, etc.)
+  - **Frontend** :
+    - Nouveau composant `stock/components/ProductMovementsModal.jsx` (~230 lignes) : Dialog qui affiche l'historique des mouvements d'un produit avec KPI (Total / Entrées / Sorties), liste chronologique DESC (500 mouvements max), badges colorés par type (Entrée, Sortie, Perte, Casse, Transfert +/-, Vente déstock, Ajustement, Compensation, Annulation cuisine), delta prev→new, valeur, user, source, bouton Actualiser
+    - `StockPage.jsx` : nouvel état `historyProduct` + import `History` de lucide-react + nouveau `<DropdownMenuItem>` **"Historique des mouvements"** en haut du menu contextuel de chaque ligne produit + montage de `<ProductMovementsModal>` en fin de page
+  - **Test backend validé** : `GET /api/stock/movements?product_id=xxx&limit=500` retourne bien les mouvements de ce produit uniquement
+  - **⚠️ À REDÉPLOYER** pour visible sur PROD.
+
+- **🔒 Gestion des mots de passe admin & utilisateurs (Feb 25, 2026)** :
   - **Demande utilisateur** : "donne la possibilité a l'administrateur de changer ou modifier les mots de passe et de l'administrateur et de tous les autres utilisateurs"
   - **Backend** (`routers/caisse_users.py`) :
     - Nouveau endpoint `POST /api/caisse/admin/change-password` — l'admin fournit l'ancien mot de passe + nouveau ; le hash SHA-256 est stocké dans `caisse_settings` (clé `admin_auth`) et remplace définitivement les valeurs hardcodées "Nikeland2026" / "Esp@ceM@xo2026"

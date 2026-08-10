@@ -6,7 +6,7 @@ import {
   Truck, ClipboardList, Settings, LogOut, Warehouse, ArrowDown, ArrowUp,
   RefreshCw, X, Save, Eye, ChevronDown, ChevronRight, Users, BookOpen, FileText, Download, ClipboardCheck, CheckSquare,
   Activity, Link2, Zap, Scale, Image as ImageIcon, Upload, Clock, PackageCheck, AlertCircle, Sparkles, Target,
-  Star, StarOff, Home, Loader2, MoreHorizontal
+  Star, StarOff, Home, Loader2, MoreHorizontal, History
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -26,6 +26,7 @@ import StockForecastPanel from "./stock/components/StockForecastPanel";
 import DrinksRestockTab from "./stock/DrinksRestockTab";
 import AwaitingReceptionsTab from "./stock/components/AwaitingReceptionsTab";
 import PortionnementQueueTab from "./stock/components/PortionnementQueueTab";
+import ProductMovementsModal from "./stock/components/ProductMovementsModal";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api/stock`;
 const formatPrice = (p) => new Intl.NumberFormat('fr-FR').format(p || 0);
@@ -499,6 +500,8 @@ export default function StockPage() {
   const [showUserModal, setShowUserModal] = useState(false);
   const [showRecipeModal, setShowRecipeModal] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
+  // 🆕 Fév 2026 — Historique des mouvements d'un produit spécifique
+  const [historyProduct, setHistoryProduct] = useState(null);
 
   // Unit conversion modal (casier → bouteille, pack → bouteille, …)
   const [showConvertModal, setShowConvertModal] = useState(false);
@@ -2878,6 +2881,10 @@ export default function StockPage() {
                                     </Button>
                                   </DropdownMenuTrigger>
                                   <DropdownMenuContent align="end" className="bg-slate-900 border-slate-700 text-white min-w-[200px]">
+                                    <DropdownMenuItem onClick={() => setHistoryProduct(p)} className="text-blue-300 focus:bg-blue-500/10 focus:text-blue-200 cursor-pointer" data-testid={`product-history-${p.id}`}>
+                                      <History className="w-3.5 h-3.5 mr-2" /> Historique des mouvements
+                                    </DropdownMenuItem>
+                                    <DropdownMenuSeparator className="bg-slate-800" />
                                     <DropdownMenuItem onClick={() => toggleProductTracking(p.id, p.is_tracked)} className="text-slate-200 focus:bg-slate-800 focus:text-white cursor-pointer">
                                       <Target className={`w-3.5 h-3.5 mr-2 ${p.is_tracked ? 'text-emerald-400 fill-current' : 'text-slate-400'}`} />
                                       {p.is_tracked ? "Retirer du suivi prévisionnel" : "Suivre pour Prévisions"}
@@ -6289,6 +6296,12 @@ export default function StockPage() {
         </DialogContent>
       </Dialog>
 
+      {/* 🆕 Historique des mouvements d'un produit */}
+      <ProductMovementsModal
+        open={!!historyProduct}
+        onOpenChange={(v) => { if (!v) setHistoryProduct(null); }}
+        product={historyProduct}
+      />
 
       </div>
       )}
