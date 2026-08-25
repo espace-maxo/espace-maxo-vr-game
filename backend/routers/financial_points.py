@@ -311,16 +311,10 @@ async def admin_validate_financial_point(point_id: str, data: dict = Body(defaul
         if not admin_name:
             raise HTTPException(status_code=400, detail="admin_name est requis")
 
-        # 🆕 Validation stricte du mode force
-        if force and len(force_reason) < 10:
-            raise HTTPException(
-                status_code=400,
-                detail=(
-                    "Forçage : le motif est obligatoire (min. 10 caractères) et sera archivé. "
-                    "Décrivez précisément pourquoi vous contournez les contrôles "
-                    "(ex : billettage impossible à faire ce jour car…, écart accepté suite à…)."
-                ),
-            )
+        # 🆕 Fév 2026 — L'admin peut désormais forcer SANS saisir de motif détaillé.
+        # Si aucun motif n'est fourni, on archive un motif générique (traçabilité préservée).
+        if force and not force_reason:
+            force_reason = "Forçage administrateur sans motif détaillé"
 
         point = await db.financial_points.find_one({"id": point_id})
         if not point:

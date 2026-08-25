@@ -634,14 +634,12 @@ export default function PointFinancierTab({ currentUser, onGotoHebdo, fixedCateg
     await adminValidate(reason);
   };
 
-  // 🆕 Forçage admin — bypass tous les garde-fous
+  // 🆕 Forçage admin — bypass tous les garde-fous.
+  // Fév 2026 : motif désormais optionnel (des points restaient bloqués car
+  // l'admin ne savait pas quoi écrire). Un motif générique est archivé si vide.
   const confirmForceValidate = async () => {
     const reason = (forceReason || "").trim();
-    if (reason.length < 10) {
-      toast.error("Motif de forçage obligatoire (min. 10 caractères)");
-      return;
-    }
-    // La modale de forçage sert déjà de confirmation explicite (avertissement rouge + motif obligatoire).
+    // La modale de forçage sert déjà de confirmation explicite (avertissement rouge).
     // On ne double plus avec un window.confirm qui pouvait être silencieusement bloqué sur certains navigateurs mobiles.
     await adminValidate("", { force: true, force_reason: reason });
   };
@@ -1006,22 +1004,20 @@ export default function PointFinancierTab({ currentUser, onGotoHebdo, fixedCateg
             </div>
             <div>
               <label className="text-slate-300 text-xs font-semibold uppercase tracking-wider">
-                Motif du forçage <span className="text-rose-400">*</span>
-                <span className="text-slate-500 normal-case ml-1">(min. 10 caractères, archivé)</span>
+                Motif du forçage
+                <span className="text-slate-500 normal-case ml-1">(optionnel, archivé si renseigné)</span>
               </label>
               <textarea
                 value={forceReason}
                 onChange={(e) => setForceReason(e.target.value)}
-                placeholder="Ex : Billettage impossible à faire ce jour car caisse fermée d'urgence à 14h, écart accepté après vérification stock produits, etc."
+                placeholder="Ex : Billettage impossible ce jour car caisse fermée d'urgence à 14h, écart accepté après vérification, etc. (facultatif)"
                 rows={3}
                 className="mt-1 w-full bg-slate-800 border border-slate-700 rounded-md px-3 py-2 text-white text-sm placeholder-slate-500 focus:border-rose-500/60 focus:outline-none"
                 data-testid="force-reason-input-embedded"
               />
-              <div className="flex items-center justify-between mt-1">
-                <p className={`text-[11px] ${forceReason.trim().length < 10 ? 'text-rose-400' : 'text-emerald-400'}`}>
-                  {forceReason.trim().length} / 10 caractères minimum
-                </p>
-              </div>
+              <p className="text-[11px] text-slate-500 italic mt-1">
+                Un motif générique sera archivé si vous laissez vide.
+              </p>
             </div>
           </div>
           <div className="flex gap-2 justify-end pt-2 border-t border-slate-700">
@@ -1032,7 +1028,7 @@ export default function PointFinancierTab({ currentUser, onGotoHebdo, fixedCateg
             </Button>
             <Button className="bg-rose-600 hover:bg-rose-700 text-white font-bold"
               onClick={confirmForceValidate}
-              disabled={loading || forceReason.trim().length < 10}
+              disabled={loading}
               data-testid="force-confirm-embedded">
               <Unlock className="w-4 h-4 mr-1" /> Forcer et valider
             </Button>
@@ -1990,22 +1986,20 @@ export default function PointFinancierTab({ currentUser, onGotoHebdo, fixedCateg
             </div>
             <div>
               <label className="text-slate-300 text-xs font-semibold uppercase tracking-wider">
-                Motif du forçage <span className="text-rose-400">*</span>
-                <span className="text-slate-500 normal-case ml-1">(min. 10 caractères, archivé)</span>
+                Motif du forçage
+                <span className="text-slate-500 normal-case ml-1">(optionnel, archivé si renseigné)</span>
               </label>
               <textarea
                 value={forceReason}
                 onChange={(e) => setForceReason(e.target.value)}
-                placeholder="Ex : Billettage impossible à faire ce jour car caisse fermée d'urgence à 14h, écart accepté après vérification stock produits, etc."
+                placeholder="Ex : Billettage impossible ce jour car caisse fermée d'urgence à 14h, écart accepté après vérification, etc. (facultatif)"
                 rows={3}
                 className="mt-1 w-full bg-slate-800 border border-slate-700 rounded-md px-3 py-2 text-white text-sm placeholder-slate-500 focus:border-rose-500/60 focus:outline-none"
                 data-testid="force-reason-input"
               />
-              <div className="flex items-center justify-between mt-1">
-                <p className={`text-[11px] ${forceReason.trim().length < 10 ? 'text-rose-400' : 'text-emerald-400'}`}>
-                  {forceReason.trim().length} / 10 caractères minimum
-                </p>
-              </div>
+              <p className="text-[11px] text-slate-500 italic mt-1">
+                Un motif générique sera archivé si vous laissez vide.
+              </p>
             </div>
           </div>
           <div className="flex gap-2 justify-end pt-2 border-t border-slate-700">
@@ -2016,7 +2010,7 @@ export default function PointFinancierTab({ currentUser, onGotoHebdo, fixedCateg
             </Button>
             <Button className="bg-rose-600 hover:bg-rose-700 text-white font-bold"
               onClick={confirmForceValidate}
-              disabled={loading || forceReason.trim().length < 10}
+              disabled={loading}
               data-testid="force-confirm">
               <Unlock className="w-4 h-4 mr-1" /> Forcer et valider
             </Button>

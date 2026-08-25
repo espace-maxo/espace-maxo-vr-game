@@ -11,7 +11,20 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - Pilotage fin des statistiques et de l'historique
 
 ## Recent changes (Feb 25, 2026)
-- **🚫 Bons du personnel filtrés du menu Factures (Feb 25, 2026 — dernier)** :
+- **🔓 Forçage du point financier sans motif obligatoire (Feb 25, 2026 — dernier)** :
+  - **Demande utilisateur** : "dans faire le point permettre à l'administrateur de forcer le point sans mettre l'objet. Plusieurs points sont en souffrance sans que l'administrateur n'arrive à forcer"
+  - **Backend** (`routers/financial_points.py`, `/financial-points/{id}/admin-validate`) :
+    - Suppression du contrôle `if force and len(force_reason) < 10: raise 400`
+    - Nouveau comportement : si `force=True` et pas de motif → le backend archive un motif générique `"Forçage administrateur sans motif détaillé"` (traçabilité préservée)
+  - **Frontend** (`PointFinancierTab.jsx`) : les DEUX modales de forçage (embedded + fallback) :
+    - Label passé de "Motif du forçage *" à "Motif du forçage (optionnel, archivé si renseigné)"
+    - Compteur "0/10 caractères minimum" retiré, bouton "Forcer et valider" plus jamais désactivé faute de motif
+    - Note d'aide : "Un motif générique sera archivé si vous laissez vide"
+    - Fonction `confirmForceValidate` : suppression du `toast.error` bloquant sur motif court
+  - **Test end-to-end validé** ✅ : POST `/admin-validate` avec `{"force":true}` sans `force_reason` → 200 OK, point validé, motif générique inscrit dans `adjustments`
+  - **⚠️ À REDÉPLOYER** pour que les points bloqués en PROD puissent être forcés.
+
+- **🚫 Bons du personnel filtrés du menu Factures (Feb 25, 2026)** :
   - **Demande utilisateur** : "les bons doivent disparaître du menu Factures"
   - **Frontend** (`CaissePage.jsx`) : 3 points d'entrée qui alimentent l'UI des factures filtrent désormais les bons personnel (`is_personnel_bon` OU `non_encaisse`) :
     - `fetchAll()` (setInvoices global) — élimine dès le fetch principal → aucune liste ne les voit
