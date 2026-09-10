@@ -27,12 +27,12 @@ class TestExpenseStockSync:
         for exp_id in self.created_expenses:
             try:
                 requests.delete(f"{BASE_URL}/api/expenses/{exp_id}")
-            except:
+            except Exception:
                 pass
         for prod_id in self.created_products:
             try:
                 requests.delete(f"{BASE_URL}/api/stock/products/{prod_id}")
-            except:
+            except Exception:
                 pass
     
     def test_01_create_group_expense_with_items(self):

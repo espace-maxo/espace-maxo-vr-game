@@ -144,7 +144,7 @@ class TestPublicTicketPendingAccess:
         # Cleanup
         try:
             self.session.delete(f"{BASE_URL}/api/invoices/{self.pending_invoice_id}")
-        except:
+        except Exception:
             pass
     
     def test_get_pending_ticket_returns_404(self):
@@ -196,7 +196,7 @@ class TestReviewSubmission:
         # Cleanup
         try:
             self.session.delete(f"{BASE_URL}/api/invoices/{self.review_invoice_id}")
-        except:
+        except Exception:
             pass
     
     def test_submit_review_success(self):
@@ -344,7 +344,7 @@ class TestReviewOnPendingTicket:
         
         try:
             self.session.delete(f"{BASE_URL}/api/invoices/{self.pending_id}")
-        except:
+        except Exception:
             pass
     
     def test_submit_review_on_pending_ticket_400(self):
@@ -419,7 +419,7 @@ class TestReviewsListEndpoint:
         for inv_id in self.test_invoices:
             try:
                 self.session.delete(f"{BASE_URL}/api/invoices/{inv_id}")
-            except:
+            except Exception:
                 pass
     
     def test_get_reviews_list(self):
@@ -519,7 +519,7 @@ class TestMarkReviewRead:
         
         try:
             self.session.delete(f"{BASE_URL}/api/invoices/{self.invoice_id}")
-        except:
+        except Exception:
             pass
     
     def test_mark_review_as_read(self):
@@ -568,7 +568,7 @@ class TestNonRegressionLot1:
         if self.created_invoice_id:
             try:
                 self.session.delete(f"{BASE_URL}/api/invoices/{self.created_invoice_id}")
-            except:
+            except Exception:
                 pass
     
     def test_invoice_with_table_number_generates_bon_number(self):
@@ -658,7 +658,7 @@ class TestNonRegressionLot1:
         try:
             self.session.delete(f"{BASE_URL}/api/invoices/{pending_id}")
             self.session.delete(f"{BASE_URL}/api/invoices/{validated_id}")
-        except:
+        except Exception:
             pass
         
         if pending_found:
@@ -700,7 +700,7 @@ class TestReviewSubmittedFlag:
         
         try:
             self.session.delete(f"{BASE_URL}/api/invoices/{self.invoice_id}")
-        except:
+        except Exception:
             pass
     
     def test_review_submitted_flag_updates(self):

@@ -36,7 +36,7 @@ class TestExpensesCRUD:
         for exp_id in self.created_expenses:
             try:
                 requests.delete(f"{BASE_URL}/api/expenses/{exp_id}")
-            except:
+            except Exception:
                 pass
     
     def test_01_get_expenses_no_filter(self):
@@ -226,7 +226,7 @@ class TestExpenseAssignWeek:
         for exp_id in self.created_expenses:
             try:
                 requests.delete(f"{BASE_URL}/api/expenses/{exp_id}")
-            except:
+            except Exception:
                 pass
     
     def test_12_assign_expense_to_week(self):
@@ -319,7 +319,7 @@ class TestExpenseStockSyncCritical:
         for exp_id in self.created_expenses:
             try:
                 requests.delete(f"{BASE_URL}/api/expenses/{exp_id}")
-            except:
+            except Exception:
                 pass
     
     def test_15_complete_expense_creates_stock_movements(self):
@@ -533,7 +533,7 @@ class TestExpenseProductMatching:
         for exp_id in self.created_expenses:
             try:
                 requests.delete(f"{BASE_URL}/api/expenses/{exp_id}")
-            except:
+            except Exception:
                 pass
     
     def test_20_product_matching_levels(self):
@@ -640,7 +640,7 @@ class TestSimpleExpenseWithoutGroup:
         for exp_id in self.created_expenses:
             try:
                 requests.delete(f"{BASE_URL}/api/expenses/{exp_id}")
-            except:
+            except Exception:
                 pass
     
     def test_24_simple_expense_sync(self):

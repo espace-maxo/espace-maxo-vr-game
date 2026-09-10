@@ -29,7 +29,7 @@ class TestReversementRecettesAPI:
         if self.test_point_id:
             try:
                 requests.delete(f"{BASE_URL}/api/financial-points/{self.test_point_id}", params={"is_admin": True})
-            except:
+            except Exception:
                 pass
     
     # ==================== NEW ENDPOINT: revenue-by-payment ====================
@@ -306,7 +306,7 @@ class TestManagerPermissions:
         if self.test_point_id:
             try:
                 requests.delete(f"{BASE_URL}/api/financial-points/{self.test_point_id}", params={"is_admin": True})
-            except:
+            except Exception:
                 pass
     
     def test_manager_can_create_and_sign(self):

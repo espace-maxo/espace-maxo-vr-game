@@ -34,7 +34,7 @@ class TestCurrentAccountsRepaymentModes:
                 for acc in res.json().get("accounts", []):
                     if acc.get("name", "").startswith("TEST_REPAY_"):
                         requests.delete(f"{BASE_URL}/api/current-accounts/{acc['id']}")
-        except:
+        except Exception:
             pass
     
     # ==================== POST - New Fields ====================

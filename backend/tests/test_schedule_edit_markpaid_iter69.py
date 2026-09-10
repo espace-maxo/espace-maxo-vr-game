@@ -66,7 +66,7 @@ class TestScheduleEditMarkPaidDelete:
         if self.test_account_id:
             try:
                 self.session.delete(f"{BASE_URL}/api/current-accounts/{self.test_account_id}")
-            except:
+            except Exception:
                 pass
     
     # ==================== PUT /schedule/{scheduleId} Tests ====================
@@ -431,7 +431,7 @@ class TestRegressionExistingFeatures:
         for acc_id in self.test_account_ids:
             try:
                 self.session.delete(f"{BASE_URL}/api/current-accounts/{acc_id}")
-            except:
+            except Exception:
                 pass
     
     def test_create_account_with_schedule(self):

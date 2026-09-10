@@ -310,7 +310,7 @@ class TestSubscriptionsAPI:
         for sub_id in self.__class__.created_subscription_ids:
             try:
                 requests.delete(f"{BASE_URL}/api/subscriptions/{sub_id}")
-            except:
+            except Exception:
                 pass
         print(f"\n🧹 Cleaned up {len(self.__class__.created_subscription_ids)} test subscriptions")
 

@@ -31,12 +31,12 @@ class TestSmartAllocationEndpoint:
         for exp_id in self.created_expenses:
             try:
                 requests.delete(f"{BASE_URL}/api/expenses/{exp_id}")
-            except:
+            except Exception:
                 pass
         for acc_id in self.created_accounts:
             try:
                 requests.delete(f"{BASE_URL}/api/current-accounts/{acc_id}")
-            except:
+            except Exception:
                 pass
     
     def create_test_expense(self, amount, description, status='approved'):
@@ -350,12 +350,12 @@ class TestTopUpLabelFormat:
         for exp_id in self.created_expenses:
             try:
                 requests.delete(f"{BASE_URL}/api/expenses/{exp_id}")
-            except:
+            except Exception:
                 pass
         for acc_id in self.created_accounts:
             try:
                 requests.delete(f"{BASE_URL}/api/current-accounts/{acc_id}")
-            except:
+            except Exception:
                 pass
     
     def test_topup_label_contains_description(self):
@@ -418,12 +418,12 @@ class TestCompletedExpenseAllocation:
         for exp_id in self.created_expenses:
             try:
                 requests.delete(f"{BASE_URL}/api/expenses/{exp_id}")
-            except:
+            except Exception:
                 pass
         for acc_id in self.created_accounts:
             try:
                 requests.delete(f"{BASE_URL}/api/current-accounts/{acc_id}")
-            except:
+            except Exception:
                 pass
     
     def test_allocate_completed_expense(self):

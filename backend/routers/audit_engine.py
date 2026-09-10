@@ -54,7 +54,7 @@ def _amt(d: dict, *keys) -> float:
         v = d.get(k)
         if v is not None:
             try: return float(v)
-            except: pass
+            except Exception: pass
     return 0.0
 
 

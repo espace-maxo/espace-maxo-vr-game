@@ -38,17 +38,17 @@ class TestPendingDestockQuantity:
         for sp_id in self.created_stock_products:
             try:
                 self.session.delete(f"{BASE_URL}/api/stock/products/{sp_id}")
-            except:
+            except Exception:
                 pass
         for cp_id in self.created_caisse_products:
             try:
                 self.session.delete(f"{BASE_URL}/api/caisse/products/{cp_id}")
-            except:
+            except Exception:
                 pass
         for inv_id in self.created_invoices:
             try:
                 self.session.delete(f"{BASE_URL}/api/invoices/{inv_id}")
-            except:
+            except Exception:
                 pass
 
     def _get_or_create_category(self):
@@ -439,7 +439,7 @@ class TestNonRegression:
         for inv_id in self.created_invoices:
             try:
                 self.session.delete(f"{BASE_URL}/api/invoices/{inv_id}")
-            except:
+            except Exception:
                 pass
 
     def test_bon_number_generation_with_table_number(self):

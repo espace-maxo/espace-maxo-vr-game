@@ -132,7 +132,7 @@ class TestNotificationsCountsIntegration:
         if self.created_need_id:
             try:
                 requests.delete(f"{BASE_URL}/api/needs/{self.created_need_id}")
-            except:
+            except Exception:
                 pass
     
     def test_needs_count_increments_on_create(self):

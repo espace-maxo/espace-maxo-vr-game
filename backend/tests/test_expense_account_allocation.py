@@ -48,7 +48,7 @@ def test_account(api_client):
     # Cleanup
     try:
         api_client.delete(f"{BASE_URL}/api/current-accounts/{account['id']}")
-    except:
+    except Exception:
         pass
 
 @pytest.fixture(scope="module")
@@ -70,7 +70,7 @@ def test_account_2(api_client):
     # Cleanup
     try:
         api_client.delete(f"{BASE_URL}/api/current-accounts/{account['id']}")
-    except:
+    except Exception:
         pass
 
 

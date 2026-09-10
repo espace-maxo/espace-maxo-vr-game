@@ -1,0 +1,30 @@
+{
+  "summary": "Iter150 PDF export in Salaires menu — backend + frontend fully verified end-to-end. Backend endpoints /api/interns/summary (with new payment_note field) and /api/salaries/payment-schedule return correct structure. Frontend: interns-pdf-month, intern-receipt-pdf-{id}, and ps-pdf-month all open popups with the expected printable HTML content (all required labels present). Regression: salaries-pdf-global present and enabled.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Salaires (SalariesTab / SalaryBreakdownTable)", "issues": ["React hydration errors observed in console: <span> child of <select>, <option>, <tbody>, <tr>. Caused by visual-edits babel plugin wrapping dynamic children in <span data-ve-dynamic>. Not blocking but generates console.error noise."]}
+  ],
+  "test_report_links": ["/app/backend/tests/test_salary_pdf_iter150.py", "/app/test_reports/pytest/pytest_iter150.xml"],
+  "action_items": [
+    "(Pre-existing infra) Frontend compilation intermittently fails with 6 errors from visual-edits/babel-metadata-plugin.js (Cannot read properties of null reading 'traverse' at ImportDeclaration line 936). Restarting frontend cleared them, but the plugin should be hardened (null-guard on importPath.parentPath.parentPath). Files it chokes on: BonBlockToggle.jsx, BonsBulkActionBanner.jsx, CustomerBonMessageButton.jsx, FieldStockReportModal.jsx, PointFinancierTab.jsx, cuisine/FicheTechniqueTab.jsx. NOT related to iter150 changes.",
+    "(Cosmetic) Hydration warnings from visual-edits <span> wrappers inside <select>, <tbody> — safe to ignore for feature testing but worth reporting to Emergent internal team."
+  ],
+  "critical_code_review_comments": [
+    "salaryPdfHelpers.js: window.open call uses setTimeout(500) then w.print(). Works reliably but no fallback if print blocked. Consider `w.onload = () => w.print()` to be more deterministic.",
+    "printInternsMonthPDF filters count by all interns.length (includes inactive/hors période rows). Table shows 'Hors période' rows too — this may inflate the count on the header (personne(s)). Consider counting only active_this_month."
+  ],
+  "updated_files": ["/app/backend/tests/test_salary_pdf_iter150.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "test_credentials": "Admin password 'Nikeland2026' — WORKS. Note: button label is 'Se connecter' (not 'Connexion' as in some docs). Login placeholder testids exist in source but were verified to be rendered on 2nd attempt after frontend restart.",
+  "seed_data_creation": "Created intern TEST_PDF_Intern via API in backend test (cleaned up). Created UI_TEST_Intern via UI still exists in DB. Also older TEST_intern_iter139 remains.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "PDF popup testing works via context.on('page') + add_init_script('window.print = () => {}'). Salaires tab is under 'Finances' group. Login uses 'Admin' button + password input + 'Se connecter' button (french). Frontend compile occasionally fails due to visual-edits plugin bug — restart frontend supervisor if 'Compiled with problems' shows.",
+  "rca_of_the_issue": "N/A — feature works. The visual-edits babel plugin transient compile failure appears to be a pre-existing infra bug in /app/frontend/plugins/visual-edits/babel-metadata-plugin.js line 936 (importPath.parentPath.parentPath.traverse crashes when parent path is null for some AST shape). Restarting frontend resolves. Also causes hydration warnings by wrapping loop children in <span data-ve-dynamic>."
+}

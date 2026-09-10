@@ -1249,6 +1249,14 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - **P4** : Refactoring des autres fichiers monolithiques (StockPage, BookingPage, DeliveryPage)
 
 ## Changelog récent
+- **Juin 2026 — Export PDF Salaires : stagiaires & échéances (Iter 151)** :
+  - Nouveau helper `frontend/src/pages/caisse/utils/salaryPdfHelpers.js` (fenêtre imprimable → Enregistrer en PDF, même mécanisme que "PDF année").
+  - **Stagiaires & Non permanents** : bouton `PDF mois` (`interns-pdf-month`) → récapitulatif du mois (nom, poste, type, forfait, statut, payé le, montant, payé par, totaux, visas) + bouton `Reçu` (`intern-receipt-pdf-{id}`) par stagiaire payé → reçu de paiement individuel signé.
+  - **Paiements & échéances** : bouton `PDF` (`ps-pdf-month`) → tableau des échéances (employé, mois travaillé, net, payable le, payé le, statut, Mobile Money, totaux).
+  - Backend `interns.py` : `payment_note` exposé dans `/api/interns/summary`.
+  - Lint : suppression d'un bloc orphelin dupliqué dans `stock.py` (F821 `now`/`limit`), 54 `except:` → `except Exception:`.
+  - Testé via testing_agent (100 % backend + frontend, `/app/test_reports/iteration_151.json`).
+
 - **Feb 17, 2026 — Fusion Commandes ↔ Fiche Technique (Iter 153)** :
   - 🔗 Le bouton "**Terminer (prêt + stock)**" dans l'onglet Commandes déclenche maintenant **les 2 actions** en 1 clic :
     1. Marque tout le bon comme prêt côté serveur (`PATCH /cuisine/orders/{id}/ready`).

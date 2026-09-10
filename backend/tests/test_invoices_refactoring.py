@@ -34,7 +34,7 @@ class TestInvoicesRouterRefactoring:
         for inv_id in self.test_invoice_ids:
             try:
                 requests.delete(f"{BASE_URL}/api/invoices/{inv_id}")
-            except:
+            except Exception:
                 pass
     
     # ==================== ROUTE COLLISION TESTS ====================

@@ -10,10 +10,11 @@ import axios from "axios";
 import { toast } from "sonner";
 import {
   Loader2, RefreshCw, ChevronLeft, ChevronRight, CalendarDays,
-  CheckCircle2, MinusCircle, Wallet, Info, Smartphone, Copy,
+  CheckCircle2, MinusCircle, Wallet, Info, Smartphone, Copy, FileDown,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import MarkPaidDialog from "./MarkPaidDialog";
+import { printPaymentSchedulePDF } from "../utils/salaryPdfHelpers";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 const MONTHS = [
@@ -150,6 +151,16 @@ const PaymentSchedulePanel = ({ currentUser }) => {
         </Button>
         <Button onClick={load} disabled={loading} size="sm" variant="outline" className="border-slate-600 text-slate-200 h-9 flex-shrink-0">
           {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
+        </Button>
+        <Button
+          onClick={() => printPaymentSchedulePDF(data, payYear, payMonth)}
+          disabled={loading || !data?.entries?.length}
+          size="sm"
+          className="h-9 bg-emerald-500 hover:bg-emerald-600 text-slate-900 font-black text-[11.5px] flex-shrink-0"
+          title={`PDF échéances ${MONTHS[payMonth - 1]} ${payYear}`}
+          data-testid="ps-pdf-month"
+        >
+          <FileDown className="w-3.5 h-3.5 mr-1" strokeWidth={2.8} /> PDF
         </Button>
       </div>
 

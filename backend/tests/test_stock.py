@@ -580,7 +580,7 @@ def cleanup_test_data(api_client):
         for p in products_resp.json().get("products", []):
             if p["name"].startswith("TEST_"):
                 api_client.delete(f"{API}/products/{p['id']}")
-    except:
+    except Exception:
         pass
     
     # Cleanup categories
@@ -589,7 +589,7 @@ def cleanup_test_data(api_client):
         for c in cats_resp.json().get("categories", []):
             if c["name"].startswith("TEST_"):
                 api_client.delete(f"{API}/categories/{c['id']}")
-    except:
+    except Exception:
         pass
     
     # Cleanup suppliers
@@ -598,7 +598,7 @@ def cleanup_test_data(api_client):
         for s in sups_resp.json().get("suppliers", []):
             if s["name"].startswith("TEST_"):
                 api_client.delete(f"{API}/suppliers/{s['id']}")
-    except:
+    except Exception:
         pass
     
     print("✅ Cleanup completed")

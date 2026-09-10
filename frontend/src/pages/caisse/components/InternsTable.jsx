@@ -14,8 +14,9 @@ import { toast } from "sonner";
 import {
   Plus, Edit2, Trash2, X, Check, Users, Loader2, RefreshCw,
   ChevronLeft, ChevronRight, Phone, Briefcase, CalendarDays,
-  CheckCircle2, MinusCircle, MoreVertical, GraduationCap,
+  CheckCircle2, MinusCircle, MoreVertical, GraduationCap, FileDown, Receipt,
 } from "lucide-react";
+import { printInternsMonthPDF, printInternReceiptPDF } from "../utils/salaryPdfHelpers";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -205,6 +206,17 @@ const InternsTable = ({ currentUser }) => {
           {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
         </Button>
 
+        <Button
+          onClick={() => printInternsMonthPDF(summary, year, month)}
+          disabled={loading || summary.interns.length === 0}
+          size="sm"
+          className="h-9 bg-emerald-500 hover:bg-emerald-600 text-slate-900 font-black text-[11.5px] flex-shrink-0"
+          title={`PDF paie stagiaires ${MONTHS[month - 1]} ${year}`}
+          data-testid="interns-pdf-month"
+        >
+          <FileDown className="w-3.5 h-3.5 mr-1" strokeWidth={2.8} /> PDF mois
+        </Button>
+
         {canEdit && (
           <Button onClick={openNew} className="h-9 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white flex-shrink-0" data-testid="interns-add-btn">
             <Plus className="w-4 h-4 mr-1.5" /> Nouveau
@@ -335,6 +347,16 @@ const InternsTable = ({ currentUser }) => {
                       {!canEdit ? (
                         <span className="text-slate-500 text-[10.5px]">—</span>
                       ) : paid ? (
+                        <div className="flex items-center justify-end gap-1">
+                          <Button
+                            size="sm" variant="ghost"
+                            onClick={() => printInternReceiptPDF(i, year, month)}
+                            className="h-7 px-2 text-sky-300 hover:bg-sky-500/10 hover:text-sky-200 text-[10.5px]"
+                            title="Reçu de paiement (PDF)"
+                            data-testid={`intern-receipt-pdf-${i.id}`}
+                          >
+                            <Receipt className="w-3.5 h-3.5 mr-1" /> Reçu
+                          </Button>
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
                             <Button size="icon" variant="ghost" className="h-7 w-7 text-slate-400 hover:text-white" data-testid={`intern-menu-${i.id}`}>
@@ -356,6 +378,7 @@ const InternsTable = ({ currentUser }) => {
                             )}
                           </DropdownMenuContent>
                         </DropdownMenu>
+                        </div>
                       ) : (
                         <div className="flex items-center justify-end gap-1">
                           <Button size="sm" onClick={() => markPaid(i)} className="h-7 px-2 bg-emerald-600 hover:bg-emerald-700 text-white text-[10.5px]" data-testid={`intern-mark-paid-${i.id}`}>

@@ -246,6 +246,7 @@ async def interns_summary(year: int = Query(...), month: int = Query(...)):
                 "paid_at": paid.get("paid_at") if paid else None,
                 "payment_date": paid.get("payment_date") if paid else None,
                 "paid_by": paid.get("paid_by") if paid else None,
+                "payment_note": paid.get("note") if paid else None,
                 "due_this_month": due if active_this_month else 0,
                 "active_this_month": active_this_month,
                 # Date de paiement planifiée par défaut (10 du mois M+1)

@@ -237,7 +237,7 @@ class TestCuisineOrders:
         if self.table_id:
             try:
                 requests.delete(f"{BASE_URL}/api/caisse/tables/{self.table_id}?reason=test_cleanup")
-            except:
+            except Exception:
                 pass
     
     def test_manager_can_see_orders(self):
@@ -402,7 +402,7 @@ class TestCuisineWorkflow:
         # Cleanup
         try:
             requests.delete(f"{BASE_URL}/api/caisse/tables/{table_id}?reason=test_cleanup")
-        except:
+        except Exception:
             pass
 
 

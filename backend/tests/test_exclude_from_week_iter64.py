@@ -36,7 +36,7 @@ class TestExcludeFromWeekExpenses:
         if self.test_expense_id:
             try:
                 requests.delete(f"{BASE_URL}/api/expenses/{self.test_expense_id}")
-            except:
+            except Exception:
                 pass
     
     def create_test_expense(self, amount=12345, status="completed"):
@@ -159,7 +159,7 @@ class TestExcludeFromWeekInvoices:
         if self.test_invoice_id:
             try:
                 requests.delete(f"{BASE_URL}/api/invoices/{self.test_invoice_id}")
-            except:
+            except Exception:
                 pass
     
     def create_test_invoice(self, total=15000):
@@ -235,12 +235,12 @@ class TestWeeklyReportExclusion:
         for eid in self.created_expense_ids:
             try:
                 requests.delete(f"{BASE_URL}/api/expenses/{eid}")
-            except:
+            except Exception:
                 pass
         for iid in self.created_invoice_ids:
             try:
                 requests.delete(f"{BASE_URL}/api/invoices/{iid}")
-            except:
+            except Exception:
                 pass
     
     def test_excluded_expense_not_in_weekly_report(self):
@@ -395,7 +395,7 @@ class TestBulkOperations:
         for eid in self.created_ids:
             try:
                 requests.delete(f"{BASE_URL}/api/expenses/{eid}")
-            except:
+            except Exception:
                 pass
     
     def test_bulk_exclude_multiple_expenses(self):

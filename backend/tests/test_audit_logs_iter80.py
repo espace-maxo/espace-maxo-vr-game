@@ -84,7 +84,7 @@ class TestInvoiceAuditLogging:
         for inv_id in self.created_invoice_ids:
             try:
                 requests.delete(f"{API}/invoices/{inv_id}")
-            except:
+            except Exception:
                 pass
     
     def test_create_invoice_generates_audit_log(self):
@@ -274,7 +274,7 @@ class TestTableAuditLogging:
         for table_id in self.created_table_ids:
             try:
                 requests.delete(f"{API}/caisse/tables/{table_id}")
-            except:
+            except Exception:
                 pass
     
     def test_update_table_generates_audit_log(self):
@@ -614,7 +614,7 @@ class TestUpdateItemsAuditLogging:
         for inv_id in self.created_invoice_ids:
             try:
                 requests.delete(f"{API}/invoices/{inv_id}")
-            except:
+            except Exception:
                 pass
     
     def test_update_items_generates_audit_log_with_diff(self):

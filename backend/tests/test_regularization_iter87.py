@@ -43,7 +43,7 @@ class TestRegularizationCreateInvoice:
         for inv_id in cls.created_invoice_ids:
             try:
                 requests.delete(f"{BASE_URL}/api/invoices/{inv_id}")
-            except:
+            except Exception:
                 pass
     
     def test_create_invoice_rejects_server_role(self):
@@ -218,7 +218,7 @@ class TestRegularizationUpdateDate:
         if cls.test_invoice_id:
             try:
                 requests.delete(f"{BASE_URL}/api/invoices/{cls.test_invoice_id}")
-            except:
+            except Exception:
                 pass
     
     def test_update_date_rejects_manager_role(self):
@@ -298,7 +298,7 @@ class TestAuditRegularizations:
         for inv_id in cls.created_invoice_ids:
             try:
                 requests.delete(f"{BASE_URL}/api/invoices/{inv_id}")
-            except:
+            except Exception:
                 pass
     
     def test_audit_includes_regularizations_check(self):
@@ -418,7 +418,7 @@ class TestMonthlyStatsRegularization:
         if cls.created_invoice_id:
             try:
                 requests.delete(f"{BASE_URL}/api/invoices/{cls.created_invoice_id}")
-            except:
+            except Exception:
                 pass
     
     def test_monthly_stats_uses_regularization_ca_date(self):
