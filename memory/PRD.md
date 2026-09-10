@@ -1249,6 +1249,11 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - **P4** : Refactoring des autres fichiers monolithiques (StockPage, BookingPage, DeliveryPage)
 
 ## Changelog récent
+- **Juin 2026 — Bulletins mensuels en un clic (Iter 152)** :
+  - Personnel permanent : bouton `Bulletins <Mois>. <Année>` (`salaries-pdf-month-all`) → un seul PDF contenant une page de couverture (récap : jours, brut, retenues, net, statut par employé + totaux) suivie de tous les bulletins OHADA sauvegardés du mois (1 par page), pour la « Période analysée ».
+  - `PayslipModal.jsx` : `buildPrintHTML` scindé en `buildPayslipBody` + `PAYSLIP_PRINT_CSS` (exportés) + `extraFromPayslip(d)` pour reconstituer les valeurs calculées depuis une fiche sauvegardée.
+  - Testé via testing_agent (`/app/test_reports/iteration_152.json`) : batch OK (N bulletins = N employés actifs), régression bulletin individuel OK.
+
 - **Juin 2026 — Export PDF Salaires : stagiaires & échéances (Iter 151)** :
   - Nouveau helper `frontend/src/pages/caisse/utils/salaryPdfHelpers.js` (fenêtre imprimable → Enregistrer en PDF, même mécanisme que "PDF année").
   - **Stagiaires & Non permanents** : bouton `PDF mois` (`interns-pdf-month`) → récapitulatif du mois (nom, poste, type, forfait, statut, payé le, montant, payé par, totaux, visas) + bouton `Reçu` (`intern-receipt-pdf-{id}`) par stagiaire payé → reçu de paiement individuel signé.

@@ -3,6 +3,10 @@
  * pour le menu SALAIRES : paie des stagiaires et paiement des échéances.
  */
 import { toast } from "sonner";
+import axios from "axios";
+import { buildPayslipBody, extraFromPayslip, PAYSLIP_PRINT_CSS } from "../components/PayslipModal";
+
+const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
 const fmt = (v) => (Math.round(v || 0)).toLocaleString("fr-FR");
 const MONTHS = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"];
@@ -197,4 +201,84 @@ export function printPaymentSchedulePDF(data, payYear, payMonth) {
     </div>
     ${FOOTER}`;
   openPrintWindow(html, `Échéances paie ${payLabel}`);
+}
+
+/** Tous les bulletins de paie sauvegardés d'un mois, en un seul document (1 bulletin / page). */
+export async function printMonthlyPayslipsPDF({ employees = [], year, month }) {
+  if (employees.length === 0) { toast.error("Aucun employé à exporter"); return; }
+  const period = `${MONTHS[month - 1]} ${year}`;
+  const w = window.open("", "_blank");
+  if (!w) { toast.error("Le navigateur a bloqué l'ouverture — autorisez les pop-ups pour ce site"); return; }
+  w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Bulletins ${period}</title>
+<style>body{font-family:system-ui,sans-serif;background:#0f172a;color:white;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;text-align:center}
+.sp{width:44px;height:44px;border:4px solid #334155;border-top-color:#10b981;border-radius:50%;animation:s 1s linear infinite;margin:0 auto 16px}
+@keyframes s{to{transform:rotate(360deg)}}</style></head>
+<body><div><div class="sp"></div><p>Génération des bulletins…</p><p style="opacity:0.5;font-size:12px">${employees.length} employé(s) · ${esc(period)}</p></div></body></html>`);
+  w.document.close();
+
+  const slips = await Promise.all(employees.map((e) =>
+    axios.get(`${API}/salaries/${e.id}/payslip/${year}/${month}`).then((r) => r.data).catch(() => null)
+  ));
+  const valid = slips.filter(Boolean);
+  if (valid.length === 0) { w.close(); toast.error(`Aucune fiche de paie trouvée pour ${period}`); return; }
+
+  const pages = valid.map((d, i) =>
+    `<section style="${i < valid.length - 1 ? "page-break-after:always;break-after:page;" : ""}">${buildPayslipBody(d, extraFromPayslip(d))}</section>`
+  ).join("");
+  const totalNet = valid.reduce((s, d) => s + (d.net_to_pay || 0), 0);
+  const unsaved = valid.filter((d) => !d.updated_at).length;
+
+  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Bulletins de paie ${esc(period)}</title>
+<style>${PAYSLIP_PRINT_CSS}
+  .batch-cover { page-break-after:always; break-after:page; padding:20px 0; }
+  .batch-cover h1 { font-size:20px; margin:0 0 4px; color:#0F1F3D; }
+  .batch-cover table td { padding:5px 8px; font-size:11px; border-bottom:1px solid #e2e8f0; }
+  .batch-cover thead td { background:#f1f5f9; font-size:9.5px; text-transform:uppercase; letter-spacing:0.08em; font-weight:700; color:#475569; }
+  .batch-cover tfoot td { background:#ecfdf5; font-weight:800; border-top:2px solid #065f46; }
+</style></head><body>
+  <div class="batch-cover">
+    <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #a92e2e;padding-bottom:8px;margin-bottom:12px">
+      <div>
+        <h1>ESPACE MAXO — Bulletins de paie ${esc(period)}</h1>
+        <div style="font-size:11px;color:#64748b">${valid.length} bulletin(s) · Édité le ${new Date().toLocaleString("fr-FR")}${unsaved ? ` · ${unsaved} fiche(s) non sauvegardée(s) (valeurs par défaut)` : ""}</div>
+      </div>
+      <div style="text-align:right;font-size:11px;color:#64748b">Total net à payer<br/><b style="color:#065f46;font-size:16px;font-family:monospace">${fmt(totalNet)} F CFA</b></div>
+    </div>
+    <table style="width:100%;border-collapse:collapse">
+      <thead><tr><td>#</td><td>Employé</td><td>Poste</td><td style="text-align:center">Jours</td><td style="text-align:right">Brut</td><td style="text-align:right">Retenues</td><td style="text-align:right">Net à payer</td><td style="text-align:center">Statut</td></tr></thead>
+      <tbody>${valid.map((d, i) => `<tr>
+        <td style="color:#94a3b8">${i + 1}</td>
+        <td><b>${esc(d.employee?.name)}</b>${d.employee?.matricule ? `<br/><span style="font-size:9.5px;color:#64748b">${esc(d.employee.matricule)}</span>` : ""}</td>
+        <td>${esc(d.employee?.role_title || "—")}</td>
+        <td style="text-align:center">${d.days_paid ?? 0}</td>
+        <td style="text-align:right;font-family:monospace">${fmt(d.gains_total || d.gross)}</td>
+        <td style="text-align:right;font-family:monospace;color:#991b1b">${fmt(d.total_retenues)}</td>
+        <td style="text-align:right;font-family:monospace;font-weight:800;color:#065f46">${fmt(d.net_to_pay)}</td>
+        <td style="text-align:center;font-size:10px">${d.paid_at ? '<span style="color:#059669;font-weight:700">Payé</span>' : d.signed ? '<span style="color:#0369a1;font-weight:700">Signé</span>' : d.updated_at ? "Sauvegardé" : '<span style="color:#b45309">Non sauvegardé</span>'}</td>
+      </tr>`).join("")}</tbody>
+      <tfoot><tr><td colspan="4">TOTAL ${esc(period.toUpperCase())}</td>
+        <td style="text-align:right;font-family:monospace">${fmt(valid.reduce((s, d) => s + (d.gains_total || d.gross || 0), 0))}</td>
+        <td style="text-align:right;font-family:monospace;color:#991b1b">${fmt(valid.reduce((s, d) => s + (d.total_retenues || 0), 0))}</td>
+        <td style="text-align:right;font-family:monospace;color:#065f46">${fmt(totalNet)}</td><td></td></tr></tfoot>
+    </table>
+    ${FOOTER}
+  </div>
+  ${pages}
+</body></html>`;
+
+  try {
+    w.document.open();
+    w.document.write(html);
+    w.document.close();
+    const doPrint = async () => {
+      try {
+        const imgs = Array.from(w.document.images || []);
+        await Promise.all(imgs.map((img) => img.complete ? Promise.resolve() : new Promise((res) => { img.onload = res; img.onerror = res; setTimeout(res, 2000); })));
+      } catch { /* noop */ }
+      try { w.focus(); w.print(); } catch { /* fenêtre fermée */ }
+    };
+    setTimeout(doPrint, 200);
+  } catch (e) {
+    toast.error("Impossible de générer le PDF : " + e.message);
+  }
 }

@@ -23,6 +23,7 @@ import SalaryHistoryPanel from "./SalaryHistoryPanel";
 import WeeklyScheduleTab from "./WeeklyScheduleTab";
 import SalaryBreakdownTable from "./SalaryBreakdownTable";
 import PaymentSchedulePanel from "./PaymentSchedulePanel";
+import { printMonthlyPayslipsPDF } from "../utils/salaryPdfHelpers";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 const fmt = (v) => (Math.round(v || 0)).toLocaleString('fr-FR');
@@ -369,6 +370,17 @@ export default function SalariesTab({ currentUser }) {
         year: pdfYear,
         title: `État salarial annuel ${pdfYear}`,
       });
+    } finally {
+      setGeneratingPDF(false);
+    }
+  };
+
+  // 🆕 Export PDF de TOUS les bulletins du mois sélectionné (1 clic)
+  const printMonthlyAll = async () => {
+    if (filtered.length === 0) { toast.error("Aucun employé à exporter"); return; }
+    setGeneratingPDF(true);
+    try {
+      await printMonthlyPayslipsPDF({ employees: filtered, year: kpiYear, month: kpiMonth });
     } finally {
       setGeneratingPDF(false);
     }
@@ -728,6 +740,18 @@ export default function SalariesTab({ currentUser }) {
           <option value="archived">Archivés</option>
           <option value="all">Tous</option>
         </select>
+        {/* 🆕 PDF de tous les bulletins du mois (période analysée) */}
+        <button
+          type="button"
+          onClick={printMonthlyAll}
+          disabled={generatingPDF || filtered.length === 0}
+          className="h-9 px-3 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-900 font-black text-[11.5px] flex items-center gap-1.5 disabled:opacity-50"
+          title={`Tous les bulletins de ${MONTHS[kpiMonth - 1]} ${kpiYear} (${filtered.length} employé(s)) en un seul PDF`}
+          data-testid="salaries-pdf-month-all"
+        >
+          {generatingPDF ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Printer className="w-3.5 h-3.5" strokeWidth={2.8} />}
+          Bulletins {MONTHS[kpiMonth - 1].slice(0, 4)}. {kpiYear}
+        </button>
         {/* 🆕 PDF Annuel global */}
         <div className="h-9 flex items-center gap-1.5 pl-2 pr-1 rounded-lg bg-emerald-950/40 border border-emerald-500/30">
           <span className="text-emerald-300 text-[10.5px] font-black uppercase tracking-wider">PDF année</span>

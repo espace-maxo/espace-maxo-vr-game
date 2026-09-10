@@ -1018,6 +1018,16 @@ export default function PayslipModal({ open, onClose, salaryId, initialYear, ini
 
 function buildPrintHTML(d, extra) {
   const emp = d.employee || {};
+  const bulletin_no = d.bulletin_number || `MAXO-${d.year}-${String(d.month).padStart(2,'0')}`;
+  return `<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Bulletin ${bulletin_no} — ${emp.name || ''}</title>
+<style>${PAYSLIP_PRINT_CSS}</style></head><body>
+${buildPayslipBody(d, extra)}
+</body></html>`;
+}
+
+export function buildPayslipBody(d, extra) {
+  const emp = d.employee || {};
   const co = d.company || {};
   const bulletin_no = d.bulletin_number || `MAXO-${d.year}-${String(d.month).padStart(2,'0')}`;
   const printed = new Date().toLocaleDateString('fr-FR');
@@ -1080,46 +1090,7 @@ function buildPrintHTML(d, extra) {
   const allCredRows = creditRows + manualCredRows || '<tr><td colspan="3" style="padding:5px 8px;font-style:italic;color:#475569;text-align:center;font-size:10.5px;font-weight:500">Aucun bon à crédit ce mois</td></tr>';
   const totalCreditsAll = (d.credit_orders_total || 0) + (d.manual_credits_total || 0);
 
-  return `<!DOCTYPE html>
-<html><head><meta charset="utf-8"><title>Bulletin ${bulletin_no} — ${emp.name || ''}</title>
-<style>
-  @media print {
-    @page { size: A4; margin: 7mm 10mm; }
-    .no-break { page-break-inside: avoid; break-inside: avoid; }
-  }
-  * { box-sizing: border-box; }
-  body {
-    font-family: 'Helvetica Neue', 'Segoe UI', Arial, sans-serif;
-    color: #0f172a;
-    padding: 4px 10px; max-width: 800px; margin: auto;
-    font-size: 11.5px; line-height: 1.4;
-    font-weight: 500;
-    -webkit-print-color-adjust: exact; print-color-adjust: exact;
-    -webkit-font-smoothing: antialiased;
-  }
-  .brand { display: flex; align-items: center; justify-content: space-between; padding-bottom: 6px; margin-bottom: 8px; border-bottom: 2px solid #a92e2e; }
-  .brand-l { display: flex; align-items: center; gap: 10px; }
-  .brand-l img { height: 44px; width: auto; }
-  .co-name { font-size: 13px; font-weight: 900; letter-spacing: 0.02em; color: #0F1F3D; margin: 0; }
-  .co-meta { font-size: 10px; color: #1e293b; line-height: 1.4; margin-top: 1px; font-weight: 500; }
-  .bulletin-box { text-align: right; }
-  .bulletin-box .lbl { font-size: 9px; letter-spacing: 0.15em; text-transform: uppercase; color: #7f1d1d; font-weight: 800; }
-  .bulletin-box .num { font-family: 'Courier New', monospace; font-size: 13px; font-weight: 900; color: #0F1F3D; letter-spacing: 0.05em; margin-top: 1px; }
-  .bulletin-box .period { font-size: 10.5px; color: #1e293b; margin-top: 2px; text-transform: uppercase; letter-spacing: 0.1em; font-weight: 700; }
-  h2 { font-size: 10px; text-transform: uppercase; letter-spacing: 0.13em; color: #7f1d1d; margin: 8px 0 4px; font-weight: 900; }
-  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .card { padding: 6px 9px; border: 1px solid #94a3b8; border-radius: 5px; background: #f8fafc; }
-  .card-title { font-size: 9.5px; font-weight: 900; letter-spacing: 0.14em; text-transform: uppercase; color: #0F1F3D; padding-bottom: 3px; margin-bottom: 4px; border-bottom: 1.5px solid #64748b; }
-  table { width: 100%; border-collapse: collapse; }
-  .net-box { margin-top: 8px; background: #0F1F3D; color: white; border-radius: 6px; padding: 8px 14px; display: flex; justify-content: space-between; align-items: center; }
-  .net-box .lbl { font-size: 10.5px; letter-spacing: 0.16em; text-transform: uppercase; font-weight: 800; opacity: 1; }
-  .net-box .val { font-family: 'Courier New', monospace; font-size: 20px; font-weight: 900; letter-spacing: 0.02em; }
-  .sig-block { margin-top: 10px; display: flex; justify-content: space-between; gap: 30px; font-size: 10.5px; color: #1e293b; font-weight: 500; }
-  .sig { flex: 1; }
-  .sig .line { border-top: 1.5px solid #334155; padding-top: 3px; margin-top: 22px; text-align: center; font-weight: 700; color: #0f172a; }
-  .legal { margin-top: 8px; padding-top: 5px; border-top: 1px dotted #94a3b8; font-size: 9px; color: #334155; text-align: center; line-height: 1.45; font-weight: 500; }
-</style></head><body>
-
+  return `
   <!-- ENTÊTE -->
   <div class="brand">
     <div class="brand-l">
@@ -1246,6 +1217,76 @@ function buildPrintHTML(d, extra) {
   <div class="legal">
     Émis le ${printed} · Ce bulletin de paie est établi par ${co.name || 'ESPACE MAXO SARL'} conformément à la législation en vigueur au Bénin. À conserver par l&apos;employé et l&apos;employeur — Toute contestation doit être signalée dans un délai de 30 jours.
   </div>
-
-</body></html>`;
+`;
 }
+
+/** Reconstitue le bloc `extra` (valeurs calculées) depuis une fiche déjà sauvegardée (GET payslip). */
+export function extraFromPayslip(d) {
+  return {
+    gross: d.gross || 0,
+    daysPaid: d.days_paid ?? 0,
+    bonusTot: d.bonus_total || 0,
+    deductTot: d.deduction_total || 0,
+    net: d.net_to_pay || 0,
+    notes: d.notes || "",
+    advance: d.advance_paid || 0,
+    bonuses: d.bonuses || [],
+    deductions: d.deductions || [],
+    leaveTaken: d.leave_days_taken || 0,
+    daysAbsent: d.days_absent || 0,
+    periodStart: d.period_start_date || "",
+    periodEnd: d.period_end_date || "",
+    daysInPeriod: d.days_in_period,
+    calendarDaysWorked: d.calendar_days_worked,
+    daysInMonth: d.days_in_month,
+    salaryBase: d.salary_base || 0,
+    transportAmt: d.transport_allowance || 0,
+    transportExempt: d.transport_exempt || 0,
+    transportTaxable: d.transport_taxable || 0,
+    cnssEmp: d.cnss_employee || 0,
+    itsAmt: d.its_amount || 0,
+    taxableNet: d.taxable_net || 0,
+    gainsTotal: d.gains_total || d.gross || 0,
+    totalRetenues: d.total_retenues || 0,
+    isSubjectCNSS: !!d.subject_to_cnss,
+    isSubjectITS: !!d.subject_to_its,
+  };
+}
+
+export const PAYSLIP_PRINT_CSS = `
+  @media print {
+    @page { size: A4; margin: 7mm 10mm; }
+    .no-break { page-break-inside: avoid; break-inside: avoid; }
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: 'Helvetica Neue', 'Segoe UI', Arial, sans-serif;
+    color: #0f172a;
+    padding: 4px 10px; max-width: 800px; margin: auto;
+    font-size: 11.5px; line-height: 1.4;
+    font-weight: 500;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+    -webkit-font-smoothing: antialiased;
+  }
+  .brand { display: flex; align-items: center; justify-content: space-between; padding-bottom: 6px; margin-bottom: 8px; border-bottom: 2px solid #a92e2e; }
+  .brand-l { display: flex; align-items: center; gap: 10px; }
+  .brand-l img { height: 44px; width: auto; }
+  .co-name { font-size: 13px; font-weight: 900; letter-spacing: 0.02em; color: #0F1F3D; margin: 0; }
+  .co-meta { font-size: 10px; color: #1e293b; line-height: 1.4; margin-top: 1px; font-weight: 500; }
+  .bulletin-box { text-align: right; }
+  .bulletin-box .lbl { font-size: 9px; letter-spacing: 0.15em; text-transform: uppercase; color: #7f1d1d; font-weight: 800; }
+  .bulletin-box .num { font-family: 'Courier New', monospace; font-size: 13px; font-weight: 900; color: #0F1F3D; letter-spacing: 0.05em; margin-top: 1px; }
+  .bulletin-box .period { font-size: 10.5px; color: #1e293b; margin-top: 2px; text-transform: uppercase; letter-spacing: 0.1em; font-weight: 700; }
+  h2 { font-size: 10px; text-transform: uppercase; letter-spacing: 0.13em; color: #7f1d1d; margin: 8px 0 4px; font-weight: 900; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .card { padding: 6px 9px; border: 1px solid #94a3b8; border-radius: 5px; background: #f8fafc; }
+  .card-title { font-size: 9.5px; font-weight: 900; letter-spacing: 0.14em; text-transform: uppercase; color: #0F1F3D; padding-bottom: 3px; margin-bottom: 4px; border-bottom: 1.5px solid #64748b; }
+  table { width: 100%; border-collapse: collapse; }
+  .net-box { margin-top: 8px; background: #0F1F3D; color: white; border-radius: 6px; padding: 8px 14px; display: flex; justify-content: space-between; align-items: center; }
+  .net-box .lbl { font-size: 10.5px; letter-spacing: 0.16em; text-transform: uppercase; font-weight: 800; opacity: 1; }
+  .net-box .val { font-family: 'Courier New', monospace; font-size: 20px; font-weight: 900; letter-spacing: 0.02em; }
+  .sig-block { margin-top: 10px; display: flex; justify-content: space-between; gap: 30px; font-size: 10.5px; color: #1e293b; font-weight: 500; }
+  .sig { flex: 1; }
+  .sig .line { border-top: 1.5px solid #334155; padding-top: 3px; margin-top: 22px; text-align: center; font-weight: 700; color: #0f172a; }
+  .legal { margin-top: 8px; padding-top: 5px; border-top: 1px dotted #94a3b8; font-size: 9px; color: #334155; text-align: center; line-height: 1.45; font-weight: 500; }
+`;
