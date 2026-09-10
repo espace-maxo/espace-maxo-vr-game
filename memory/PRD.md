@@ -1251,6 +1251,7 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 ## Changelog récent
 - **Juin 2026 — Bulletins mensuels en un clic (Iter 152)** :
   - Personnel permanent : bouton `Bulletins <Mois>. <Année>` (`salaries-pdf-month-all`) → un seul PDF contenant une page de couverture (récap : jours, brut, retenues, net, statut par employé + totaux) suivie de tous les bulletins OHADA sauvegardés du mois (1 par page), pour la « Période analysée ».
+  - Page de couverture : colonne **Téléphone** de chaque agent ajoutée (demande utilisateur, vérifiée par screenshot du popup).
   - `PayslipModal.jsx` : `buildPrintHTML` scindé en `buildPayslipBody` + `PAYSLIP_PRINT_CSS` (exportés) + `extraFromPayslip(d)` pour reconstituer les valeurs calculées depuis une fiche sauvegardée.
   - Testé via testing_agent (`/app/test_reports/iteration_152.json`) : batch OK (N bulletins = N employés actifs), régression bulletin individuel OK.
 

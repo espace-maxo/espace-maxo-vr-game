@@ -245,10 +245,11 @@ export async function printMonthlyPayslipsPDF({ employees = [], year, month }) {
       <div style="text-align:right;font-size:11px;color:#64748b">Total net à payer<br/><b style="color:#065f46;font-size:16px;font-family:monospace">${fmt(totalNet)} F CFA</b></div>
     </div>
     <table style="width:100%;border-collapse:collapse">
-      <thead><tr><td>#</td><td>Employé</td><td>Poste</td><td style="text-align:center">Jours</td><td style="text-align:right">Brut</td><td style="text-align:right">Retenues</td><td style="text-align:right">Net à payer</td><td style="text-align:center">Statut</td></tr></thead>
+      <thead><tr><td>#</td><td>Employé</td><td>Téléphone</td><td>Poste</td><td style="text-align:center">Jours</td><td style="text-align:right">Brut</td><td style="text-align:right">Retenues</td><td style="text-align:right">Net à payer</td><td style="text-align:center">Statut</td></tr></thead>
       <tbody>${valid.map((d, i) => `<tr>
         <td style="color:#94a3b8">${i + 1}</td>
         <td><b>${esc(d.employee?.name)}</b>${d.employee?.matricule ? `<br/><span style="font-size:9.5px;color:#64748b">${esc(d.employee.matricule)}</span>` : ""}</td>
+        <td style="font-family:monospace;white-space:nowrap">${d.employee?.phone ? esc(d.employee.phone) : '<span style="color:#94a3b8">—</span>'}</td>
         <td>${esc(d.employee?.role_title || "—")}</td>
         <td style="text-align:center">${d.days_paid ?? 0}</td>
         <td style="text-align:right;font-family:monospace">${fmt(d.gains_total || d.gross)}</td>
@@ -256,7 +257,7 @@ export async function printMonthlyPayslipsPDF({ employees = [], year, month }) {
         <td style="text-align:right;font-family:monospace;font-weight:800;color:#065f46">${fmt(d.net_to_pay)}</td>
         <td style="text-align:center;font-size:10px">${d.paid_at ? '<span style="color:#059669;font-weight:700">Payé</span>' : d.signed ? '<span style="color:#0369a1;font-weight:700">Signé</span>' : d.updated_at ? "Sauvegardé" : '<span style="color:#b45309">Non sauvegardé</span>'}</td>
       </tr>`).join("")}</tbody>
-      <tfoot><tr><td colspan="4">TOTAL ${esc(period.toUpperCase())}</td>
+      <tfoot><tr><td colspan="5">TOTAL ${esc(period.toUpperCase())}</td>
         <td style="text-align:right;font-family:monospace">${fmt(valid.reduce((s, d) => s + (d.gains_total || d.gross || 0), 0))}</td>
         <td style="text-align:right;font-family:monospace;color:#991b1b">${fmt(valid.reduce((s, d) => s + (d.total_retenues || 0), 0))}</td>
         <td style="text-align:right;font-family:monospace;color:#065f46">${fmt(totalNet)}</td><td></td></tr></tfoot>
