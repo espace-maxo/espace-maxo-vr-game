@@ -1,0 +1,23 @@
+{
+  "summary": "Iter 153 — Tested new 'Bon-Client bloqué chez manager tant que bons production non imprimés' rule. Backend: 9/9 pytest passed covering 409 blocking, mark-bon-printed lifecycle, invalid dept 400, unknown 404, admin bypass on PUT and POST /invoices?validation_status=validated, no-production-dept manager validation success. Frontend (Playwright with manager PIN 2468): verified initial blocked state (data-blocked=true, 🔒 lock, Bon-Client btn styled red), 3 missing badges (bon-missing-cuisine/bar/jeux), red toast on click with exact copy 'Bon-Client bloqué : imprimez et envoyez d'abord les bons Cuisine, Bar, Jeux / Coach (bon EM-...)', payment modal does NOT open. After clicking Cuisine/Bar/Jeux print buttons, all 3 bon-printed-* badges appear, button becomes green (data-blocked=false, no lock), and clicking it opens the 'Transformer en Bon-Client' payment modal (Espèces/Mobile Money/Carte/KKiapay).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": [
+    "/app/backend/tests/test_production_bons_iter153.py",
+    "/app/test_reports/pytest/iter153.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "CaissePage.jsx is 7157 lines — should be split into smaller modules for maintainability.",
+    "_enforce_production_bons is only called on transition to 'validated' in PUT (good), but note that if a bon is already validated and gets edited with items back to production without re-transitioning, no re-check is done — acceptable per current spec.",
+    "mark-bon-printed endpoint does not check that invoice belongs to today's opened day (unlike create). Low risk since it only stamps metadata."
+  ],
+  "updated_files": ["/app/backend/tests/test_production_bons_iter153.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "test_credentials": "manager PIN 2468 (gerante / Mères AHOUANDJINOU), admin password Nikeland2026",
+  "seed_data_creation": "Created and cleaned up TEST_UI_Bon (3 production items) and TEST_UI_Admin invoices via POST /api/invoices.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Backend regression suite lives at /app/backend/tests/test_production_bons_iter153.py — safe to re-run. Frontend selectors: sidebar-item-bons (open BONS), bon-client-btn-{id} with data-blocked attr, bon-missing-{dept}, bon-printed-{dept}. Cuisine/Bar/Jeux print buttons are plain <button>Cuisine/Bar/Jeux</button> in the same row as the bon. Auto-print popups need window.open/window.print stubbing.",
+  "rca of the issue": "N/A — feature verification only, no bugs found."
+}

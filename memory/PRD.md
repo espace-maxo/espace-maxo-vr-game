@@ -1249,6 +1249,12 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - **P4** : Refactoring des autres fichiers monolithiques (StockPage, BookingPage, DeliveryPage)
 
 ## Changelog récent
+- **Juin 2026 — Verrou Bon-Client Resp. Op. tant que bons production non imprimés (Iter 153)** :
+  - `invoices.production_bons.{cuisine|bar|jeux}` = `{printed_at, printed_by, role}` ; `POST /api/invoices/{id}/mark-bon-printed {department}` appelé automatiquement à chaque impression Cuisine/Bar/Jeux (boutons BONS + « Envoyer la commande »).
+  - Backend : `PUT /invoices/{id}` (validation) et `POST /invoices` (déjà validée) renvoient **409** pour `actor_role=manager` si un bon requis manque ; admin non bloqué. Mapping : cuisine = salle_jardin/accompagnements, bar = bar, jeux = jeux.
+  - Frontend : `utils/productionBons.js` ; badges « ⚠ X à imprimer » / « ✓ X envoyé » dans BONS ; bouton Bon-Client 🔒 (data-blocked) + toast explicite ; `printClientReceiptAndCreateInvoice` ne fait plus de fallback création sur 409.
+  - Testé via testing_agent (`iteration_153.json`) : 9/9 backend, flux manager bloqué → imprimé → débloqué OK.
+
 - **Juin 2026 — Bulletins mensuels en un clic (Iter 152)** :
   - Personnel permanent : bouton `Bulletins <Mois>. <Année>` (`salaries-pdf-month-all`) → un seul PDF contenant une page de couverture (récap : jours, brut, retenues, net, statut par employé + totaux) suivie de tous les bulletins OHADA sauvegardés du mois (1 par page), pour la « Période analysée ».
   - Page de couverture : colonne **Téléphone** de chaque agent ajoutée (demande utilisateur, vérifiée par screenshot du popup).
