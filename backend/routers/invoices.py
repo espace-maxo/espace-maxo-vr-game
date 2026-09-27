@@ -203,6 +203,9 @@ async def create_invoice(
             )
 
         today = datetime.now(timezone.utc).strftime("%Y%m%d")
+        # Resp. Op. ne peut pas créer directement une facture déjà validée avec articles production
+        if invoice_data.validation_status == "validated":
+            _enforce_production_bons({"items": invoice_data.items}, actor_role)
         count = await db.invoices.count_documents({
             "created_at": {"$regex": f"^{datetime.now(timezone.utc).strftime('%Y-%m-%d')}"}
         })
@@ -604,6 +607,62 @@ async def get_invoice(invoice_id: str):
         raise HTTPException(status_code=500, detail=str(e))
 
 
+PRODUCTION_DEPTS = {
+    "cuisine": {"salle_jardin", "accompagnements"},
+    "bar": {"bar"},
+    "jeux": {"jeux"},
+}
+PRODUCTION_LABELS = {"cuisine": "Cuisine", "bar": "Bar", "jeux": "Jeux / Coach"}
+
+
+def _required_production_depts(items):
+    depts = {(it.get("department") or "") for it in (items or [])}
+    return [k for k, v in PRODUCTION_DEPTS.items() if depts & v]
+
+
+def _missing_production_bons(invoice):
+    printed = invoice.get("production_bons") or {}
+    return [d for d in _required_production_depts(invoice.get("items")) if not printed.get(d)]
+
+
+def _enforce_production_bons(invoice, actor_role):
+    """Resp. Op. (manager) : le Bon-Client est bloqué tant que les bons production ne sont pas imprimés."""
+    if actor_role != "manager":
+        return
+    missing = _missing_production_bons(invoice)
+    if missing:
+        labels = ", ".join(PRODUCTION_LABELS[d] for d in missing)
+        raise HTTPException(
+            status_code=409,
+            detail=f"Bon-Client bloqué : imprimez et envoyez d'abord les bons {labels} pour le bon {invoice.get('invoice_number', '')}.",
+        )
+
+
+@router.post("/invoices/{invoice_id}/mark-bon-printed")
+async def mark_bon_printed(
+    invoice_id: str,
+    payload: dict = Body(...),
+    actor_name: Optional[str] = Query(None),
+    actor_role: Optional[str] = Query(None),
+):
+    """Trace l'impression/envoi d'un bon production (cuisine / bar / jeux) pour un bon donné."""
+    dept = (payload or {}).get("department")
+    if dept not in PRODUCTION_DEPTS:
+        raise HTTPException(status_code=400, detail="Département invalide (cuisine, bar, jeux)")
+    invoice = await db.invoices.find_one({"id": invoice_id}, {"_id": 0})
+    if not invoice:
+        raise HTTPException(status_code=404, detail="Facture non trouvée")
+    stamp = {"printed_at": datetime.now(timezone.utc).isoformat(), "printed_by": actor_name or "—", "role": actor_role}
+    await db.invoices.update_one({"id": invoice_id}, {"$set": {f"production_bons.{dept}": stamp}})
+    invoice.setdefault("production_bons", {})[dept] = stamp
+    return {
+        "success": True,
+        "production_bons": invoice["production_bons"],
+        "required": _required_production_depts(invoice.get("items")),
+        "missing": _missing_production_bons(invoice),
+    }
+
+
 @router.put("/invoices/{invoice_id}")
 async def update_invoice(
     invoice_id: str,
@@ -629,6 +688,11 @@ async def update_invoice(
                 status_code=423,
                 detail=f"Caisse clôturée pour le {invoice_date}. Rouvrez le Z dans 'Point de la Caisse' avant de modifier cette facture."
             )
+
+        # Garde-fou Resp. Op. : Bon-Client interdit tant que les bons production ne sont pas imprimés
+        if (invoice_data.get("validation_status") == "validated"
+                and current_invoice.get("validation_status") != "validated"):
+            _enforce_production_bons(current_invoice, actor_role)
 
         # Compute diff BEFORE applying patch
         diff = _diff_invoice(current_invoice, invoice_data)

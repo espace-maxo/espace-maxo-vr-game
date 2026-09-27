@@ -16,6 +16,7 @@ import {
 import SalaryCreditsBanner from './SalaryCreditsBanner';
 import DGGroupedTab from './DGGroupedTab';
 import CreditOrdersGroupedTab from './CreditOrdersGroupedTab';
+import { PRODUCTION_LABELS, requiredProductionBons, missingProductionBons } from '../utils/productionBons';
 
 const formatPrice = (p) => new Intl.NumberFormat('fr-FR').format(p || 0);
 
@@ -288,6 +289,22 @@ const BonsTab = ({
                             </Badge>
                           )}
                         </div>
+                        {canManage && requiredProductionBons(invoice.items).length > 0 && (
+                          <div className="flex items-center gap-1 flex-wrap mt-1" data-testid={`production-bons-status-${invoice.id}`}>
+                            {requiredProductionBons(invoice.items).map((d) => {
+                              const stamp = invoice.production_bons?.[d];
+                              return stamp ? (
+                                <Badge key={d} className="bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[10px]" title={`Imprimé le ${new Date(stamp.printed_at).toLocaleString('fr-FR')} par ${stamp.printed_by}`} data-testid={`bon-printed-${d}`}>
+                                  ✓ {PRODUCTION_LABELS[d]} envoyé
+                                </Badge>
+                              ) : (
+                                <Badge key={d} className="bg-red-500/20 text-red-300 border border-red-500/40 text-[10px]" data-testid={`bon-missing-${d}`}>
+                                  ⚠ {PRODUCTION_LABELS[d]} à imprimer
+                                </Badge>
+                              );
+                            })}
+                          </div>
+                        )}
                         <p className="text-slate-400 text-sm">
                           {invoice.customer_name} • <span className="text-amber-400 font-bold">{formatPrice(invoice.total)} F</span>
                         </p>
@@ -361,10 +378,25 @@ const BonsTab = ({
                         )}
                         {canManage && (
                           <>
-                            <Button size="sm" onClick={() => validateInvoice(invoice.id)} className="bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 text-white">
-                              <FileText className="w-4 h-4 mr-1" />
-                              Bon-Client
-                            </Button>
+                            {(() => {
+                              const missing = isManager ? missingProductionBons(invoice) : [];
+                              const blocked = missing.length > 0;
+                              return (
+                                <Button
+                                  size="sm"
+                                  onClick={() => validateInvoice(invoice.id)}
+                                  className={blocked
+                                    ? "bg-slate-700 text-slate-400 border border-red-500/40 cursor-not-allowed hover:bg-slate-700"
+                                    : "bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 text-white"}
+                                  title={blocked ? `Imprimez d'abord les bons ${missing.map((d) => PRODUCTION_LABELS[d]).join(", ")}` : "Éditer le Bon-Client"}
+                                  data-testid={`bon-client-btn-${invoice.id}`}
+                                  data-blocked={blocked ? "true" : "false"}
+                                >
+                                  <FileText className="w-4 h-4 mr-1" />
+                                  Bon-Client{blocked ? " 🔒" : ""}
+                                </Button>
+                              );
+                            })()}
                             {/* Suppression directe : Admin only (24/05/2026)
                                 La Responsable Op. & Log doit demander l'autorisation via "Demander annulation". */}
                             {isAdmin ? (

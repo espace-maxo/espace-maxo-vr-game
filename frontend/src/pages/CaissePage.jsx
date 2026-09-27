@@ -119,12 +119,13 @@ import { useExpensesHandlers } from "./caisse/hooks/useExpensesHandlers";
 import { useTablesHandlers } from "./caisse/hooks/useTablesHandlers";
 // 🆕 (Feb 2026) Refactor Vague 2 — utilitaires d'impression extraits
 import {
-  printKitchenOrder,
-  printBarOrder,
-  printGamesOrder,
+  printKitchenOrder as _printKitchenOrder,
+  printBarOrder as _printBarOrder,
+  printGamesOrder as _printGamesOrder,
   printTicket as _printTicket,
   downloadPDF,
 } from "./caisse/utils/printHelpers";
+import { PRODUCTION_LABELS, missingProductionBons } from "./caisse/utils/productionBons";
 
 // Taxonomy (type achat/paiement, destinations, libellés prédéfinis paiements)
 import {
@@ -3651,7 +3652,7 @@ _Responsable Op. & Log - Espace Maxo_
       const invResp = await axios.post(`${API}/invoices?${actorQs()}`, invoiceData);
       const createdInvoice = invResp.data?.invoice || null;
       const tempBon = createdInvoice
-        ? { invoice_number: createdInvoice.invoice_number, items: currentBill, table_number: activeTable?.table_number }
+        ? { id: createdInvoice.id, invoice_number: createdInvoice.invoice_number, items: currentBill, table_number: activeTable?.table_number }
         : { invoice_number: _tempBonNumber(), items: currentBill, table_number: activeTable?.table_number };
 
       // 2. Mettre à jour la table : items + ready_to_invoice + lien vers la facture
@@ -3710,6 +3711,8 @@ _Responsable Op. & Log - Espace Maxo_
 
       // Si la table possède déjà un bon pending → on le VALIDE (pas de doublon)
       if (fresh.pending_invoice_id) {
+        const pendingInv = invoices.find((i) => i.id === fresh.pending_invoice_id);
+        if (pendingInv && blockedByProductionBons(pendingInv)) return;
         try {
           const v = await axios.put(`${API}/invoices/${fresh.pending_invoice_id}?${actorQs()}`, {
             validation_status: "validated",
@@ -3718,6 +3721,10 @@ _Responsable Op. & Log - Espace Maxo_
           });
           created = v.data?.invoice || v.data;
         } catch (_vErr) {
+          if (_vErr?.response?.status === 409) {
+            toast.error(_vErr.response.data?.detail, { duration: 7000 });
+            return;
+          }
           console.warn("Validate pending invoice failed, fallback to create:", _vErr?.response?.data);
         }
       }
@@ -3961,6 +3968,7 @@ _Responsable Op. & Log - Espace Maxo_
   const validateInvoice = (invoiceId) => {
     const invoice = invoices.find(i => i.id === invoiceId);
     if (!invoice) return;
+    if (blockedByProductionBons(invoice)) return;
     setPendingValidationInvoice(invoice);
     setSelectedPaymentMethod(invoice.payment_method || "cash");
     // Set invoice date to the original creation date or today
@@ -3999,7 +4007,7 @@ _Responsable Op. & Log - Espace Maxo_
       fetchAllData();
     } catch (error) {
       console.error("Error validating invoice:", error);
-      toast.error("Erreur lors de la transformation en bon");
+      toast.error(error?.response?.data?.detail || "Erreur lors de la transformation en bon", { duration: 7000 });
     }
   };
 
@@ -4263,6 +4271,32 @@ _Responsable Op. & Log - Espace Maxo_
   //     ont été extraites vers caisse/utils/printHelpers.js
   //     Le call-site les utilise via une closure qui injecte currentUser.
   const printTicket = (invoice) => _printTicket(invoice, currentUser);
+
+  // Trace l'impression/envoi des bons production → débloque le Bon-Client pour la Resp. Op.
+  const markBonPrinted = async (invoice, dept) => {
+    if (!invoice?.id) return;
+    try {
+      await axios.post(`${API}/invoices/${invoice.id}/mark-bon-printed?${actorQs()}`, { department: dept });
+      fetchAllData();
+    } catch (e) {
+      console.warn("mark-bon-printed failed:", e?.response?.data);
+    }
+  };
+  const printKitchenOrder = (invoice) => { _printKitchenOrder(invoice); markBonPrinted(invoice, "cuisine"); };
+  const printBarOrder = (invoice) => { _printBarOrder(invoice); markBonPrinted(invoice, "bar"); };
+  const printGamesOrder = (invoice) => { _printGamesOrder(invoice); markBonPrinted(invoice, "jeux"); };
+
+  // Resp. Op. : Bon-Client interdit tant que les bons production ne sont pas imprimés
+  const blockedByProductionBons = (invoice) => {
+    if (currentUser?.role !== "manager") return false;
+    const missing = missingProductionBons(invoice);
+    if (missing.length === 0) return false;
+    toast.error(
+      `Bon-Client bloqué : imprimez et envoyez d'abord les bons ${missing.map((d) => PRODUCTION_LABELS[d]).join(", ")} (bon ${invoice?.invoice_number || ""}).`,
+      { duration: 7000 }
+    );
+    return true;
+  };
 
   const saveProduct = async () => {
     try {
