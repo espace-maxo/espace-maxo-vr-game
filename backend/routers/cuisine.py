@@ -20,8 +20,9 @@ from typing import Optional
 import os
 import uuid
 import logging
+import hmac
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request, BackgroundTasks
 from pydantic import BaseModel, Field
 from motor.motor_asyncio import AsyncIOMotorClient
 
@@ -62,7 +63,7 @@ def _item_status(it: dict) -> str:
 
 
 @router.get("/cuisine/orders")
-async def list_cuisine_orders(actor_role: str = "", status_filter: str = "active", days: int = 1):
+async def list_cuisine_orders(actor_role: str = "", status_filter: str = "active", days: int = 1, actor_name: str = ""):
     """Liste les bons de table avec items cuisine.
 
     Params :
@@ -100,6 +101,11 @@ async def list_cuisine_orders(actor_role: str = "", status_filter: str = "active
             continue
         if status_filter == "done" and not is_all_ready:
             continue
+        # Historique personnel : seuls les bons terminés par CE cuisinier
+        if status_filter == "done" and actor_name:
+            marked_by = t.get("all_ready_by") or next((it.get("ready_by") for it in items if it.get("ready_by")), None)
+            if marked_by and marked_by != actor_name:
+                continue
         # Exclure les tables dont la journée cuisine a été clôturée par le Chef
         # (les onglets Commandes / Historique du Chef se vident après clôture).
         # L'admin (actor_role="admin") peut continuer à les voir pour consultation.
@@ -130,6 +136,7 @@ async def list_cuisine_orders(actor_role: str = "", status_filter: str = "active
             "notes": t.get("notes"),
             "all_ready": is_all_ready,
             "all_ready_at": t.get("all_ready_at"),
+            "all_ready_by": t.get("all_ready_by"),
             "all_served": all(i["status"] == "served" for i in items_out) if items_out else False,
             "items": items_out,
         })
@@ -156,17 +163,9 @@ async def list_cuisine_orders(actor_role: str = "", status_filter: str = "active
 #                all_ready_at, items: [{name, quantity, price, ready_at, served_at}] } ] }
 
 
-@router.post("/cuisine/close-day")
-async def close_kitchen_day(payload: dict):
-    """Le Chef Cuisinier clôture la journée et bascule les bons vers les Rapports Admin.
-
-    Body : { actor_role: "cuisinier"|"admin", actor_name: str, date?: "YYYY-MM-DD" }
-    """
-    actor_role = (payload or {}).get("actor_role") or ""
-    actor_name = (payload or {}).get("actor_name") or "Cuisinier"
-    if actor_role not in ("cuisinier", "admin"):
-        raise HTTPException(403, "Action réservée au Chef Cuisinier")
-    date_str = (payload or {}).get("date") or datetime.now(timezone.utc).strftime("%Y-%m-%d")
+async def _close_kitchen_day(date_str: str, actor_name: str, actor_role: str, include_older: bool = False):
+    """Agrège les bons cuisine non clôturés (du jour, ou jusqu'au jour si include_older) → snapshot admin.
+    Retourne le document de clôture, ou None s'il n'y a rien à clôturer."""
     now_iso = datetime.now(timezone.utc).isoformat()
 
     # Récupère TOUS les bons cuisine du jour qui ne sont pas encore clôturés
@@ -188,7 +187,7 @@ async def close_kitchen_day(payload: dict):
         if not cui_items:
             continue
         t_date = (t.get("created_at") or "")[:10] or (t.get("updated_at") or "")[:10]
-        if t_date and t_date != date_str:
+        if t_date and (t_date > date_str if include_older else t_date != date_str):
             continue
         items_out = []
         for it in cui_items:
@@ -222,7 +221,7 @@ async def close_kitchen_day(payload: dict):
         table_ids_to_mark.append(t.get("id"))
 
     if not closure_orders:
-        raise HTTPException(400, "Aucun bon cuisine à clôturer pour cette journée.")
+        return None
 
     top_items = sorted(by_item.values(), key=lambda x: x["quantity"], reverse=True)[:10]
 
@@ -232,6 +231,7 @@ async def close_kitchen_day(payload: dict):
         "closed_at": now_iso,
         "closed_by": actor_name,
         "closed_by_role": actor_role,
+        "auto": actor_role == "system",
         "total_orders": len(closure_orders),
         "total_items": total_items,
         "total_quantity": total_quantity,
@@ -266,7 +266,75 @@ async def close_kitchen_day(payload: dict):
         logger.error(f"cuisine closure audit fail: {e}")
 
     closure_doc.pop("_id", None)
-    return {"success": True, "closure": closure_doc}
+    return closure_doc
+
+
+@router.post("/cuisine/close-day")
+async def close_kitchen_day(payload: dict):
+    """Le Chef Cuisinier envoie les bons de la journée à l'administrateur (clôture).
+
+    Body : { actor_role: "cuisinier"|"admin", actor_name: str, date?: "YYYY-MM-DD" }
+    """
+    actor_role = (payload or {}).get("actor_role") or ""
+    actor_name = (payload or {}).get("actor_name") or "Cuisinier"
+    if actor_role not in ("cuisinier", "admin"):
+        raise HTTPException(403, "Action réservée au Chef Cuisinier")
+    date_str = (payload or {}).get("date") or _benin_today()
+    closure = await _close_kitchen_day(date_str, actor_name, actor_role, include_older=True)
+    if not closure:
+        raise HTTPException(400, "Aucun bon cuisine à envoyer pour cette journée.")
+    return {"success": True, "closure": closure}
+
+
+def _benin_today() -> str:
+    return (datetime.now(timezone.utc) + timedelta(hours=1)).strftime("%Y-%m-%d")
+
+
+async def _auto_close_kitchen_day(run_id: str):
+    try:
+        closure = await _close_kitchen_day(_benin_today(), "Envoi automatique", "system", include_older=True)
+        await db.cron_runs.update_one(
+            {"run_id": run_id},
+            {"$set": {"finished_at": datetime.now(timezone.utc).isoformat(),
+                      "result": {"closure_id": closure["id"], "orders": closure["total_orders"]} if closure else {"closure_id": None, "orders": 0}}},
+        )
+    except Exception as e:
+        logger.error(f"auto close kitchen day failed: {e}")
+
+
+@router.post("/cron/cuisine-close-day")
+async def cron_cuisine_close_day(request: Request, background_tasks: BackgroundTasks):
+    # Cron endpoints must ack 2xx immediately; enqueue/background the actual work.
+    secret = os.environ.get("WEBHOOK_CRON_SECRET", "")
+    auth = request.headers.get("authorization", "")
+    token = auth[7:] if auth.startswith("Bearer ") else ""
+    if not secret or not token or not hmac.compare_digest(token, secret):
+        raise HTTPException(401, "Unauthorized")
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    if not isinstance(body, dict):
+        raise HTTPException(400, "Invalid body")
+    run_id = request.headers.get("x-webhook-id") or body.get("run_id") or str(uuid.uuid4())
+    existing = await db.cron_runs.find_one({"run_id": run_id}, {"_id": 0})
+    if existing:
+        return {"accepted": True, "duplicate": True}
+    await db.cron_runs.insert_one({"run_id": run_id, "job": "cuisine-close-day", "started_at": datetime.now(timezone.utc).isoformat()})
+    background_tasks.add_task(_auto_close_kitchen_day, run_id)
+    return {"accepted": True}
+
+
+@router.get("/cuisine/my-day")
+async def cuisine_my_day(actor_role: str = "", actor_name: str = ""):
+    """Cuisinier : état de la journée (dernier envoi à l'admin aujourd'hui)."""
+    if actor_role not in ("cuisinier", "admin", "manager"):
+        raise HTTPException(403, "Action réservée au cuisinier")
+    today = _benin_today()
+    closures = await db.cuisine_day_closures.find(
+        {"date": today}, {"_id": 0, "orders": 0}
+    ).sort("closed_at", -1).to_list(20)
+    return {"date": today, "closures": closures, "last_closure": closures[0] if closures else None}
 
 
 @router.get("/cuisine/day-closures")
@@ -588,6 +656,7 @@ async def mark_item_ready(table_id: str, item_index: int, actor_role: str = "", 
     patch = {"items": items, "updated_at": now_iso}
     if all_ready and cui_indexes:
         patch["all_ready_at"] = now_iso
+        patch["all_ready_by"] = actor_name or "cuisinier"
     await db.caisse_tables.update_one({"id": table_id}, {"$set": patch})
     # Historique
     try:
@@ -625,7 +694,7 @@ async def mark_all_items_ready(table_id: str, actor_role: str = "", actor_name: 
             marked_names.append(it.get("name"))
     await db.caisse_tables.update_one(
         {"id": table_id},
-        {"$set": {"items": items, "all_ready_at": now_iso, "updated_at": now_iso}}
+        {"$set": {"items": items, "all_ready_at": now_iso, "all_ready_by": actor_name or "cuisinier", "updated_at": now_iso}}
     )
     try:
         await db.cuisine_events.insert_one({

@@ -1,0 +1,9 @@
+crons:
+  - name: cuisine-close-day
+    description: "Envoie automatiquement à l'administrateur tous les bons cuisine de la journée à 23h55 (heure Bénin)"
+    cron: "55 23 * * *"
+    timezone: "Africa/Porto-Novo"
+    # Cron endpoints must ack 2xx immediately; enqueue/background the actual work.
+    endpoint: "{{BASE_URL}}/api/cron/cuisine-close-day"
+    method: POST
+    enabled: true
