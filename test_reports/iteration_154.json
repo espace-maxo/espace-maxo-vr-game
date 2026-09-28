@@ -1,0 +1,24 @@
+{
+  "summary": "Iter 154 — Cuisinier History (own bons) + close-day send + cron. Backend pytest 7/7 pass covering: actor_name filter on GET /api/cuisine/orders?status_filter=done (only bons marked by that cook returned; both cooks' shown without filter), all_ready_by set via PATCH .../ready (bon-level) AND via item-level PATCH when last item is marked, GET /api/cuisine/my-day before/after close, POST /api/cuisine/close-day success (with proper closure fields and actor_name), 400 empty edge case tolerated, admin day-closures list still shows closures, cron POST /api/cron/cuisine-close-day 401 missing auth / 401 wrong bearer / 200 valid bearer with X-Webhook-Id, duplicate=true idempotency, background task creates auto closure (closed_by='Envoi automatique', auto=true), cron_runs has finished_at+result. Frontend Playwright with cuisinier PIN 1357: TOUT EST PRÊT click (window.confirm auto-accepted) marks bon ready → Historique banner 'Mes bons terminés aujourd'hui' shows 1 bon (own cook's Poulet card) and does NOT show the other cook's Riz bon (filtered by actor_name); send-day button enabled; opens confirm dialog 'Confirmer la clôture'; on confirm shows 'Journée clôturée avec succès' modal; history clears to 'Aucun bon terminé par vous aujourd'hui depuis le dernier envoi' and 'Dernier envoi à l'administrateur : HH:MM (N bons)'; send button becomes disabled.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": [
+    "/app/backend/tests/test_cuisine_history_iter154.py",
+    "/app/test_reports/pytest/iter154.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "markAllReady in CuisinePage.jsx uses window.confirm() — works but not testable via Playwright without dialog handler; consider migrating to a shadcn AlertDialog for consistency with the rest of the app (all other confirmations already use dialogs).",
+    "CuisinePage.jsx (~965 lines) is approaching the maintainability threshold; CuisineHistoryView, closeDay logic, and messages panel could be split into separate files.",
+    "The close-day endpoint aggregates ALL unclosed kitchen tables regardless of which cook marked them (correct behavior for daily send-to-admin). This is expected — cook history is the personal view (filtered by actor_name), while the closure is the whole-kitchen daily snapshot. Consider documenting this dual model near the endpoint to prevent future confusion.",
+    "cron_cuisine_close_day inserts into cron_runs before background task starts; if background task crashes silently, cron_runs may lack finished_at. _auto_close_kitchen_day wraps in try/except but on outer exception outside the try (line 302-303) the run doc could be left without finished_at. Low risk since try wraps the main work."
+  ],
+  "updated_files": ["/app/backend/tests/test_cuisine_history_iter154.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "test_credentials": "cuisinier PIN 1357 (full_name 'Cuisinier Maxo'), admin Nikeland2026",
+  "seed_data_creation": "Seeded (and cleaned) caisse_tables with server_name 'TEST_UI154_Serveur' / 'TEST_ITER154_Serveur' via direct Mongo. Test closures with orders having those TEST server_names or closed_by 'TEST154 *' were removed after tests.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Backend regression: /app/backend/tests/test_cuisine_history_iter154.py — safe to re-run (self-contained seed & cleanup). Frontend selectors used (data-testid stripped at runtime): 'button:has-text(\"Se connecter\")', tabs by text 'En cuisine'/'Historique', 'button:has-text(\"TOUT EST PRÊT\")', 'button:has-text(\"Envoyer les bons du jour à l\\'admin\")', 'button:has-text(\"Confirmer la clôture\")'. IMPORTANT: TOUT EST PRÊT uses window.confirm — Playwright must register page.on('dialog', lambda d: d.accept()) before clicking.",
+  "rca of the issue": "N/A — new feature verification only; no defects observed."
+}

@@ -1249,6 +1249,12 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - **P4** : Refactoring des autres fichiers monolithiques (StockPage, BookingPage, DeliveryPage)
 
 ## Changelog récent
+- **Juin 2026 — Historique cuisinier personnel + envoi journalier à l'admin (Iter 154)** :
+  - `all_ready_by` enregistré sur les endpoints ready ; `GET /cuisine/orders?status_filter=done&actor_name=` filtre les bons terminés par CE cuisinier ; Historique = aujourd'hui uniquement.
+  - Bandeau « Mes bons terminés aujourd'hui » + bouton « Envoyer les bons du jour à l'admin » (réutilise le dialogue de clôture → `POST /cuisine/close-day`, inclut les bons plus anciens non envoyés) ; `GET /cuisine/my-day` affiche le dernier envoi.
+  - Envoi automatique : cron plateforme `.emergent/crons.yml` 23h55 Africa/Porto-Novo → `POST /api/cron/cuisine-close-day` (Bearer `WEBHOOK_CRON_SECRET` dans backend/.env, idempotent via `cron_runs`, tâche de fond, `closed_by='Envoi automatique'`, `auto=true`).
+  - Testé via testing_agent (`iteration_154.json`) : 7/7 backend + flux UI complet.
+
 - **Juin 2026 — Onglet « En cuisine » simplifié (profil cuisinier)** :
   - `cuisine/KitchenCockpit.jsx` réécrit en « tableau de service » : plus de barre SLA ni de KPI dans l'onglet ; une carte par table (n° en gros, chrono, statut couleur, retard rouge clignotant), un gros bouton « PRÊT ? » par plat et un bouton « TOUT EST PRÊT ». Retirés : Démarrer tout, accordéon Ingrédients, barre de progression, bouton supprimer.
   - Nettoyage des tables de test (TEST_*) résiduelles.
