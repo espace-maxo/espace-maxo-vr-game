@@ -57,7 +57,8 @@ export default function FieldStockReportModal({ open, onClose, currentUser, inli
   const userName = currentUser?.full_name || currentUser?.username || "Resp. Op.";
   const kindLabel = kind === "kitchen" ? "cuisine" : "ops";
 
-  const [tab, setTab] = useState("new"); // "new" | "history" | "detail"
+  const [tab, setTab] = useState(currentUser?.role === "admin" ? "history" : "new"); // "new" | "history" | "detail"
+  const [historyStatusFilter, setHistoryStatusFilter] = useState("all"); // all | submitted | review | done
   const [categories, setCategories] = useState([]);
   const [allProducts, setAllProducts] = useState([]);
   const [loadingProducts, setLoadingProducts] = useState(false);
@@ -960,6 +961,29 @@ export default function FieldStockReportModal({ open, onClose, currentUser, inli
                 </div>
               </div>
 
+              {/* Résumé par statut — filtres cliquables (lisibilité admin) */}
+              {isAdmin && reports.length > 0 && (() => {
+                const n = (pred) => reports.filter(pred).length;
+                const chips = [
+                  { id: "all", label: "Tous", count: reports.length, cls: "border-slate-600 text-white", active: "bg-slate-700" },
+                  { id: "submitted", label: "En attente de validation", count: n((r) => r.status === "submitted"), cls: "border-amber-500/50 text-amber-200", active: "bg-amber-500/20" },
+                  { id: "review", label: "À revoir / à modifier", count: n((r) => r.status === "to_modify" || r.status === "discrepancies_review"), cls: "border-rose-500/50 text-rose-200", active: "bg-rose-500/20" },
+                  { id: "done", label: "Validés / rapprochés", count: n((r) => r.status === "correct" || r.status === "reconciled"), cls: "border-emerald-500/50 text-emerald-200", active: "bg-emerald-500/20" },
+                ];
+                return (
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-2" data-testid="field-stock-status-summary">
+                    {chips.map((c) => (
+                      <button key={c.id} type="button" onClick={() => setHistoryStatusFilter(c.id)}
+                        className={`rounded-xl border-2 px-3 py-2.5 text-left transition-all ${c.cls} ${historyStatusFilter === c.id ? c.active + " ring-2 ring-white/10" : "bg-slate-950/40 hover:bg-slate-900"}`}
+                        data-testid={`field-stock-status-chip-${c.id}`}>
+                        <p className="text-3xl font-black leading-none">{c.count}</p>
+                        <p className="text-xs font-bold mt-1 leading-tight">{c.label}</p>
+                      </button>
+                    ))}
+                  </div>
+                );
+              })()}
+
               {reportsLoading ? (
                 <div className="p-8 text-center text-slate-500"><Loader2 className="w-6 h-6 animate-spin mx-auto" /></div>
               ) : reports.length === 0 ? (
@@ -974,9 +998,17 @@ export default function FieldStockReportModal({ open, onClose, currentUser, inli
                 </Card>
               ) : (
                 <div className="space-y-2" data-testid="field-stock-reports-list">
-                  {reports.map((r) => {
+                  {reports.filter((r) => {
+                    if (!isAdmin || historyStatusFilter === "all") return true;
+                    if (historyStatusFilter === "submitted") return r.status === "submitted";
+                    if (historyStatusFilter === "review") return r.status === "to_modify" || r.status === "discrepancies_review";
+                    return r.status === "correct" || r.status === "reconciled";
+                  }).map((r) => {
                     const st = STATUS_LABELS[r.status] || STATUS_LABELS.submitted;
                     const StIcon = st.icon;
+                    const _dl = new Date(r.created_at).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+                    const dateLabel = _dl.charAt(0).toUpperCase() + _dl.slice(1);
+                    const timeLabel = new Date(r.created_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
                     return (
                     <button
                       key={r.id}
@@ -1001,60 +1033,59 @@ export default function FieldStockReportModal({ open, onClose, currentUser, inli
                         </div>
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2 flex-wrap mb-1">
-                            <span className="text-white font-bold text-sm sm:text-base truncate">{r.created_by_name}</span>
-                            <Badge className={`text-[10px] font-bold ring-1 ${st.badgeClass}`} data-testid={`field-stock-status-badge-${r.id}`}>
-                              {st.short}
+                            <span className="text-white font-black text-base sm:text-lg truncate">{r.created_by_name}</span>
+                            {r.kind === "kitchen" ? (
+                              <Badge className="bg-amber-500/20 text-amber-200 border border-amber-500/40 text-xs">🍳 Cuisine</Badge>
+                            ) : (
+                              <Badge className="bg-cyan-500/20 text-cyan-200 border border-cyan-500/40 text-xs">📋 Resp. Op.</Badge>
+                            )}
+                            <Badge className={`text-xs font-bold ring-1 px-2.5 py-1 ${st.badgeClass} ml-auto`} data-testid={`field-stock-status-badge-${r.id}`}>
+                              <StIcon className="w-3.5 h-3.5 mr-1" /> {st.label}
                             </Badge>
                           </div>
-                          {/* Ligne 2 : Kind + Date */}
-                          <div className="flex items-center gap-2 flex-wrap text-[11px] mb-2">
-                            {r.kind === "kitchen" ? (
-                              <Badge className="bg-amber-500/20 text-amber-200 border border-amber-500/40">🍳 Cuisine</Badge>
-                            ) : (
-                              <Badge className="bg-cyan-500/20 text-cyan-200 border border-cyan-500/40">📋 Resp. Op.</Badge>
+                          {/* Ligne 2 : Date en clair */}
+                          <p className="text-slate-300 text-sm mb-2">
+                            {dateLabel} <span className="text-slate-500">à</span> {timeLabel}
+                            {r.last_status_by && r.status !== "submitted" && (
+                              <span className="text-slate-500 text-xs normal-case" title={r.last_status_notes || ""}> · traité par <b className="text-slate-300">{r.last_status_by}</b></span>
                             )}
-                            <span className="text-slate-400 font-mono">
-                              {new Date(r.created_at).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", year: "2-digit" })}
-                              <span className="text-slate-600 mx-1">·</span>
-                              {new Date(r.created_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}
-                            </span>
-                          </div>
-                          {/* Ligne 3 : Chips métriques */}
-                          <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-800/80 border border-slate-700 text-slate-200 font-mono font-semibold">
-                              <FileText className="w-3 h-3" />
-                              {r.items_count} <span className="text-slate-500 font-normal">ligne{r.items_count > 1 ? "s" : ""}</span>
+                          </p>
+                          {/* Ligne 3 : Chiffres clés en mots */}
+                          <div className="flex items-center gap-2 flex-wrap text-sm">
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-800/80 border border-slate-700 text-slate-100">
+                              <FileText className="w-4 h-4 text-slate-400" />
+                              <b className="font-mono">{r.items_count}</b> produit{r.items_count > 1 ? "s" : ""} compté{r.items_count > 1 ? "s" : ""}
                             </span>
                             {r.rupture_count > 0 && (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-rose-500/15 border border-rose-500/40 text-rose-200 font-mono font-semibold">
-                                <AlertTriangle className="w-3 h-3" />
-                                {r.rupture_count} <span className="text-rose-300/70 font-normal">rupt.</span>
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-500/15 border border-rose-500/40 text-rose-100">
+                                <AlertTriangle className="w-4 h-4" />
+                                <b className="font-mono">{r.rupture_count}</b> rupture{r.rupture_count > 1 ? "s" : ""}
                               </span>
                             )}
-                            {isAdmin && r.total_ecart_positif > 0 && (
-                              <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/40 text-emerald-200 font-mono font-semibold">
-                                +{r.total_ecart_positif}
+                            {isAdmin && (r.total_ecart_positif > 0 || r.total_ecart_negatif < 0) && (
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-800/80 border border-slate-700 text-slate-100">
+                                Écarts :
+                                {r.total_ecart_positif > 0 && <b className="font-mono text-emerald-300">+{r.total_ecart_positif}</b>}
+                                {r.total_ecart_negatif < 0 && <b className="font-mono text-rose-300">{r.total_ecart_negatif}</b>}
                               </span>
                             )}
-                            {isAdmin && r.total_ecart_negatif < 0 && (
-                              <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-md bg-rose-500/15 border border-rose-500/40 text-rose-200 font-mono font-semibold">
-                                {r.total_ecart_negatif}
-                              </span>
-                            )}
-                            {r.last_status_by && r.status !== "submitted" && (
-                              <span className="text-slate-500 truncate max-w-full text-[10px]" title={r.last_status_notes || ""}>
-                                par <b className="text-slate-400">{r.last_status_by}</b>
+                            {isAdmin && !(r.total_ecart_positif > 0 || r.total_ecart_negatif < 0) && r.status !== "submitted" && (
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-200">
+                                <CheckCircle2 className="w-4 h-4" /> Aucun écart
                               </span>
                             )}
                           </div>
                           {/* Notes en dernière ligne (mobile OK, wrap) */}
                           {r.notes && (
-                            <p className="mt-2 pt-2 border-t border-slate-800/70 text-[11px] text-slate-400 italic line-clamp-2">
+                            <p className="mt-2 pt-2 border-t border-slate-800/70 text-sm text-slate-400 italic line-clamp-2">
                               « {r.notes} »
                             </p>
                           )}
                         </div>
-                        <ChevronRight className="w-4 h-4 text-slate-500 shrink-0 self-center group-hover:text-emerald-400 group-hover:translate-x-0.5 transition-all" />
+                        <span className="shrink-0 self-center flex items-center gap-1 text-xs font-bold text-slate-400 group-hover:text-emerald-300 transition-colors">
+                          <span className="hidden sm:inline">Voir le détail</span>
+                          <ChevronRight className="w-5 h-5 group-hover:translate-x-0.5 transition-transform" />
+                        </span>
                       </div>
                     </button>
                     );
@@ -1094,7 +1125,7 @@ export default function FieldStockReportModal({ open, onClose, currentUser, inli
                       )}
                     </div>
                     <p className="text-slate-500 text-xs mt-1 flex items-center gap-1.5 flex-wrap">
-                      <span className="font-mono">{new Date(selectedReport.created_at).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" })}</span>
+                      <span className="text-slate-200">{new Date(selectedReport.created_at).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" })} à {new Date(selectedReport.created_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}</span>
                       {selectedReport.reconciled_at && (
                         <span className="text-emerald-400">· Rapproché par <b>{selectedReport.reconciled_by}</b></span>
                       )}
@@ -1343,30 +1374,40 @@ export default function FieldStockReportModal({ open, onClose, currentUser, inli
                 <div className="hidden md:block border border-slate-800 rounded-md max-h-[50vh] overflow-auto bg-slate-950/40">
                   <table className="w-full text-sm">
                     <thead className="sticky top-0 bg-slate-900 z-10">
-                      <tr className="border-b border-slate-800 text-xs uppercase text-slate-500">
-                        <th className="px-3 py-2 text-left">Produit</th>
-                        {isAdmin && <th className="px-3 py-2 text-right">Sys. au moment</th>}
-                        <th className="px-3 py-2 text-right">Compté</th>
-                        {isAdmin && <th className="px-3 py-2 text-right">Écart</th>}
+                      <tr className="border-b border-slate-700 text-xs uppercase tracking-wider text-slate-400 font-bold">
+                        <th className="px-4 py-3 text-left">Produit</th>
+                        {isAdmin && <th className="px-4 py-3 text-right">Stock système</th>}
+                        <th className="px-4 py-3 text-right">Compté sur place</th>
+                        {isAdmin && <th className="px-4 py-3 text-right">Écart</th>}
                       </tr>
                     </thead>
                     <tbody>
                       {visibleItems.length === 0 ? (
                         <tr><td colSpan={isAdmin ? 4 : 2} className="p-4 text-center text-slate-500 text-xs">Aucune ligne ne correspond au filtre</td></tr>
-                      ) : visibleItems.map((it) => {
+                      ) : visibleItems.map((it, idx) => {
                         const e = it.ecart || 0;
-                        const cls = e > 0 ? "text-emerald-400" : e < 0 ? "text-rose-400" : "text-slate-500";
+                        const isRupture = it.counted_qty <= 0;
+                        const rowBg = e !== 0
+                          ? (e > 0 ? "bg-emerald-500/5" : "bg-rose-500/5")
+                          : idx % 2 === 1 ? "bg-slate-950/40" : "";
+                        const pill = e > 0
+                          ? "bg-emerald-500/20 text-emerald-200 border-emerald-500/40"
+                          : e < 0
+                            ? "bg-rose-500/20 text-rose-200 border-rose-500/40"
+                            : "bg-slate-800 text-slate-400 border-slate-700";
                         return (
-                          <tr key={it.product_id} className="border-b border-slate-800/60 hover:bg-slate-900/40">
-                            <td className="px-3 py-2 text-slate-200">
+                          <tr key={it.product_id} className={`border-b border-slate-800/60 hover:bg-slate-800/40 ${rowBg}`} data-testid={`field-stock-item-row-${it.product_id}`}>
+                            <td className="px-4 py-3 text-slate-100 text-base font-semibold">
                               {it.product_name}
-                              {it.counted_qty <= 0 && <Badge className="ml-2 bg-rose-500/15 text-rose-300 text-[10px]">Rupture</Badge>}
+                              {isRupture && <Badge className="ml-2 bg-rose-500/20 text-rose-200 border border-rose-500/40 text-xs">Rupture</Badge>}
                             </td>
-                            {isAdmin && <td className="px-3 py-2 text-right text-slate-400 text-xs">{it.system_qty_at_submit} <span className="text-slate-600">{it.unit}</span></td>}
-                            <td className="px-3 py-2 text-right text-white font-mono">{it.counted_qty} <span className="text-slate-500 text-xs">{it.unit}</span></td>
+                            {isAdmin && <td className="px-4 py-3 text-right text-slate-300 text-base font-mono">{it.system_qty_at_submit} <span className="text-slate-500 text-xs">{it.unit}</span></td>}
+                            <td className="px-4 py-3 text-right text-white text-lg font-black font-mono">{it.counted_qty} <span className="text-slate-500 text-xs font-normal">{it.unit}</span></td>
                             {isAdmin && (
-                              <td className={`px-3 py-2 text-right font-mono font-bold ${cls}`}>
-                                {e > 0 ? "+" : ""}{e}
+                              <td className="px-4 py-3 text-right">
+                                <span className={`inline-block min-w-[64px] text-center px-2.5 py-1 rounded-lg border font-mono font-black text-base ${pill}`}>
+                                  {e > 0 ? "+" : ""}{e === 0 ? "=" : e}
+                                </span>
                               </td>
                             )}
                           </tr>

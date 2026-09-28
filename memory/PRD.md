@@ -1249,6 +1249,12 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - **P4** : Refactoring des autres fichiers monolithiques (StockPage, BookingPage, DeliveryPage)
 
 ## Changelog récent
+- **Juin 2026 — Point de stock (admin) plus lisible** (`FieldStockReportModal.jsx`) :
+  - L'admin arrive directement sur « Tous les rapports » ; 4 grosses cartes-filtres par statut (Tous / En attente / À revoir / Validés).
+  - Cartes de rapport : nom en gros, statut en toutes lettres, date en français clair (« Samedi 11 juillet à 09:33 »), chiffres en mots (« 12 produits comptés », « 3 ruptures », « Écarts : +38 / −5 », « Aucun écart »), lien « Voir le détail ».
+  - Détail : en-têtes « Stock système / Compté sur place / Écart », texte agrandi, lignes zébrées, écarts non nuls surlignés avec pastille colorée (= si nul).
+  - Vérifié par screenshots.
+
 - **Juin 2026 — Cascade suppression/annulation bon → profil cuisinier** :
   - `invoices.py::_cascade_delete_invoice_kitchen` : sur `DELETE /invoices/{id}` et sur passage à `validation_status=cancelled`, suppression des `caisse_tables` liées (`virt-inv-{id}`, `from_invoice_id`, `pending_invoice_id`) et de tous les `kitchen_orders` liés (tous statuts). Le bon disparaît d'En cuisine / Recettes / Historique du cuisinier (polling auto). Vérifié par curl (vente directe + table).
 
