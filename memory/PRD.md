@@ -1249,6 +1249,11 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - **P4** : Refactoring des autres fichiers monolithiques (StockPage, BookingPage, DeliveryPage)
 
 ## Changelog récent
+- **Juin 2026 — Onglet « En cuisine » simplifié (profil cuisinier)** :
+  - `cuisine/KitchenCockpit.jsx` réécrit en « tableau de service » : plus de barre SLA ni de KPI dans l'onglet ; une carte par table (n° en gros, chrono, statut couleur, retard rouge clignotant), un gros bouton « PRÊT ? » par plat et un bouton « TOUT EST PRÊT ». Retirés : Démarrer tout, accordéon Ingrédients, barre de progression, bouton supprimer.
+  - Nettoyage des tables de test (TEST_*) résiduelles.
+  - Vérifié par screenshot (PIN cuisinier 1357).
+
 - **Juin 2026 — Verrou Bon-Client Resp. Op. tant que bons production non imprimés (Iter 153)** :
   - `invoices.production_bons.{cuisine|bar|jeux}` = `{printed_at, printed_by, role}` ; `POST /api/invoices/{id}/mark-bon-printed {department}` appelé automatiquement à chaque impression Cuisine/Bar/Jeux (boutons BONS + « Envoyer la commande »).
   - Backend : `PUT /invoices/{id}` (validation) et `POST /invoices` (déjà validée) renvoient **409** pour `actor_role=manager` si un bon requis manque ; admin non bloqué. Mapping : cuisine = salle_jardin/accompagnements, bar = bar, jeux = jeux.
