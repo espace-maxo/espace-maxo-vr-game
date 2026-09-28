@@ -32,6 +32,7 @@ import { beepNewOrder, playBeep } from "../lib/notificationBeep";
 import DailyReportPanel from "../components/DailyReportPanel";
 import CuisineStockTab from "./cuisine/CuisineStockTab";
 import FicheTechniqueTab from "./cuisine/FicheTechniqueTab";
+import SimpleRecettesBoard from "./cuisine/SimpleRecettesBoard";
 import KitchenCockpit from "./cuisine/KitchenCockpit";
 import FieldStockReportModal from "./caisse/components/FieldStockReportModal";
 
@@ -621,7 +622,9 @@ const CuisinePage = ({ currentUser, onLogout }) => {
 
           {/* 🆕 FICHE TECHNIQUE (Fév 2026) */}
           <TabsContent value="fiche_technique" className="mt-3">
-            <FicheTechniqueTab currentUser={currentUser} />
+            {currentUser?.role === "cuisinier"
+              ? <SimpleRecettesBoard currentUser={currentUser} />
+              : <FicheTechniqueTab currentUser={currentUser} />}
           </TabsContent>
 
           {/* SCAN */}
