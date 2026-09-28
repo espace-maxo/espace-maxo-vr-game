@@ -50,7 +50,7 @@ const SimpleStockBoard = ({ currentUser }) => {
       setReports(list.slice(0, 10));
       if (list[0]) {
         const d = await axios.get(`${API}/field-stock/reports/${list[0].id}`);
-        const items = d.data?.report?.items || [];
+        const items = d.data?.report?.items || d.data?.items || [];
         const c = {};
         const ids = [];
         for (const it of items) {

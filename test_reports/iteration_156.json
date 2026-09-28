@@ -1,0 +1,28 @@
+{
+  "summary": "Iter 156 — Cuisinier POINT DE STOCK simple board. E2E OK with PIN 1357 (Cuisinier Maxo). Tab 'POINT DE STOCK' renders [data-testid='simple-stock-board'] with 'Mon point de stock cuisine', 'Ajouter un produit'; old complex UI ('Nouveau relevé', 'Historique des points', 'Créer un produit') is absent. Search 'riz' returns 7 picks, tap adds row with toast, Escape closes dialog. +2 → 2, -1 → 1, direct type '3.5' → 3.5 accepted. Header 'X produits · Y comptés' updates. Send button is disabled with filledCount=0, enabled otherwise. Click ENVOYER → confirm accepted → toast 'Point de stock envoyé · 1 produit(s)' → 'Mes derniers envois' now shows a new row '28/09 14:35 · 1 produit · Envoyé · en attente'. × remove works. Regression: EN CUISINE, RECETTES, HISTORIQUE tabs still present. Pre-fill: after full page reload + re-login, POINT DE STOCK opens with 'Riz blanc' pre-selected and quantity 3.5 restored from last submitted report. Backend: POST /api/field-stock/reports with x_user_id/x_user_name → created_by_id/created_by_name persisted; GET /api/field-stock/reports?kind=kitchen&role=cuisinier&user_id=<cook> returns only that cook's kitchen reports with items_count/status='submitted'; GET /api/field-stock/reports/{id} returns full doc with items[{product_id,counted_qty,...}]; admin unfiltered GET /api/field-stock/reports?kind=kitchen includes it. DELETE /api/field-stock/reports/{id}?x_user_role=admin works for cleanup.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Pre-fill from last kitchen report", "issue": "SimpleStockBoard read d.data?.report?.items but GET /api/field-stock/reports/{id} returns items at the top level (no 'report' wrapper). Pre-fill of quantities/ids would silently fail. FIXED in this iteration by falling back to d.data?.items.", "affected_selectors": ["[data-testid='simple-stock-board']"]}
+    ],
+    "design_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "SimpleStockBoard.load(): initial fix uses `d.data?.report?.items || d.data?.items`; consider removing the legacy `report.*` path once confirmed no other endpoint variant returns that shape — it's dead code today.",
+    "SimpleStockBoard hardcodes fetch of ONLY the most recent report for prefill (list[0]). If that report is 'to_modify' the cook still gets its counts back — likely desired, but worth documenting in the header (e.g., 'Reprise du dernier envoi · statut …').",
+    "counts merge `setCounts((prev) => ({ ...c, ...prev }))` keeps prev values ON TOP of the newly fetched ones, so if the user edited before load resolves their edits win — good, but as a result *re-clicking Refresh* will not re-import server counts when local values already exist. Consider explicit 'reset from last report' button.",
+    "listKey uses userId derived from currentUser?.id||username; if id is undefined at first render (fallback 'unknown') localStorage keys collide across users on shared devices — minor risk.",
+    "Toast 'Erreur de chargement du point de stock' swallows the actual error; log e via console.error for debug."
+  ],
+  "updated_files": ["/app/frontend/src/pages/cuisine/SimpleStockBoard.jsx"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "test_credentials": "cuisinier PIN 1357 (Cuisinier Maxo, id=a066847c-facf-4116-97d9-2ff396796311)",
+  "seed_data_creation": "Created 2 TEST kitchen field-stock reports during testing; both deleted via DELETE /api/field-stock/reports/{id}?x_user_role=admin.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Simple board selectors: [data-testid='simple-stock-board'], stock-add-product-btn, stock-search-input, stock-pick-{id}, stock-row-{id}, stock-plus-{id}, stock-minus-{id}, stock-qty-{id}, stock-remove-{id}, stock-send-btn, stock-my-reports, stock-report-{id}, stock-refresh. window.confirm is used by ENVOYER — register page.on('dialog', d.accept()) before click. Pre-fill loads on mount from GET /api/field-stock/reports (kind=kitchen&role=cuisinier&user_id=...) then GET /api/field-stock/reports/{id} for items. Backend endpoint returns items at TOP level (not nested).",
+  "rca of the issue": "Frontend prefill relied on response shape `{report:{items:[...]}}` but /api/field-stock/reports/{id} returns the report document directly. Cook would see empty quantities after re-login even though a previous report existed. Reproduction: submit any kitchen report, reload, log back in — before the fix, only ids restored (if any) and counts empty; after fix, counts pre-fill correctly. Mitigation applied: read `d.data?.items` as fallback in SimpleStockBoard.jsx (line 53)."
+}

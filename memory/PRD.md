@@ -1249,6 +1249,11 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - **P4** : Refactoring des autres fichiers monolithiques (StockPage, BookingPage, DeliveryPage)
 
 ## Changelog récent
+- **Juin 2026 — Onglet « Point de stock » simplifié (profil cuisinier, Iter 156)** :
+  - Nouveau `cuisine/SimpleStockBoard.jsx` rendu pour `role === 'cuisinier'` (admin/manager conservent `FieldStockReportModal`).
+  - « Ma liste » de produits (localStorage + reprise du dernier rapport cuisine), recherche « Ajouter un produit », lignes avec grosses touches − / + et saisie directe, bouton unique « ENVOYER LE POINT DE STOCK (N) » → `POST /field-stock/reports kind=kitchen`, liste « Mes derniers envois » avec statuts.
+  - Testé via testing_agent (`iteration_156.json`) : E2E OK (le testing agent a ajouté le fallback `d.data?.items`).
+
 - **Juin 2026 — Onglet « Recettes » simplifié (profil cuisinier, Iter 155)** :
   - Nouveau `cuisine/SimpleRecettesBoard.jsx` rendu à la place de `FicheTechniqueTab` quand `role === 'cuisinier'` (admin/manager gardent la vue complète).
   - Deux gros boutons « À PRÉPARER » (pending + in_progress) / « TERMINÉS » (aujourd'hui) ; carte par plat : nom en gros ×qté, table, chrono, ingrédients cochables d'un tap, un seul bouton COMMENCER → TERMINER (force après confirmation si rien coché). Plus d'archivage/suppression/photo/ajout d'ingrédient côté cuisinier.
