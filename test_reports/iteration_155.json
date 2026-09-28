@@ -1,0 +1,19 @@
+{
+  "summary": "Iter 155 — Cuisinier Recettes simple board. Frontend flow verified end-to-end with PIN 1357 at /caisse: 'Recettes' tab renders SimpleRecettesBoard (data-testid=simple-recettes-board) with the two big toggles À PRÉPARER and TERMINÉS and a refresh button — old sub-tabs 'Nouveau bon', 'Archivés' etc. are gone. Created a TEST_Recette_Simple pending order + 1 ingredient (Abats de boeuf) via API; card appears with '×1 TEST_Recette_Simple', label À PRÉPARER, ingredient row 0/1 and big COMMENCER button. Click COMMENCER → toast 'Préparation commencée', card flips to EN COURS with running chrono and TERMINER button. Tap ingredient row → becomes green/checked (line-through, emerald bg). Click TERMINER → toast 'Plat terminé · 1 produit(s) déstocké(s)', card disappears from À PRÉPARER, appears in TERMINÉS with status 'completed' and prep time. Regression: 'En cuisine' + 'Historique' tabs still render fine. Backend quick check: POST /api/kitchen-orders/{id}/complete with force=true and no checked ingredients → 200, decremented_count=0, order visible in GET /api/kitchen-orders?status=completed.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": [],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "SimpleRecettesBoard.complete() uses window.confirm() for the 'no ingredient checked' warning — consistent with existing markAllReady pattern but not Playwright-friendly; consider migrating both to shadcn AlertDialog for a uniform UX/testability.",
+    "todoCount only reflects counts.pending (from the pending GET) and ignores counts.in_progress from a separate response; correct in practice because backend counts are global per call, but slightly fragile — using orders.length while on the 'todo' view would be more robust."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "test_credentials": "cuisinier PIN 1357 (Cuisinier Maxo)",
+  "seed_data_creation": "Created & cleaned kitchen orders TEST_Recette_Simple and TEST_Recette_Force via /api/kitchen-orders (both deleted after test, completed one cancelled-then-deleted).",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Simple board selectors: [data-testid='simple-recettes-board'], recettes-view-todo, recettes-view-done, recettes-refresh, recipe-card-{id} (with data-status), recipe-start-{id}, recipe-complete-{id}, recipe-ing-{id}-{idx}. window.confirm is used by TERMINER when no ingredient checked — register page.on('dialog', d.accept()) before clicking.",
+  "rca of the issue": "N/A — new feature verification only; behaves as specified."
+}

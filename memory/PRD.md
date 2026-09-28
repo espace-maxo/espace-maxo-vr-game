@@ -1249,6 +1249,11 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - **P4** : Refactoring des autres fichiers monolithiques (StockPage, BookingPage, DeliveryPage)
 
 ## Changelog récent
+- **Juin 2026 — Onglet « Recettes » simplifié (profil cuisinier, Iter 155)** :
+  - Nouveau `cuisine/SimpleRecettesBoard.jsx` rendu à la place de `FicheTechniqueTab` quand `role === 'cuisinier'` (admin/manager gardent la vue complète).
+  - Deux gros boutons « À PRÉPARER » (pending + in_progress) / « TERMINÉS » (aujourd'hui) ; carte par plat : nom en gros ×qté, table, chrono, ingrédients cochables d'un tap, un seul bouton COMMENCER → TERMINER (force après confirmation si rien coché). Plus d'archivage/suppression/photo/ajout d'ingrédient côté cuisinier.
+  - Testé via testing_agent (`iteration_155.json`) : flux complet OK.
+
 - **Juin 2026 — Historique cuisinier personnel + envoi journalier à l'admin (Iter 154)** :
   - `all_ready_by` enregistré sur les endpoints ready ; `GET /cuisine/orders?status_filter=done&actor_name=` filtre les bons terminés par CE cuisinier ; Historique = aujourd'hui uniquement.
   - Bandeau « Mes bons terminés aujourd'hui » + bouton « Envoyer les bons du jour à l'admin » (réutilise le dialogue de clôture → `POST /cuisine/close-day`, inclut les bons plus anciens non envoyés) ; `GET /cuisine/my-day` affiche le dernier envoi.
