@@ -710,6 +710,10 @@ async def update_invoice(
             action_label = "validate"
         elif new_status == "cancelled" and old_status != "cancelled":
             action_label = "cancel"
+            try:
+                await _cascade_delete_invoice_kitchen(current_invoice, "cancelled")
+            except Exception as _ce:
+                logger.warning(f"cascade cuisine on cancel failed: {_ce}")
 
         # Refresh doc for snapshot
         refreshed = {**current_invoice, **invoice_data}
@@ -1107,6 +1111,28 @@ async def resync_destockage(date: Optional[str] = None, all_past: bool = False, 
     }
 
 
+async def _cascade_delete_invoice_kitchen(invoice: dict, reason: str = "deleted"):
+    """Bon supprimé/annulé par l'admin → disparaît partout chez le cuisinier
+    (tables cuisine liées, bons kitchen_orders, tous statuts)."""
+    inv_id = invoice.get("id")
+    if not inv_id:
+        return {"tables": 0, "kitchen_orders": 0}
+    tables = await db.caisse_tables.find(
+        {"$or": [{"id": f"virt-inv-{inv_id}"}, {"from_invoice_id": inv_id}, {"pending_invoice_id": inv_id}]},
+        {"_id": 0, "id": 1},
+    ).to_list(50)
+    table_ids = [t["id"] for t in tables]
+    ko_q = {"$or": [{"invoice_id": inv_id}]}
+    if table_ids:
+        ko_q["$or"].append({"caisse_table_id": {"$in": table_ids}})
+    ko_res = await db.kitchen_orders.delete_many(ko_q)
+    t_res = await db.caisse_tables.delete_many({"id": {"$in": table_ids}}) if table_ids else None
+    deleted_tables = t_res.deleted_count if t_res else 0
+    if deleted_tables or ko_res.deleted_count:
+        logger.info(f"Invoice {invoice.get('invoice_number')} {reason}: cascade cuisine → {deleted_tables} table(s), {ko_res.deleted_count} kitchen_order(s)")
+    return {"tables": deleted_tables, "kitchen_orders": ko_res.deleted_count}
+
+
 @router.delete("/invoices/{invoice_id}")
 async def delete_invoice(
     invoice_id: str,
@@ -1132,6 +1158,8 @@ async def delete_invoice(
         if result.deleted_count == 0:
             raise HTTPException(status_code=404, detail="Facture non trouvée")
 
+        cascade = await _cascade_delete_invoice_kitchen(existing, "deleted")
+
         await _log_audit(
             "invoice",
             existing,
@@ -1139,7 +1167,7 @@ async def delete_invoice(
             {"name": actor_name, "role": actor_role},
             None,
         )
-        return {"success": True}
+        return {"success": True, "cuisine_cascade": cascade}
     except HTTPException:
         raise
     except Exception as e:
