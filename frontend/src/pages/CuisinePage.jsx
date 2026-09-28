@@ -33,6 +33,7 @@ import DailyReportPanel from "../components/DailyReportPanel";
 import CuisineStockTab from "./cuisine/CuisineStockTab";
 import FicheTechniqueTab from "./cuisine/FicheTechniqueTab";
 import SimpleRecettesBoard from "./cuisine/SimpleRecettesBoard";
+import SimpleStockBoard from "./cuisine/SimpleStockBoard";
 import KitchenCockpit from "./cuisine/KitchenCockpit";
 import FieldStockReportModal from "./caisse/components/FieldStockReportModal";
 
@@ -862,7 +863,9 @@ const CuisinePage = ({ currentUser, onLogout }) => {
 
           {/* POINT DE STOCK CUISINE — saisie physique indépendante (justif appro) */}
           <TabsContent value="field_stock" className="mt-3">
-            <FieldStockReportModal inline kind="kitchen" currentUser={currentUser} />
+            {currentUser?.role === "cuisinier"
+              ? <SimpleStockBoard currentUser={currentUser} />
+              : <FieldStockReportModal inline kind="kitchen" currentUser={currentUser} />}
           </TabsContent>
         </Tabs>
 
