@@ -1249,6 +1249,10 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - **P4** : Refactoring des autres fichiers monolithiques (StockPage, BookingPage, DeliveryPage)
 
 ## Changelog récent
+- **Juin 2026 — Régularisation des bons cuisine du jour** :
+  - `POST /api/cuisine/regularize-today {actor_role, actor_name, date?}` (admin/manager) : pour chaque bon en attente du jour (Bénin) avec plats cuisine → crée la table virtuelle manquante, restaure les items d'une table vidée, réactive une table « clôturée », lie `pending_invoice_id`. Idempotent.
+  - Bouton « Régulariser cuisine (jour) » dans Opérations → Bons (admin/manager) avec toast récapitulatif. Vérifié par curl + screenshot.
+
 - **Juin 2026 — Bons cuisine systématiques + unité modifiable (Iter 157)** :
   - `server.py PUT /caisse/tables` : nouveaux plats non prêts → reset `all_ready_at/by` (le bon redevient actif chez le cuisinier).
   - `invoices.py create_invoice` : table virtuelle `virt-inv-*` aussi quand `table_number` sans table active.

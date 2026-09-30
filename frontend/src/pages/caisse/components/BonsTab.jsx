@@ -3,7 +3,9 @@
  * Deux sous-onglets : Factures (bons en attente) et MANAGER GENERAL.
  * Tous les handlers et états sont gérés par CaissePage.jsx et passés en props.
  */
-import React from 'react';
+import React, { useState } from 'react';
+import axios from 'axios';
+import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -11,7 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Printer, UserCircle, AlertTriangle, Edit2, CheckCircle, Eye,
-  Trash2, Wine, Gamepad2, FileText, CreditCard
+  Trash2, Wine, Gamepad2, FileText, CreditCard, ChefHat, Loader2
 } from 'lucide-react';
 import SalaryCreditsBanner from './SalaryCreditsBanner';
 import DGGroupedTab from './DGGroupedTab';
@@ -19,6 +21,7 @@ import CreditOrdersGroupedTab from './CreditOrdersGroupedTab';
 import { PRODUCTION_LABELS, requiredProductionBons, missingProductionBons } from '../utils/productionBons';
 
 const formatPrice = (p) => new Intl.NumberFormat('fr-FR').format(p || 0);
+const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
 const BonsTab = ({
   currentUser,
@@ -48,6 +51,24 @@ const BonsTab = ({
   const isServer = currentUser?.role === 'server';
   const canManage = isAdmin || isManager;
   const serverName = currentUser?.full_name || currentUser?.username;
+  const [regularizing, setRegularizing] = useState(false);
+
+  const regularizeCuisine = async () => {
+    setRegularizing(true);
+    try {
+      const r = await axios.post(`${API}/cuisine/regularize-today`, { actor_role: currentUser?.role, actor_name: serverName });
+      const d = r.data || {};
+      if (d.total_fixed > 0) {
+        toast.success(`Cuisine régularisée : ${d.total_fixed} bon(s) — ${d.created.length} créé(s), ${d.restored.length} restauré(s), ${d.reopened.length} réactivé(s)`, { duration: 8000 });
+      } else {
+        toast.info(`Rien à régulariser : ${d.already_ok} bon(s) déjà visible(s) en cuisine`);
+      }
+    } catch (e) {
+      toast.error(e?.response?.data?.detail || "Erreur lors de la régularisation");
+    } finally {
+      setRegularizing(false);
+    }
+  };
 
   const pendingInvoices = invoices.filter(i =>
     i.validation_status === 'pending' &&
@@ -93,13 +114,29 @@ const BonsTab = ({
                 {invoices.filter(i => i.validation_status === 'pending').length}
               </Badge>
             </h2>
-            <Input
-              type="date"
-              value={filterDate}
-              onChange={(e) => setFilterDate(e.target.value)}
-              className="bg-slate-800/50 border-slate-700 text-white w-auto"
-              data-testid="bons-filter-date"
-            />
+            <div className="flex items-center gap-2 flex-wrap">
+              {canManage && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={regularizeCuisine}
+                  disabled={regularizing}
+                  className="border-amber-500/50 text-amber-200 hover:bg-amber-500/10 h-9"
+                  title="Refaire apparaître chez le cuisinier tous les bons du jour en attente contenant des plats"
+                  data-testid="regularize-cuisine-btn"
+                >
+                  {regularizing ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <ChefHat className="w-4 h-4 mr-1" />}
+                  Régulariser cuisine (jour)
+                </Button>
+              )}
+              <Input
+                type="date"
+                value={filterDate}
+                onChange={(e) => setFilterDate(e.target.value)}
+                className="bg-slate-800/50 border-slate-700 text-white w-auto"
+                data-testid="bons-filter-date"
+              />
+            </div>
           </div>
 
           {/* Cancellation requests (admin) */}

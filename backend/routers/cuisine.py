@@ -1234,3 +1234,87 @@ async def delete_need(need_id: str, actor_role: str = ""):
         raise HTTPException(400, "Vous ne pouvez supprimer qu'un besoin en attente")
     await db.cuisine_needs.delete_one({"id": need_id})
     return {"success": True}
+
+@router.post("/cuisine/regularize-today")
+async def regularize_today_bons(payload: dict = None):
+    """Admin/Manager : (re)fait apparaître chez le Cuisinier tous les bons en attente du jour
+    contenant des plats cuisine (tables sans items, bons sans table, tables marquées 'clôturées')."""
+    payload = payload or {}
+    actor_role = payload.get("actor_role") or ""
+    actor_name = payload.get("actor_name") or "Admin"
+    if actor_role not in ("admin", "manager"):
+        raise HTTPException(403, "Action réservée à l'administrateur")
+    date_str = payload.get("date") or _benin_today()
+    now_iso = datetime.now(timezone.utc).isoformat()
+
+    invoices = await db.invoices.find(
+        {"validation_status": "pending", "created_at": {"$regex": f"^{date_str}"}},
+        {"_id": 0},
+    ).to_list(2000)
+
+    created, restored, reopened, already_ok = [], [], [], 0
+    for inv in invoices:
+        cui_items = [it for it in (inv.get("items") or []) if _is_cuisine_item(it)]
+        if not cui_items:
+            continue
+        inv_id = inv["id"]
+        table = await db.caisse_tables.find_one(
+            {"$or": [{"id": f"virt-inv-{inv_id}"}, {"from_invoice_id": inv_id}, {"pending_invoice_id": inv_id}]}, {"_id": 0}
+        )
+        if not table and inv.get("table_number"):
+            table = await db.caisse_tables.find_one(
+                {"table_number": inv["table_number"], "status": {"$ne": "invoiced"}}, {"_id": 0}
+            )
+        label = f"{inv.get('invoice_number', '')} · T{inv.get('table_number') or 0} · {inv.get('customer_name') or ''}".strip(" ·")
+
+        if not table:
+            await db.caisse_tables.insert_one({
+                "id": f"virt-inv-{inv_id}",
+                "table_number": inv.get("table_number") or 0,
+                "server_name": inv.get("created_by") or "Vente directe",
+                "client_name": inv.get("customer_name") or "Client",
+                "items": [dict(it) for it in (inv.get("items") or [])],
+                "status": "ready_to_invoice",
+                "created_at": inv.get("created_at") or now_iso,
+                "updated_at": now_iso,
+                "from_invoice_id": inv_id,
+                "is_virtual_cuisine_table": True,
+                "all_ready_at": None,
+                "notes": inv.get("notes") or "",
+                "regularized_at": now_iso,
+                "regularized_by": actor_name,
+            })
+            created.append(label)
+            continue
+
+        patch = {}
+        table_cui = [it for it in (table.get("items") or []) if _is_cuisine_item(it)]
+        if not table_cui:
+            patch["items"] = [dict(it) for it in (inv.get("items") or [])]
+            patch["all_ready_at"] = None
+            patch["all_ready_by"] = None
+            restored.append(label)
+        if table.get("cuisine_day_closed_at"):
+            patch["cuisine_day_closed_at"] = None
+            patch["cuisine_closure_id"] = None
+            if label not in restored:
+                reopened.append(label)
+        if not table.get("pending_invoice_id") and not table.get("from_invoice_id"):
+            patch["pending_invoice_id"] = inv_id
+        if patch:
+            patch["updated_at"] = now_iso
+            patch["regularized_at"] = now_iso
+            patch["regularized_by"] = actor_name
+            await db.caisse_tables.update_one({"id": table["id"]}, {"$set": patch})
+        else:
+            already_ok += 1
+
+    return {
+        "success": True,
+        "date": date_str,
+        "created": created,
+        "restored": restored,
+        "reopened": reopened,
+        "already_ok": already_ok,
+        "total_fixed": len(created) + len(restored) + len(reopened),
+    }
