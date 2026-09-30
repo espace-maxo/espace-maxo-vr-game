@@ -3833,18 +3833,25 @@ _Responsable Op. & Log - Espace Maxo_
         duration: 4000
       });
       
-      // Mark the table as having an invoice but DON'T delete it (keep tracking)
+      // Table active : on garde les items sur la table (visibles Cuisine), on lie le bon
+      // et on imprime les bons de production — même comportement que "Envoyer la commande".
       if (activeTableId) {
-        // Update table status to "invoiced" and CLEAR items since they're now in the invoice
+        const createdInv = r.data?.invoice || null;
+        const createdId = createdInv?.id || enriched.id;
         try {
           await axios.put(`${API}/caisse/tables/${activeTableId}?${actorQs()}`, {
-            status: "invoiced",
-            items: [], // Clear items since the order has been sent
-            invoice_created_at: new Date().toISOString()
+            items: invoiceData.items || [],
+            status: "ready_to_invoice",
+            last_order_sent_at: new Date().toISOString(),
+            pending_invoice_id: createdId,
           });
         } catch (e) {
           console.log("Could not update table status:", e);
         }
+        const prodBon = { id: createdId, invoice_number: createdInv?.invoice_number || enriched.invoice_number || "", items: invoiceData.items || [], table_number: activeTable?.table_number };
+        try { printKitchenOrder(prodBon); } catch {}
+        try { printBarOrder(prodBon); } catch {}
+        try { printGamesOrder(prodBon); } catch {}
         // Clear current selection but keep table in system for tracking
         selectTable(null);
         clearBill();

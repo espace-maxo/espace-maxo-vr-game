@@ -32,6 +32,7 @@ def set_db(database):
 class FieldStockReportItemIn(BaseModel):
     product_id: str
     counted_qty: float
+    unit: Optional[str] = None  # unité choisie sur place (peut différer de l'unité système)
 
 
 class FieldStockReportCreate(BaseModel):
@@ -141,7 +142,8 @@ async def create_report(payload: FieldStockReportCreate, x_user_id: Optional[str
         enriched_items.append({
             "product_id": p["id"],
             "product_name": p.get("name", ""),
-            "unit": p.get("unit", ""),
+            "unit": (it.unit or "").strip() or p.get("unit", ""),
+            "system_unit": p.get("unit", ""),
             "category_id": p.get("category_id", ""),
             "counted_qty": counted,
             "system_qty_at_submit": system_qty,

@@ -4431,6 +4431,14 @@ async def update_caisse_table(
             # bons émis par la Resp Op ne parviennent jamais au Cuisinier.
             update_data["cuisine_day_closed_at"] = None
             update_data["cuisine_closure_id"] = None
+            # Nouveaux plats ajoutés après "tout prêt" → le bon redevient actif chez le Cuisinier
+            try:
+                from routers.cuisine import _is_cuisine_item as _is_cui
+                if any(_is_cui(it) and not it.get("ready_at") for it in (table_data.items or [])):
+                    update_data["all_ready_at"] = None
+                    update_data["all_ready_by"] = None
+            except Exception:
+                pass
         if table_data.client_id is not None:
             update_data["client_id"] = table_data.client_id
         if table_data.client_name is not None:

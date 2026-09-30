@@ -12,6 +12,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
+const UNITS = ["portion", "kg", "g", "L", "cl", "unité", "pièce", "bouteille", "sachet", "boîte", "carton", "casier", "botte"];
+
 const STATUS = {
   submitted: { label: "Envoyé · en attente", cls: "bg-amber-500/20 text-amber-200 border-amber-500/40", icon: Clock },
   correct: { label: "Validé par l'admin", cls: "bg-emerald-500/20 text-emerald-200 border-emerald-500/40", icon: CheckCircle2 },
@@ -29,6 +31,8 @@ const SimpleStockBoard = ({ currentUser }) => {
   const [products, setProducts] = useState([]);
   const [myIds, setMyIds] = useState(() => { try { return JSON.parse(localStorage.getItem(listKey) || "[]"); } catch { return []; } });
   const [counts, setCounts] = useState({});
+  const unitsKey = `cuisine_stock_units_${userId}`;
+  const [units, setUnits] = useState(() => { try { return JSON.parse(localStorage.getItem(unitsKey) || "{}"); } catch { return {}; } });
   const [reports, setReports] = useState([]);
   const [loading, setLoading] = useState(false);
   const [sending, setSending] = useState(false);
@@ -36,6 +40,7 @@ const SimpleStockBoard = ({ currentUser }) => {
   const [search, setSearch] = useState("");
 
   useEffect(() => { localStorage.setItem(listKey, JSON.stringify(myIds)); }, [myIds, listKey]);
+  useEffect(() => { localStorage.setItem(unitsKey, JSON.stringify(units)); }, [units, unitsKey]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -52,13 +57,16 @@ const SimpleStockBoard = ({ currentUser }) => {
         const d = await axios.get(`${API}/field-stock/reports/${list[0].id}`);
         const items = d.data?.report?.items || d.data?.items || [];
         const c = {};
+        const u = {};
         const ids = [];
         for (const it of items) {
           if (!it.product_id) continue;
           ids.push(it.product_id);
           if (it.counted_qty !== null && it.counted_qty !== undefined) c[it.product_id] = String(it.counted_qty);
+          if (it.unit && it.system_unit && it.unit !== it.system_unit) u[it.product_id] = it.unit;
         }
         setCounts((prev) => ({ ...c, ...prev }));
+        setUnits((prev) => ({ ...u, ...prev }));
         setMyIds((prev) => Array.from(new Set([...prev, ...ids])));
       }
     } catch { toast.error("Erreur de chargement du point de stock"); }
@@ -84,7 +92,7 @@ const SimpleStockBoard = ({ currentUser }) => {
   const send = async () => {
     const items = myProducts
       .filter((p) => counts[p.id] !== undefined && counts[p.id] !== "" && !Number.isNaN(parseFloat(counts[p.id])))
-      .map((p) => ({ product_id: p.id, counted_qty: parseFloat(counts[p.id]) }));
+      .map((p) => ({ product_id: p.id, counted_qty: parseFloat(counts[p.id]), unit: units[p.id] || p.unit || "" }));
     if (items.length === 0) { toast.error("Saisissez au moins une quantité"); return; }
     if (!window.confirm(`Envoyer le point de stock à l'administrateur ?\n\n${items.length} produit(s) compté(s).`)) return;
     setSending(true);
@@ -132,7 +140,15 @@ const SimpleStockBoard = ({ currentUser }) => {
             <div key={p.id} className={`rounded-2xl border-2 bg-slate-900 p-3 flex items-center gap-3 ${v === "" ? "border-slate-700" : "border-emerald-500/40"}`} data-testid={`stock-row-${p.id}`}>
               <div className="flex-1 min-w-0">
                 <p className="text-white font-bold text-lg leading-tight truncate">{p.name}</p>
-                <p className="text-slate-500 text-xs uppercase tracking-widest font-bold">{p.unit || "unité"}</p>
+                <select
+                  value={units[p.id] || p.unit || "unité"}
+                  onChange={(e) => setUnits((prev) => ({ ...prev, [p.id]: e.target.value }))}
+                  className={`mt-0.5 h-7 rounded-md bg-slate-950 border text-xs font-bold uppercase tracking-widest px-1.5 outline-none ${units[p.id] && units[p.id] !== p.unit ? "border-amber-400 text-amber-300" : "border-slate-700 text-slate-400"}`}
+                  title="Changer l'unité de comptage"
+                  data-testid={`stock-unit-${p.id}`}
+                >
+                  {Array.from(new Set([p.unit || "unité", ...UNITS])).map((u) => <option key={u} value={u}>{u}</option>)}
+                </select>
               </div>
               <button type="button" onClick={() => bump(p.id, -1)} className="w-12 h-12 rounded-xl bg-slate-800 border-2 border-slate-600 text-white flex items-center justify-center active:scale-95" data-testid={`stock-minus-${p.id}`}>
                 <Minus className="w-6 h-6" strokeWidth={3} />

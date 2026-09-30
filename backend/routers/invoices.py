@@ -251,7 +251,11 @@ async def create_invoice(
         try:
             from routers.cuisine import _is_cuisine_item, CUISINE_DEPTS  # noqa
             has_cuisine_items = any(_is_cuisine_item(it) for it in (invoice_data.items or []))
-            if has_cuisine_items and not invoice_data.table_number:
+            table_exists = False
+            if has_cuisine_items and invoice_data.table_number:
+                table_exists = bool(await db.caisse_tables.find_one(
+                    {"table_number": invoice_data.table_number, "status": {"$ne": "invoiced"}}, {"_id": 0, "id": 1}))
+            if has_cuisine_items and (not invoice_data.table_number or not table_exists):
                 now_iso = datetime.now(timezone.utc).isoformat()
                 virtual_table = {
                     "id": f"virt-inv-{invoice.id}",
