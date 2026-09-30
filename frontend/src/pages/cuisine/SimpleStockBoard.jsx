@@ -8,7 +8,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import axios from "axios";
 import { toast } from "sonner";
 import { Loader2, ClipboardCheck, Plus, Minus, Search, Send, X, CheckCircle2, Clock, PenSquare, RefreshCw } from "lucide-react";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
@@ -140,6 +140,7 @@ const SimpleStockBoard = ({ currentUser }) => {
             <div key={p.id} className={`rounded-2xl border-2 bg-slate-900 p-3 flex items-center gap-3 ${v === "" ? "border-slate-700" : "border-emerald-500/40"}`} data-testid={`stock-row-${p.id}`}>
               <div className="flex-1 min-w-0">
                 <p className="text-white font-bold text-lg leading-tight truncate">{p.name}</p>
+                <div>
                 <select
                   value={units[p.id] || p.unit || "unité"}
                   onChange={(e) => setUnits((prev) => ({ ...prev, [p.id]: e.target.value }))}
@@ -149,6 +150,7 @@ const SimpleStockBoard = ({ currentUser }) => {
                 >
                   {Array.from(new Set([p.unit || "unité", ...UNITS])).map((u) => <option key={u} value={u}>{u}</option>)}
                 </select>
+                </div>
               </div>
               <button type="button" onClick={() => bump(p.id, -1)} className="w-12 h-12 rounded-xl bg-slate-800 border-2 border-slate-600 text-white flex items-center justify-center active:scale-95" data-testid={`stock-minus-${p.id}`}>
                 <Minus className="w-6 h-6" strokeWidth={3} />
@@ -198,7 +200,10 @@ const SimpleStockBoard = ({ currentUser }) => {
 
       <Dialog open={addOpen} onOpenChange={setAddOpen}>
         <DialogContent className="bg-slate-900 border-amber-500/40 text-white max-w-lg">
-          <DialogHeader><DialogTitle className="text-amber-200 flex items-center gap-2"><Plus className="w-5 h-5" /> Ajouter à ma liste</DialogTitle></DialogHeader>
+          <DialogHeader>
+            <DialogTitle className="text-amber-200 flex items-center gap-2"><Plus className="w-5 h-5" /> Ajouter à ma liste</DialogTitle>
+            <DialogDescription className="text-slate-400">Cherchez un produit et touchez-le pour l'ajouter.</DialogDescription>
+          </DialogHeader>
           <div className="relative">
             <Search className="w-5 h-5 absolute left-3 top-3.5 text-slate-500" />
             <input autoFocus value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Tomate, poulet, riz…"

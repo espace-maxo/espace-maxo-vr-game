@@ -1249,6 +1249,13 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - **P4** : Refactoring des autres fichiers monolithiques (StockPage, BookingPage, DeliveryPage)
 
 ## Changelog récent
+- **Juin 2026 — Bons cuisine systématiques + unité modifiable (Iter 157)** :
+  - `server.py PUT /caisse/tables` : nouveaux plats non prêts → reset `all_ready_at/by` (le bon redevient actif chez le cuisinier).
+  - `invoices.py create_invoice` : table virtuelle `virt-inv-*` aussi quand `table_number` sans table active.
+  - `CaissePage.createInvoice` (Mobile Money / porte-monnaie / payer plus tard avec table) : la table garde ses items, `ready_to_invoice`, `pending_invoice_id`, impression des bons production (avant : items vidés → invisible en cuisine).
+  - Point de stock cuisinier : sélecteur d'unité par ligne (`items[].unit` → `field_stock` stocke `unit` + `system_unit`), persistant.
+  - Testé via testing_agent (`iteration_157.json`) : 3/3 backend + flux manager/cuisinier/admin OK.
+
 - **Juin 2026 — Point de stock (admin) plus lisible** (`FieldStockReportModal.jsx`) :
   - L'admin arrive directement sur « Tous les rapports » ; 4 grosses cartes-filtres par statut (Tous / En attente / À revoir / Validés).
   - Cartes de rapport : nom en gros, statut en toutes lettres, date en français clair (« Samedi 11 juillet à 09:33 »), chiffres en mots (« 12 produits comptés », « 3 ruptures », « Écarts : +38 / −5 », « Aucun écart »), lien « Voir le détail ».
