@@ -1249,6 +1249,11 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - **P4** : Refactoring des autres fichiers monolithiques (StockPage, BookingPage, DeliveryPage)
 
 ## Changelog récent
+- **Nov 2026 — PDF des achats du mois (admin/manager)** :
+  - `utils/purchasesPdf.js::printMonthlyPurchasesPDF(ym)` : charge `GET /expenses?include_archived=true`, filtre par mois (`posting_date||created_at`), exclut refusés/annulés ; KPI (validés, en attente, panier moyen, fournisseurs), ventilations catégorie / paiement / fournisseurs / demandeur, tableau détaillé + totaux, visas.
+  - Sélecteur de mois + bouton « PDF mois » dans l'en-tête Achats & Dépenses (synchronisé avec le filtre mois du tableau de bord). Vérifié par screenshot du popup.
+- **Nov 2026 — Production** : déploiement supprimé par la plateforme (solde négatif) → RCA via deployer, redéploiement relancé après recharge (50 ECU confirmés par l'utilisateur).
+
 - **Juin 2026 — Régularisation des bons cuisine du jour** :
   - `POST /api/cuisine/regularize-today {actor_role, actor_name, date?}` (admin/manager) : pour chaque bon en attente du jour (Bénin) avec plats cuisine → crée la table virtuelle manquante, restaure les items d'une table vidée, réactive une table « clôturée », lie `pending_invoice_id`. Idempotent.
   - Bouton « Régulariser cuisine (jour) » dans Opérations → Bons (admin/manager) avec toast récapitulatif. Vérifié par curl + screenshot.
