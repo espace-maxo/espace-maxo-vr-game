@@ -139,6 +139,7 @@ class InvoiceItemCreate(BaseModel):
 
 
 class InvoiceCreate(BaseModel):
+    partner_account: Optional[str] = None  # ex: "benin_restoo" (facture à crédit partenaire)
     customer_name: str = "Client"
     customer_phone: str = ""
     items: List[Dict]
@@ -158,6 +159,7 @@ class InvoiceCreate(BaseModel):
 
 
 class Invoice(BaseModel):
+    partner_account: Optional[str] = None
     model_config = ConfigDict(extra="ignore")
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     invoice_number: str = ""
@@ -236,7 +238,8 @@ async def create_invoice(
             validation_status=invoice_data.validation_status,
             validated_by=invoice_data.validated_by or (invoice_data.created_by if invoice_data.validation_status == "validated" else ""),
             validated_at=invoice_data.validated_at or (datetime.now(timezone.utc).isoformat() if invoice_data.validation_status == "validated" else ""),
-            table_number=invoice_data.table_number
+            table_number=invoice_data.table_number,
+            partner_account=invoice_data.partner_account or None,
         )
 
         invoice_dict = invoice.model_dump()

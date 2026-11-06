@@ -69,6 +69,7 @@ const MENU = [
       { value: "hebdo", label: "Faire le point", sub: "Synthèse hebdo", icon: BarChart3, color: "cyan", roles: ["manager", "admin"], testid: "caisse-tab-hebdo" },
       { value: "current-accounts", label: "Compte courant", sub: "Solde & relevés", icon: Wallet, color: "emerald", roles: ["admin"], testid: "tab-current-accounts" },
       { value: "tips", label: "Pourboires", sub: "Cagnotte & distribution", icon: Coins, color: "amber", badge: "tips", testid: "tab-tips" },
+      { value: "benin_restoo", label: "Benin Restoo", sub: "Factures à crédit & règlements", icon: Truck, color: "teal", roles: ["admin", "manager"], testid: "tab-benin-restoo" },
     ],
   },
   {

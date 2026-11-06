@@ -54,6 +54,7 @@ const MENU = [
       { value: "hebdo", label: "Faire le point", icon: BarChart3, color: "cyan", roles: ["manager", "admin"], testid: "caisse-tab-hebdo" },
       { value: "current-accounts", label: "Compte courant", icon: Wallet, color: "emerald", roles: ["admin"], testid: "tab-current-accounts" },
       { value: "tips", label: "Pourboires", icon: Coins, color: "amber", badge: "tips", testid: "tab-tips" },
+      { value: "benin_restoo", label: "Benin Restoo", icon: Truck, color: "teal", roles: ["admin", "manager"], testid: "tab-benin-restoo" },
     ],
   },
   {

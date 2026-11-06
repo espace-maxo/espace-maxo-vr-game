@@ -59,6 +59,7 @@ const MENU = [
       { value: "current-accounts", label: "Compte courant", sub: "Solde & relevés", icon: Wallet, hex: "#059669", roles: ["admin"] },
       { value: "salaries", label: "Salaires", sub: "Employés & fiches de paie", icon: Wallet, hex: "#10b981", roles: ["admin"] },
       { value: "tips", label: "Pourboires", sub: "Cagnotte & distribution", icon: Coins, hex: "#eab308", badge: "tips" },
+      { value: "benin_restoo", label: "Benin Restoo", sub: "Factures à crédit & règlements", icon: Truck, hex: "#14b8a6", roles: ["admin", "manager"] },
     ],
   },
   {

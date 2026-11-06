@@ -81,6 +81,9 @@ export default function PointFinancierTab({ currentUser, onGotoHebdo, fixedCateg
   const [pendingBons, setPendingBons] = useState({ count: 0, total: 0, items: [] });
   // 🆕 Bloc BONS-EMPLOYE (NON-ENCAISSÉ) — à titre indicatif dans le point journalier
   const [bonsEmploye, setBonsEmploye] = useState({ total: 0, by_category: { bar: 0, menu_combos: 0, jeux: 0, locations: 0 }, count: 0, items: [] });
+  // 🆕 Benin Restoo : factures partenaire à crédit (CA du jour, non encaissé) + règlements reçus
+  const [beninRestoo, setBeninRestoo] = useState({ total: 0, by_category: {}, count: 0, items: [] });
+  const [beninSettlements, setBeninSettlements] = useState({ total: 0, count: 0, items: [] });
   const [showGapModal, setShowGapModal] = useState(false);
   const [signalingGap, setSignalingGap] = useState(false);
 
@@ -298,6 +301,8 @@ export default function PointFinancierTab({ currentUser, onGotoHebdo, fixedCateg
           });
           // 🆕 Stocke le bloc BONS-EMPLOYE (NON-ENCAISSÉ)
           setBonsEmploye(autoRes.data?.bons_employe || { total: 0, by_category: { bar: 0, menu_combos: 0, jeux: 0, locations: 0 }, count: 0, items: [] });
+          setBeninRestoo(autoRes.data?.benin_restoo || { total: 0, by_category: {}, count: 0, items: [] });
+          setBeninSettlements(autoRes.data?.benin_restoo_settlements || { total: 0, count: 0, items: [] });
           const prefilled = {
             cash_amount: buckets.cash || 0,
             mobile_amount: buckets.mobile || 0,
@@ -1080,6 +1085,51 @@ export default function PointFinancierTab({ currentUser, onGotoHebdo, fixedCateg
     </Card>
   ) : null;
 
+  // 🆕 Carte Benin Restoo — factures à crédit du partenaire (CA, non encaissé) + règlements reçus
+  const beninRestooInfoCard = ((beninRestoo?.total || 0) > 0 || (beninSettlements?.total || 0) > 0) ? (
+    <Card className="bg-teal-900/15 border-teal-500/40" data-testid="benin-restoo-info-card">
+      <CardContent className="p-4">
+        <div className="flex items-center justify-between flex-wrap gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-full bg-teal-500/20 border border-teal-500/40 flex items-center justify-center flex-shrink-0">
+              <Wallet className="w-5 h-5 text-teal-300" />
+            </div>
+            <div>
+              <p className="text-teal-200 font-bold text-sm uppercase tracking-wider">
+                BENIN RESTOO — CRÉDIT
+                <span className="ml-2 text-[10px] font-black px-2 py-0.5 rounded bg-teal-500/25 text-teal-100 border border-teal-400/50 align-middle">
+                  NON-ENCAISSÉ
+                </span>
+              </p>
+              <p className="text-teal-300/70 text-[11.5px]">
+                {beninRestoo.count} facture{beninRestoo.count > 1 ? "s" : ""} partenaire à crédit — compte dans le chiffre d&apos;affaires, hors espèces à reverser.
+              </p>
+            </div>
+          </div>
+          <p className="text-teal-200 font-black text-2xl tabular-nums whitespace-nowrap" data-testid="benin-restoo-total">
+            {formatPrice(beninRestoo.total)} F
+          </p>
+        </div>
+        {Object.entries(beninRestoo.by_category || {}).some(([, v]) => v > 0) && (
+          <div className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+            {Object.entries(beninRestoo.by_category || {}).map(([cat, v]) => v > 0 && (
+              <div key={cat} className="rounded bg-slate-800/60 border border-teal-500/20 px-2 py-1.5 flex items-center justify-between">
+                <span className="text-slate-300 uppercase font-semibold">{CATEGORY_LABEL[cat] || cat}</span>
+                <span className="text-teal-200 font-bold tabular-nums">{formatPrice(v)} F</span>
+              </div>
+            ))}
+          </div>
+        )}
+        {(beninSettlements?.total || 0) > 0 && (
+          <div className="mt-3 rounded bg-emerald-500/10 border border-emerald-500/30 px-3 py-2 flex items-center justify-between text-[12px]" data-testid="benin-restoo-settlements">
+            <span className="text-emerald-200 font-semibold">Règlement{beninSettlements.count > 1 ? "s" : ""} Benin Restoo reçu{beninSettlements.count > 1 ? "s" : ""} sur la période ({beninSettlements.count})</span>
+            <span className="text-emerald-200 font-black tabular-nums">+{formatPrice(beninSettlements.total)} F</span>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  ) : null;
+
   // ===== LOCKED VIEW =====
   if (isLocked && currentPoint) {
     const DestIcon = destIcon(currentPoint.destination);
@@ -1128,6 +1178,7 @@ export default function PointFinancierTab({ currentUser, onGotoHebdo, fixedCateg
           })}
         </div>
         {bonsEmployeInfoCard}
+        {beninRestooInfoCard}
         {!hideBillettage && currentPoint.billettage && Object.values(currentPoint.billettage).some(v => parseInt(v) > 0) && <BillettageReadOnly billettage={currentPoint.billettage} />}
         <ComparisonCard comparison={comparison} totalReversed={totalReversed} totalRecorded={totalRecorded} totalDiff={totalDiff} />
         <div className="flex flex-wrap gap-3 justify-center">
@@ -1178,6 +1229,7 @@ export default function PointFinancierTab({ currentUser, onGotoHebdo, fixedCateg
           })}
         </div>
         {bonsEmployeInfoCard}
+        {beninRestooInfoCard}
         {!hideBillettage && currentPoint.billettage && Object.values(currentPoint.billettage).some(v => parseInt(v) > 0) && <BillettageReadOnly billettage={currentPoint.billettage} />}
         <ComparisonCard comparison={comparison} totalReversed={totalReversed} totalRecorded={totalRecorded} totalDiff={totalDiff} />
         <div className="flex flex-wrap gap-3 justify-end">
@@ -1698,6 +1750,7 @@ export default function PointFinancierTab({ currentUser, onGotoHebdo, fixedCateg
       </Card>
 
       {bonsEmployeInfoCard}
+      {beninRestooInfoCard}
 
       <ComparisonCard comparison={comparison} totalReversed={currentPoint ? currentPoint.total_amount : computedTotal} totalRecorded={totalRecorded} totalDiff={(currentPoint ? currentPoint.total_amount : computedTotal) - totalRecorded} />
 

@@ -96,6 +96,7 @@ import NeedsTab from "./caisse/components/NeedsTab";
 import NotificationsTab from "./caisse/components/NotificationsTab";
 import CurrentAccountsTab from "./caisse/components/CurrentAccountsTab";
 import TipsTab from "./caisse/components/TipsTab";
+import BeninRestooTab from "./caisse/components/BeninRestooTab";
 import AchatsTab from "./caisse/components/AchatsTab";
 import CommandeTab from "./caisse/components/CommandeTab";
 import { NotifBadge, NotificationBell, CrossRoleBanner } from "./caisse/components/NotificationCenter";
@@ -369,6 +370,20 @@ const CaissePage = () => {
   const [currentBill, setCurrentBill] = useState([]);
   const [selectedClient, setSelectedClient] = useState(null);
   const [paymentMethod, setPaymentMethod] = useState("cash");
+  // 🆕 Compte partenaire à crédit (Benin Restoo) rattaché à la facture en cours
+  const [partnerAccount, setPartnerAccount] = useState(null);
+  const togglePartnerBeninRestoo = () => {
+    if (partnerAccount === "benin_restoo") {
+      setPartnerAccount(null);
+      setSelectedClient(null);
+      setPartnerAccount(null);
+      setPaymentMethod("cash");
+    } else {
+      setPartnerAccount("benin_restoo");
+      setSelectedClient({ id: "partner_benin_restoo", name: "Benin Restoo", phone: "" });
+      setPaymentMethod("wallet");
+    }
+  };
   const [discount, setDiscount] = useState(0);
   const [notes, setNotes] = useState("");
   
@@ -3531,6 +3546,7 @@ _Responsable Op. & Log - Espace Maxo_
   const clearBill = () => {
     setCurrentBill([]);
     setSelectedClient(null);
+    setPartnerAccount(null);
     setDiscount(0);
     setNotes("");
   };
@@ -3621,6 +3637,7 @@ _Responsable Op. & Log - Espace Maxo_
     // ou « Bon-Client » (vente directe, file Bons).
     validation_status: "pending",
     table_number: activeTable?.table_number || null,
+    partner_account: partnerAccount,
   });
 
   const saveInvoice = async () => {
@@ -3677,6 +3694,7 @@ _Responsable Op. & Log - Espace Maxo_
       selectTable(null);
       clearBill();
       setSelectedClient(null);
+      setPartnerAccount(null);
       setDiscount(0);
       setNotes("");
       setActiveTableId(null);
@@ -3861,6 +3879,7 @@ _Responsable Op. & Log - Espace Maxo_
       
       // Clear other order-related states
       setSelectedClient(null);
+      setPartnerAccount(null);
       setDiscount(0);
       setNotes("");
       setActiveTableId(null);
@@ -5239,6 +5258,7 @@ _Responsable Op. & Log - Espace Maxo_
               paymentMethod, setPaymentMethod,
               productSearch, setProductSearch,
               selectedClient, setSelectedClient,
+              partnerAccount, togglePartnerBeninRestoo,
               expenses, expenseAnalyses,
               availableTableNumbers,
               catalog, openTables, clients,
@@ -6201,6 +6221,11 @@ _Responsable Op. & Log - Espace Maxo_
           {/* ==================== POURBOIRES (Admin + Manager + Server) ==================== */}
           <TabsContent value="tips">
             <TipsTab currentUser={currentUser} />
+          </TabsContent>
+
+          {/* ==================== BENIN RESTOO (Admin + Manager) ==================== */}
+          <TabsContent value="benin_restoo">
+            <BeninRestooTab currentUser={currentUser} />
           </TabsContent>
 
           {/* ==================== NOTIFICATIONS (Admin + Manager) ==================== */}

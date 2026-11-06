@@ -15,7 +15,7 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   Plus, Minus, Trash2, Edit2, Printer, Save, Search, X, CheckCircle, AlertCircle,
   MessageCircle, ShoppingCart, Users, Ban, Check, FileText, Utensils, Gift,
-  UserCircle, Clock, ChevronLeft, ChevronRight, AlertTriangle, Receipt, Calculator, Send, Eye, Percent,
+  UserCircle, Clock, ChevronLeft, ChevronRight, AlertTriangle, Receipt, Calculator, Send, Eye, Percent, Truck,
 } from "lucide-react";
 import { format } from "date-fns";
 import ExpenseAnalysisBadges from "./ExpenseAnalysisBadges";
@@ -35,6 +35,7 @@ const CommandeTab = ({ ctx }) => {
     paymentMethod, setPaymentMethod,
     productSearch, setProductSearch,
     selectedClient, setSelectedClient,
+    partnerAccount, togglePartnerBeninRestoo,
     expenses,
     expenseAnalyses,
     availableTableNumbers,
@@ -525,10 +526,30 @@ const CommandeTab = ({ ctx }) => {
                         )}
                       </div>
                       
+                      {/* 🆕 Partenaire à crédit : Benin Restoo (client + paiement Crédit en 1 clic) */}
+                      <button
+                        type="button"
+                        onClick={togglePartnerBeninRestoo}
+                        disabled={!activeTableId}
+                        className={`mt-2 w-full h-10 rounded-lg border-2 font-black text-sm flex items-center justify-center gap-2 transition-all disabled:opacity-40 ${
+                          partnerAccount === "benin_restoo"
+                            ? "bg-teal-500 border-teal-400 text-slate-950"
+                            : "bg-slate-800/60 border-teal-500/40 text-teal-200 hover:bg-teal-500/10"
+                        }`}
+                        title="Facture Benin Restoo — paiement à crédit (le partenaire règle plus tard)"
+                        data-testid="partner-benin-restoo-btn"
+                      >
+                        <Truck className="w-4 h-4" strokeWidth={2.6} />
+                        {partnerAccount === "benin_restoo" ? "BENIN RESTOO — CRÉDIT ✓" : "Benin Restoo (crédit)"}
+                      </button>
                       {/* Client selector */}
                       <Select 
                         value={selectedClient?.id || "anonymous"} 
-                        onValueChange={(v) => setSelectedClient(v === "anonymous" ? null : clients.find(c => c.id === v) || null)}
+                        onValueChange={(v) => {
+                          if (v === "partner_benin_restoo") return;
+                          if (partnerAccount === "benin_restoo") togglePartnerBeninRestoo();
+                          setSelectedClient(v === "anonymous" ? null : clients.find(c => c.id === v) || null);
+                        }}
                         disabled={!activeTableId}
                       >
                         <SelectTrigger className="bg-slate-700/50 border-slate-600 text-white mt-2">
@@ -536,6 +557,9 @@ const CommandeTab = ({ ctx }) => {
                         </SelectTrigger>
                         <SelectContent className="bg-slate-800 border-slate-700">
                           <SelectItem value="anonymous" className="text-white">Client anonyme</SelectItem>
+                          {partnerAccount === "benin_restoo" && (
+                            <SelectItem value="partner_benin_restoo" className="text-teal-200">Benin Restoo (partenaire — crédit)</SelectItem>
+                          )}
                           {clients.map(client => (
                             <SelectItem key={client.id} value={client.id} className="text-white">
                               {client.name} {client.phone && `(${client.phone})`}

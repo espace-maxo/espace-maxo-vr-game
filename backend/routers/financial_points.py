@@ -1020,6 +1020,13 @@ def _norm_payment_method(method: str) -> str:
     return "cash"  # default safe fallback
 
 
+async def _benin_settlements_for_period(start: str, end: str):
+    rows = await db.partner_settlements.find(
+        {"partner": "benin_restoo", "date": {"$gte": start[:10], "$lte": end[:10]}}, {"_id": 0}
+    ).to_list(500)
+    return {"total": sum(float(r.get("amount") or 0) for r in rows), "count": len(rows), "items": rows}
+
+
 @router.get("/reversements/auto-fill")
 async def reversement_auto_fill(date: str, period_type: str = "daily", end_date: str = ""):
     """Compute the expected reversement per category × payment method for the period.
@@ -1055,6 +1062,8 @@ async def reversement_auto_fill(date: str, period_type: str = "daily", end_date:
         # 🆕 Suivi séparé des bons personnel (NON-ENCAISSÉ) — n'entre pas dans les 4 buckets
         # d'encaissement mais est affiché à titre indicatif dans le point journalier.
         bons_employe = {"total": 0, "by_category": {"bar": 0, "menu_combos": 0, "jeux": 0, "locations": 0}, "count": 0, "items": []}
+        # 🆕 Benin Restoo : factures partenaire à CRÉDIT — chiffre d'affaires, mais NON-ENCAISSÉ ce jour
+        benin_restoo = {"total": 0, "by_category": {"bar": 0, "menu_combos": 0, "jeux": 0, "locations": 0}, "count": 0, "items": []}
 
         for inv in invoices:
             # 🆕 Bons personnel : NON-ENCAISSÉ → ne pas cumuler dans cash/mobile/cheque/wallet
@@ -1079,6 +1088,28 @@ async def reversement_auto_fill(date: str, period_type: str = "daily", end_date:
                     "customer_name": inv.get("customer_name") or "",
                     "total": inv_total,
                     "created_at": (inv.get("created_at") or "")[:19],
+                })
+                continue
+
+            if (inv.get("partner_account") or "") == "benin_restoo":
+                tbd = inv.get("totals_by_department") or {}
+                inv_total = float(inv.get("total") or 0)
+                benin_restoo["total"] += inv_total
+                for cat, amt in {
+                    "bar": tbd.get("bar", 0),
+                    "menu_combos": tbd.get("salle_jardin", 0) + tbd.get("jardin", 0) + tbd.get("accompagnements", 0),
+                    "jeux": tbd.get("jeux", 0),
+                    "locations": tbd.get("location", 0) + tbd.get("autres", 0),
+                }.items():
+                    if amt > 0:
+                        benin_restoo["by_category"][cat] += amt
+                benin_restoo["count"] += 1
+                benin_restoo["items"].append({
+                    "id": inv.get("id"),
+                    "invoice_number": inv.get("invoice_number") or inv.get("id", "")[:8],
+                    "total": inv_total,
+                    "created_at": (inv.get("created_at") or "")[:19],
+                    "validation_status": inv.get("validation_status"),
                 })
                 continue
 
@@ -1154,6 +1185,8 @@ async def reversement_auto_fill(date: str, period_type: str = "daily", end_date:
             "period_type": period_type,
             "categories": result,
             "bons_employe": bons_employe,             # 🆕 bloc info NON-ENCAISSÉ
+            "benin_restoo": benin_restoo,             # 🆕 factures partenaire à crédit (CA non encaissé)
+            "benin_restoo_settlements": await _benin_settlements_for_period(start, end),
             "pending_bons": pending_bons,             # 🆕 liste détaillée
             "pending_bons_count": len(pending_bons),  # 🆕 compteur
             "pending_bons_total": pending_bons_total, # 🆕 montant total non transformé
