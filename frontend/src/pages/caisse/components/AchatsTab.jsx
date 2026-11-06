@@ -19,7 +19,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import {
   ShoppingCart, Plus, Eye, CheckCircle, AlertCircle, Edit2, Trash2,
   FileText, Printer, Receipt, Calendar, X, Truck, Wallet, Ban, Wine, PackagePlus,
-  MoreVertical, SlidersHorizontal, ArrowUpDown, LayoutList,
+  MoreVertical, SlidersHorizontal, ArrowUpDown, LayoutList, FileDown, Loader2,
 } from "lucide-react";
 import ExpenseAnalysisBadges from "./ExpenseAnalysisBadges";
 import DrinkPurchaseDialog from "./DrinkPurchaseDialog";
@@ -31,6 +31,7 @@ import ArchivePastMonthsButton, { useAutoArchivePastMonths } from "./ArchivePast
 import AssignDateDialog from "./AssignDateDialog";
 import ArchivedExpensesView from "./ArchivedExpensesView";
 import ExpenseCompactList from "./ExpenseCompactList";
+import { printMonthlyPurchasesPDF } from "../utils/purchasesPdf";
 import AchatsDashboard from "./AchatsDashboard";
 import AchatsToolbar from "./AchatsToolbar";
 
@@ -178,6 +179,14 @@ const AchatsTab = ({ ctx }) => {
   // uniquement, PAS pour filtrer la liste (l'onglet "Historique" doit toujours
   // montrer tous les achats indépendamment du mois affiché dans les KPI).
   const [dashboardDateFilter, setDashboardDateFilter] = React.useState(null);
+  // 🆕 Export PDF des achats d'un mois (admin/manager)
+  const [pdfMonth, setPdfMonth] = React.useState(() => new Date().toISOString().slice(0, 7));
+  const [pdfBusy, setPdfBusy] = React.useState(false);
+  const exportMonthPDF = async () => {
+    setPdfBusy(true);
+    try { await printMonthlyPurchasesPDF(dashboardDateFilter?.mode === "month" && dashboardDateFilter?.month ? dashboardDateFilter.month : pdfMonth); }
+    finally { setPdfBusy(false); }
+  };
   const expenses = React.useMemo(() => {
     const base = _rawExpenses || [];
     if (!filteredIds) return base;
@@ -626,6 +635,25 @@ const AchatsTab = ({ ctx }) => {
                 )}
                 {(currentUser?.role === 'manager' || currentUser?.role === 'admin') && (
                   <>
+                    <div className="flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/10 pl-1.5 pr-1 py-1" title="PDF de tous les achats d'un mois" data-testid="achats-pdf-month-wrap">
+                      <input
+                        type="month"
+                        value={dashboardDateFilter?.mode === "month" && dashboardDateFilter?.month ? dashboardDateFilter.month : pdfMonth}
+                        onChange={(e) => { setPdfMonth(e.target.value); setDashboardDateFilter((prev) => (prev?.mode === "month" ? { ...prev, month: e.target.value } : prev)); }}
+                        className="bg-transparent text-emerald-100 text-xs font-bold outline-none w-[118px]"
+                        data-testid="achats-pdf-month-input"
+                      />
+                      <button
+                        type="button"
+                        onClick={exportMonthPDF}
+                        disabled={pdfBusy}
+                        className="h-7 px-2.5 rounded-md bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-[11px] font-black flex items-center gap-1 disabled:opacity-60"
+                        data-testid="achats-pdf-month-btn"
+                      >
+                        {pdfBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FileDown className="w-3.5 h-3.5" strokeWidth={2.8} />}
+                        PDF mois
+                      </button>
+                    </div>
                     <button
                       type="button"
                       onClick={() => setShowExpenseModal(true)}
