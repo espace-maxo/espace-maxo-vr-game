@@ -63,6 +63,7 @@ const FAMILIES = [
       { value: "stats", label: "Statistiques", icon: BarChart3, hex: "#22c55e", badge: "stats", roles: ["admin"] },
       { value: "forecasts", label: "Journal", icon: BookOpen, hex: "#a855f7", roles: ["admin"], testid: "tab-forecasts" },
       { value: "hebdo", label: "Faire le point", icon: BarChart3, hex: "#06b6d4", roles: ["manager", "admin"], testid: "caisse-tab-hebdo" },
+      { value: "benin_restoo", label: "Benin Restoo", icon: Truck, hex: "#14b8a6", roles: ["admin", "manager"], testid: "tab-benin-restoo" },
       { value: "current-accounts", label: "Compte courant", icon: Wallet, hex: "#059669", roles: ["admin"], testid: "tab-current-accounts" },
       { value: "salaries", label: "Salaires", icon: Wallet, hex: "#10b981", roles: ["admin"], testid: "tab-salaries" },
       { value: "tips", label: "Pourboires", icon: Coins, hex: "#eab308", badge: "tips", testid: "tab-tips" },

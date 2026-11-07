@@ -18,6 +18,7 @@ import {
   UserCircle, Clock, ChevronLeft, ChevronRight, AlertTriangle, Receipt, Calculator, Send, Eye, Percent, Truck,
 } from "lucide-react";
 import { format } from "date-fns";
+import { toast } from "sonner";
 import ExpenseAnalysisBadges from "./ExpenseAnalysisBadges";
 
 const CommandeTab = ({ ctx }) => {
@@ -35,7 +36,7 @@ const CommandeTab = ({ ctx }) => {
     paymentMethod, setPaymentMethod,
     productSearch, setProductSearch,
     selectedClient, setSelectedClient,
-    partnerAccount, togglePartnerBeninRestoo,
+    partnerAccount, togglePartnerBeninRestoo, setPartnerAccount,
     expenses,
     expenseAnalyses,
     availableTableNumbers,
@@ -542,6 +543,11 @@ const CommandeTab = ({ ctx }) => {
                         <Truck className="w-4 h-4" strokeWidth={2.6} />
                         {partnerAccount === "benin_restoo" ? "BENIN RESTOO — CRÉDIT ✓" : "Benin Restoo (crédit)"}
                       </button>
+                      {partnerAccount === "benin_restoo" && (
+                        <p className="mt-1 text-[11px] text-teal-300/80 font-semibold" data-testid="partner-benin-restoo-hint">
+                          Paiement à crédit : Benin Restoo règle plus tard (suivi dans Finances → Benin Restoo).
+                        </p>
+                      )}
                       {/* Client selector */}
                       <Select 
                         value={selectedClient?.id || "anonymous"} 
@@ -733,7 +739,14 @@ const CommandeTab = ({ ctx }) => {
                                   key={method.value}
                                   variant={paymentMethod === method.value ? "default" : "outline"}
                                   size="sm"
-                                  onClick={() => setPaymentMethod(method.value)}
+                                  onClick={() => {
+                                    setPaymentMethod(method.value);
+                                    if (partnerAccount === "benin_restoo" && method.value !== "wallet") {
+                                      setPartnerAccount(null);
+                                      setSelectedClient(null);
+                                      toast.info("Benin Restoo désactivé : le paiement n'est plus à crédit");
+                                    }
+                                  }}
                                   className={paymentMethod === method.value ? "bg-amber-500 text-white" : "border-slate-600 text-slate-300"}
                                 >
                                   <Icon className="w-3 h-3 mr-1" />

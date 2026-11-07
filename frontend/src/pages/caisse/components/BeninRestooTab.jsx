@@ -40,6 +40,8 @@ const BeninRestooTab = ({ currentUser }) => {
   const addSettlement = async () => {
     const amount = parseFloat(form.amount);
     if (!amount || amount <= 0) { toast.error("Saisissez un montant valide"); return; }
+    const due = data?.balance_due || 0;
+    if (amount > due && !window.confirm(`Ce règlement (${fmt(amount)} F) dépasse le solde dû (${fmt(due)} F).\nL'excédent sera enregistré comme avance de Benin Restoo. Continuer ?`)) return;
     setSaving(true);
     try {
       await axios.post(`${API}/partners/benin-restoo/settlements`, { ...form, amount, ...actor });
@@ -108,8 +110,8 @@ const BeninRestooTab = ({ currentUser }) => {
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <Card className="bg-slate-900 border-amber-500/40"><CardContent className="p-4">
-          <p className="text-[10px] uppercase tracking-widest font-black text-amber-300/80">Solde dû par Benin Restoo</p>
-          <p className="text-3xl font-black text-amber-200 font-mono mt-1" data-testid="br-balance">{fmt(data?.balance_due)} F</p>
+          <p className="text-[10px] uppercase tracking-widest font-black text-amber-300/80">{(data?.balance_due || 0) < 0 ? "Avance versée par Benin Restoo" : "Solde dû par Benin Restoo"}</p>
+          <p className={`text-3xl font-black font-mono mt-1 ${(data?.balance_due || 0) < 0 ? "text-emerald-200" : "text-amber-200"}`} data-testid="br-balance">{fmt(Math.abs(data?.balance_due || 0))} F</p>
           <p className="text-xs text-slate-500 mt-1">{data?.invoice_count || 0} facture(s) au total · réglé {fmt(data?.total_settled)} F</p>
         </CardContent></Card>
         <Card className="bg-slate-900 border-teal-500/40"><CardContent className="p-4">

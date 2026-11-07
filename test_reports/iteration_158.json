@@ -1,0 +1,42 @@
+{
+  "summary": "Iter 158 — Benin Restoo feature (partner credit invoices). Backend: 8/8 pytest passed (partner invoice routed to benin_restoo bucket and not into the wallet bucket; a normal wallet invoice still goes to the wallet bucket; settlements 403 for server, 400 for 0/negative amounts; manager DELETE returns 403, admin DELETE returns 200 then 404; summary balance/period/filter correct; auto-fill benin_restoo_settlements counts the day's settlements). Frontend as manager (PIN 2468): opened T18, added TEST_Jus de Mangue 800 F. Clicking 'Benin Restoo (crédit)' changed it to 'BENIN RESTOO — CRÉDIT ✓', the client select showed 'Benin Restoo (partenaire — crédit)' and the payment switched to 'Porte-monnaie' (wallet). ENVOYER LA COMMANDE sent POST /api/invoices with customer_name='Benin Restoo', payment_method='wallet', partner_account='benin_restoo' and got 200. Validated the invoice via PUT as admin. Faire le point (admin) shows the teal 'BENIN RESTOO — CRÉDIT' card with the NON-ENCAISSÉ badge, 800 F and BAR 800 F; the Crédit input stays at 0. FOUND A CRITICAL BUG: the Benin Restoo tab was NOT reachable from the live desktop nav. The live nav (CaisseVerticalHub.jsx FAMILIES) had no benin_restoo entry; it was only added to AdminMegaMenu/AdminSidebar/MobileMenuHub. I added it and then tested. After the fix the tab works for both manager and admin: KPIs, invoice list, settlement of 2000 F Mobile Money (toast, row shown, balance 800 → -1200), manager sees no delete button, admin deletes (toast, balance back to 800), the Relevé PDF popup contains 'Relevé de compte Benin Restoo' and the invoice, and the br-start/br-end filter works. After sending, the partner button and the client reset, but the payment method was NOT reset to Espèces.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/partners/benin-restoo/settlements", "issue": "No check that the settlement is not larger than the balance due. Overpayment is accepted and the balance goes negative (-1200 F shown as 'Solde dû'). Either warn the user or show it as 'Avance du partenaire'."},
+      {"endpoint": "GET /api/reversements/auto-fill", "issue": "The benin_restoo bucket is checked before payment_method. If a user switches the payment to cash/mobile while the partner toggle is on, partner_account stays 'benin_restoo', so the money is still counted as credit. The frontend does not clear partnerAccount when the payment method is changed by hand."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "CaisseVerticalHub (live desktop top nav, Finances family)", "issue": "The 'Benin Restoo' menu entry was missing, so the tab could not be reached on desktop. FIXED by the testing agent: added {value:'benin_restoo', label:'Benin Restoo', icon: Truck, roles:['admin','manager'], testid:'tab-benin-restoo'}.", "selector": "[data-testid=tab-benin-restoo]", "priority": "HIGH (fixed)"},
+      {"component": "CaissePage send-order reset", "issue": "After ENVOYER LA COMMANDE with Benin Restoo, the button and the client reset correctly, but the payment method stays 'Porte-monnaie' (wallet). The next order on any table then defaults to wallet without a partner and lands in the wallet/Crédit bucket. clearBill() and the post-send cleanup in saveInvoice never call setPaymentMethod('cash').", "selector": "button:has-text('Porte-monnaie')", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "CommandeTab payment grid", "issues": ["The spec says the payment switches to 'Crédit', but the highlighted button is labelled 'Porte-monnaie'. Users may not see that this is the credit mode; consider a 'Crédit' label or a hint while the partner toggle is on."]},
+      {"screen": "BeninRestooTab", "issues": ["A negative 'Solde dû' (-1 200 F) is shown in amber with no wording for an advance/overpayment.", "The settlement method uses a native <select> and the dates use native date inputs. They work, but they do not match the shadcn style used elsewhere."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_benin_restoo_iter158.py", "/app/test_reports/pytest/pytest_iter158.xml"],
+  "action_items": [
+    "Confirm/keep the added benin_restoo entry in /app/frontend/src/components/admin/CaisseVerticalHub.jsx (Finances family); it is the nav actually rendered on desktop.",
+    "Reset paymentMethod to 'cash' after sending/clearing an order (clearBill and the post-send cleanup in saveInvoice / createInvoice).",
+    "When the user changes the payment method by hand while partnerAccount==='benin_restoo', either clear partnerAccount or lock the payment to wallet.",
+    "Optional: warn when a settlement is larger than the balance due, and label a negative balance as an advance.",
+    "Optional: role-gate <TabsContent value='benin_restoo'> to admin/manager, as is done for notifications."
+  ],
+  "critical_code_review_comments": [
+    "The desktop nav source of truth is CaisseVerticalHub.jsx; new tabs must be added there, not only in AdminMegaMenu/AdminSidebar/MobileMenuHub.",
+    "togglePartnerBeninRestoo calls setPartnerAccount(null) twice (harmless duplicate).",
+    "partners summary loads all invoices/settlements (to_list 5000/2000) and filters the period in Python; fine for MVP, use a Mongo $match for scale.",
+    "The point financier card says the amount 'compte dans le chiffre d'affaires', but beninRestoo.total is only displayed and is not added to any CA total in PointFinancierTab. Check that the daily revenue total includes it if that is required.",
+    "CaissePage.jsx is 7188 lines, far above the 700-line guideline."
+  ],
+  "updated_files": ["/app/frontend/src/components/admin/CaisseVerticalHub.jsx", "/app/backend/tests/test_benin_restoo_iter158.py"],
+  "success_rate": {"backend": "100% (8/8)", "frontend": "90% (menu entry missing -> fixed; payment-method reset bug open)"},
+  "seed_data_creation": "Opened today's day (UTC 2026-11-06) via POST /api/day-openings. Test invoices and settlements created via pytest and UI were all deleted (Benin Restoo summary back to 0). Table T18 was opened via UI and went through the send/validate flow.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login: /caisse, PIN tab 'input' fill 2468 + 'Se connecter'; Admin: button 'Admin' then input[type=password] Nikeland2026. Finances family: [data-testid=topbar-family-finances], then [data-testid=tab-benin-restoo] (now in CaisseVerticalHub). Open a table: text 'Ouvrir une Table' then [data-testid=new-table-btn-N]; category button 'Bar'; product 'TEST_Jus de Mangue' (800 F). Partner button [data-testid=partner-benin-restoo-btn]; send = button 'ENVOYER LA COMMANDE' (creates a pending invoice with partner_account). Faire le point = text 'Faire le point' in the Finances subnav; card [data-testid=benin-restoo-info-card]. Retest: payment-method reset after send."
+}

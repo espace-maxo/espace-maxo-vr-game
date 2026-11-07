@@ -378,6 +378,7 @@ const CaissePage = () => {
       setSelectedClient(null);
       setPartnerAccount(null);
       setPaymentMethod("cash");
+      setPaymentMethod("cash");
     } else {
       setPartnerAccount("benin_restoo");
       setSelectedClient({ id: "partner_benin_restoo", name: "Benin Restoo", phone: "" });
@@ -3547,6 +3548,7 @@ _Responsable Op. & Log - Espace Maxo_
     setCurrentBill([]);
     setSelectedClient(null);
     setPartnerAccount(null);
+    setPaymentMethod("cash");
     setDiscount(0);
     setNotes("");
   };
@@ -3695,6 +3697,7 @@ _Responsable Op. & Log - Espace Maxo_
       clearBill();
       setSelectedClient(null);
       setPartnerAccount(null);
+      setPaymentMethod("cash");
       setDiscount(0);
       setNotes("");
       setActiveTableId(null);
@@ -3880,6 +3883,7 @@ _Responsable Op. & Log - Espace Maxo_
       // Clear other order-related states
       setSelectedClient(null);
       setPartnerAccount(null);
+      setPaymentMethod("cash");
       setDiscount(0);
       setNotes("");
       setActiveTableId(null);
@@ -5258,7 +5262,7 @@ _Responsable Op. & Log - Espace Maxo_
               paymentMethod, setPaymentMethod,
               productSearch, setProductSearch,
               selectedClient, setSelectedClient,
-              partnerAccount, togglePartnerBeninRestoo,
+              partnerAccount, togglePartnerBeninRestoo, setPartnerAccount,
               expenses, expenseAnalyses,
               availableTableNumbers,
               catalog, openTables, clients,
