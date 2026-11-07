@@ -1,0 +1,34 @@
+{
+  "summary": "Iter 159 — frontend retest of the Benin Restoo fixes (backend skipped as requested). PASSED: (1) Toggling 'Benin Restoo (crédit)' shows 'BENIN RESTOO — CRÉDIT ✓', the hint [data-testid=partner-benin-restoo-hint] and highlights Porte-monnaie. (2) Clicking Espèces shows the toast 'Benin Restoo désactivé : le paiement n'est plus à crédit', the button returns to 'Benin Restoo (crédit)', the hint disappears, the client shows 'Client anonyme' and Espèces is highlighted. Re-activating and then clicking Porte-monnaie keeps the partner active. (3) ENVOYER LA COMMANDE returns 200 with partner_account='benin_restoo' and payment_method='wallet'. Right after sending, the partner button is inactive and the client is anonymous (the bill panel is cleared). (4) Admin Finances → Benin Restoo is reachable from the desktop nav. A 5000 F settlement against a 2400 F balance shows the window.confirm text 'dépasse le solde dû…'. After accepting, the KPI reads 'AVANCE VERSÉE PAR BENIN RESTOO' with 2 600 F in text-emerald-200. Deleting the settlement as admin brings back 'SOLDE DÛ PAR BENIN RESTOO' 2 400 F in amber. (5) The nav entry also exists for the manager. NEW BUGS FOUND (root cause: a stale closure in the 5s polling interval): CaissePage's setInterval calls the fetchOpenTables captured at mount (activeTableId=null). Every 5s it auto-selects the first table that has items, through selectTable(table) in useTablesHandlers.js. That has two effects: (a) about 2-5s after activating Benin Restoo, selectedClient is reset to null because the client_id 'partner_benin_restoo' is not in the clients list. The client select goes back to 'Client anonyme' while the partner button stays active, so the invoice is saved with customer_name='Client' instead of 'Benin Restoo'. Reproduced twice: both invoices EM-20261107-0001 and -0002 had customer_name 'Client'. (b) After sending, the table stays ready_to_invoice with items and payment_method='wallet' saved by autosave. The next poll or a fresh login auto-selects it again and restores Porte-monnaie with partnerAccount=null. This is exactly the 'wallet without partner' state the fix was meant to prevent. Seen on a fresh manager login: T20 auto-selected, Porte-monnaie active, partner inactive. The same stale auto-select also switched the active table from a newly created T19 back to T20, so the product was added to T20 (qty 2).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "CaissePage 5s auto-refresh interval → useTablesHandlers.fetchOpenTables/selectTable", "issue": "The interval uses a stale fetchOpenTables closure (activeTableId=null), so it re-runs selectTable(auto) every 5s. With Benin Restoo active, selectedClient becomes null ('Client anonyme') and the partner invoice is saved with customer_name='Client' (expected 'Benin Restoo'). It can also switch the active table away from a newly opened one.", "selector": "button[role=combobox], [data-testid=partner-benin-restoo-btn]", "priority": "HIGH"},
+      {"component": "selectTable / table persistence", "issue": "partnerAccount is not saved on the table (only payment_method='wallet' and client_id='partner_benin_restoo'). Re-selecting the table, by auto-select after send or on login, restores Porte-monnaie without the partner and drops the client. The post-send reset to Espèces is undone within about 5s.", "selector": "button:has-text('Porte-monnaie')", "priority": "HIGH"}
+    ],
+    "integration_issues": [
+      {"flow": "Benin Restoo invoice customer name", "issue": "POST /api/invoices payload had customer_name 'Client' even though the partner toggle was on (partner_account was correctly 'benin_restoo').", "affected_selectors": ["[data-testid=partner-benin-restoo-btn]"]}
+    ],
+    "design_issues": [
+      {"screen": "BeninRestooTab KPI", "issues": ["In advance mode, the number is green but the label 'Avance versée par Benin Restoo' stays text-amber-300/80 and the card border stays amber. Consider making the label and border emerald too."]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Fix the stale closure: in CaissePage, use a ref for activeTableId inside fetchOpenTables, or add fetchOpenTables to the interval useEffect deps, so that polling never re-runs selectTable when a table is already active.",
+    "Persist partner_account on the caisse table (saveCurrentTableToDb + table model) and restore it in selectTable. Map client_id 'partner_benin_restoo' to {id:'partner_benin_restoo', name:'Benin Restoo'}, and if no partner is restored, force payment 'cash' when table.payment_method==='wallet' and there is no wallet client.",
+    "Alternatively, in _buildInvoiceData, set customer_name = partnerAccount==='benin_restoo' ? 'Benin Restoo' : (selectedClient?.name || 'Client').",
+    "Optional: make the advance KPI label and border emerald."
+  ],
+  "critical_code_review_comments": [
+    "togglePartnerBeninRestoo still calls setPartnerAccount(null) and setPaymentMethod('cash') twice (harmless duplicates).",
+    "saveInvoice post-send calls clearBill() and then repeats setSelectedClient/setPartnerAccount/setPaymentMethod/setDiscount/setNotes (redundant).",
+    "Client Select onValueChange calls togglePartnerBeninRestoo() and then setSelectedClient. This works, but it is order-dependent."
+  ],
+  "updated_files": ["/app/test_reports/iteration_159.json"],
+  "success_rate": {"backend": "skipped", "frontend": "80% (the requested fixes 1-5 behave as specified at the moment of action; the stale auto-select poll undoes the client and payment resets)"},
+  "seed_data_creation": "Opened the day 2026-11-07 via POST /api/day-openings. Created 2 Benin Restoo invoices (EM-20261107-0001/0002) on T20 and opened T19 through the UI. Created a 5000 F settlement (TEST_overpay) and deleted it via the UI. Both invoices were deleted via DELETE /api/invoices/{id}?actor_role=admin (the cascade removed T20), and T19 was deleted via DELETE /api/caisse/tables/{id}. The Benin Restoo summary is back to 0.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Manager login: first input fill 2468 + 'Se connecter'. Admin: button 'Admin' → input[type=password] Nikeland2026. Nav: [data-testid=topbar-family-finances] → [data-testid=tab-benin-restoo]. Open a table: 'Ouvrir une Table'/'Nouvelle Table' → [data-testid^=new-table-btn-]. Bar category → 'TEST_Jus de Mangue'. To check the stale-poll bug: activate the partner, wait 3-6s and read button[role=combobox]; it should still say 'Benin Restoo (partenaire — crédit)'. After sending, wait at least 6s or log in again, and check that no table is auto-selected with Porte-monnaie and the partner off. Settlement form: br-amount, br-reference, br-save-settlement; KPI: br-balance and its preceding <p> label."
+}

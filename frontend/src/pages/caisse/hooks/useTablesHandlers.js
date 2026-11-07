@@ -13,7 +13,7 @@
  * Retourne aussi la référence `activeTable` (dérivée), et le useEffect
  * d'autosave debounced est INSTANCIÉ à l'intérieur du hook.
  */
-import { useCallback, useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import axios from "axios";
 import { toast } from "sonner";
 import { trySync } from "../../../lib/offlineSync";
@@ -28,6 +28,7 @@ export function useTablesHandlers(ctx) {
     // Setters
     setOpenTables, setAvailableTableNumbers, setActiveTableId,
     setCurrentBill, setSelectedClient, setPaymentMethod, setDiscount, setNotes,
+    setPartnerAccount,
     setShowNewTableModal,
     // Utils
     actorQs,
@@ -41,6 +42,7 @@ export function useTablesHandlers(ctx) {
       setActiveTableId(null);
       setCurrentBill([]);
       setSelectedClient(null);
+      setPartnerAccount?.(null);
       setPaymentMethod("cash");
       setDiscount(0);
       setNotes("");
@@ -48,11 +50,22 @@ export function useTablesHandlers(ctx) {
     }
     setActiveTableId(table.id);
     setCurrentBill(table.items || []);
-    setSelectedClient(table.client_id ? clients.find((c) => c.id === table.client_id) : null);
+    if (table.client_id === "partner_benin_restoo") {
+      // Table rattachée au partenaire à crédit Benin Restoo
+      setSelectedClient({ id: "partner_benin_restoo", name: "Benin Restoo", phone: "" });
+      setPartnerAccount?.("benin_restoo");
+    } else {
+      setSelectedClient(table.client_id ? clients.find((c) => c.id === table.client_id) : null);
+      setPartnerAccount?.(null);
+    }
     setPaymentMethod(table.payment_method || "cash");
     setDiscount(table.discount || 0);
     setNotes(table.notes || "");
-  }, [clients, setActiveTableId, setCurrentBill, setSelectedClient, setPaymentMethod, setDiscount, setNotes]);
+  }, [clients, setActiveTableId, setCurrentBill, setSelectedClient, setPartnerAccount, setPaymentMethod, setDiscount, setNotes]);
+
+  // Ref anti-closure périmée : le polling 5s appelle fetchOpenTables capturé au montage
+  const activeTableIdRef = useRef(activeTableId);
+  useEffect(() => { activeTableIdRef.current = activeTableId; }, [activeTableId]);
 
   // ────────────────────────────────────────────────
   // Fetch des tables ouvertes (+ auto-select conditionnelle)
@@ -71,7 +84,7 @@ export function useTablesHandlers(ctx) {
       // Auto-select uniquement si:
       // - aucune table active, tables disponibles, skipAutoSelect=false
       // - la table doit être non-facturée et avoir des items
-      if (!activeTableId && tables.length > 0 && !skipAutoSelect) {
+      if (!activeTableIdRef.current && tables.length > 0 && !skipAutoSelect) {
         const auto = tables.find((t) => t.status !== "invoiced" && (t.items?.length > 0));
         if (auto) selectTable(auto);
       }

@@ -865,6 +865,7 @@ const CaissePage = () => {
     currentBill, selectedClient, paymentMethod, discount, notes, clients,
     setOpenTables, setAvailableTableNumbers, setActiveTableId,
     setCurrentBill, setSelectedClient, setPaymentMethod, setDiscount, setNotes,
+    setPartnerAccount,
     setShowNewTableModal,
     actorQs,
   });
@@ -3623,7 +3624,7 @@ _Responsable Op. & Log - Espace Maxo_
   const _tempBonNumber = () => `TMP-${Date.now().toString().slice(-6)}`;
 
   const _buildInvoiceData = () => ({
-    customer_name: selectedClient?.name || "Client",
+    customer_name: partnerAccount === "benin_restoo" ? "Benin Restoo" : (selectedClient?.name || "Client"),
     customer_phone: selectedClient?.phone || "",
     items: currentBill,
     subtotal,
@@ -3758,15 +3759,17 @@ _Responsable Op. & Log - Espace Maxo_
           acc[dep] = (acc[dep] || 0) + (it.price || 0) * (it.quantity || 1);
           return acc;
         }, {});
+        const isPartnerTable = fresh.client_id === "partner_benin_restoo";
         const invoiceData = {
-          customer_name: fresh.client_name || "Client",
+          customer_name: isPartnerTable ? "Benin Restoo" : (fresh.client_name || "Client"),
+          partner_account: isPartnerTable ? "benin_restoo" : null,
           customer_phone: "",
           items,
           subtotal: subtotalT,
           discount: 0,
           discount_amount: 0,
           total: subtotalT,
-          payment_method: "cash",
+          payment_method: isPartnerTable ? "wallet" : "cash",
           totals_by_department,
           notes: "",
           created_by: currentUser?.full_name || currentUser?.username || "admin",
