@@ -4239,7 +4239,8 @@ async def get_tables_status():
         tables_status = []
         now = datetime.now(timezone.utc)
         
-        for i in range(1, 21):
+        # 🆕 Table partenaire BENIN RESTOO (n° 99) : affichée seulement si ouverte
+        for i in [*range(1, 21)] + ([99] if 99 in tables_map else []):
             if i in tables_map:
                 table = tables_map[i]
                 table_status = table.get("status", "occupied")  # Default to occupied for backwards compatibility
@@ -4314,7 +4315,7 @@ async def get_tables_status():
                 })
         
         # Calculate statistics
-        occupied_count = len([t for t in tables_status if t["status"] in ("occupied", "invoiced")])
+        occupied_count = len([t for t in tables_status if t["status"] in ("occupied", "invoiced") and t.get("table_number") != 99])
         free_count = 20 - occupied_count
         
         # Average service time for occupied tables

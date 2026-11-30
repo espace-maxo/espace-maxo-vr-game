@@ -154,7 +154,7 @@ const BeninRestooTab = ({ currentUser }) => {
                   <div key={i.id} className="flex items-center justify-between rounded-lg bg-slate-800/60 border border-slate-700 px-3 py-2" data-testid={`br-invoice-${i.id}`}>
                     <div>
                       <p className="text-white font-bold text-sm">{i.invoice_number}</p>
-                      <p className="text-slate-400 text-xs">{new Date(i.created_at).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}{i.table_number ? ` · Table ${i.table_number}` : ""}</p>
+                      <p className="text-slate-400 text-xs">{new Date(i.created_at).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}{i.table_number && Number(i.table_number) !== 99 ? ` · Table ${i.table_number}` : ""}</p>
                     </div>
                     <div className="text-right">
                       <p className="text-teal-200 font-black font-mono">{fmt(i.total)} F</p>

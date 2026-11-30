@@ -4004,7 +4004,8 @@ _Responsable Op. & Log - Espace Maxo_
     if (!invoice) return;
     if (blockedByProductionBons(invoice)) return;
     setPendingValidationInvoice(invoice);
-    setSelectedPaymentMethod(invoice.payment_method || "cash");
+    const isPartnerInv = invoice.partner_account || Number(invoice.table_number) === 99;
+    setSelectedPaymentMethod(isPartnerInv ? "wallet" : (invoice.payment_method || "cash"));
     // Set invoice date to the original creation date or today
     const originalDate = invoice.created_at ? invoice.created_at.split('T')[0] : new Date().toISOString().split('T')[0];
     setInvoiceDate(originalDate);
@@ -4032,6 +4033,7 @@ _Responsable Op. & Log - Espace Maxo_
         selectedPaymentMethod === 'cash' ? 'Espèces' : 
         selectedPaymentMethod === 'mobile' ? 'Mobile Money' : 
         selectedPaymentMethod === 'card' ? 'Carte Bancaire' :
+        selectedPaymentMethod === 'wallet' ? 'PAIEMENT DIFFÉRÉ' :
         selectedPaymentMethod === 'kkiapay' ? 'KKiapay' : selectedPaymentMethod
       }`);
       setShowPaymentMethodModal(false);

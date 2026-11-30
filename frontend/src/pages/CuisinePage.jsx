@@ -198,7 +198,7 @@ const CuisinePage = ({ currentUser, onLogout }) => {
       const newOnes = [...currentIds].filter((id) => !lastIdsRef.current.has(id));
       if (lastIdsRef.current.size > 0 && newOnes.length > 0 && soundOn) {
         try { beepNewOrder(); } catch {}
-        toast.info(`Nouveau bon reçu — Table ${list.find((o) => o.id === newOnes[0])?.table_number || "?"}`);
+        toast.info(`Nouveau bon reçu — ${(() => { const n = list.find((o) => o.id === newOnes[0])?.table_number; return Number(n) === 99 ? "BENIN RESTOO" : `Table ${n || "?"}`; })()}`);
       }
       lastIdsRef.current = currentIds;
       setOrders(list);

@@ -37,7 +37,7 @@ export default function useReadyNotifications(currentUser) {
             if (!seenRef.current.has(key)) {
               seenRef.current.add(key);
               newCount++;
-              toast.success(`🍽️ Plat prêt — Table ${n.table_number} : ${it.name} (x${it.quantity})`, { duration: 6000 });
+              toast.success(`🍽️ Plat prêt — ${Number(n.table_number) === 99 ? "BENIN RESTOO" : `Table ${n.table_number}`} : ${it.name} (x${it.quantity})`, { duration: 6000 });
             }
           }
           if (n.all_ready) {
@@ -45,7 +45,7 @@ export default function useReadyNotifications(currentUser) {
             if (!seenRef.current.has(allKey)) {
               seenRef.current.add(allKey);
               newCount++;
-              toast.success(`✅ Bon Table ${n.table_number} : TOUT EST PRÊT`, { duration: 8000 });
+              toast.success(`✅ Bon ${Number(n.table_number) === 99 ? "BENIN RESTOO" : `Table ${n.table_number}`} : TOUT EST PRÊT`, { duration: 8000 });
             }
           }
         }

@@ -1,0 +1,38 @@
+{
+  "summary": "Iter 161 — frontend-only test of the BENIN RESTOO partner TABLE (99) and its labels. Core flows PASS. (1) Manager 2468: the Nouvelle Table modal shows a teal BENIN RESTOO button above the T1-T20 grid. Clicking it showed the toast 'BENIN RESTOO ouverte !'. The chip reads 'BENIN RESTOO' (no T99 anywhere), the header reads 'BENIN RESTOO', the client select shows 'Benin Restoo (partenaire — crédit)' and 'BENIN RESTOO — CRÉDIT ✓' is active. Re-opening the modal shows the button disabled with 'Déjà ouverte — sélectionnez-la dans la liste'. (2) Added Salade verte and clicked Envoyer la commande. POST /api/invoices was sent with customer_name 'Benin Restoo' and payment_method 'wallet'. GET /api/invoices?date=2026-11-30 returned EM-20261130-0001 with table_number 99, customer_name 'Benin Restoo', payment_method 'wallet', partner_account 'benin_restoo' and total 1500. The Bons badge reads 'BENIN RESTOO'. The cuisine ticket popup (print stubbed) shows 'TABLE N° BENIN RESTOO'. (3) Cook 1357: the En cuisine card shows 'PARTENAIRE BENIN RESTOO'. (4) Admin: Bon-Client → Valider kept payment_method wallet (toast 'Mode: wallet'). The Factures list shows the badge 'PAIEMENT DIFFÉRÉ' and no 'Crédit'. The printed client ticket shows 'Partenaire: BENIN RESTOO' and 'Paiement: PAIEMENT DIFFÉRÉ'. The partner table was auto-closed after validation, and the modal button became enabled again. (5) Finances → Faire le point: the card 'BENIN RESTOO — CRÉDIT NON-ENCAISSÉ' shows 1 500 F. The Benin Restoo tab lists EM-20261130-0001 (Validée), but its subtitle reads '· Table 99' (label leak). (6) Regression: T7 still shows the chip 'T7', the header 'Table 7', Client anonyme, Espèces and the partner button off. The Tables dashboard shows Table 7.",
+  "backend_issues": {"critical": [], "minor": [
+    {"endpoint": "GET /api/caisse/tables/status (server.py ~L4242 range(1,21))", "issue": "The status grid is built only for tables 1-20. Table 99 (BENIN RESTOO) never appears in Opérations → Tables: not in the grid, not in 'Détails des Tables Occupées', not in the occupied stats and not in auto-stop."},
+    {"endpoint": "GET /api/coach/players/by-table/99", "issue": "Stale data: an open coach player 'Demo Player' (VR 360 ×3 = 7500 F, created 2026-05-31) has table_number 99. It now shows on the BENIN RESTOO table as '1 joueur Coach sur cette table +7500F' with a 'Facturer maintenant (7500 F)' button. This risks adding old games to the partner invoice. Not modified by me (it is not my data)."}
+  ]},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "BeninRestooTab.jsx L157", "issue": "The invoice row shows '· Table 99'. It should use tableLabel() or be dropped, since the whole tab is BENIN RESTOO.", "selector": "Finances → Benin Restoo → FACTURES À CRÉDIT row", "priority": "LOW"},
+      {"component": "PaymentMethodModal (Bon-Client)", "issue": "For a partner invoice the modal offers only Espèces/Mobile Money/Carte/KKiapay. No option is highlighted (wallet is not in the list), and there is no 'Paiement différé' choice. If the admin clicks Espèces, payment_method becomes cash while partner_account stays benin_restoo. The labels would still say PAIEMENT DIFFÉRÉ, but the invoice could then be counted as cash in the point (double counting / reconciliation risk). The success toast also shows the raw value 'Mode: wallet'.", "selector": "Bons → Bon-Client dialog", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [
+      {"flow": "Remaining 'Table 99' label leaks (code review)", "issue": "These spots still render the raw number for the partner table: TablesTab.jsx (L204-208 titles, L291, L380); KitchenTrackerModal.jsx L181/239/302; hooks/useReadyNotifications.js L40/48 (toasts 'Plat prêt — Table 99' / 'Bon Table 99 : TOUT EST PRÊT' seen by the server/manager); CuisinePage.jsx L201 toast 'Nouveau bon reçu — Table 99' and L825; CuisineMessagesAdminList L86; JeuxBonsModal L247/343 (coach attaching a bon lists 'Table 99'); AuditLogsTab L328/435; AuditorPanel L68; TableBar.jsx L33/43 (legacy?); BillPanel.jsx L41 (legacy?); cuisine/SimpleRecettesBoard L97; coach/PlayersTrackerTab, JournalTab and CoachDayClosuresList 'T99'.", "affected_selectors": []}
+    ],
+    "design_issues": [
+      {"screen": "Cuisine print ticket", "issues": ["The header reads 'TABLE N° BENIN RESTOO'. It should say 'PARTENAIRE BENIN RESTOO' for consistency with the cook screen."]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "PaymentMethodModal: when the invoice has partner_account or table_number 99, show a pre-selected 'Paiement différé (Benin Restoo)' option, or lock the payment method to wallet. Map 'wallet' in the success toast.",
+    "Replace the remaining raw 'Table {table_number}' / 'T{n}' renders with tableLabel(), especially useReadyNotifications toasts, TablesTab, KitchenTrackerModal, the CuisinePage toast, JeuxBonsModal and BeninRestooTab.",
+    "Backend /caisse/tables/status: include table 99 (if open) so the partner table appears in Opérations → Tables.",
+    "Consider ignoring coach players on table 99, or clean the stale 'Demo Player' (table 99, open since 2026-05-31), so they are not offered for billing on the partner table.",
+    "printHelpers cuisine/bar/jeux tickets: change the 'TABLE N°' heading to 'PARTENAIRE' when isPartnerTable."
+  ],
+  "critical_code_review_comments": [
+    "useTablesHandlers.createNewTable hardcodes 99, 'partner_benin_restoo' and 'BENIN RESTOO' instead of importing PARTNER_TABLE_NUMBER, PARTNER_CLIENT_ID and PARTNER_TABLE_LABEL from constants. The same applies to KitchenCockpit/CuisinePage (=== 99) and printHelpers ('BENIN RESTOO' literal).",
+    "NewTableModal: the 1-20 grid availability for the manager showed T1 as available although T1 is open by Administrateur (pre-existing behaviour, out of scope).",
+    "CaissePage.jsx is 7198 lines and should be split."
+  ],
+  "updated_files": ["/app/test_reports/iteration_161.json"],
+  "success_rate": {"backend": "skipped", "frontend": "~92% (all 6 requested scenarios pass; 1 low label leak found in the Benin Restoo tab)"},
+  "seed_data_creation": "I opened days 2026-11-30 and 2026-12-01. I deleted 2026-12-01 again; 2026-11-30 is left open because it is today. Created via the UI: the BENIN RESTOO table (auto-closed on validation), invoice EM-20261130-0001 (id 26bbdf3e…, deleted via DELETE ?actor_role=admin) and table T7 (deleted via DELETE /api/caisse/tables/{id}). No invoices remain for 2026-11-30, the cook screen is empty, and the only open table is the pre-existing T1 (Administrateur), which was not touched.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "URL /caisse. Manager: first input 2468 → 'Se connecter'. Admin: 'Admin' → input[type=password] Nikeland2026 + Enter. A red GuestRequestsBanner (z-8000) intercepts clicks near the top on scrolled pages, so use force=True or data-testid (tab-benin-restoo works). Partner button: '[role=dialog] button:has-text(\"BENIN RESTOO\")'. Bons buttons: get_by_role('button', name='Cuisine', exact=True) and name='Bon-Client', then 'Valider'. Factures print icon: the second button inside the invoice row (ancestor div.justify-between). Popups are captured via the page.context.on('page') handler with window.print stubbed through add_init_script."
+}

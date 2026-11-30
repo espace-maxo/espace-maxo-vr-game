@@ -201,11 +201,11 @@ const TablesTab = ({
               }
             `}
             title={table.status === 'free' 
-              ? `Table ${table.table_number} - Libre` 
+              ? `${Number(table.table_number) === 99 ? "BENIN RESTOO" : `Table ${table.table_number}`} - Libre` 
               : table.status === 'invoiced'
-                ? `Table ${table.table_number} - Facturée`
+                ? `${Number(table.table_number) === 99 ? "BENIN RESTOO" : `Table ${table.table_number}`} - Facturée`
                 : table.status === 'ready_to_invoice'
-                  ? `Table ${table.table_number} - Commande envoyée, à facturer`
+                  ? `${Number(table.table_number) === 99 ? "BENIN RESTOO" : `Table ${table.table_number}`} - Commande envoyée, à facturer`
                 : `Cliquez pour voir les détails`
             }
           >
@@ -288,7 +288,7 @@ const TablesTab = ({
                           : table.status === 'ready_to_invoice' ? "bg-amber-500/20 text-amber-300 font-bold"
                           : "bg-teal-500/20 text-teal-400 font-bold"
                         }>
-                          Table {table.table_number}
+                          {Number(table.table_number) === 99 ? "BENIN RESTOO" : `Table ${table.table_number}`}
                         </Badge>
                       </td>
                       <td className="p-2 text-white">{table.server_name}</td>
@@ -377,7 +377,7 @@ const TablesTab = ({
                 selectedTable?.status_color === 'green' ? 'text-green-400' :
                 selectedTable?.status_color === 'orange' ? 'text-orange-400' : 'text-red-400'
               }`} />
-              Table {selectedTable?.table_number}
+              {Number(selectedTable?.table_number) === 99 ? "BENIN RESTOO" : `Table ${selectedTable?.table_number}`}
             </DialogTitle>
           </DialogHeader>
           {selectedTable && (

@@ -72,6 +72,18 @@ const PaymentMethodModal = ({
             </div>
 
             {/* Payment Method Selection */}
+            {(pendingValidationInvoice?.partner_account || Number(pendingValidationInvoice?.table_number) === 99) ? (
+              <div className="space-y-2" data-testid="payment-method-partner-locked">
+                <Label className="text-slate-300 text-sm">Mode de paiement</Label>
+                <div className="rounded-xl border-2 border-teal-500/60 bg-teal-500/15 px-4 py-3 flex items-center gap-3">
+                  <CreditCard className="w-5 h-5 text-teal-300 shrink-0" />
+                  <div>
+                    <p className="text-teal-100 font-black">PAIEMENT DIFFÉRÉ — BENIN RESTOO</p>
+                    <p className="text-teal-300/80 text-xs">Facture partenaire à crédit : non encaissée aujourd&apos;hui, suivie dans Finances → Benin Restoo.</p>
+                  </div>
+                </div>
+              </div>
+            ) : (
             <div className="space-y-2">
               <Label className="text-slate-300 text-sm">Mode de paiement</Label>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -133,6 +145,7 @@ const PaymentMethodModal = ({
                 </Button>
               </div>
             </div>
+            )}
 
             {/* Action Buttons */}
             <div className="flex gap-3 pt-2">
