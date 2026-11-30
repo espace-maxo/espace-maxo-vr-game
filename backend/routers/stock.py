@@ -3223,13 +3223,56 @@ class InventoryCreate(BaseModel):
     notes: str = ""
     category_id: str = ""  # empty = all categories
     user_name: str = ""
+    zone: str = ""  # "cuisine" | "salle" | "" (tout)
+
+
+_ZONE_SALLE_RX = re.compile(r"boisson|bar|cocktail|table|service|emballage|glac|verre", re.I)
+_ZONE_AUTRE_RX = re.compile(r"administrati|entretien|hygi|gaz|energie|technique|test_", re.I)
+ZONE_LABELS = {"cuisine": "Cuisine", "salle": "Salle"}
+
+
+def _category_zone(cat: dict) -> str:
+    """Zone d'une catégorie : champ `zone` explicite sinon déduction par le nom."""
+    z = (cat or {}).get("zone")
+    if z in ("cuisine", "salle", "autre"):
+        return z
+    name = (cat or {}).get("name", "")
+    if _ZONE_AUTRE_RX.search(name):
+        return "autre"
+    if _ZONE_SALLE_RX.search(name):
+        return "salle"
+    return "cuisine"
+
+
+async def _zone_category_ids(zone: str) -> list:
+    cats = await db.stock_categories.find({}, {"_id": 0, "id": 1, "name": 1, "zone": 1}).to_list(500)
+    return [c["id"] for c in cats if _category_zone(c) == zone]
+
+
+@router.get("/inventories/zones")
+async def inventory_zones():
+    """Cuisine / Salle : nombre de produits, inventaire en cours, dernier validé."""
+    out = []
+    for zone, label in ZONE_LABELS.items():
+        cat_ids = await _zone_category_ids(zone)
+        count = await db.stock_products.count_documents({"is_active": True, "category_id": {"$in": cat_ids}})
+        open_inv = await db.stock_inventories.find_one({"zone": zone, "status": "en_cours"}, {"_id": 0, "items": 0}, sort=[("created_at", -1)])
+        last_inv = await db.stock_inventories.find_one({"zone": zone, "status": "valide"}, {"_id": 0, "items": 0}, sort=[("validated_at", -1)])
+        out.append({"zone": zone, "label": label, "product_count": count, "category_count": len(cat_ids), "open_inventory": open_inv, "last_validated": last_inv})
+    return {"zones": out}
+
 
 @router.post("/inventories")
 async def create_inventory(data: InventoryCreate):
-    """Create a new inventory session with all active products (or filtered by category)"""
+    """Create a new inventory session with all active products (or filtered by category / zone)"""
     query = {"is_active": True}
     if data.category_id:
         query["category_id"] = data.category_id
+    elif data.zone in ZONE_LABELS:
+        existing = await db.stock_inventories.find_one({"zone": data.zone, "status": "en_cours"}, {"_id": 0}, sort=[("created_at", -1)])
+        if existing:
+            return {"success": True, "inventory": existing, "resumed": True}
+        query["category_id"] = {"$in": await _zone_category_ids(data.zone)}
     
     products = await db.stock_products.find(query, {"_id": 0}).sort("name", 1).to_list(5000)
     
@@ -3249,10 +3292,12 @@ async def create_inventory(data: InventoryCreate):
             "counted": False
         })
     
+    zone_label = ZONE_LABELS.get(data.zone)
     inventory = {
         "id": str(uuid.uuid4()),
-        "name": data.name or f"Inventaire du {datetime.now(timezone.utc).strftime('%d/%m/%Y %H:%M')}",
+        "name": data.name or (f"Inventaire {zone_label} du {datetime.now(timezone.utc).strftime('%d/%m/%Y %H:%M')}" if zone_label else f"Inventaire du {datetime.now(timezone.utc).strftime('%d/%m/%Y %H:%M')}"),
         "status": "en_cours",  # en_cours, valide, annule
+        "zone": data.zone if zone_label else "",
         "category_id": data.category_id,
         "items": items,
         "total_products": len(items),

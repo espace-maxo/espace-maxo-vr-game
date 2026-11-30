@@ -3,7 +3,7 @@ import axios from "axios";
 import {
   Package, BarChart3, TrendingUp, TrendingDown, AlertTriangle,
   Plus, Search, Filter, Edit2, Trash2, ArrowUpDown, ShoppingCart,
-  Truck, ClipboardList, Settings, Hand, LogOut, Warehouse, ArrowDown, ArrowUp,
+  Truck, ClipboardList, Settings, Hand, Flame, Martini, LogOut, Warehouse, ArrowDown, ArrowUp,
   RefreshCw, X, Save, Eye, ChevronDown, ChevronRight, Users, BookOpen, FileText, Download, ClipboardCheck, CheckSquare,
   Activity, Link2, Zap, Scale, Image as ImageIcon, Upload, Clock, PackageCheck, AlertCircle, Sparkles, Target,
   Star, StarOff, Home, Loader2, MoreHorizontal, History
@@ -1353,14 +1353,21 @@ export default function StockPage() {
   };
 
   // Inventory
-  const createInventory = async (categoryId = "") => {
+  const createInventory = async (categoryId = "", zone = "") => {
     try {
-      const r = await axios.post(`${API}/inventories`, { category_id: categoryId, user_name: currentUser?.full_name || "Admin" });
-      toast.success("Inventaire cree");
+      const r = await axios.post(`${API}/inventories`, { category_id: categoryId, zone, user_name: currentUser?.full_name || "Admin" });
+      toast.success(r.data.resumed ? "Inventaire en cours repris" : "Inventaire créé");
       setActiveInventory(r.data.inventory);
       fetchInventories();
+      fetchInventoryZones();
     } catch (e) { toast.error(e.response?.data?.detail || "Erreur"); }
   };
+
+  const [inventoryZones, setInventoryZones] = useState([]);
+  const fetchInventoryZones = useCallback(async () => {
+    try { const r = await axios.get(`${API}/inventories/zones`); setInventoryZones(r.data.zones || []); } catch (e) { void e; }
+  }, []);
+  useEffect(() => { if (activeSection === "inventory") fetchInventoryZones(); }, [activeSection, activeInventory, fetchInventoryZones]);
 
   const openInventory = async (id) => {
     try {
@@ -4328,10 +4335,43 @@ export default function StockPage() {
                 <div className="flex items-center justify-between">
                   <h2 className="text-2xl font-bold text-white">Inventaire Physique</h2>
                   <Button onClick={() => createInventory()} className="bg-emerald-600 hover:bg-emerald-700" data-testid="new-inventory-btn">
-                    <Plus className="w-4 h-4 mr-1" /> Nouvel Inventaire
+                    <Plus className="w-4 h-4 mr-1" /> Tout le stock
                   </Button>
                 </div>
-                <p className="text-slate-400 text-sm">Comparez le stock theorique avec le stock physique reel. Saisissez les quantites comptees et validez pour ajuster le stock automatiquement.</p>
+                <p className="text-slate-400 text-sm">Comparez le stock théorique avec le stock physique réel. Saisissez les quantités comptées et validez pour ajuster le stock automatiquement.</p>
+
+                {/* Inventaires automatiques par zone : Cuisine / Salle */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3" data-testid="inventory-zones">
+                  {inventoryZones.map((z) => {
+                    const hex = z.zone === "cuisine" ? "#f59e0b" : "#06b6d4";
+                    const ZIcon = z.zone === "cuisine" ? Flame : Martini;
+                    const open = z.open_inventory;
+                    return (
+                      <button
+                        key={z.zone}
+                        type="button"
+                        onClick={() => (open ? openInventory(open.id) : createInventory("", z.zone))}
+                        className="text-left rounded-2xl p-4 border flex items-center gap-4 active:scale-[0.99] transition"
+                        style={{ background: `${hex}12`, borderColor: `${hex}55` }}
+                        data-testid={`inventory-zone-${z.zone}`}
+                      >
+                        <MenuTile icon={ZIcon} hex={hex} size="lg" active />
+                        <div className="flex-1 min-w-0">
+                          <p className="text-white font-black text-lg leading-tight">Inventaire {z.label}</p>
+                          <p className="text-slate-400 text-[12.5px]">{z.product_count} produits · {z.category_count} catégories</p>
+                          {open ? (
+                            <p className="text-[12px] font-bold mt-1" style={{ color: hex }}>En cours · {open.counted_products}/{open.total_products} comptés → reprendre</p>
+                          ) : z.last_validated ? (
+                            <p className="text-slate-500 text-[11.5px] mt-1">Dernier validé le {new Date(z.last_validated.validated_at || z.last_validated.created_at).toLocaleDateString("fr-FR")}</p>
+                          ) : (
+                            <p className="text-slate-500 text-[11.5px] mt-1">Jamais inventorié</p>
+                          )}
+                        </div>
+                        <span className="h-10 px-4 rounded-xl text-slate-950 font-black text-[13px] flex items-center flex-shrink-0" style={{ background: hex }}>{open ? "Reprendre" : "Démarrer"}</span>
+                      </button>
+                    );
+                  })}
+                </div>
 
                 {inventories.length === 0 ? (
                   <Card className="bg-slate-900/80 border-slate-800">
