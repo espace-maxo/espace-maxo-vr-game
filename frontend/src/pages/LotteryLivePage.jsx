@@ -33,7 +33,7 @@ const WinnerSlot = ({ winner, sample, revealed, spinning }) => {
   }, [spinning, winner, sample]);
   if (!revealed && !spinning) return null;
   return (
-    <div className={`rounded-3xl border p-5 sm:p-6 transition-all duration-500 ${spinning ? "border-white/20 bg-white/5 scale-[1.02]" : "border-amber-400/40 bg-gradient-to-br from-amber-500/15 to-rose-500/10 shadow-[0_0_60px_rgba(251,191,36,0.15)]"}`} data-testid={`live-winner-${winner.ticket_id}`}>
+    <div className={`rounded-3xl border p-5 sm:p-6 transition-all duration-500 ${spinning ? "border-white/20 bg-white/5 scale-[1.02]" : "border-amber-400/40 bg-gradient-to-br from-amber-500/15 to-rose-500/10 shadow-[0_0_60px_rgba(251,191,36,0.15)]"}`} data-testid={`live-winner-${winner.ticket_number}`}>
       <p className="text-xs sm:text-sm uppercase tracking-[0.3em]" style={{ color: POOL[winner.pool].color }}>{POOL[winner.pool].label} · Lot n°{winner.rank}</p>
       <p className={`font-mono font-black tracking-[0.1em] whitespace-nowrap text-2xl sm:text-4xl lg:text-5xl my-2 ${spinning ? "text-white/70 blur-[0.5px]" : "text-white"}`}>{display}</p>
       <p className={`text-base sm:text-xl text-white/80 transition-opacity ${spinning ? "opacity-0" : "opacity-100"}`}>{winner.prize}</p>
@@ -109,7 +109,7 @@ export default function LotteryLivePage() {
             <div className="space-y-4" data-testid="live-results">
               <p className="text-center text-xs uppercase tracking-[0.4em] text-amber-300/80 flex items-center justify-center gap-2"><Trophy className="w-4 h-4" /> Les gagnants</p>
               <div className="grid gap-4 sm:grid-cols-2">
-                {winners.map((w, i) => <WinnerSlot key={w.ticket_id} winner={w} sample={data.sample_numbers} revealed={i <= revealIdx} spinning={i === spinIdx} />)}
+                {winners.map((w, i) => <WinnerSlot key={`${w.pool}-${w.rank}-${w.ticket_number}`} winner={w} sample={data.sample_numbers} revealed={i <= revealIdx} spinning={i === spinIdx} />)}
               </div>
               {spinIdx === -1 && revealIdx >= winners.length - 1 && (
                 <div className="text-center pt-6">

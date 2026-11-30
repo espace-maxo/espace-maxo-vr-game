@@ -201,6 +201,11 @@ async def _seed_initial_data():
             await seed_quick_products()
         except Exception as e:
             logger.error(f"Background seed failed: {e}")
+        try:
+            from routers.lottery import ensure_indexes as _lottery_idx
+            await _lottery_idx()
+        except Exception as e:
+            logger.error(f"Lottery indexes failed: {e}")
 
     try:
         asyncio.create_task(_bg_seed())

@@ -732,6 +732,11 @@ async def update_invoice(
                 await _cascade_delete_invoice_kitchen(current_invoice, "cancelled")
             except Exception as _ce:
                 logger.warning(f"cascade cuisine on cancel failed: {_ce}")
+            try:
+                from routers.lottery import revoke_ticket_for_invoice
+                await revoke_ticket_for_invoice(invoice_id, "Facture annulée")
+            except Exception as _lt:
+                logger.warning(f"lottery revoke on cancel failed: {_lt}")
 
         # Refresh doc for snapshot
         refreshed = {**current_invoice, **invoice_data}
@@ -1184,6 +1189,11 @@ async def delete_invoice(
             raise HTTPException(status_code=404, detail="Facture non trouvée")
 
         cascade = await _cascade_delete_invoice_kitchen(existing, "deleted")
+        try:
+            from routers.lottery import revoke_ticket_for_invoice
+            await revoke_ticket_for_invoice(invoice_id, "Facture supprimée")
+        except Exception as _lt:
+            logger.warning(f"lottery revoke on delete failed: {_lt}")
 
         await _log_audit(
             "invoice",

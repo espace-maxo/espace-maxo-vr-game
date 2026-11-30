@@ -22,9 +22,10 @@ const WinnersPanel = ({ campaign, currentUser, onChanged }) => {
 
   const draw = (force) => {
     const n = (campaign.prizes?.standard?.length || 0) + (campaign.prizes?.premium?.length || 0);
+    const pl = (n, w) => `${n || 0} ${w}${(n || 0) > 1 ? "s" : ""}`;
     const msg = force
-      ? `La campagne est encore en cours. Forcer le tirage maintenant ?\n\n${counts.total || 0} tickets · ${n} lot(s). Cette action est définitive.`
-      : `Lancer le tirage au sort ?\n\n${counts.standard || 0} tickets STANDARD · ${counts.premium || 0} tickets PREMIUM · ${n} lot(s).\nCette action est définitive.`;
+      ? `La campagne est encore en cours. Forcer le tirage maintenant ?\n\n${pl(counts.total, "ticket")} · ${pl(n, "lot")}. Cette action est définitive.`
+      : `Lancer le tirage au sort ?\n\n${pl(counts.standard, "ticket")} STANDARD · ${pl(counts.premium, "ticket")} PREMIUM · ${pl(n, "lot")}.\nCette action est définitive.`;
     if (!window.confirm(msg)) return;
     act("draw", () => axios.post(`${API}/lottery/campaigns/${campaign.id}/draw`, { force: !!force, drawn_by: by }), "🎉 Tirage effectué !");
   };

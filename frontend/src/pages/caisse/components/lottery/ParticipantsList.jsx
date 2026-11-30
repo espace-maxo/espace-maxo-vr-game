@@ -70,12 +70,11 @@ const ParticipantsList = ({ campaign, currentUser, refreshKey }) => {
   const [q, setQ] = useState("");
   const [tickets, setTickets] = useState([]);
   const [counts, setCounts] = useState({ standard: 0, premium: 0, total: 0 });
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const canEdit = ["admin", "manager"].includes(currentUser?.role);
 
   const load = useCallback(async () => {
     if (!campaign?.id) return;
-    setLoading(true);
     try {
       const params = {};
       if (pool !== "all") params.pool = pool;
@@ -109,9 +108,9 @@ const ParticipantsList = ({ campaign, currentUser, refreshKey }) => {
         <span>Ticket</span><span>Participant</span><span className="text-right">Achat</span><span className="text-right">Émis le</span><span />
       </div>
       <div className="max-h-[60vh] overflow-y-auto">
-        {loading && tickets.length === 0 && <p className="p-6 text-center text-slate-500 text-sm">Chargement…</p>}
+        {loading && <p className="p-6 text-center text-slate-500 text-sm" data-testid="participants-loading">Chargement…</p>}
         {!loading && tickets.length === 0 && <p className="p-6 text-center text-slate-500 text-sm" data-testid="participants-empty">Aucun ticket émis pour l'instant. Les tickets apparaissent dès qu'un client paie {fmt(campaign?.standard_min)} F ou plus.</p>}
-        {tickets.map((t) => <TicketRow key={t.id} t={t} canEdit={canEdit} onSaved={load} />)}
+        {!loading && tickets.map((t) => <TicketRow key={t.id} t={t} canEdit={canEdit} onSaved={load} />)}
       </div>
       {tickets.length > 0 && (
         <div className="px-3 py-2 border-t border-slate-700/60 text-xs text-slate-400 flex items-center justify-between">

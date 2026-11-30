@@ -16,6 +16,13 @@ def set_db(database):
     db = database
 
 
+async def ensure_indexes():
+    await db.lottery_tickets.create_index("number", unique=True)
+    await db.lottery_tickets.create_index("invoice_id")
+    await db.lottery_tickets.create_index([("campaign_id", 1), ("pool", 1)])
+    await db.lottery_campaigns.create_index("slug", unique=True)
+
+
 router = APIRouter(prefix="/lottery", tags=["lottery"])
 logger = logging.getLogger(__name__)
 
@@ -104,7 +111,7 @@ async def get_active_campaign() -> Optional[dict]:
 async def _counts(campaign_id: str) -> dict:
     out = {"standard": 0, "premium": 0, "total": 0, "amount": 0.0}
     async for row in db.lottery_tickets.aggregate([
-        {"$match": {"campaign_id": campaign_id}},
+        {"$match": {"campaign_id": campaign_id, "revoked": {"$ne": True}}},
         {"$group": {"_id": "$pool", "n": {"$sum": 1}, "amount": {"$sum": "$amount"}}},
     ]):
         out[row["_id"]] = row["n"]
@@ -125,6 +132,8 @@ async def issue_ticket_for_invoice(invoice: dict, issued_by: Optional[str] = Non
         return None
     if invoice.get("partner_account") or invoice.get("payment_status", "paid") != "paid":
         return None
+    if invoice.get("payment_method") == "wallet":
+        return None
     if invoice.get("validation_status") != "validated":
         return None
     campaign = await get_active_campaign()
@@ -133,7 +142,7 @@ async def issue_ticket_for_invoice(invoice: dict, issued_by: Optional[str] = Non
     total = float(invoice.get("total") or 0)
     if total < float(campaign.get("standard_min") or 2000):
         return None
-    existing = await db.lottery_tickets.find_one({"invoice_id": invoice.get("id")}, {"_id": 0})
+    existing = await db.lottery_tickets.find_one({"invoice_id": invoice.get("id"), "revoked": {"$ne": True}}, {"_id": 0})
     if existing:
         return existing
     pool = "premium" if total >= float(campaign.get("premium_min") or 5000) else "standard"
@@ -163,6 +172,18 @@ async def issue_ticket_for_invoice(invoice: dict, issued_by: Optional[str] = Non
     )
     logger.info(f"Lottery ticket {ticket['number']} ({pool}) issued for invoice {invoice.get('invoice_number')}")
     return ticket
+
+
+async def revoke_ticket_for_invoice(invoice_id: str, reason: str = "Facture annulée") -> bool:
+    """Retire le ticket d'une facture annulée/supprimée. Si le tirage a déjà eu lieu,
+    le ticket est conservé mais marqué révoqué (traçabilité)."""
+    ticket = await db.lottery_tickets.find_one({"invoice_id": invoice_id, "revoked": {"$ne": True}}, {"_id": 0})
+    if not ticket:
+        return False
+    await db.lottery_tickets.update_one({"id": ticket["id"]}, {"$set": {"revoked": True, "revoked_at": _now_iso(), "revoked_reason": reason}})
+    await db.invoices.update_one({"id": invoice_id}, {"$unset": {"lottery_ticket": ""}})
+    logger.info(f"Lottery ticket {ticket['number']} revoked ({reason})")
+    return True
 
 
 def _public_view(campaign: dict, counts: dict) -> dict:
@@ -209,8 +230,8 @@ async def create_campaign(data: CampaignCreate):
         raise HTTPException(status_code=400, detail="La date de fin doit être après la date de début")
     if data.premium_min <= data.standard_min:
         raise HTTPException(status_code=400, detail="Le seuil PREMIUM doit être supérieur au seuil STANDARD")
-    if await db.lottery_campaigns.find_one({"status": "active"}, {"_id": 1}):
-        raise HTTPException(status_code=400, detail="Une campagne est déjà active. Clôturez-la avant d'en créer une nouvelle.")
+    if await db.lottery_campaigns.find_one({"status": {"$in": ["active", "closed"]}}, {"_id": 1}):
+        raise HTTPException(status_code=400, detail="Une campagne est déjà en cours (active ou en attente de tirage). Effectuez son tirage ou archivez-la avant d'en créer une nouvelle.")
     campaign = {
         "id": str(uuid.uuid4()),
         "slug": _slugify(data.name),
@@ -294,7 +315,7 @@ async def draw_campaign(campaign_id: str, body: dict = Body(default={})):
         prizes = sorted(campaign.get("prizes", {}).get(pool) or [], key=lambda p: p["rank"])
         if not prizes:
             continue
-        tickets = await db.lottery_tickets.find({"campaign_id": campaign_id, "pool": pool}, {"_id": 0, "id": 1, "number": 1}).to_list(100000)
+        tickets = await db.lottery_tickets.find({"campaign_id": campaign_id, "pool": pool, "revoked": {"$ne": True}}, {"_id": 0, "id": 1, "number": 1}).to_list(100000)
         if not tickets:
             continue
         picked = _rng.sample(tickets, min(len(prizes), len(tickets)))
@@ -330,8 +351,10 @@ async def toggle_claim(campaign_id: str, ticket_id: str, body: dict = Body(defau
 # ==================== ADMIN : TICKETS ====================
 
 @router.get("/campaigns/{campaign_id}/tickets")
-async def list_tickets(campaign_id: str, pool: Optional[str] = None, q: Optional[str] = None, limit: int = Query(500, le=5000)):
+async def list_tickets(campaign_id: str, pool: Optional[str] = None, q: Optional[str] = None, include_revoked: bool = False, limit: int = Query(500, le=5000)):
     query: dict = {"campaign_id": campaign_id}
+    if not include_revoked:
+        query["revoked"] = {"$ne": True}
     if pool in POOLS:
         query["pool"] = pool
     if q:
@@ -397,7 +420,7 @@ async def public_campaign(slug: str):
 async def public_check(slug: str, number: str):
     campaign = await _campaign_by_slug(slug)
     num = _normalize_number(number)
-    ticket = await db.lottery_tickets.find_one({"campaign_id": campaign["id"], "number": num}, {"_id": 0})
+    ticket = await db.lottery_tickets.find_one({"campaign_id": campaign["id"], "number": num, "revoked": {"$ne": True}}, {"_id": 0})
     if not ticket:
         return {"found": False, "number": num}
     return {
@@ -417,7 +440,7 @@ async def public_live(slug: str):
     campaign = await _campaign_by_slug(slug)
     counts = await _counts(campaign["id"])
     sample = await db.lottery_tickets.aggregate([
-        {"$match": {"campaign_id": campaign["id"]}},
+        {"$match": {"campaign_id": campaign["id"], "revoked": {"$ne": True}}},
         {"$sample": {"size": 120}},
         {"$project": {"_id": 0, "number": 1, "pool": 1}},
     ]).to_list(120)

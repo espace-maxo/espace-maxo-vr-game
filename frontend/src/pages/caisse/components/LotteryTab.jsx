@@ -21,7 +21,8 @@ const KpiTile = ({ label, value, sub, color, testid }) => (
 
 const PublicLinks = ({ campaign }) => {
   const [qr, setQr] = useState("");
-  const base = `${window.location.origin}/tirage/${campaign.slug}`;
+  const path = `/tirage/${campaign.slug}`;
+  const base = `${window.location.origin}${path}`;
   useEffect(() => { QRCode.toDataURL(base, { width: 160, margin: 1 }).then(setQr).catch(() => {}); }, [base]);
   const copy = (txt) => navigator.clipboard?.writeText(txt).then(() => toast.success("Lien copié"));
   return (
@@ -30,10 +31,10 @@ const PublicLinks = ({ campaign }) => {
       <div className="min-w-0 flex-1 space-y-1.5">
         <p className="text-xs text-slate-400">Page publique (les clients vérifient leur ticket)</p>
         <div className="flex gap-1.5">
-          <a href={base} target="_blank" rel="noreferrer" className="flex-1 truncate text-sm text-sky-300 hover:underline" data-testid="public-link">{base}</a>
+          <a href={path} target="_blank" rel="noreferrer" className="flex-1 truncate text-sm text-sky-300 hover:underline" data-testid="public-link">{base}</a>
           <Button size="icon" variant="ghost" onClick={() => copy(base)} className="h-7 w-7 text-slate-400"><Copy className="w-3.5 h-3.5" /></Button>
         </div>
-        <a href={`${base}/live`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg bg-fuchsia-600 hover:bg-fuchsia-700 text-white text-sm font-semibold" data-testid="live-link">
+        <a href={`${path}/live`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg bg-fuchsia-600 hover:bg-fuchsia-700 text-white text-sm font-semibold" data-testid="live-link">
           <MonitorPlay className="w-4 h-4" /> Écran de tirage en direct
         </a>
       </div>

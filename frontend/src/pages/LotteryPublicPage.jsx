@@ -103,7 +103,7 @@ export default function LotteryPublicPage() {
                 <div key={pool} className="rounded-3xl border border-white/10 bg-white/5 p-5" data-testid={`public-pool-${pool}`}>
                   <div className="flex items-center justify-between">
                     <p className="font-black tracking-wider" style={{ color: POOL[pool].color }}>Ticket {POOL[pool].label}</p>
-                    <span className="text-xs text-white/60">{data.counts?.[pool] || 0} tickets</span>
+                    <span className="text-xs text-white/60">{data.counts?.[pool] || 0} ticket{(data.counts?.[pool] || 0) > 1 ? "s" : ""}</span>
                   </div>
                   <p className="text-white/60 text-sm mt-1">Pour tout achat à partir de <b className="text-white">{fmt(data[`${pool}_min`])} F</b></p>
                   <div className="mt-3 space-y-1.5">

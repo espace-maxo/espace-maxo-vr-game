@@ -1,0 +1,46 @@
+{
+  "summary": "Tested TIRAGE AU SORT end-to-end. Backend: 13/13 pytest pass (campaign create/duplicate-400/validation, automatic ticket issuance at 1500/2000/2500/5000/6000 F, number regex, invoice.lottery_ticket persisted, pending->PUT validated issues ticket, idempotent from-invoice, partner invoice no ticket, tickets list filters pool/q, ticket update, draw 400 while running, close->draw winners per pool/rank, second draw 400, claim toggle, public endpoints have no customer data, check normalizes lowercase/no-dash, is_winner after draw, live sample_numbers, public-current). Frontend: admin login -> Catalogue -> Tirage au sort works; campaign creation form with add-prize, KPIs, participants search/pool filters, inline edit name/phone, close -> draw (confirm dialogs) -> winners panel, Marquer remis/Lot remis toggle; public page /tirage redirect, checker valid/invalid/winner, public-winners after draw; live page waiting state then animated reveal of all 3 winners + replay; mobile 390px no horizontal overflow. One visible UI bug: the public-link/live-link block of the admin tab is hidden in preview.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "DELETE /api/invoices/{id} and PUT /api/invoices/{id} {validation_status:'cancelled'}", "issue": "Lottery ticket is not revoked when its invoice is deleted or cancelled. The ticket stays in lottery_tickets and can still win (confirmed: 5 tickets were left without an invoice after the pytest cleanup)."},
+      {"endpoint": "issue_ticket_for_invoice", "issue": "Deferred-payment invoices (payment_method 'wallet' / PAIEMENT DIFFÉRÉ) that have no partner_account still get a ticket. The reason is that payment_status always defaults to 'paid', so unpaid credit sales take part in the draw."},
+      {"endpoint": "issue_ticket_for_invoice", "issue": "There is no unique index on lottery_tickets.invoice_id, and the find-then-insert is not atomic, so two validations at the same time could create two tickets for one invoice. Ticket pool/amount are also not updated if invoice items/total change after issuance (PUT /invoices/{id}/update-items)."},
+      {"endpoint": "get_active_campaign / _today", "issue": "Dates use UTC. That matches the Benin time zone (UTC+1) only approximately: between 23:00 and 00:00 local time, end-of-campaign checks are one day off."},
+      {"endpoint": "POST /api/lottery/campaigns", "issue": "Only blocks a new campaign when another one is 'active'. It is allowed while a 'closed' (not yet drawn) campaign exists. The UI hides the button in that case, but the API does not enforce it, and reopen would then fail."},
+      {"endpoint": "POST /api/invoices (pre-existing)", "issue": "invoice_number is built as count+1, so after deletions numbers are reused (EM-20261130-0009 was issued twice during testing). As a result, the ticket's invoice_number may be ambiguous."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "LotteryTab PublicLinks", "issue": "The public page URL, copy button and 'Écran de tirage en direct' button are invisible (display:none). Only the QR code shows. Root cause: a global rule in src/index.css (lines 341-351: `a[href*=\"emergentagent\"]` and `div:has(> a[href*=\"emergent\"])`, meant to hide the Emergent badge) also matches href=`${window.location.origin}/tirage/...` on *.emergentagent.com. Fix: use relative hrefs (`/tirage/${slug}` and `/tirage/${slug}/live`) and keep the full URL only as display text, or make the CSS selector narrower.", "selector": "[data-testid=public-link], [data-testid=live-link]", "priority": "MEDIUM"},
+      {"component": "LotteryLivePage WinnerSlot", "issue": "FIXED by testing agent: key and data-testid used w.ticket_id, which the public API does not return. The result was key undefined and data-testid 'live-winner-undefined' for every winner. Now uses ticket_number.", "selector": "[data-testid^=live-winner-]", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Public page / draw confirm", "issues": ["Plural mistake '1 tickets' in public-pool-* counters and in the draw confirm text ('1 tickets PREMIUM')", "CampaignForm uses native <input type=date> instead of the shadcn Calendar picker", "ParticipantsList briefly shows the empty state 'Aucun ticket émis…' / 'Tous · 0' on first load while KPIs already show 3. A loading state is needed."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_lottery_iter171.py", "/app/test_reports/pytest/pytest_lottery_iter171.xml"],
+  "action_items": [
+    "Make the admin PublicLinks hrefs relative (or narrow the index.css emergent-badge selector) so the public link and live screen button are visible",
+    "Revoke or delete lottery tickets when an invoice is deleted or cancelled",
+    "Exclude deferred-payment (wallet) invoices from ticket issuance, or set payment_status accordingly",
+    "Add a unique index on lottery_tickets.invoice_id (and on number)",
+    "Optionally block POST /lottery/campaigns while a 'closed' campaign exists, and fix the '1 tickets' plural"
+  ],
+  "critical_code_review_comments": [
+    "lottery.py issue_ticket_for_invoice: find_one then insert_one is a race. Use a unique index plus upsert.",
+    "invoices.py delete_invoice and the cancel path do not touch lottery_tickets, so orphan tickets remain eligible for the draw.",
+    "Draw randomness uses secrets.SystemRandom.sample: good. Winners are stored per campaign and tickets are flagged: correct.",
+    "Public endpoints return no customer_name/phone/ticket_id: verified.",
+    "printHelpers.printTicket adds the lottery block only when invoice.lottery_ticket?.number exists: OK. In CaissePage the PUT-validate path merges v.data.lottery_ticket into the printed invoice: OK."
+  ],
+  "updated_files": ["/app/frontend/src/pages/LotteryLivePage.jsx (WinnerSlot key/data-testid use ticket_number)", "/app/backend/tests/test_lottery_iter171.py (new)"],
+  "success_rate": {"backend": "100% (13/13)", "frontend": "95% (all flows work; public-link block hidden in preview)"},
+  "seed_data_creation": "Created campaigns 'TEST_Campagne pytest' and 'TEST_UI Campagne' (both archived at the end), about 13 TEST_ invoices (all deleted) and their 8 tickets (deleted by campaign_id). 'QA Tirage Test' was left untouched (drawn) as requested; public-current now points to it again.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run pytest with -p no:randomly (tests are ordered: create -> issue -> draw). The test needs no active campaign, otherwise it skips. The conftest opens the day automatically. Admin login: button 'Admin' + password Nikeland2026. The Factures validate regression was checked via API PUT only; real thermal printing was not exercised in the browser.",
+  "rca of the issue": "Hidden public links: src/index.css rule `a[href*=\"emergentagent\"]` and `div:has(> a[href*=\"emergent\"])` hides every absolute link to the preview domain, together with its parent div."
+}
