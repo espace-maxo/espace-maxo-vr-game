@@ -1,0 +1,36 @@
+{
+  "summary": "Iter 163 FINAL retest of iter-162 leftovers. ALL PASS. (a) Opérations→Tables grid: partner card text 'BENIN/RESTOO/1min' (teal 2-line label), Table 12 card '12/0min'. (b) Production tickets: on send and on Bons→Cuisine reprint the BENIN RESTOO bon heading = ('PARTENAIRE','BENIN RESTOO'); T12 tickets = ('TABLE N°','12'). (c) RACE FIX: manager (2468) kept BENIN RESTOO selected (5 autosave PUTs fired during the 16s wait); cook (1357, separate context) clicked TOUT EST PRÊT → manager toasts '✅ Bon BENIN RESTOO : TOUT EST PRÊT' + '🍽️ Plat prêt — BENIN RESTOO : Salade verte (x1)'; bon gone from cook En cuisine (also after reload) and present in Historique; GET /api/caisse/tables?server_id=<manager id> → item ready_at set, all_ready_at set. Same on T12 (toast '✅ Bon Table 12 : TOUT EST PRÊT', ready persisted). Adding Salade César to T12 after all-ready → all_ready_at=None, bon back on cook screen 'TOUT EST PRÊT (1/2)' with Salade verte=PRÊT and Salade César='PRÊT ?'; state stable +10s. Backend pytest (stale PUT x3 keeps ready_at/ready_by/all_ready_at; new dish resets all_ready and reappears in active) 2/2 pass for tables 99 and 88. All test tables/invoices deleted.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "PUT /api/caisse/tables/{id} ready merge", "issue": "Merge is index-based (same idx + name + quantity). If the manager removes an earlier line or changes a dish's quantity, ready_at for shifted/changed lines is lost and all_ready resets. Acceptable for quantity bump (needs cooking), but deletion of an earlier line un-readies later dishes. Consider matching by item id/name rather than index."},
+      {"endpoint": "GET /api/caisse/tables/status (pre-existing)", "issue": "Stats show occupied 1 / free 19 while T12 (ready_to_invoice) and 99 were open, so T12 is counted as neither or as free. Avg duration 264740 min is skewed by the stale table 1 (Administrateur, 4412h, not test data). Quality counts (2 green/0/1 red) include table 99."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Re-send ENVOYER LA COMMANDE on a table that already has a pending bon (CaissePage.saveInvoice L3670-3686)", "issue": "Pre-existing, out of scope. Each send POSTs a NEW pending invoice holding the cumulative items and overwrites pending_invoice_id. The earlier bon stays pending: T12 had EM-0002 (Salade verte) plus EM-0003 (Salade verte + Salade César) in BONS, so a duplicate could be billed. The re-sent kitchen ticket also reprints dishes that were already prepared.", "affected_selectors": ["button:has-text('ENVOYER LA COMMANDE')", "button[title='Cuisine']"]}
+    ],
+    "design_issues": [
+      {"screen": "Caisse header (1920 viewport)", "issues": ["When the 'Plats prêts' badge appears, the header gets crowded: 'CAISSE PRO' truncates to 'CAISSE ...', 'Sync auto' wraps onto 2 lines, and the user name wraps."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_ready_merge_race_iter163.py", "/app/test_reports/pytest/iter163.xml"],
+  "action_items": [
+    "Optional: match ready flags by item id/name instead of index in the PUT /caisse/tables merge, so deleting a line does not un-ready the dishes after it",
+    "Optional (pre-existing): when re-sending a table's order, update or cancel the previous pending bon instead of creating a second cumulative one, and print only the new items on the kitchen ticket",
+    "Optional: fix the header overflow when the 'Plats prêts' badge shows",
+    "Optional: tables/status should count ready_to_invoice normal tables correctly and exclude 99 from the averages and quality counts"
+  ],
+  "critical_code_review_comments": [
+    "server.py PUT /caisse/tables merge is correct for the autosave race. all_ready reset is evaluated after the merge, so only genuinely un-ready kitchen items reset it (verified)",
+    "server.py is 9059 lines and CaissePage.jsx is 7200 lines; both should be split"
+  ],
+  "updated_files": ["/app/backend/tests/test_ready_merge_race_iter163.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "Created and then deleted: tables 99 (17cd79ff…) and 12 (4b5dbbbe…) under manager gerante, invoices EM-20261130-0001/0002/0003, and pytest tables 99/88 under server_id TEST_srv_iter163 (removed in teardown). Stale table 1 (Administrateur) pre-existed and was left untouched.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Login: /caisse, first input = PIN, then 'Se connecter'. New table: 'Nouvelle Table' → [role=dialog] button:has-text('BENIN RESTOO' or 'T12'). Add a dish: get_by_text('Salade verte', exact=True).last. Cook button: [data-testid='complete-all-<tableId>'] (accept the confirm dialog). Toasts: [data-sonner-toast]. Ticket label regex: table-label\">([^<]*)</div>\\s*<div class=\"table-number\">. Delete tables with DELETE /api/caisse/tables/{id}?actor_role=admin&force=true. /cuisine/orders needs actor_role=cuisinier."
+}

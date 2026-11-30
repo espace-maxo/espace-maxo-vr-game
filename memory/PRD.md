@@ -1249,6 +1249,13 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - **P4** : Refactoring des autres fichiers monolithiques (StockPage, BookingPage, DeliveryPage)
 
 ## Changelog récent
+- **Nov 2026 — Table BENIN RESTOO + « PAIEMENT DIFFÉRÉ » (Iter 161-163)** :
+  - Table réservée n° 99 (`PARTNER_TABLE_NUMBER`) ouverte via un gros bouton « BENIN RESTOO » dans « Nouvelle table » (client `partner_benin_restoo`, paiement `wallet`). Helpers `tableLabel()/paymentLabel()/isPartnerTable()` dans `constants.js` → « BENIN RESTOO » partout (chips, en-tête, bons, factures, tickets « PARTENAIRE », cuisine, Tables, toasts) et « PAIEMENT DIFFÉRÉ » (factures, tickets, modale Bon-Client verrouillée).
+  - `GET /caisse/tables/status` inclut la table 99 si ouverte (hors compteurs occupées/libres).
+  - **Fix course autosave** : `PUT /caisse/tables` fusionne désormais `ready_at/ready_by/served_at` depuis la copie en base (même index + nom + quantité) → l'autosave de la Resp Op n'annule plus le « TOUT EST PRÊT » du cuisinier ; `all_ready_at` n'est remis à zéro que si un nouveau plat non prêt est ajouté.
+  - Backlog noté (pré-existant) : ré-envoi d'une commande crée un 2e bon cumulatif ; stats tables/status approximatives ; header encombré avec badge « Plats prêts ».
+  - Testé via testing_agent (161 → 163 : tous PASS).
+
 - **Nov 2026 — Benin Restoo : partenaire à crédit (Iter 158-160)** :
   - Invoices : champ `partner_account='benin_restoo'` (payment_method `wallet`, customer_name « Benin Restoo »). Bouton « Benin Restoo (crédit) » dans Prise de commandes (client + Crédit en 1 clic, hint, désactivation si autre mode de paiement) ; restauré via `table.client_id='partner_benin_restoo'` à la sélection de table.
   - Point financier : bucket séparé `benin_restoo` (CA non encaissé, carte teal « BENIN RESTOO — CRÉDIT ») + `benin_restoo_settlements` ; exclu des colonnes Crédit.
