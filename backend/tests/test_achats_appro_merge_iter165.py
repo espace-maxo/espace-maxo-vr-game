@@ -106,7 +106,7 @@ class TestAdminDirect:
     def test_admin_direct_enters_stock(self):
         name = f"TEST_merge_{_rand()}"
         exp = _create([_item(name)], actor_role="admin", actor_name="Admin")
-        assert exp["status"] == "approved"
+        assert exp["status"] == "completed"  # iter166: admin direct = completed
         prods = _products(name)
         assert len(prods) == 1 and prods[0]["quantity"] == 2
         g = requests.get(f"{API}/expenses").json()

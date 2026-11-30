@@ -1249,6 +1249,14 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - **P4** : Refactoring des autres fichiers monolithiques (StockPage, BookingPage, DeliveryPage)
 
 ## Changelog récent
+- **Nov 2026 — Menu Achats épuré (mobile) + Achat direct = validation immédiate (Iter 166)** :
+  - `AchatsTab.jsx` : sur téléphone, 4 grandes tuiles d'action (Achat direct · Boissons · PDF du mois · Plus) et onglets principaux en tuiles-icônes 3 colonnes (`achats-maintab-*-mobile`) ; desktop inchangé (pills, bouton « PDF mois » + CTA). Sélecteur de mois en double retiré de l'en-tête (le PDF suit le mois du tableau de bord). Menu « Plus » rendu hors du wrapper desktop → bottom-sheet sur mobile.
+  - `AchatsDashboard.jsx` : KPI 2 colonnes sur mobile, ligne secondaire masquée (<640px) ; prop `refreshKey` (dérivée de la liste des achats) pour rafraîchir les KPI après création/suppression.
+  - Backend `create_expense` : achat créé par un admin (`actor_role=admin`) → `status='completed'`, `is_paid=True`, `paid_at/completed_at`, `to_stock=True`, entrée en stock + historique prix immédiats — aucune étape de validation. `to_stock` forcé True pour toute dépense ≠ paiement.
+  - `ExpenseModal` : prop `isAdmin` → titre « Achat direct », description explicite, bouton « Valider l'achat ».
+  - ⚠️ Pré-existant (noté par le test) : le bypass admin repose sur le paramètre client `actor_role` (pas d'auth serveur) — à durcir si besoin.
+  - Tests : pytest `backend/tests/test_achat_direct_iter166.py` 10/10 + UI desktop/mobile (iteration_166) ; 2 remarques corrigées (menu Plus mobile, refresh KPI).
+
 - **Nov 2026 — Fusion « Achats & Appro » + entrée en stock immédiate (Iter 165)** :
   - Menu unique admin **Achats** (`AchatsTab`). « Appro Manager » (`CoursesTab.jsx`) supprimé du menu puis, à la demande de l'utilisateur, la vue « À acheter » a aussi été retirée (fichiers `CoursesTab.jsx` / `AchatsApproTab.jsx` supprimés ; API `shopping-list` conservée côté backend).
   - Backend `expenses.py` : `sync_expense_to_stock(expense_id, force_all=True)` (extrait de l'ancien bloc « completed ») appelé **dès la validation admin** (`status→approved`) et à la **création admin directe** ; tous les items de marchandises entrent en stock (items/dépenses `paiement` exclus, lignes `struck` exclues) — le toggle « passer en stock » n'est plus nécessaire (modal : bandeau info `to-stock-info`, toggles retirés). `to_stock` forcé à True à l'approbation (fallback « À réceptionner » côté /stock si la sync échoue). Idempotent (guard `stock_purchases.source=caisse`).

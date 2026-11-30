@@ -1,0 +1,41 @@
+{
+  "summary": "Iter166 tested the Achat direct admin flow and the Achats mobile redesign. Backend: 10/10 pytest pass. An admin expense is created as completed and paid, with completed_at, paid_at and to_stock set, and its stock product is created right away. The dashboard to_receive count goes up by 1 while to_pay and to_process stay the same. A manager expense stays pending and unpaid with no stock. Deleting an admin expense sets the product quantity back to 0 and adds an 'entree' and a 'sortie' movement. Desktop 1920: everything requested passes (PDF mois and 'Achat direct (sans validation)' in the header, pills shown, mobile tiles hidden, secondary KPIs and achats-kpi-cards shown). Mobile 390: the 4 action tiles, the 2x2 KPI grid, the 3-column main-tab tiles and tile switching all work. The secondary KPIs, desktop pills and achats-kpi-cards are hidden and scrollWidth is 390. The modal title, description and submit label are correct. BUG: the mobile 'Plus' tile does nothing. E2E desktop: creating TEST_iter166_ui showed the toast 'Achat direct validé et passé en stock (1 article)'. The expense appears under Validés > Terminés (Novembre 2026, 500 F) and not under À valider. The backend has it as completed, paid and received, with a stock product of quantity 1. The top KPI dashboard did not refresh after creation.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/expenses", "issue": "The admin bypass trusts the client query param actor_role=admin, so any caller can create a completed, paid, stocked expense with no validation. This pattern already exists in the codebase, but it now carries financial and stock effects."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "AchatsTab mobile 'Plus' tile", "issue": "Clicking achats-more-menu-btn-mobile sets showActionMenu=true, but the menu (.ach-menu, lines 693-734) is rendered inside the desktop-only wrapper 'hidden sm:flex' (line 656). On mobile it stays display:none, so nothing appears: new-drinks-purchase-btn count=1, visible=False. As a result, mobile users cannot reach the Archive past months and Archive all actions. Fix: render the menu/sheet outside the hidden wrapper, for example as a portal or bottom sheet at the AchatsTab root.", "selector": "[data-testid=achats-more-menu-btn-mobile]", "priority": "HIGH"}
+    ],
+    "integration_issues": [
+      {"flow": "Achat direct creation → AchatsDashboard KPIs", "issue": "After an Achat direct is created, the top KPIs (Total du mois, Entrés en stock) stay at 0 F. AchatsDashboard only polls every 60s and gets no refresh trigger from the parent. The API was already returning total_month=500 and to_receive=1. Fix: pass a refreshKey/onChange from fetchExpenses into AchatsDashboard.", "affected_selectors": ["AchatsDashboard KPI cards"]}
+    ],
+    "design_issues": [
+      {"screen": "Achats mobile KPI grid", "issues": ["The sub-labels are cut off with an ellipsis ('0 demande en atten…', '0 achat en stock · c…'). Shorten them on mobile."]},
+      {"screen": "ExpenseModal (admin)", "issues": ["The Régulariser block still says 'La demande passera quand même par la validation admin'. This contradicts the 'Achat direct' wording in admin mode, because an admin regularization is now completed immediately."]},
+      {"screen": "AchatsDashboard month picker", "issues": ["It uses the browser's native month input ('November 2026' in English) instead of the shadcn picker or a French label."]},
+      {"screen": "Drinks purchase modal (mobile)", "issues": ["The boisson select row runs slightly past the card's right edge at 390px."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_achat_direct_iter166.py", "/app/backend/tests/test_achats_appro_merge_iter165.py", "/app/test_reports/pytest/pytest_iter166.xml"],
+  "action_items": [
+    "HIGH: Make the mobile 'Plus' tile actually open the action menu. The menu currently lives inside the 'hidden sm:flex' desktop wrapper (AchatsTab.jsx ~656-736).",
+    "Refresh AchatsDashboard after create, update or delete (refreshKey prop), so the KPIs show the new Achat direct right away.",
+    "Update the admin-mode regularization copy in ExpenseModal: it should no longer say the request goes through admin validation.",
+    "Optional: shorten the mobile KPI sub-labels. Consider enforcing the admin role server-side instead of trusting the actor_role query param."
+  ],
+  "critical_code_review_comments": [
+    "AchatsTab.jsx is 2886 lines long and should be split (header/actions, tabs, lists).",
+    "The ach-menu is shared between desktop and mobile triggers but only mounted under the desktop wrapper. This causes the mobile bug.",
+    "create_expense: is_admin_direct depends only on the actor_role query param, with no server-side authentication."
+  ],
+  "updated_files": ["/app/backend/tests/test_achat_direct_iter166.py (new)", "/app/backend/tests/test_achats_appro_merge_iter165.py (line 109: admin direct now expects status 'completed' instead of 'approved', which is the intended behaviour change)"],
+  "success_rate": {"backend": "100% (10/10)", "frontend": "~90% (Plus tile broken on mobile; KPI refresh stale)"},
+  "seed_data_creation": "None. All TEST_iter166 data was cleaned up (expenses, stock_products, stock_movements, purchase_price_history). 0 test products or expenses are left.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Caisse is at /caisse. Admin login: click 'Admin', fill input[type=password] with Nikeland2026, then 'Se connecter'. Desktop: expand 'Stock & Appro', then nav-achats. Mobile: bottomnav-menu, then hub-family-stock, then nav-achats. The dashboard API takes year and month params; period is ignored and it defaults to the current month. Run pytest with -p no:xdist. Retest: achats-more-menu-btn-mobile should show new-drinks-purchase-btn plus the archive buttons on 390px, and the KPIs should update right after an Achat direct."
+}

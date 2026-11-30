@@ -85,7 +85,7 @@ function KpiTileCompact({ color = "slate", icon: Icon, label, value, hint, testi
   );
 }
 
-export default function AchatsDashboard({ dateFilter: extDateFilter = null, onDateFilterChange = null }) {
+export default function AchatsDashboard({ dateFilter: extDateFilter = null, onDateFilterChange = null, refreshKey = 0 }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
   // 🆕 Modale détail KPI
@@ -150,7 +150,7 @@ export default function AchatsDashboard({ dateFilter: extDateFilter = null, onDa
     load();
     const t = setInterval(load, 60000); // refresh 1min
     return () => clearInterval(t);
-  }, [load]);
+  }, [load, refreshKey]);
 
   if (!data) {
     return (

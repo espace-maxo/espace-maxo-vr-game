@@ -583,7 +583,7 @@ const AchatsTab = ({ ctx }) => {
                   flex-wrap: wrap;
                 }
                 .ach-menu {
-                  position: absolute; right: 0; top: calc(100% + 6px);
+                  position: absolute; right: 0; top: 0;
                   min-width: 220px;
                   background: rgb(15, 23, 42);
                   border: 1px solid rgb(51, 65, 85);
@@ -591,6 +591,10 @@ const AchatsTab = ({ ctx }) => {
                   padding: 6px;
                   box-shadow: 0 12px 28px -10px rgba(0,0,0,0.6);
                   z-index: 30;
+                }
+                @media (max-width: 639px) {
+                  .ach-menu { position: fixed; left: 12px; right: 12px; top: auto; bottom: calc(env(safe-area-inset-bottom) + 84px); min-width: 0; padding: 10px; border-radius: 18px; z-index: 60; }
+                  .ach-menu-item { padding: 14px 12px; font-size: 15px; border-radius: 12px; }
                 }
                 .ach-menu-item {
                   width: 100%; display: flex; align-items: center; gap: 10px;
@@ -690,9 +694,15 @@ const AchatsTab = ({ ctx }) => {
                       >
                         <MoreVertical className="w-4 h-4" strokeWidth={2.4} />
                       </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="relative">
                       {showActionMenu && (
                         <>
-                          <div className="fixed inset-0 z-20" onClick={() => setShowActionMenu(false)} />
+                          <div className="fixed inset-0 z-[55] bg-slate-950/40 sm:bg-transparent sm:z-20" onClick={() => setShowActionMenu(false)} />
                           <div className="ach-menu">
                             <button
                               type="button"
@@ -732,9 +742,6 @@ const AchatsTab = ({ ctx }) => {
                           </div>
                         </>
                       )}
-                    </div>
-                  </div>
-                )}
               </div>
 
               {/* ═══ ACTIONS MOBILE — grandes tuiles ═══ */}
@@ -767,7 +774,7 @@ const AchatsTab = ({ ctx }) => {
                   Le picker de date propage sa sélection au parent via `onDateFilterChange`
                   pour synchroniser la liste (À valider / Validés / Historique). */}
               {(currentUser?.role === 'admin' || currentUser?.role === 'manager') && (
-                <AchatsDashboard onDateFilterChange={setDashboardDateFilter} />
+                <AchatsDashboard onDateFilterChange={setDashboardDateFilter} refreshKey={`${(_rawExpenses || []).length}:${(_rawExpenses || []).map((e) => e.status + (e.updated_at || '')).join('|').length}`} />
               )}
 
               {/* 🆕 Toolbar recherche + filtres (Feb 2026) */}
