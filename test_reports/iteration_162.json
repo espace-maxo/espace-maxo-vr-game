@@ -1,0 +1,40 @@
+{
+  "summary": "Iter 162: frontend retest of the iter-161 BENIN RESTOO fixes. Most fixes pass, but two are incomplete. PASS: (1) Bon-Client modal for the partner bon shows only the locked 'PAIEMENT DIFFÉRÉ — BENIN RESTOO' block (payment-method-partner-locked=1; no Espèces/Mobile/Carte/KKiapay buttons). Valider showed the toast 'Bon EM-20261130-0001 transformé ! Date: 30/11/2026, Mode: PAIEMENT DIFFÉRÉ'. GET /api/invoices returned payment_method=wallet, partner_account=benin_restoo, validated. (2) Finances → Benin Restoo row reads 'EM-20261130-0001 | 30/11 13:14 | 1 500 F | Validée' with no '· Table 99'. (3) With admin watching, the cook's TOUT EST PRÊT produced the toasts '✅ Bon BENIN RESTOO : TOUT EST PRÊT' and '🍽️ Plat prêt — BENIN RESTOO : Salade verte (x1)'. The cook card shows 'PARTENAIRE BENIN RESTOO'. (4) /api/caisse/tables/status includes table 99 while it is open (status ready_to_invoice). Stats stay occupied 1 + free 19 = 20, so 99 is not counted. After validation, 99 drops out. 'Détails des Tables Occupées' shows the row 'BENIN RESTOO'. The card title attribute is 'BENIN RESTOO - Commande envoyée, à facturer'. (5) Regression: the Table 7 bon shows all 4 payment buttons and no locked block. Its Tables card has the title 'Table 7' and the row 'Table 7'. FAIL: (a) In the Opérations → Tables grid, the card's visible label is the raw '99' (TablesTab.jsx L215 renders {table.table_number}); only the tooltip says BENIN RESTOO. (b) The production ticket heading is still 'TABLE N°' + 'BENIN RESTOO', captured from the Cuisine reprint popup. printHelpers.js L136/L250/L363 hardcode 'TABLE N°'; the 'PARTENAIRE' label was never applied there. NEW FINDING: while the manager who owns the table has it selected, the cook's TOUT EST PRÊT gets silently undone (race, details below).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/caisse/tables/status", "issue": "avg_duration_minutes adds table 99's duration to total_duration but divides by occupied_count, which excludes 99, so the average is skewed. service_quality green/orange/red counts also include 99. Low impact."},
+      {"endpoint": "PUT /api/caisse/tables/{id} (server.py ~L4427-4443) + useTablesHandlers.saveCurrentTableToDb", "issue": "Race condition, not partner-specific. The manager's CaissePage auto-selects its open table and repeatedly PUTs stale currentBill items (47 PUTs logged on the 99 table in a few minutes). Each PUT overwrites items[].ready_at and resets all_ready_at=None. When the manager had BENIN RESTOO selected, the cook's PATCH /cuisine/orders/{id}/ready returned 200, but within seconds all_ready_at was None again, the bon reappeared on the cook screen and no ready toast fired. It worked only when no owner session had the table active."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "TablesTab.jsx grid card (L213-216)", "issue": "The partner card's visible text is '99', not 'BENIN RESTOO'. Only the title attribute was fixed. Use a smaller 'BENIN RESTOO' label when Number(table_number)===99.", "selector": "[title*='BENIN RESTOO']", "priority": "MEDIUM"},
+      {"component": "printHelpers.js printKitchenOrder/printBarOrder/printGamesOrder (L136, L250, L363)", "issue": "The ticket heading is still the hardcoded '<div class=table-label>TABLE N°</div>' above 'BENIN RESTOO'. It should read 'PARTENAIRE' when isPartnerTable(invoice.table_number). Verified on a live popup: ('TABLE N°', 'BENIN RESTOO').", "selector": "popup .table-label", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [
+      {"flow": "Cook TOUT EST PRÊT while the owner manager has the table selected", "issue": "Ready state is overwritten by the manager's autosave PUT (see backend minor issue). The cook sees the bon come back, and the ready toast never shows on the manager screen.", "affected_selectors": ["[data-testid^='complete-all-']"]}
+    ],
+    "design_issues": [
+      {"screen": "Bon-Client modal", "issues": ["'Date de facturation' uses the native browser date input instead of a shadcn calendar (pre-existing)"]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "TablesTab.jsx: render 'BENIN RESTOO' (not '99') inside the grid card for table 99",
+    "printHelpers.js: change the 'TABLE N°' label to 'PARTENAIRE' for the partner table in the kitchen, bar and games tickets (3 places)",
+    "Fix the autosave race: saveCurrentTableToDb / PUT /caisse/tables should not wipe ready_at/all_ready_at. Options: merge ready_at server-side by item index/name, or only reset all_ready_at when new un-ready cuisine items are actually added compared to the DB copy. Also check why the debounced save fires repeatedly with no user change.",
+    "Optional: exclude table 99 from avg_duration and the service_quality counts in /caisse/tables/status"
+  ],
+  "critical_code_review_comments": [
+    "The partner checks Number(x)===99 are inlined in about 10 places (TablesTab, useReadyNotifications, CuisinePage, KitchenCockpit) instead of using isPartnerTable/tableLabel from caisse/constants.js. This is why printHelpers still has a leak. Centralise them.",
+    "Backend PUT /caisse/tables resets all_ready_at whenever the incoming items contain any cuisine item without ready_at. Because the client sends a stale snapshot, this is always true after the cook marks ready."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "skipped (frontend only)", "frontend": "80% (8/10 checks pass; Tables grid card label and ticket heading fail)"},
+  "seed_data_creation": "Created and cleaned up: invoice EM-20261130-0001 (id 6d8ee5b5, partner 99, validated) and EM-20261130-0002 (id cdc33d52, T7), both deleted via DELETE /api/invoices/{id}. Table 7 (a0b28f8a) deleted. BENIN RESTOO table 3bfc4a3d auto-closed after validation. Side effect: the cook's TOUT EST PRÊT ran POST /kitchen-orders/{id}/complete with force=true, which may have decremented stock ingredients for 2x 'Salade verte' (fiche technique) and written cuisine_events rows. These were not reverted.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login: manager = first input 2468 → 'Se connecter'. Admin = text 'Admin' → input[type=password] Nikeland2026 + Enter. Cook = 1357. The cook's TOUT EST PRÊT uses window.confirm, so accept the dialog. Observe ready toasts from an ADMIN session; a manager session that owns the table overwrites the ready state. Capture ticket popups with page.context.add_init_script('window.print=()=>{};window.close=()=>{}') plus context.on('page'), then regex 'table-label\">([^<]*)</div>\\s*<div class=\"table-number\">'. Stale pre-existing table 1 (Administrateur, 4412h) skews the average duration; it is not my data. The stale coach player 'Demo Player' on table 99 still shows 'Facturer maintenant (7500 F)'.",
+  "rca of the issue": "Tables card: only the title strings were patched; the visible <span>{table.table_number}</span> was missed. Ticket heading: the fix changed tableNum but left the static 'TABLE N°' label. Ready reset: CaissePage keeps currentBill from when the table was loaded, and the debounced saveCurrentTableToDb PUTs it. The backend sees cuisine items without ready_at, so it sets all_ready_at=None and overwrites items, undoing the cook's PATCH."
+}

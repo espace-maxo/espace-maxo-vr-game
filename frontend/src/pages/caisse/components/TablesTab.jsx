@@ -212,7 +212,7 @@ const TablesTab = ({
             <span className={`text-lg font-bold ${
               table.status === 'free' ? 'text-slate-500' : 'text-white'
             }`}>
-              {table.table_number}
+              {Number(table.table_number) === 99 ? <span className="text-[10px] leading-tight block text-center text-teal-300">BENIN<br />RESTOO</span> : table.table_number}
             </span>
             {(table.status === 'occupied' || table.status === 'invoiced' || table.status === 'ready_to_invoice') && (
               <>

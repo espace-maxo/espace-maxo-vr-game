@@ -133,7 +133,7 @@ export const printKitchenOrder = (invoice) => {
           <div class="subtitle">Facture</div>
         </div>
         <div class="table-box">
-          <div class="table-label">TABLE N°</div>
+          <div class="table-label">${isPartnerTable(invoice.table_number) ? 'PARTENAIRE' : 'TABLE N°'}</div>
           <div class="table-number">${tableNum}</div>
           <div class="table-time">${orderTime}</div>
         </div>
@@ -247,7 +247,7 @@ export const printBarOrder = (invoice) => {
           <div class="subtitle">Facture</div>
         </div>
         <div class="table-box">
-          <div class="table-label">TABLE N°</div>
+          <div class="table-label">${isPartnerTable(invoice.table_number) ? 'PARTENAIRE' : 'TABLE N°'}</div>
           <div class="table-number">${tableNum}</div>
           <div class="table-time">${orderTime}</div>
         </div>
@@ -360,7 +360,7 @@ export const printGamesOrder = (invoice) => {
           <div class="subtitle">Facture</div>
         </div>
         <div class="table-box">
-          <div class="table-label">TABLE N°</div>
+          <div class="table-label">${isPartnerTable(invoice.table_number) ? 'PARTENAIRE' : 'TABLE N°'}</div>
           <div class="table-number">${tableNum}</div>
           <div class="table-time">${orderTime}</div>
         </div>

@@ -4426,7 +4426,23 @@ async def update_caisse_table(
         update_data = {"updated_at": datetime.now(timezone.utc).isoformat()}
         
         if table_data.items is not None:
-            update_data["items"] = table_data.items
+            # 🛡️ Préserver les drapeaux Cuisine (ready_at / ready_by) : l'autosave de la Resp Op
+            # renvoie les items depuis son état local, qui ne connaît pas les coches du Cuisinier.
+            prev_items = (before or {}).get("items") or []
+            merged_items = []
+            for idx, it in enumerate(table_data.items or []):
+                it = dict(it) if isinstance(it, dict) else it
+                if isinstance(it, dict) and not it.get("ready_at") and idx < len(prev_items):
+                    pv = prev_items[idx] or {}
+                    same = (pv.get("name") == it.get("name")) and (pv.get("quantity") == it.get("quantity"))
+                    if same and pv.get("ready_at"):
+                        it["ready_at"] = pv.get("ready_at")
+                        it["ready_by"] = pv.get("ready_by")
+                        if pv.get("served_at"):
+                            it["served_at"] = pv.get("served_at")
+                merged_items.append(it)
+            table_data.items = merged_items
+            update_data["items"] = merged_items
             # ── Réactivation post-clôture Cuisinier ──
             # Si la Resp Op modifie/ajoute des items à une table qui avait été
             # marquée clôturée par le Chef Cuisinier (cuisine_day_closed_at),
