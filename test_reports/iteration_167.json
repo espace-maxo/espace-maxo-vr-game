@@ -1,0 +1,34 @@
+{
+  "summary": "Iter167, frontend only. Tested the redesigned ExpenseModal ('Achat direct') on mobile 390x844 and desktop 1920x900. CRITICAL BUG FOUND AND FIXED: in the new mode, every text field in the modal lost focus after the first character. Typing 'TEST_iter167 tomates' with real keystrokes left only 'T', and focus jumped to the dialog. Cause: the `Section` component was declared inside ExpenseModal's render body, so React saw a new component type on every render and remounted all its children, including the inputs. I moved `Section` to module scope. After the fix, mobile passes everything requested: the modal is full-screen (0,0,390x844); the bottom nav is not on top of the modal (elementFromPoint at the bottom returns the modal); the guest banner does not cover the modal header; all sections are present; the Achat/Paiement, destination and category tiles toggle; the add button shows the live amount '1 500 F'; the item row shows 'Cuisine · 3 × 500 F 1 500 F' and the footer total shows 1 500 F; remove works. Supplier, date, the funded-by select (only the default option exists), the receipt button and the regularization toggle (date and reason appear) all work. Cancel asks to confirm when items exist and closes directly when there are none. No horizontal overflow (388/388). In Paiement mode the preset select, amount input and 'Ajouter le paiement' appear, to-stock-info is hidden, and 'Loyer du local' 10 000 F is listed as Paiement. Desktop: the modal is a centered dialog (672x828), Fournisseur and Date share one row, the header shows '1 ARTICLE 500 F', and Annuler shows its text. The E2E submit of TEST_iter167_ui 1x500 showed the toast 'Achat direct validé et passé en stock (1 article)', and the expense appears under Validés > Terminés (Novembre 2026, 500 F). Edit mode on the existing pending expense renders all the expected fields and 'Soumettre à nouveau'. I did not submit it because it is real user data. Not reachable: manager PIN 2468 (gerante) has no Achats tab, because caisseMenu.js has nav-achats with roles ['admin']. So the manager 'Nouveaux achats' modal cannot be opened from the UI. The code shows the title 'Nouveaux achats' and the label 'Soumettre la demande' for non-admins. With no modal open, the Achats page on mobile shows its 4 tiles and the bottom nav.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "ExpenseModal Section", "issue": "FIXED by testing agent: Section was declared inside the component, so all inputs remounted and lost focus after each keystroke. This affected every Section input: item desc, qty, price, payment amount, supplier, date, global description, regularization reason, both create and edit modes.", "selector": "[data-testid=common-new-item-desc]", "priority": "CRITICAL"}
+    ],
+    "integration_issues": [
+      {"flow": "Manager Nouvel achat", "issue": "Manager (PIN 2468) cannot reach the Achats tab at all: caisseMenu.js has nav-achats with roles ['admin'], and the mobile hub Stock & Appro only lists Besoins, Demandes valides and Point de stock. The review request expects the manager to open 'Nouvel achat'. Either add the manager role to nav-achats or confirm this is by design.", "affected_selectors": ["[data-testid=nav-achats]", "[data-testid=new-expense-btn-mobile]"]}
+    ],
+    "design_issues": [
+      {"screen": "ExpenseModal desktop header", "issues": ["The default shadcn Dialog close X (top-right) overlaps the '1 ARTICLE' count label in the header summary. Add right padding (e.g. pr-8) to the header, or hide the default close button."]},
+      {"screen": "ExpenseModal mobile", "issues": ["There are two close buttons: the default Dialog X in the header and expense-cancel-btn X in the footer. Consider hiding the header X on mobile.", "Edit mode still uses the old style (small Select and Label, emoji icons), which does not match the new tile design."]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Keep the fix: Section is hoisted outside ExpenseModal. Never define components inside render functions; check other redesigned modals for the same pattern.",
+    "Decide on manager access to Achats: nav-achats has roles ['admin'], so the manager 'Nouveaux achats' flow is unreachable.",
+    "Fix the header close-X overlap with the article count and total summary on desktop."
+  ],
+  "critical_code_review_comments": [
+    "ExpenseModal.jsx is about 770 lines (over 700). Split the edit form and the paiement/article add-item blocks into subcomponents.",
+    "In edit mode the date field shows today (11/30/2026) for a February regularization expense. Check that planned_date is prefilled from editingExpense.",
+    "Most onChange handlers use setX({...state, ...}) spreads instead of the functional updater, which risks stale state with the async FileReader receipt handler (reader.onloadend uses the expenseForm closure)."
+  ],
+  "updated_files": ["/app/frontend/src/pages/caisse/components/modals/ExpenseModal.jsx"],
+  "success_rate": {"backend": "N/A", "frontend": "95% (after the focus fix; the manager flow could not be reached)"},
+  "seed_data_creation": "Created expense 28daf9bb-... (TEST_iter167_ui), deleted with DELETE /api/expenses/{id}. Deleted stock product a083d23f-... and its 2 stock_movements by product id. No other data changed.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use page.keyboard.type (real keystrokes), not fill(), to test focus regressions in modals. Admin desktop: expand 'Stock & Appro', then nav-achats. Mobile: bottomnav-menu, then hub-family-stock, then nav-achats. Pending expense for edit: À valider, then expense-month-header-2026-02, then expense-row-*, then 'Modifier'. Manager (gerante, 2468) has no Achats access.",
+  "rca of the issue": "Focus loss: `const Section = (...) => ...` was declared inside ExpenseModal. Each state update creates a new function identity, so React unmounts the old Section subtree and mounts a new one, and the focused input is destroyed. Reproduction: open Achat direct, click common-new-item-desc, type 'abc', and only 'a' remains. Mitigation (applied): move Section to module scope."
+}

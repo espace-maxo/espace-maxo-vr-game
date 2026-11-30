@@ -1249,6 +1249,11 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - **P4** : Refactoring des autres fichiers monolithiques (StockPage, BookingPage, DeliveryPage)
 
 ## Changelog récent
+- **Nov 2026 — Modal « Achat direct » redessinée mobile (Iter 167)** :
+  - `ExpenseModal.jsx` réécrit (mode création) : plein écran sur téléphone (`h-[100dvh]`), dialogue centré ≥640px ; sections à tuiles-icônes (`MenuTile`) : Type d'opération (2 grandes tuiles Achat/Paiement), Destination (6 tuiles 3 col.), Ajouter un article (chips catégorie Cuisine/Bar/Autres, champs 52px, bouton « Ajouter l'article » avec montant live), Articles ajoutés, Fournisseur & date (+ libellé global), Payé depuis, Photo du reçu (zone pointillée), pied fixe Total + « Valider l'achat ». Plus d'emoji. `Section` défini au niveau module (sinon remount des inputs à chaque frappe — bug trouvé/corrigé en test).
+  - `CaisseBottomNav` z-40 (sous les dialogs z-50) ; `GuestRequestsBanner` rendu à l'intérieur du header sticky (plus de chevauchement des modales ; classe `relative`).
+  - Testé iteration_167 (mobile + desktop + E2E achat direct) — PASS. Achats reste réservé à l'admin (par design).
+
 - **Nov 2026 — Menu Achats épuré (mobile) + Achat direct = validation immédiate (Iter 166)** :
   - `AchatsTab.jsx` : sur téléphone, 4 grandes tuiles d'action (Achat direct · Boissons · PDF du mois · Plus) et onglets principaux en tuiles-icônes 3 colonnes (`achats-maintab-*-mobile`) ; desktop inchangé (pills, bouton « PDF mois » + CTA). Sélecteur de mois en double retiré de l'en-tête (le PDF suit le mois du tableau de bord). Menu « Plus » rendu hors du wrapper desktop → bottom-sheet sur mobile.
   - `AchatsDashboard.jsx` : KPI 2 colonnes sur mobile, ligne secondaire masquée (<640px) ; prop `refreshKey` (dérivée de la liste des achats) pour rafraîchir les KPI après création/suppression.

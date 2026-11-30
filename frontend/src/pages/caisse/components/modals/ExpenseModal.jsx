@@ -148,6 +148,21 @@ const InvoiceScanner = ({ onScanned, disabled }) => {
   );
 };
 
+// Defined at module scope (NOT inside ExpenseModal) so React keeps the same
+// component identity across renders — otherwise inputs remount and lose focus.
+const Section = ({ icon, hex, title, hint, children, testid }) => (
+  <section className="xm-sec" data-testid={testid}>
+    <div className="flex items-center gap-3 mb-3">
+      <MenuTile icon={icon} hex={hex} size="md" />
+      <div className="min-w-0 leading-tight">
+        <p className="text-white font-bold text-[15px] tracking-tight">{title}</p>
+        {hint && <p className="text-slate-500 text-[11.5px]">{hint}</p>}
+      </div>
+    </div>
+    {children}
+  </section>
+);
+
 const ExpenseModal = ({
   open,
   onOpenChange,
@@ -210,18 +225,6 @@ const ExpenseModal = ({
   const isPaiement = expenseForm.expense_type === "paiement";
   const total = getCommonTotal();
 
-  const Section = ({ icon, hex, title, hint, children, testid }) => (
-    <section className="xm-sec" data-testid={testid}>
-      <div className="flex items-center gap-3 mb-3">
-        <MenuTile icon={icon} hex={hex} size="md" />
-        <div className="min-w-0 leading-tight">
-          <p className="text-white font-bold text-[15px] tracking-tight">{title}</p>
-          {hint && <p className="text-slate-500 text-[11.5px]">{hint}</p>}
-        </div>
-      </div>
-      {children}
-    </section>
-  );
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
