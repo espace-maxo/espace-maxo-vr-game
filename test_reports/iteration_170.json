@@ -1,0 +1,35 @@
+{
+  "summary": "Tested line-by-line editing of APPROVED purchases (PUT /api/expenses/{id}/items) and the new Validés view (ApprovedPurchaseCard + ApprovedItemsEditor). Backend 5/5 pytest pass: amount recomputed, struck lines excluded, items_edit_history grows (1 then 2), original_items preserved across edits, stock_synced=3, stock quantities correct (removed line back to 0, new line product auto-created, qty changes applied), 400 for pending / empty / blank items, 404 for unknown id. Frontend desktop 1920x800 (preview URL worked, no wake-up page): Validés view, cards (title/amount/badges), items table rows, Replier/Voir les produits toggle, Annuler (unchanged), edit qty + add line -> live total 7 000 F -> save -> toast 'Lignes enregistrées · stock resynchronisé (3 produits)', card total/amount refreshed, 'Lignes corrigées le …' label. Mobile 390x844: no horizontal overflow (scrollWidth 390), items stacked, edit form usable and save works. Regression: À valider list renders; 'Acheté' (mark-completed, confirm accepted) -> status completed with no double stock entry (DB verified).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "PUT /api/expenses/{id}/items", "issue": "reverse_expense_stock floors stock at 0 (max(0, qty - entry)). If part of the stock was used/sold after approval, reversing then re-adding the full new quantity inflates stock (e.g. +10 at approval, 8 used -> 2; edit with the same 10 -> reverse to 0, +10 -> 10 instead of 2). Better: apply only the per-product difference, or allow negative/compensating adjustments."},
+      {"endpoint": "PUT /api/expenses/{id}/items", "issue": "No server-side admin check (only the UI checks role). Any caller can edit approved purchases. This matches the other expense endpoints but matters more for a financial correction."},
+      {"endpoint": "PUT /api/expenses/{id}/items", "issue": "quantity 0 is silently changed to 1 (`float(q) or 1`; the frontend also does `Number(q) || 1`). The live total shows 0 but the saved total uses qty 1. Negative qty/price are not rejected."},
+      {"endpoint": "PUT /api/expenses/{id}/items", "issue": "For completed expenses, purchase_price_history is not updated after the lines are edited (it was filled at completion with the old prices)."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Caisse (all pages)", "issues": ["The red 'DEMANDE D'ACCÈS INVITÉ EN ATTENTE' banner is fixed over the top of the content and the header (it covers the top ~90px on desktop and ~100px on mobile). This is not part of this feature."]},
+      {"screen": "Validés card (mobile)", "issues": ["The 'Lignes corrigées le …' label gets truncated at 390px. Minor."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_expense_items_edit_iter170.py", "/app/test_reports/pytest/pytest_iter170.xml"],
+  "action_items": [
+    "Optional: resync stock by per-product difference instead of reverse-then-re-add, so consumed stock does not inflate",
+    "Optional: enforce admin role on PUT /api/expenses/{id}/items and reject qty <= 0 / negative PU instead of turning 0 into 1"
+  ],
+  "critical_code_review_comments": [
+    "expenses.py is 2369 lines; it should be split into modules",
+    "The editor has no way to strike a line or edit its unit, although the backend supports struck/unit"
+  ],
+  "updated_files": ["/app/backend/tests/test_expense_items_edit_iter170.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "Created ZZQA test expenses and their auto-created stock products. All were deleted at the end by id (expenses via the DELETE API, products/movements by auto_created_from_expense). The existing 'TEST EDIT LIGNES' expense was not touched.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Admin login: /caisse -> 'Admin' -> password Nikeland2026. Nav: 'Stock & Appro' -> nav-achats -> 'Validés' button. On mobile, open the hamburger menu first. The test file uses pymongo to check stock quantities and cleans up after itself."
+}
