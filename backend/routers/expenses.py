@@ -304,12 +304,16 @@ async def create_expense(
             "is_group": expense.is_group or False,
             "group_id": expense.group_id,
             "items": [item.model_dump() for item in expense.items] if expense.items else None,
-            "status": "approved" if is_admin_direct else "pending",
-            "admin_notes": "Achat direct — validé automatiquement (admin)" if is_admin_direct else None,
+            # Achat direct admin : validé ET réglé immédiatement (aucune étape de validation).
+            "status": "completed" if is_admin_direct else "pending",
+            "admin_notes": "Achat direct — validé immédiatement (admin)" if is_admin_direct else None,
             "approved_by": (actor_name or expense.requested_by) if is_admin_direct else None,
             "approved_at": now_iso if is_admin_direct else None,
+            "completed_at": now_iso if is_admin_direct else None,
+            "is_paid": True if is_admin_direct else False,
+            "paid_at": now_iso if is_admin_direct else None,
+            "paid_by": (actor_name or expense.requested_by) if is_admin_direct else None,
             "auto_approved": is_admin_direct or False,
-            "completed_at": None,
             "assigned_week": expense.assigned_week,
             "funded_by_account_id": expense.funded_by_account_id,
             "funded_by_account_name": expense.funded_by_account_name,
@@ -317,8 +321,8 @@ async def create_expense(
             # Type & destination
             "expense_type": expense.expense_type or "achat",
             "destination": expense.destination,
-            # Stock flow (21/05/2026) — global toggle "Passer en stock"
-            "to_stock": bool(expense.to_stock),
+            # Stock : toute marchandise entre en stock à la validation (toggle hérité)
+            "to_stock": True if (expense.expense_type or "achat") != "paiement" else bool(expense.to_stock),
             # === RÉGULARISATION (15/02/2026) ===
             "is_regularization": bool(expense.is_regularization),
             "posting_date": expense.posting_date,
@@ -351,6 +355,11 @@ async def create_expense(
                 await sync_expense_to_stock(expense_doc["id"])
             except Exception as _se:
                 logger.error(f"Immediate stock sync on admin-direct creation failed: {_se}")
+            try:
+                from .purchase_price_history import record_expense_completion as _record_pph
+                await _record_pph(expense_doc)
+            except Exception as _pe:
+                logger.warning(f"purchase_price_history hook failed for admin-direct expense: {_pe}")
 
         # Audit trail (visible by admin only)
         try:

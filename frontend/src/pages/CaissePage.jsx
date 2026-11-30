@@ -6243,6 +6243,7 @@ _Responsable Op. & Log - Espace Maxo_
         addCommonItem={addCommonItem}
         removeCommonItem={removeCommonItem}
         createExpense={createExpense}
+        isAdmin={currentUser?.role === 'admin'}
         updateExpense={updateExpense}
         onClose={() => setEditingExpense(null)}
       />

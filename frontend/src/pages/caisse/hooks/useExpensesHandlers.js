@@ -193,7 +193,7 @@ export function useExpensesHandlers(ctx) {
         });
         toast.success(
           currentUser?.role === 'admin'
-            ? `Achat direct validé automatiquement (${commonItems.length} article${commonItems.length > 1 ? 's' : ''}) ✅`
+            ? `Achat direct validé et passé en stock (${commonItems.length} article${commonItems.length > 1 ? 's' : ''})`
             : `Achats communs créés avec ${commonItems.length} article(s) !`
         );
         setShowExpenseModal(false);
@@ -218,7 +218,7 @@ export function useExpensesHandlers(ctx) {
         amount: totalAmount,
         requested_by: currentUser?.full_name || currentUser?.username || "Responsable Op. & Log"
       });
-      toast.success(isAdmin ? "Achat direct enregistré et validé automatiquement ✅" : "Demande d'achat créée !");
+      toast.success(isAdmin ? "Achat direct validé et passé en stock" : "Demande d'achat créée !");
       setShowExpenseModal(false);
       setExpenseForm({
         category: "cuisine", description: "", quantity: 1, unit_price: 0, amount: 0,

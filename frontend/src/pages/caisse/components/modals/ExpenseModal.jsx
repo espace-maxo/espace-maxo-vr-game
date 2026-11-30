@@ -172,6 +172,7 @@ const ExpenseModal = ({
   createExpense,
   updateExpense,
   onClose,
+  isAdmin = false,
 }) => {
   const handleOpenChange = (isOpen) => {
     if (!isOpen && commonItems.length > 0 && !editingExpense) {
@@ -204,7 +205,7 @@ const ExpenseModal = ({
         <DialogHeader>
           <DialogTitle className="text-purple-400 flex items-center gap-2">
             <ShoppingCart className="w-5 h-5" />
-            {editingExpense ? "Modifier la demande" : "Nouveaux achats communs"}
+            {editingExpense ? "Modifier la demande" : isAdmin ? "Achat direct" : "Nouveaux achats communs"}
             {commonItems.length > 0 && !editingExpense && (
               <Badge className="bg-purple-500/30 text-purple-200 ml-2">
                 {commonItems.length} article(s) • {formatPrice(getCommonTotal())} F
@@ -212,7 +213,9 @@ const ExpenseModal = ({
             )}
           </DialogTitle>
           <DialogDescription className="text-slate-400 text-xs">
-            Ajoutez un ou plusieurs articles (catégories différentes possibles). Le fournisseur, la date et le reçu sont communs.
+            {isAdmin && !editingExpense
+              ? "Achat déjà effectué : il est validé, réglé et passé en stock immédiatement, sans étape de validation."
+              : "Ajoutez un ou plusieurs articles (catégories différentes possibles). Le fournisseur, la date et le reçu sont communs."}
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
@@ -773,6 +776,8 @@ const ExpenseModal = ({
                 ? "Envoi en cours..."
                 : editingExpense
                 ? "Soumettre à nouveau"
+                : isAdmin
+                ? `Valider l'achat${commonItems.length > 0 ? ` (${commonItems.length} article${commonItems.length > 1 ? "s" : ""})` : ""}`
                 : `Soumettre ${commonItems.length > 0 ? `${commonItems.length} article(s)` : "la demande"}`}
             </Button>
             <Button

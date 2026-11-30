@@ -249,7 +249,7 @@ export default function AchatsDashboard({ dateFilter: extDateFilter = null, onDa
       </div>
 
       {/* LIGNE 1 — KPI prioritaires (grand format) — CLIQUABLES */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
         <KpiCardLarge
           color="emerald"
           icon={Wallet}
@@ -289,7 +289,7 @@ export default function AchatsDashboard({ dateFilter: extDateFilter = null, onDa
       </div>
 
       {/* LIGNE 2 — KPI secondaires (compact) */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+      <div className="hidden sm:grid grid-cols-2 lg:grid-cols-4 gap-2.5">
         <KpiTileCompact
           color="violet"
           icon={TrendingUp}

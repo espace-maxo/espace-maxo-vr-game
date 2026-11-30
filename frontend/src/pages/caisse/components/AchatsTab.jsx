@@ -19,7 +19,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import {
   ShoppingCart, Plus, Eye, CheckCircle, AlertCircle, Edit2, Trash2,
   FileText, Printer, Receipt, Calendar, X, Truck, Wallet, Ban, Wine, PackagePlus,
-  MoreVertical, SlidersHorizontal, ArrowUpDown, LayoutList, FileDown, Loader2,
+  MoreVertical, SlidersHorizontal, ArrowUpDown, LayoutList, FileDown, Loader2, ClipboardList,
 } from "lucide-react";
 import ExpenseAnalysisBadges from "./ExpenseAnalysisBadges";
 import DrinkPurchaseDialog from "./DrinkPurchaseDialog";
@@ -180,7 +180,7 @@ const AchatsTab = ({ ctx }) => {
   // montrer tous les achats indépendamment du mois affiché dans les KPI).
   const [dashboardDateFilter, setDashboardDateFilter] = React.useState(null);
   // 🆕 Export PDF des achats d'un mois (admin/manager)
-  const [pdfMonth, setPdfMonth] = React.useState(() => new Date().toISOString().slice(0, 7));
+  const [pdfMonth] = React.useState(() => new Date().toISOString().slice(0, 7));
   const [pdfBusy, setPdfBusy] = React.useState(false);
   const exportMonthPDF = async () => {
     setPdfBusy(true);
@@ -600,6 +600,25 @@ const AchatsTab = ({ ctx }) => {
                   transition: background-color 120ms;
                 }
                 .ach-menu-item:hover { background: rgba(51, 65, 85, 0.7); color: white; }
+                .ach-tile {
+                  display:flex; flex-direction:column; align-items:flex-start; gap:6px;
+                  padding:14px; border-radius:18px; text-align:left; min-height:112px;
+                  background: linear-gradient(145deg, color-mix(in srgb, var(--tc) 14%, rgb(15,23,42)), rgb(15,23,42));
+                  border: 1px solid color-mix(in srgb, var(--tc) 35%, transparent);
+                  transition: transform 100ms ease, border-color 140ms ease;
+                }
+                .ach-tile:active { transform: scale(0.97); }
+                .ach-tile:disabled { opacity: 0.6; }
+                .ach-tile-ico { width:48px; height:48px; border-radius:14px; display:flex; align-items:center; justify-content:center; color: var(--tc); background: color-mix(in srgb, var(--tc) 18%, transparent); border:1px solid color-mix(in srgb, var(--tc) 40%, transparent); }
+                .ach-tile-lbl { color:#fff; font-weight:800; font-size:15px; letter-spacing:-0.01em; margin-top:4px; }
+                .ach-tile-sub { color: rgb(148,163,184); font-size:11px; font-weight:600; }
+                .ach-mtab-tile { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; padding:12px 6px; border-radius:16px; background: rgba(15,23,42,0.8); border:1px solid rgba(51,65,85,0.6); color: rgb(148,163,184); transition: border-color 140ms ease, background-color 140ms ease, transform 100ms ease; }
+                .ach-mtab-tile:active { transform: scale(0.97); }
+                .ach-mtab-tile[data-active="true"] { border-color: var(--tabc); background: color-mix(in srgb, var(--tabc) 12%, rgb(15,23,42)); color:#fff; }
+                .ach-mtab-tile .ach-mtab-ico { width:44px; height:44px; border-radius:13px; display:flex; align-items:center; justify-content:center; color: var(--tabc); background: color-mix(in srgb, var(--tabc) 16%, transparent); border:1px solid color-mix(in srgb, var(--tabc) 40%, transparent); }
+                .ach-mtab-tile[data-active="true"] .ach-mtab-ico { background: var(--tabc); color: #0f172a; }
+                @media (min-width: 640px) { .ach-mtab-tile { display: none !important; } }
+                @media (max-width: 639px) { .ach-mtab-desk { display: none !important; } }
               `}</style>
 
               {/* ═══ HEADER : titre + subtitle + counter + CTA + kebab ═══ */}
@@ -634,26 +653,18 @@ const AchatsTab = ({ ctx }) => {
                   </span>
                 )}
                 {(currentUser?.role === 'manager' || currentUser?.role === 'admin') && (
-                  <>
-                    <div className="flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/10 pl-1.5 pr-1 py-1" title="PDF de tous les achats d'un mois" data-testid="achats-pdf-month-wrap">
-                      <input
-                        type="month"
-                        value={dashboardDateFilter?.mode === "month" && dashboardDateFilter?.month ? dashboardDateFilter.month : pdfMonth}
-                        onChange={(e) => { setPdfMonth(e.target.value); setDashboardDateFilter((prev) => (prev?.mode === "month" ? { ...prev, month: e.target.value } : prev)); }}
-                        className="bg-transparent text-emerald-100 text-xs font-bold outline-none w-[118px]"
-                        data-testid="achats-pdf-month-input"
-                      />
-                      <button
-                        type="button"
-                        onClick={exportMonthPDF}
-                        disabled={pdfBusy}
-                        className="h-7 px-2.5 rounded-md bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-[11px] font-black flex items-center gap-1 disabled:opacity-60"
-                        data-testid="achats-pdf-month-btn"
-                      >
-                        {pdfBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FileDown className="w-3.5 h-3.5" strokeWidth={2.8} />}
-                        PDF mois
-                      </button>
-                    </div>
+                  <div className="hidden sm:flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={exportMonthPDF}
+                      disabled={pdfBusy}
+                      className="ach-icon-btn !w-auto px-3 gap-1.5 text-emerald-300"
+                      title="PDF des achats du mois affiché"
+                      data-testid="achats-pdf-month-btn"
+                    >
+                      {pdfBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileDown className="w-4 h-4" strokeWidth={2.4} />}
+                      <span className="text-[12px] font-bold">PDF mois</span>
+                    </button>
                     <button
                       type="button"
                       onClick={() => setShowExpenseModal(true)}
@@ -722,9 +733,35 @@ const AchatsTab = ({ ctx }) => {
                         </>
                       )}
                     </div>
-                  </>
+                  </div>
                 )}
               </div>
+
+              {/* ═══ ACTIONS MOBILE — grandes tuiles ═══ */}
+              {(currentUser?.role === 'manager' || currentUser?.role === 'admin') && (
+                <div className="grid grid-cols-2 gap-2.5 sm:hidden" data-testid="achats-mobile-actions">
+                  <button type="button" onClick={() => setShowExpenseModal(true)} className="ach-tile" style={{ "--tc": "#a855f7" }} data-testid="new-expense-btn-mobile">
+                    <span className="ach-tile-ico"><Plus className="w-7 h-7" strokeWidth={2.6} /></span>
+                    <span className="ach-tile-lbl">{currentUser?.role === 'admin' ? "Achat direct" : "Nouvel achat"}</span>
+                    <span className="ach-tile-sub">{currentUser?.role === 'admin' ? "Validé immédiatement" : "Demande à valider"}</span>
+                  </button>
+                  <button type="button" onClick={() => setShowDrinksPurchase(true)} className="ach-tile" style={{ "--tc": "#f97316" }} data-testid="new-drinks-purchase-btn-mobile">
+                    <span className="ach-tile-ico"><Wine className="w-7 h-7" strokeWidth={2.4} /></span>
+                    <span className="ach-tile-lbl">Boissons</span>
+                    <span className="ach-tile-sub">Achat lié au stock</span>
+                  </button>
+                  <button type="button" onClick={exportMonthPDF} disabled={pdfBusy} className="ach-tile" style={{ "--tc": "#10b981" }} data-testid="achats-pdf-month-btn-mobile">
+                    <span className="ach-tile-ico">{pdfBusy ? <Loader2 className="w-7 h-7 animate-spin" /> : <FileDown className="w-7 h-7" strokeWidth={2.4} />}</span>
+                    <span className="ach-tile-lbl">PDF du mois</span>
+                    <span className="ach-tile-sub">Récapitulatif</span>
+                  </button>
+                  <button type="button" onClick={() => setShowActionMenu(true)} className="ach-tile" style={{ "--tc": "#64748b" }} data-testid="achats-more-menu-btn-mobile">
+                    <span className="ach-tile-ico"><MoreVertical className="w-7 h-7" strokeWidth={2.4} /></span>
+                    <span className="ach-tile-lbl">Plus</span>
+                    <span className="ach-tile-sub">Archives…</span>
+                  </button>
+                </div>
+              )}
 
               {/* 🆕 Dashboard KPI Achats (Feb 2026) — admin & manager
                   Le picker de date propage sa sélection au parent via `onDateFilterChange`
@@ -746,27 +783,27 @@ const AchatsTab = ({ ctx }) => {
               {/* ═══ ONGLETS PRINCIPAUX en pills — scroll horizontal sur mobile avec fade droit ═══ */}
               <div className="relative">
                 <div
-                  className="flex items-center gap-1.5 overflow-x-auto pb-1 pr-6 sm:pr-0"
+                  className="grid grid-cols-3 gap-2 sm:flex sm:items-center sm:gap-1.5 sm:overflow-x-auto sm:pb-1"
                   style={{ scrollbarWidth: 'none', WebkitOverflowScrolling: 'touch' }}
                 >
                 {(() => {
                   const groups = [
                     {
-                      key: 'a_valider', label: 'À valider', color: '#a855f7',
+                      key: 'a_valider', label: 'À valider', color: '#a855f7', icon: ClipboardList,
                       sub: ['en_cours', 'a_reviser', ...(currentUser?.role === 'admin' ? ['mes_demandes'] : [])],
                       countFn: () => expenses.filter(e =>
                         e.status === 'pending' || e.status === 'admin_review' || e.status === 'revision_requested'
                       ).length,
                     },
                     {
-                      key: 'valides_group', label: 'Validés', color: '#10b981',
+                      key: 'valides_group', label: 'Validés', color: '#10b981', icon: CheckCircle,
                       sub: ['valides'],
                       countFn: () => expenses.filter(e => e.status === 'approved').length,
                     },
                     // 🗑 Fév 2026 — Onglets "Historique" (Rejetés, Répertoire prix, Archives) supprimés
                     // à la demande utilisateur. Le code backend reste actif mais l'accès UI est retiré.
                     ...(isAdminUser ? [{
-                      key: 'achats_manager', label: 'Achats Manager', color: '#f59e0b',
+                      key: 'achats_manager', label: 'Achats Manager', color: '#f59e0b', icon: ShoppingCart,
                       sub: ['achete'],
                       countFn: () => expenses.filter(e =>
                         e.source === 'appro_manager' && e.payment_mode
@@ -777,25 +814,37 @@ const AchatsTab = ({ ctx }) => {
                   return groups.map((g) => {
                     const isActive = g.key === activeGroup.key;
                     const count = g.countFn();
+                    const GIcon = g.icon;
                     return (
-                      <button
-                        key={g.key}
-                        type="button"
-                        onClick={() => setAchatsSubView(g.sub[0])}
-                        data-active={isActive}
-                        data-testid={`achats-maintab-${g.key}`}
-                        className="ach-mtab"
-                        style={{ "--tabc": g.color }}
-                      >
-                        <span>{g.label}</span>
-                        {count > 0 && <span className="ach-mtab-count">{count}</span>}
-                      </button>
+                      <React.Fragment key={g.key}>
+                        <button
+                          type="button"
+                          onClick={() => setAchatsSubView(g.sub[0])}
+                          data-active={isActive}
+                          data-testid={`achats-maintab-${g.key}`}
+                          className="ach-mtab ach-mtab-desk"
+                          style={{ "--tabc": g.color }}
+                        >
+                          <span>{g.label}</span>
+                          {count > 0 && <span className="ach-mtab-count">{count}</span>}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setAchatsSubView(g.sub[0])}
+                          data-active={isActive}
+                          data-testid={`achats-maintab-${g.key}-mobile`}
+                          className="ach-mtab-tile relative"
+                          style={{ "--tabc": g.color }}
+                        >
+                          <span className="ach-mtab-ico"><GIcon className="w-6 h-6" strokeWidth={2.3} /></span>
+                          <span className="text-[12px] font-bold leading-tight text-center">{g.label}</span>
+                          {count > 0 && <span className="absolute top-2 right-2 min-w-[20px] h-5 px-1.5 rounded-full bg-rose-500 text-white text-[10.5px] font-bold leading-5 text-center">{count}</span>}
+                        </button>
+                      </React.Fragment>
                     );
                   });
                 })()}
                 </div>
-                {/* Fade-out droit : indique que ça défile horizontalement */}
-                <div className="sm:hidden pointer-events-none absolute top-0 right-0 h-full w-8 bg-gradient-to-l from-slate-900 to-transparent" />
               </div>
 
               {/* ═══ SOUS-FILTRES en pills (si applicable) ═══ */}
@@ -978,7 +1027,7 @@ const AchatsTab = ({ ctx }) => {
                 const totalAmount = visibleExpenses.reduce((s, e) => s + (e.amount || 0), 0);
 
                 return (
-                  <div className="grid grid-cols-3 gap-2" data-testid="achats-kpi-cards">
+                  <div className="hidden sm:grid grid-cols-3 gap-2" data-testid="achats-kpi-cards">
                     {/* À TRAITER */}
                     <button
                       type="button"
