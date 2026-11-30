@@ -1,0 +1,41 @@
+{
+  "summary": "Frontend-only test of new StockOverviewTab ('Mon stock' > 'État du stock') and relocated legacy 'Stock magasin (ancien)' in Réglages. All requested flows pass on desktop (1920x1080) and mobile (390x844).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "MoveSheet (Sortie)", "issue": "When Sortie qty > stock, preview 'Après' shows clamped 0 instead of warning; the user only learns it is invalid after submit (400 toast). Suggest showing a red 'Stock insuffisant' hint / disabling submit when q > quantity.", "selector": "[data-testid=stock-move-preview]", "priority": "LOW"},
+      {"component": "MoveSheet error toast", "issue": "On 400 'Stock insuffisant', 2 sonner toast nodes with the same text were found in the DOM ([data-sonner-toast] count=2) after a single submit — possibly a duplicate toast (component + global axios interceptor?). Visually only one was clearly visible in screenshot. Worth a quick check.", "selector": "[data-sonner-toast]", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Optional: show inline 'Stock insuffisant' warning in MoveSheet when Sortie quantity exceeds current stock",
+    "Optional: verify error toast is not fired twice on POST /api/stock/movements 400"
+  ],
+  "critical_code_review_comments": [
+    "StockOverviewTab renders all 461 product cards at once (no pagination/virtualization) — fine now, may lag on low-end phones as catalogue grows.",
+    "KPI data-testids contain spaces (stock-kpi-Valeur du stock) — works with quoted selectors but a slug would be more robust.",
+    "'Nouveau produit' only switches to Réglages > Produits; it does not open the creation dialog (acceptable per spec, but users may expect the form to open).",
+    "GET /api/stock/products and /api/stock/recipes respond 200 without auth (observed via curl) — check whether this is intentional."
+  ],
+  "verified": [
+    "Login admin/Admin2026 OK; nav-mystock -> tab-overview renders stock-overview-tab",
+    "KPIs: Produits 461, Valeur 9 988 130 F, Stock bas 71, Ruptures 54",
+    "Filters: Tous 461, En stock 407, Stock bas 71, Ruptures 54 (match KPIs), Manuel 0 (no product has manual_destock in DB — consistent)",
+    "Category select filters (Articles de table... -> 11 cards, matching category)",
+    "Search 'Arachi' -> 4 results; nonsense -> stock-overview-empty shown",
+    "Product 'Allume-feu' (not referenced by recipes) 19: Entrée 2 preview 21 -> toast, sheet closes, card 21; Sortie 2 -> 19; Fixer à 19 -> success toast, 19; Sortie 9999 -> error toast 'Stock insuffisant. Disponible: 19.0 portion', sheet stays open, qty unchanged",
+    "stock-move-close and backdrop click close the sheet",
+    "stock-overview-new-product -> Réglages, tab-products active",
+    "Réglages tabs include 'Stock magasin (ancien)' (tab-magasin) for admin; renders legacy magasin-section (0 products)",
+    "Mobile 390x844: scrollWidth == 390 (no horizontal overflow; filter chips/category scroll inside their own overflow-x container), KPIs 2x2, cards readable, sheet anchored at bottom full width (y=345, h=498) with rounded top, usable"
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "None. 3 stock movements created on 'Allume-feu' (id 8e03d8eb-67d5-44aa-8002-2ce3a5a8e7f9): +2, -2, ajustement 19->19. Final quantity 19 (unchanged). Movement history entries remain (reason 'Entrée'/'Sortie'/'Fixer à').",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Mobile nav: open sidebar via 'Menu' button before clicking nav-* items. Use product Allume-feu for reversible movement tests. Previous iteration_168 covered Arrivages/Déstockage manuel."
+}
