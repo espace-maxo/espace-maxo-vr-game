@@ -1,0 +1,22 @@
+{
+  "summary": "Iter 160 — frontend retest of the iter-159 HIGH bugs (backend skipped). ALL PASSED. (1) Manager 2468 opened T19, added TEST_Jus de Mangue and activated Benin Restoo. At t=0, 6 and 12s the combobox still read 'Benin Restoo (partenaire — crédit)', the button read 'BENIN RESTOO — CRÉDIT ✓' and Porte-monnaie was active. ENVOYER LA COMMANDE sent POST /api/invoices with customer_name 'Benin Restoo' and payment_method 'wallet'. GET /api/invoices?date=2026-11-07 showed EM-20261107-0001 with customer_name 'Benin Restoo', payment_method 'wallet', partner_account 'benin_restoo' and total 800. (2) Fresh reload and manager login auto-selected partner table T19 with all three restored consistently: Benin Restoo client, partner button active, Porte-monnaie. (3) Created normal table T18 with an item and waited 12s: it stayed on T18 (no auto-switch) with client anonymous, partner off and Espèces. Clicking T19 restored Benin Restoo, the partner button and Porte-monnaie. Clicking T18 again turned the partner off, set the client to anonymous and Espèces, and this was still stable 7s later. (4) Admin, after validating the invoice via PUT: Finances → Benin Restoo lists EM-20261107-0001 (Validée). A 2000 F settlement against an 800 F balance triggered the confirm 'dépasse le solde dû'. The KPI then read 'AVANCE VERSÉE PAR BENIN RESTOO' 1 200 F with label text-emerald-300/80, number text-emerald-200 and card border-emerald-500/40. Deleting the settlement as admin brought back 'SOLDE DÛ' 800 F in amber. (5) Finances → Faire le point: [data-testid=benin-restoo-info-card] 'BENIN RESTOO — CRÉDIT' total = 800 F, which equals the sum of validated partner invoices (BAR 800 F). The card also lists the settlement +2 000 F.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "useTablesHandlers.fetchOpenTables still lists activeTableId in its useCallback deps even though it now reads activeTableIdRef. This is harmless but unnecessary: it recreates the callback on every table change.",
+    "After ENVOYER LA COMMANDE the partner table (ready_to_invoice, with items) is auto-selected again by the next poll. The state is consistent now (partner + Benin Restoo + wallet), so this is expected behaviour until the client receipt is printed.",
+    "Redundant duplicate setters from iter 159 (togglePartnerBeninRestoo, saveInvoice post-send) are still present (cosmetic)."
+  ],
+  "updated_files": ["/app/test_reports/iteration_160.json"],
+  "success_rate": {"backend": "skipped", "frontend": "100% (5/5 scenarios)"},
+  "seed_data_creation": "Day 2026-11-07 was already open. I also opened 2026-11-08 by mistake and deleted it again. Created T19 (partner) and T18 (normal) via the UI, plus invoice EM-20261107-0001 (validated via PUT as admin) and settlement TEST_overpay_160 (2000 F). Cleanup: the settlement was deleted via the UI and the invoice via DELETE ?actor_role=admin. T19 was auto-stopped on validation and T18 was deleted via DELETE /api/caisse/tables/{id}. The Benin Restoo summary is back to 0 and no invoices exist for 2026-11-07. The pre-existing empty T1 (Administrateur) was left untouched.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Use URL /caisse. Manager login: first input 2468, then 'Se connecter'. Admin: 'Admin' button → input[type=password] Nikeland2026 + Enter. Nav: [data-testid=topbar-family-finances] → [data-testid=tab-benin-restoo] or [data-testid=caisse-tab-hebdo] (Faire le point → [data-testid=benin-restoo-info-card], [data-testid=benin-restoo-total]). New table: 'Nouvelle Table' → [data-testid=new-table-btn-N]. Product: fill placeholder 'Rechercher un produit' with TEST_Jus, then click 'TEST_Jus de Mangue'. Table cards: get_by_text('T19', exact=True). Active table header: text 'Table N'."
+}

@@ -535,7 +535,7 @@ const DeliveryPage = () => {
 
   // Handle payment entirely from wallet
   const handleWalletOnlyPayment = async () => {
-    setLoading(true);
+    setSubmitting(true);
     try {
       // Deduct from wallet
       await axios.post(`${API}/wallet/use`, {
@@ -550,14 +550,14 @@ const DeliveryPage = () => {
       setSuccessMessage(`Commande confirmée ! Paiement de ${formatPrice(walletAmountToUse)} FCFA effectué via votre porte-monnaie. Livraison sous 45-60 minutes.`);
       setOrderSuccess(true);
       setCart([]);
-      setShowOrderModal(false);
+      setShowOrderForm(false);
       setUseWallet(false);
       setWalletBalance(prev => prev - walletAmountToUse);
     } catch (error) {
       console.error("Wallet payment error:", error);
       toast.error("Erreur lors du paiement. Veuillez réessayer.");
     } finally {
-      setLoading(false);
+      setSubmitting(false);
     }
   };
 

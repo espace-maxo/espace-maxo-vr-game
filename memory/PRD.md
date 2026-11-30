@@ -1249,6 +1249,13 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - **P4** : Refactoring des autres fichiers monolithiques (StockPage, BookingPage, DeliveryPage)
 
 ## Changelog récent
+- **Nov 2026 — Benin Restoo : partenaire à crédit (Iter 158-160)** :
+  - Invoices : champ `partner_account='benin_restoo'` (payment_method `wallet`, customer_name « Benin Restoo »). Bouton « Benin Restoo (crédit) » dans Prise de commandes (client + Crédit en 1 clic, hint, désactivation si autre mode de paiement) ; restauré via `table.client_id='partner_benin_restoo'` à la sélection de table.
+  - Point financier : bucket séparé `benin_restoo` (CA non encaissé, carte teal « BENIN RESTOO — CRÉDIT ») + `benin_restoo_settlements` ; exclu des colonnes Crédit.
+  - Nouveau routeur `partners.py` : `GET /partners/benin-restoo/summary`, `POST/DELETE settlements` (admin/manager ; delete admin). Onglet Finances → « Benin Restoo » (`BeninRestooTab.jsx`) : solde dû / avance, facturé & réglé sur période, règlements, relevé PDF. Menus admin + manager.
+  - Fix connexe : `useTablesHandlers.fetchOpenTables` lisait `activeTableId` périmé (polling 5 s) → auto-sélection intempestive ; corrigé via ref.
+  - Testé via testing_agent (158: backend 8/8 ; 160: UI 5/5).
+
 - **Nov 2026 — PDF des achats du mois (admin/manager)** :
   - `utils/purchasesPdf.js::printMonthlyPurchasesPDF(ym)` : charge `GET /expenses?include_archived=true`, filtre par mois (`posting_date||created_at`), exclut refusés/annulés ; KPI (validés, en attente, panier moyen, fournisseurs), ventilations catégorie / paiement / fournisseurs / demandeur, tableau détaillé + totaux, visas.
   - Sélecteur de mois + bouton « PDF mois » dans l'en-tête Achats & Dépenses (synchronisé avec le filtre mois du tableau de bord). Vérifié par screenshot du popup.
