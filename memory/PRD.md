@@ -1250,7 +1250,7 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 
 ## Changelog récent
 - **Nov 2026 — Fusion « Achats & Appro » + entrée en stock immédiate (Iter 165)** :
-  - Menu unique admin **Achats & Appro** (`AchatsApproTab.jsx` : vues « Achats & dépenses » = `AchatsTab` et « À acheter » = `CoursesTab`). Item `courses` retiré du menu ; TabsContent `courses` supprimé de CaissePage.
+  - Menu unique admin **Achats** (`AchatsTab`). « Appro Manager » (`CoursesTab.jsx`) supprimé du menu puis, à la demande de l'utilisateur, la vue « À acheter » a aussi été retirée (fichiers `CoursesTab.jsx` / `AchatsApproTab.jsx` supprimés ; API `shopping-list` conservée côté backend).
   - Backend `expenses.py` : `sync_expense_to_stock(expense_id, force_all=True)` (extrait de l'ancien bloc « completed ») appelé **dès la validation admin** (`status→approved`) et à la **création admin directe** ; tous les items de marchandises entrent en stock (items/dépenses `paiement` exclus, lignes `struck` exclues) — le toggle « passer en stock » n'est plus nécessaire (modal : bandeau info `to-stock-info`, toggles retirés). `to_stock` forcé à True à l'approbation (fallback « À réceptionner » côté /stock si la sync échoue). Idempotent (guard `stock_purchases.source=caisse`).
   - `reverse_expense_stock()` : rejet/annulation d'un achat validé ou suppression → mouvements `sortie` compensatoires, quantités décrémentées, `stock_purchase` supprimé, flags `stock_reception_status='reversed'`.
   - Matching produit : la recherche « contient » n'est utilisée que si elle renvoie exactement 1 produit (sinon auto-création).

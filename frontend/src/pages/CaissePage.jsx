@@ -97,7 +97,7 @@ import NotificationsTab from "./caisse/components/NotificationsTab";
 import CurrentAccountsTab from "./caisse/components/CurrentAccountsTab";
 import TipsTab from "./caisse/components/TipsTab";
 import BeninRestooTab from "./caisse/components/BeninRestooTab";
-import AchatsApproTab from "./caisse/components/AchatsApproTab";
+import AchatsTab from "./caisse/components/AchatsTab";
 import CommandeTab from "./caisse/components/CommandeTab";
 import { NotifBadge, NotificationBell, CrossRoleBanner } from "./caisse/components/NotificationCenter";
 import { useNotifications } from "./caisse/hooks/useNotifications";
@@ -5824,7 +5824,7 @@ _Responsable Op. & Log - Espace Maxo_
           {/* ==================== ACHATS/DÉPENSES TAB (Admin only) ==================== */}
           {currentUser?.role === 'admin' && (
           <TabsContent value="achats">
-            <AchatsApproTab ctx={{
+            <AchatsTab ctx={{
               currentUser,
               expenses,
               shoppingList,

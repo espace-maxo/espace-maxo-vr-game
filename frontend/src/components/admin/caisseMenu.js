@@ -25,7 +25,7 @@ export const FAMILIES = [
     key: "stock", label: "Stock & Appro", short: "Stock", icon: Warehouse, hex: "#0ea5e9",
     desc: "Achats, besoins, inventaire",
     items: [
-      { value: "achats", label: "Achats & Appro", sub: "Dépenses, validation, courses", icon: ShoppingCart, hex: "#a855f7", badge: "achats", roles: ["admin"], testid: "nav-achats" },
+      { value: "achats", label: "Achats", sub: "Dépenses & validation", icon: ShoppingCart, hex: "#a855f7", badge: "achats", roles: ["admin"], testid: "nav-achats" },
       { value: "needs", label: "Besoins", sub: "Listing du terrain", icon: ClipboardList, hex: "#6366f1", badge: "needs", roles: ["manager", "admin"], testid: "tab-needs" },
       { value: "valid_demands", label: "Demandes valides", sub: "Besoins · Achats · Crédit", icon: CheckCheck, hex: "#22c55e", roles: ["manager", "admin"], testid: "tab-valid-demands" },
       { value: "field_stock", label: "Point de stock", sub: "Inventaire", icon: Boxes, hex: "#10b981", badge: "field_stock", roles: ["manager", "admin"], testid: "tab-field-stock" },
