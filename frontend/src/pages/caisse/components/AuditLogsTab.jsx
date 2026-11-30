@@ -362,8 +362,8 @@ const AuditLogsTab = ({ currentUser }) => {
                       </div>
                     )}
 
-                    <div className="mt-2 flex items-center justify-between text-xs text-slate-400">
-                      <div className="flex items-center gap-3">
+                    <div className="mt-2 flex items-center justify-between flex-wrap gap-2 text-xs text-slate-400">
+                      <div className="flex items-center flex-wrap gap-3 min-w-0">
                         {lg.snapshot?.total != null && (
                           <span>Total : <span className="text-slate-200">{fmt(lg.snapshot.total)} F</span></span>
                         )}

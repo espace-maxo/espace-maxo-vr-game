@@ -1048,7 +1048,7 @@ const ProformaTab = ({ currentUser, formatPrice, catalog }) => {
           <FileText className="w-6 h-6" />
           Factures Proforma
         </h2>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center flex-wrap gap-3 max-w-full">
           {/* Bouton demandes de suppression pour Admin */}
           {currentUser?.role === 'admin' && deleteRequests.length > 0 && (
             <Button 

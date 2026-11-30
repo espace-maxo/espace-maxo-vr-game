@@ -1249,6 +1249,15 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - **P4** : Refactoring des autres fichiers monolithiques (StockPage, BookingPage, DeliveryPage)
 
 ## Changelog récent
+- **Nov 2026 — Refonte navigation /caisse « épurée » (Iter 164)** :
+  - Source unique du menu : `components/admin/caisseMenu.js` (7 familles, icônes lucide uniques, hex par item, rôles, testids) + `MenuTile.jsx` (tuiles illustrées colorées, tailles xs/sm/md/lg, état actif rempli).
+  - Desktop ≥1024 : `CaisseSidebar.jsx` (260px, accordéon familles, recherche ⌘K, footer utilisateur, repli persistant `caisse_sidebar_collapsed_v1`). Tablette 768–1023 : rail 72px + flyout `position:fixed`. `CaissePage` applique `md:pl-[72px]/md:pl-[260px]`.
+  - Mobile <768 : `CaisseBottomNav.jsx` (Commande · Tables/Mon Point · Bons · Factures · Menu, safe-area) + `MobileMenuHub.jsx` réécrit (tuiles familles 2 colonnes → liste items, recherche, page actuelle, Verrouiller/Déconnexion).
+  - Header réduit : titre de page (famille + module + tuile) · date · Sync · globe site (compteur) · cloche notif · bouton **Outils** (`HeaderToolsPanel.jsx` : Suivi cuisine, Bons Coach, Remises, Partager, Son, Modifs menu, Petit mot, pool numéros) · Verrou · Déconnexion. Panneau « Modifications du menu » déplacé en `fixed`. Header sans `backdrop-filter` (sinon les backdrops `fixed` imbriqués sont piégés).
+  - `AdminMegaMenu.jsx` = palette Ctrl+K uniquement. Supprimés : `CaisseVerticalHub`, `CaisseTopNav`, `AdminBottomNav`, `AdminSidebar`.
+  - Mobile : règle CSS globale `[role=tablist]` défilable (<768px) + wraps Audit/Proforma → plus de débordement horizontal.
+  - Testé via testing_agent (iteration_164 : admin/manager/server, desktop/tablette/mobile — PASS ; 2 remarques corrigées et re-vérifiées).
+
 - **Nov 2026 — Table BENIN RESTOO + « PAIEMENT DIFFÉRÉ » (Iter 161-163)** :
   - Table réservée n° 99 (`PARTNER_TABLE_NUMBER`) ouverte via un gros bouton « BENIN RESTOO » dans « Nouvelle table » (client `partner_benin_restoo`, paiement `wallet`). Helpers `tableLabel()/paymentLabel()/isPartnerTable()` dans `constants.js` → « BENIN RESTOO » partout (chips, en-tête, bons, factures, tickets « PARTENAIRE », cuisine, Tables, toasts) et « PAIEMENT DIFFÉRÉ » (factures, tickets, modale Bon-Client verrouillée).
   - `GET /caisse/tables/status` inclut la table 99 si ouverte (hors compteurs occupées/libres).

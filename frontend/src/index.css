@@ -350,3 +350,16 @@ div:has(> a[href*="emergent"]:not([data-testid="footer-staff-link"])) {
   pointer-events: none !important;
 }
 
+
+@media (max-width: 767px) {
+  [role="tablist"] {
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    justify-content: flex-start;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  [role="tablist"]::-webkit-scrollbar { display: none; }
+  [role="tablist"] > [role="tab"] { flex-shrink: 0; }
+}

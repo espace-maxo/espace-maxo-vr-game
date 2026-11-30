@@ -4643,7 +4643,7 @@ _Responsable Op. & Log - Espace Maxo_
       {/* Bandeau orange "Wi-Fi faible" — visible uniquement si latence > 1500ms x3 */}
       <WeakConnectionBanner />
       {/* Header */}
-      <header className="bg-slate-950/90 border-b border-slate-800/80 sticky top-0 z-50 backdrop-blur-md" data-testid="caisse-header">
+      <header className="bg-slate-950/95 border-b border-slate-800/80 sticky top-0 z-50" data-testid="caisse-header">
         <div className="px-3 sm:px-4 lg:px-6 h-14 sm:h-16 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
             <button
