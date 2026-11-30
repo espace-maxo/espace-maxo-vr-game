@@ -19,6 +19,7 @@ import SalaryCreditsBanner from './SalaryCreditsBanner';
 import DGGroupedTab from './DGGroupedTab';
 import CreditOrdersGroupedTab from './CreditOrdersGroupedTab';
 import { PRODUCTION_LABELS, requiredProductionBons, missingProductionBons } from '../utils/productionBons';
+import { tableLabel } from '../constants';
 
 const formatPrice = (p) => new Intl.NumberFormat('fr-FR').format(p || 0);
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
@@ -314,7 +315,7 @@ const BonsTab = ({
                             </Badge>
                           )}
                           {invoice.table_number && (
-                            <Badge className="bg-amber-500/30 text-amber-300">Table {invoice.table_number}</Badge>
+                            <Badge className="bg-amber-500/30 text-amber-300">{tableLabel(invoice.table_number)}</Badge>
                           )}
                           {invoice.modification_allowed && (
                             <Badge className="bg-green-500/20 text-green-400 text-xs">✓ Modif. autorisée</Badge>

@@ -53,6 +53,17 @@ export const DEPARTMENT_CONFIG = {
 };
 
 // Payment methods
+// 🆕 Partenaire à crédit BENIN RESTOO : table réservée n° 99, paiement affiché « PAIEMENT DIFFÉRÉ »
+export const PARTNER_TABLE_NUMBER = 99;
+export const PARTNER_TABLE_LABEL = "BENIN RESTOO";
+export const PARTNER_CLIENT_ID = "partner_benin_restoo";
+export const isPartnerTable = (n) => Number(n) === PARTNER_TABLE_NUMBER;
+export const tableLabel = (n, prefix = "Table") => (isPartnerTable(n) ? PARTNER_TABLE_LABEL : `${prefix} ${n}`);
+export const paymentLabel = (invoice) =>
+  invoice?.partner_account || isPartnerTable(invoice?.table_number)
+    ? "PAIEMENT DIFFÉRÉ"
+    : (PAYMENT_METHODS.find((p) => p.value === invoice?.payment_method)?.label || invoice?.payment_method || "—");
+
 export const PAYMENT_METHODS = [
   { value: "cash", label: "Espèces", icon: Banknote },
   { value: "card", label: "Carte", icon: CreditCard },

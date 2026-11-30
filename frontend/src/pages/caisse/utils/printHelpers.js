@@ -15,6 +15,7 @@ import QRCode from "qrcode";
 import { format } from "date-fns";
 import { toast } from "sonner";
 import { LOGO_BASE64 } from "../constants_logo";
+import { tableLabel, paymentLabel, isPartnerTable } from "../constants";
 
 const API = (process.env.REACT_APP_BACKEND_URL || "") + "/api";
 
@@ -83,7 +84,7 @@ export const printKitchenOrder = (invoice) => {
   ` : '';
 
   // Get table number and time
-  const tableNum = invoice.table_number || '—';
+  const tableNum = isPartnerTable(invoice.table_number) ? 'BENIN RESTOO' : (invoice.table_number || '—');
   const orderTime = new Date(invoice.created_at).toLocaleTimeString('fr-FR', {hour: '2-digit', minute: '2-digit'});
   const orderDate = new Date(invoice.created_at).toLocaleDateString('fr-FR', {day: '2-digit', month: '2-digit'});
 
@@ -200,7 +201,7 @@ export const printBarOrder = (invoice) => {
     </div>
   `).join('');
 
-  const tableNum = invoice.table_number || '—';
+  const tableNum = isPartnerTable(invoice.table_number) ? 'BENIN RESTOO' : (invoice.table_number || '—');
   const orderTime = new Date(invoice.created_at).toLocaleTimeString('fr-FR', {hour: '2-digit', minute: '2-digit'});
   const orderDate = new Date(invoice.created_at).toLocaleDateString('fr-FR', {day: '2-digit', month: '2-digit'});
 
@@ -313,7 +314,7 @@ export const printGamesOrder = (invoice) => {
     </div>
   `).join('');
 
-  const tableNum = invoice.table_number || '—';
+  const tableNum = isPartnerTable(invoice.table_number) ? 'BENIN RESTOO' : (invoice.table_number || '—');
   const orderTime = new Date(invoice.created_at).toLocaleTimeString('fr-FR', {hour: '2-digit', minute: '2-digit'});
   const orderDate = new Date(invoice.created_at).toLocaleDateString('fr-FR', {day: '2-digit', month: '2-digit'});
 
@@ -479,7 +480,7 @@ export const printTicket = async (invoice, currentUser = null) => {
           <div><span>N° Facture:</span><span><b>${invoice.invoice_number}</b></span></div>
           <div><span>Date:</span><span>${format(new Date(invoice.created_at), "dd/MM/yy HH:mm")}</span></div>
           <div><span>Client:</span><span>${invoice.customer_name}</span></div>
-          ${invoice.table_number != null ? `<div><span>Table:</span><span><b>${invoice.table_number}</b></span></div>` : ''}
+          ${invoice.table_number != null ? `<div><span>${isPartnerTable(invoice.table_number) ? 'Partenaire' : 'Table'}:</span><span><b>${isPartnerTable(invoice.table_number) ? 'BENIN RESTOO' : invoice.table_number}</b></span></div>` : ''}
         </div>
         
         <table>
@@ -499,7 +500,7 @@ export const printTicket = async (invoice, currentUser = null) => {
           <div><span>Sous-total:</span><span>${formatPrice(invoice.subtotal)} F</span></div>
           ${invoice.discount > 0 ? `<div><span>Remise (${invoice.discount}%):</span><span>-${formatPrice(invoice.discount_amount)} F</span></div>` : ''}
           <div class="grand-total"><span>TOTAL:</span><span>${formatPrice(invoice.total)} FCFA</span></div>
-          <div><span>Paiement:</span><span>${PAYMENT_METHODS.find(p => p.value === invoice.payment_method)?.label || invoice.payment_method}</span></div>
+          <div><span>Paiement:</span><span><b>${paymentLabel(invoice)}</b></span></div>
         </div>
         
         <div class="server">

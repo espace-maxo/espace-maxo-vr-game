@@ -66,8 +66,8 @@ const TableCard = ({ order, now, onMarkItem, onMarkAllReady }) => {
     >
       <div className={`flex items-center justify-between px-5 py-3 ${style.head}`}>
         <div className="flex items-baseline gap-2">
-          <span className="text-xs font-black uppercase tracking-widest opacity-80">Table</span>
-          <span className="text-4xl font-black leading-none tracking-tight" data-testid={`table-number-${order.id}`}>{order.table_number}</span>
+          <span className="text-xs font-black uppercase tracking-widest opacity-80">{Number(order.table_number) === 99 ? "Partenaire" : "Table"}</span>
+          <span className={`font-black leading-none tracking-tight ${Number(order.table_number) === 99 ? "text-2xl" : "text-4xl"}`} data-testid={`table-number-${order.id}`}>{Number(order.table_number) === 99 ? "BENIN RESTOO" : order.table_number}</span>
         </div>
         <div className="text-right">
           <div className="flex items-center justify-end gap-1 text-2xl font-black font-mono leading-none">

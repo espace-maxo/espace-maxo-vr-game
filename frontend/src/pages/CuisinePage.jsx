@@ -139,7 +139,7 @@ const CuisineHistoryView = ({ actorName, actorRole, onSendDay, sending, lastClos
               <div className="flex items-center justify-between px-4 py-2 bg-emerald-500/15 border-b border-emerald-500/30">
                 <div className="flex items-baseline gap-1.5">
                   <span className="text-[10px] font-black uppercase tracking-widest text-emerald-300/80">Table</span>
-                  <span className="text-2xl font-black text-white leading-none">{o.table_number}</span>
+                  <span className="text-2xl font-black text-white leading-none">{Number(o.table_number) === 99 ? "BENIN RESTOO" : o.table_number}</span>
                 </div>
                 <div className="text-right">
                   <span className="text-emerald-200 font-mono font-black text-lg">{readyAt}</span>

@@ -107,24 +107,27 @@ export function useTablesHandlers(ctx) {
     setDiscount(0);
     setNotes("");
     try {
+      const isPartner = Number(tableNumber) === 99; // Table BENIN RESTOO (paiement différé)
       const payload = {
         id: (typeof crypto !== "undefined" && crypto.randomUUID) ? crypto.randomUUID() : `t_${Date.now()}`,
         table_number: tableNumber,
         server_id: currentUser.id || currentUser.username,
         server_name: currentUser.full_name || currentUser.username,
         items: [],
-        client_name: "Client",
-        payment_method: "cash",
+        client_id: isPartner ? "partner_benin_restoo" : null,
+        client_name: isPartner ? "BENIN RESTOO" : "Client",
+        payment_method: isPartner ? "wallet" : "cash",
         discount: 0,
         notes: "",
       };
+      const tableName = isPartner ? "BENIN RESTOO" : `Table ${tableNumber}`;
       const r = await trySync({
         type: "create_table",
         payload,
         user: { name: currentUser.full_name || currentUser.username, role: currentUser.role },
       });
       if (r.queued) {
-        toast.warning(`Table ${tableNumber} créée hors-ligne — sera synchronisée au retour de la connexion`);
+        toast.warning(`${tableName} créée hors-ligne — sera synchronisée au retour de la connexion`);
         const localTable = { ...payload, _offline_pending: true, created_at: new Date().toISOString() };
         await fetchOpenTables();
         selectTable(localTable);
@@ -132,7 +135,7 @@ export function useTablesHandlers(ctx) {
         return;
       }
       if (r.data?.success) {
-        toast.success(`Table ${tableNumber} ouverte !`);
+        toast.success(`${tableName} ouverte !`);
         await fetchOpenTables();
         selectTable(r.data.table);
         setShowNewTableModal(false);

@@ -138,6 +138,7 @@ import {
 
 // Import logo for printing
 import { LOGO_BASE64 } from "./caisse/constants_logo";
+import { tableLabel, paymentLabel } from "./caisse/constants";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
@@ -5091,7 +5092,7 @@ _Responsable Op. & Log - Espace Maxo_
                           <div className="flex items-center gap-2 flex-wrap">
                             <span className="text-white font-bold text-lg">{invoice.invoice_number}</span>
                             {invoice.table_number && (
-                              <Badge className="bg-amber-500/30 text-amber-300 text-lg px-3">Table {invoice.table_number}</Badge>
+                              <Badge className="bg-amber-500/30 text-amber-300 text-lg px-3">{tableLabel(invoice.table_number)}</Badge>
                             )}
                             <Badge className="bg-green-500/20 text-green-400">{totalKitchenItems} plat{totalKitchenItems > 1 ? 's' : ''}</Badge>
                           </div>
@@ -5148,7 +5149,7 @@ _Responsable Op. & Log - Espace Maxo_
                           <div className="flex items-center gap-2 flex-wrap">
                             <span className="text-white font-bold text-lg">{invoice.invoice_number}</span>
                             {invoice.table_number && (
-                              <Badge className="bg-amber-500/30 text-amber-300 text-lg px-3">Table {invoice.table_number}</Badge>
+                              <Badge className="bg-amber-500/30 text-amber-300 text-lg px-3">{tableLabel(invoice.table_number)}</Badge>
                             )}
                             <Badge className="bg-purple-500/20 text-purple-400">{totalGamesItems} session{totalGamesItems > 1 ? 's' : ''}</Badge>
                           </div>
@@ -5283,7 +5284,7 @@ _Responsable Op. & Log - Espace Maxo_
               discountAmount,
               totalByDepartment,
               DEPARTMENT_CONFIG,
-              PAYMENT_METHODS,
+              PAYMENT_METHODS, tableLabel, paymentLabel,
               closeTable,
             }} />
           </TabsContent>
@@ -5374,7 +5375,7 @@ _Responsable Op. & Log - Espace Maxo_
                               <span className="font-bold text-white">{invoice.invoice_number}</span>
                               <Badge className="bg-amber-500/20 text-amber-400">{formatPrice(invoice.total)} F</Badge>
                               <Badge className={invoice.payment_method === 'cash' ? 'bg-green-500/20 text-green-400' : invoice.payment_method === 'card' ? 'bg-blue-500/20 text-blue-400' : invoice.payment_method === 'mobile' ? 'bg-purple-500/20 text-purple-400' : invoice.payment_method === 'kkiapay' ? 'bg-pink-500/20 text-pink-400' : 'bg-slate-500/20 text-slate-400'}>
-                                {PAYMENT_METHODS.find(p => p.value === invoice.payment_method)?.label}
+                                {paymentLabel(invoice)}
                               </Badge>
                               {invoice.validation_status === 'validated' ? (
                                 <Badge className="bg-green-500/20 text-green-400">✓ Validée</Badge>
@@ -5961,7 +5962,7 @@ _Responsable Op. & Log - Espace Maxo_
                                    invoice.validation_status === 'pending' ? '⏳ En attente' : invoice.validation_status}
                                 </Badge>
                                 {invoice.table_number && (
-                                  <Badge className="bg-slate-600/50 text-slate-300">Table {invoice.table_number}</Badge>
+                                  <Badge className="bg-slate-600/50 text-slate-300">{tableLabel(invoice.table_number)}</Badge>
                                 )}
                               </div>
                               <div className="flex items-center gap-3">
@@ -6396,6 +6397,7 @@ _Responsable Op. & Log - Espace Maxo_
         onOpenChange={setShowNewTableModal}
         availableTableNumbers={availableTableNumbers}
         onCreate={createNewTable}
+        partnerTableUsed={openTables.some((t) => Number(t.table_number) === 99)}
       />
 
       {/* Invoice Edit Modal */}
@@ -6974,7 +6976,7 @@ _Responsable Op. & Log - Espace Maxo_
                                invoice.validation_status === 'pending' ? 'En attente' : invoice.validation_status}
                             </Badge>
                             {invoice.table_number && (
-                              <Badge className="bg-slate-600/50 text-slate-300">Table {invoice.table_number}</Badge>
+                              <Badge className="bg-slate-600/50 text-slate-300">{tableLabel(invoice.table_number)}</Badge>
                             )}
                             {/* Payment Method Badge */}
                             {invoice.payment_method && invoice.validation_status === 'validated' && (

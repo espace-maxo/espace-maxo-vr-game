@@ -62,7 +62,7 @@ const CommandeTab = ({ ctx }) => {
     discountAmount,
     totalByDepartment,
     DEPARTMENT_CONFIG,
-    PAYMENT_METHODS,
+    PAYMENT_METHODS, tableLabel,
     closeTable,
     tableCoachPlayers,
     transmitCoachPlayersOnTable,
@@ -294,7 +294,7 @@ const CommandeTab = ({ ctx }) => {
                     }`}
                     onClick={() => selectTable(table)}
                   >
-                    <span className="font-bold">T{table.table_number}</span>
+                    <span className="font-bold">{tableLabel(table.table_number, "T").replace("T ", "T")}</span>
                     {table.items?.length > 0 && (
                       <Badge className={`ml-1 ${activeTableId === table.id ? 'bg-white/20 text-white' : 'bg-amber-500/20 text-amber-400'}`}>
                         {table.items.length}
@@ -304,7 +304,7 @@ const CommandeTab = ({ ctx }) => {
                       onClick={(e) => {
                         e.stopPropagation();
                         if (table.items?.length > 0) {
-                          if (confirm(`Fermer la Table ${table.table_number} ? Les articles non facturés seront perdus.`)) {
+                          if (confirm(`Fermer ${tableLabel(table.table_number, "la Table")} ? Les articles non facturés seront perdus.`)) {
                             closeTable(table.id);
                           }
                         } else {
@@ -508,7 +508,7 @@ const CommandeTab = ({ ctx }) => {
                       <div className="flex items-center justify-between">
                         <CardTitle className="text-amber-500 flex items-center gap-2 text-lg">
                           <Receipt className="w-5 h-5" />
-                          {activeTable ? `Table ${activeTable.table_number}` : 'Facture'}
+                          {activeTable ? tableLabel(activeTable.table_number) : 'Facture'}
                         </CardTitle>
                         {currentBill.length > 0 && (
                           <Button
@@ -847,7 +847,7 @@ const CommandeTab = ({ ctx }) => {
                               <span className="text-white font-bold text-sm">{invoice.invoice_number}</span>
                               <Badge className="bg-green-500/30 text-green-300 text-xs">✓ Définitive</Badge>
                               {invoice.table_number && (
-                                <Badge className="bg-amber-500/20 text-amber-400 text-xs">Table {invoice.table_number}</Badge>
+                                <Badge className="bg-amber-500/20 text-amber-400 text-xs">{tableLabel(invoice.table_number)}</Badge>
                               )}
                             </div>
                             <p className="text-slate-400 text-xs mt-1">
