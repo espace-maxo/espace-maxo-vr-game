@@ -13,7 +13,7 @@ export default function CaisseBottomNav({ activeTab, setActiveTab, currentUser, 
 
   return (
     <nav
-      className="cbn md:hidden fixed bottom-0 left-0 right-0 z-[70] bg-slate-950/95 backdrop-blur-md border-t border-slate-800/80"
+      className="cbn md:hidden fixed bottom-0 left-0 right-0 z-40 bg-slate-950/95 backdrop-blur-md border-t border-slate-800/80"
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
       data-testid="caisse-bottom-nav"
     >

@@ -92,7 +92,7 @@ export default function GuestRequestsBanner({ currentUser }) {
 
   return (
     <div
-      className="sticky top-0 z-[8000] w-full bg-rose-600/95 border-b-4 border-rose-300 shadow-2xl animate-pulse-strong"
+      className="relative w-full bg-rose-600/95 border-b-4 border-rose-300 shadow-2xl animate-pulse-strong"
       data-testid="guest-requests-banner"
     >
       <style>{`

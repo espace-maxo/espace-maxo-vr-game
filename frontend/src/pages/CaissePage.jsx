@@ -4617,8 +4617,6 @@ _Responsable Op. & Log - Espace Maxo_
           onCollapseChange={setSidebarCollapsed}
         />
       )}
-      {/* Bannière rouge clignotante — Demandes Invité en attente (admin uniquement) */}
-      <GuestRequestsBanner currentUser={currentUser} />
       {/* Overlay de verrouillage (z-index 9999, masque tout) — bypass pour invités */}
       {caisseLocked && isAuthenticated && !currentUser?.is_guest && (
         <LockScreen currentUser={currentUser} onUnlock={handleUnlock} />
@@ -4643,6 +4641,7 @@ _Responsable Op. & Log - Espace Maxo_
       <WeakConnectionBanner />
       {/* Header */}
       <header className="bg-slate-950/95 border-b border-slate-800/80 sticky top-0 z-50" data-testid="caisse-header">
+        <GuestRequestsBanner currentUser={currentUser} />
         <div className="px-3 sm:px-4 lg:px-6 h-14 sm:h-16 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
             <button

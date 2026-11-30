@@ -7,10 +7,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ShoppingCart, Plus, Trash2, Wallet, X, Camera, Loader2, Sparkles } from "lucide-react";
+import {
+  ShoppingCart, Plus, Trash2, Wallet, X, Camera, Loader2, Sparkles, CreditCard, CookingPot, Martini, Armchair,
+  Gamepad2, Trees, ClipboardList, Package, PackagePlus, Layers, MapPin, ListChecks, Boxes, History, Truck, Edit3, CheckCircle2,
+} from "lucide-react";
+import { MenuTile } from "../../../../components/admin/MenuTile";
 import InlinePriceHint from "../InlinePriceHint";
 import ConditioningSuggester from "../ConditioningSuggester";
 
@@ -196,29 +198,77 @@ const ExpenseModal = ({
     }
   };
 
+
+  const typeIcon = { achat: ShoppingCart, paiement: CreditCard };
+  const destIcon = { cuisine: CookingPot, bar: Martini, salle: Armchair, jeux_vr: Gamepad2, jardin: Trees, administratif: ClipboardList };
+  const catMeta = {
+    cuisine: { label: "Cuisine", icon: CookingPot, hex: "#f59e0b" },
+    bar: { label: "Bar", icon: Martini, hex: "#ec4899" },
+    autres: { label: "Autres", icon: Package, hex: "#64748b" },
+    paiement: { label: "Paiement", icon: CreditCard, hex: "#f43f5e" },
+  };
+  const isPaiement = expenseForm.expense_type === "paiement";
+  const total = getCommonTotal();
+
+  const Section = ({ icon, hex, title, hint, children, testid }) => (
+    <section className="xm-sec" data-testid={testid}>
+      <div className="flex items-center gap-3 mb-3">
+        <MenuTile icon={icon} hex={hex} size="md" />
+        <div className="min-w-0 leading-tight">
+          <p className="text-white font-bold text-[15px] tracking-tight">{title}</p>
+          {hint && <p className="text-slate-500 text-[11.5px]">{hint}</p>}
+        </div>
+      </div>
+      {children}
+    </section>
+  );
+
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent
-        className="bg-slate-800 border-slate-700 text-white max-w-2xl max-h-[90vh] overflow-y-auto"
+        className="xm bg-slate-950 border-slate-800 text-white p-0 gap-0 overflow-hidden w-full max-w-full h-[100dvh] max-h-[100dvh] rounded-none sm:h-auto sm:max-h-[92vh] sm:max-w-2xl sm:rounded-2xl flex flex-col"
         data-testid="expense-modal"
       >
-        <DialogHeader>
-          <DialogTitle className="text-purple-400 flex items-center gap-2">
-            <ShoppingCart className="w-5 h-5" />
-            {editingExpense ? "Modifier la demande" : isAdmin ? "Achat direct" : "Nouveaux achats communs"}
+        <style>{`
+          .xm, .xm * { font-family: 'Space Grotesk', 'Outfit', system-ui, sans-serif; }
+          .xm-sec { background: rgba(15,23,42,0.75); border: 1px solid rgba(51,65,85,0.6); border-radius: 18px; padding: 14px; }
+          .xm-input { width:100%; height:52px; border-radius:14px; background: rgb(15,23,42); border:1px solid rgb(51,65,85); color:#fff; padding:0 14px; font-size:16px; outline:none; transition: border-color 140ms ease, box-shadow 140ms ease; }
+          .xm-input:focus { border-color:#a855f7; box-shadow: 0 0 0 3px rgba(168,85,247,0.18); }
+          .xm-input::placeholder { color: rgb(100,116,139); }
+          .xm-label { display:block; color: rgb(148,163,184); font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.12em; margin-bottom:6px; }
+          .xm-choice { display:flex; flex-direction:column; align-items:flex-start; gap:8px; padding:12px; border-radius:16px; background: rgb(15,23,42); border:1px solid rgb(51,65,85); text-align:left; color: rgb(203,213,225); transition: border-color 140ms ease, background-color 140ms ease, transform 100ms ease; }
+          .xm-choice:active { transform: scale(0.97); }
+          .xm-choice[data-active="true"] { border-color: var(--hx); background: color-mix(in srgb, var(--hx) 12%, rgb(15,23,42)); color:#fff; }
+          .xm-chip { display:flex; align-items:center; gap:8px; height:48px; padding:0 12px; border-radius:14px; background: rgb(15,23,42); border:1px solid rgb(51,65,85); color: rgb(203,213,225); font-weight:700; font-size:14px; transition: border-color 140ms ease, background-color 140ms ease, transform 100ms ease; }
+          .xm-chip:active { transform: scale(0.97); }
+          .xm-chip[data-active="true"] { border-color: var(--hx); background: color-mix(in srgb, var(--hx) 14%, rgb(15,23,42)); color:#fff; }
+          .xm-scroll { scrollbar-width: thin; scrollbar-color: rgba(71,85,105,0.5) transparent; }
+          @media (min-width: 640px) { .xm-input { height:44px; font-size:14px; } .xm-chip { height:40px; font-size:13px; } }
+        `}</style>
+
+        <DialogHeader className="px-4 sm:px-6 pt-4 pb-3 border-b border-slate-800/80 flex-shrink-0 text-left space-y-0">
+          <div className="flex items-center gap-3">
+            <MenuTile icon={editingExpense ? Edit3 : ShoppingCart} hex="#a855f7" size="lg" active />
+            <div className="min-w-0 flex-1">
+              <DialogTitle className="text-white text-xl sm:text-2xl font-black tracking-tight leading-tight">
+                {editingExpense ? "Modifier la demande" : isAdmin ? "Achat direct" : "Nouveaux achats"}
+              </DialogTitle>
+              <DialogDescription className="text-slate-400 text-[12px] sm:text-xs leading-snug mt-0.5">
+                {isAdmin && !editingExpense
+                  ? "Validé, réglé et passé en stock immédiatement."
+                  : "Plusieurs articles possibles — fournisseur, date et reçu communs."}
+              </DialogDescription>
+            </div>
             {commonItems.length > 0 && !editingExpense && (
-              <Badge className="bg-purple-500/30 text-purple-200 ml-2">
-                {commonItems.length} article(s) • {formatPrice(getCommonTotal())} F
-              </Badge>
+              <div className="text-right flex-shrink-0 hidden sm:block">
+                <p className="text-[10px] uppercase tracking-[0.15em] text-slate-500 font-bold">{commonItems.length} article{commonItems.length > 1 ? "s" : ""}</p>
+                <p className="text-purple-300 font-black text-lg leading-tight" style={{ fontFamily: "'JetBrains Mono', monospace" }}>{formatPrice(total)} F</p>
+              </div>
             )}
-          </DialogTitle>
-          <DialogDescription className="text-slate-400 text-xs">
-            {isAdmin && !editingExpense
-              ? "Achat déjà effectué : il est validé, réglé et passé en stock immédiatement, sans étape de validation."
-              : "Ajoutez un ou plusieurs articles (catégories différentes possibles). Le fournisseur, la date et le reçu sont communs."}
-          </DialogDescription>
+          </div>
         </DialogHeader>
-        <div className="space-y-4">
+
+        <div className="xm-scroll flex-1 overflow-y-auto px-4 sm:px-6 py-4 space-y-4">
           {editingExpense ? (
             /* --- EDIT MODE (admin) --- */
             <>
@@ -327,20 +377,16 @@ const ExpenseModal = ({
               </div>
             </>
           ) : (
-            /* --- CREATE MODE (multi-items + Achat / Paiement) --- */
             <>
-              {/* 🆕 Fév 2026 — Scan de facture par IA (extraction auto des articles). */}
-              {expenseForm.expense_type !== "paiement" && (
+              {!isPaiement && (
                 <InvoiceScanner
                   disabled={expenseSubmitLoading}
                   onScanned={(extracted) => {
-                    // Pré-remplit fournisseur si vide
                     setExpenseForm((p) => ({
                       ...p,
                       supplier: p.supplier || extracted.supplier || "",
                       description: p.description || `Scan facture — ${extracted.supplier || "Fournisseur"}`,
                     }));
-                    // Ajoute chaque item extrait dans commonItems (avec catégorie par défaut = destination courante).
                     const defaultCategory = (expenseForm.destination === "bar" || expenseForm.category === "bar") ? "bar" : "cuisine";
                     const now = Date.now();
                     const newItems = (extracted.items || []).map((it, idx) => ({
@@ -358,228 +404,136 @@ const ExpenseModal = ({
                 />
               )}
 
-              <div className="bg-slate-800/50 rounded-lg p-3 border border-slate-700">
-                <Label className="text-slate-300 text-xs uppercase tracking-wide mb-2 block">Type d'opération</Label>
-                <div className="grid grid-cols-2 gap-2">
-                  {EXPENSE_TYPES.map((t) => (
-                    <button
-                      key={t.value}
-                      type="button"
-                      onClick={() => {
-                        setExpenseForm((p) => ({ ...p, expense_type: t.value }));
-                        setCommonNewItem((p) => ({ ...p, expense_type: t.value, description: "" }));
-                      }}
-                      data-testid={`expense-type-${t.value}-btn`}
-                      className={`px-4 py-3 rounded-lg border text-left transition-colors ${
-                        expenseForm.expense_type === t.value
-                          ? t.value === "paiement"
-                            ? "bg-rose-500/20 border-rose-500/60 text-rose-100"
-                            : "bg-emerald-500/20 border-emerald-500/60 text-emerald-100"
-                          : "bg-slate-900/40 border-slate-700 text-slate-300 hover:border-slate-500"
-                      }`}
-                    >
-                      <div className="flex items-center gap-2">
-                        <span className="text-lg">{t.icon}</span>
-                        <span className="font-bold">{t.label}</span>
-                      </div>
-                      <p className="text-[11px] opacity-75 mt-0.5">{t.desc}</p>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <Label className="text-slate-300 text-sm">Destination *</Label>
-                <Select
-                  value={expenseForm.destination || "cuisine"}
-                  onValueChange={(v) => {
-                    setExpenseForm((p) => ({ ...p, destination: v }));
-                    setCommonNewItem((p) => ({ ...p, destination: v }));
-                  }}
-                >
-                  <SelectTrigger className="bg-slate-700/50 border-slate-600 text-white" data-testid="expense-destination-select">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent className="bg-slate-800 border-slate-700">
-                    {DESTINATIONS.map((d) => (
-                      <SelectItem key={d.value} value={d.value}>
-                        {d.icon} {d.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div>
-                <Label className="text-slate-300 text-sm">Libellé global (optionnel)</Label>
-                <Input
-                  value={expenseForm.description}
-                  onChange={(e) => setExpenseForm({ ...expenseForm, description: e.target.value })}
-                  placeholder="Ex : Courses du jeudi"
-                  className="bg-slate-700/50 border-slate-600 text-white"
-                  data-testid="common-description-input"
-                />
-              </div>
-
-              {expenseForm.expense_type !== "paiement" && (
-                <div className="bg-emerald-900/15 border border-emerald-500/30 rounded-lg px-3 py-2 flex items-center gap-2" data-testid="to-stock-info">
-                  <span className="w-2 h-2 rounded-full bg-emerald-400 flex-shrink-0" />
-                  <p className="text-xs text-emerald-100/80">
-                    <span className="font-semibold text-emerald-200">Entrée en stock automatique</span> — tous les articles (hors paiements) entrent dans le Stock dès la validation de l'achat.
-                  </p>
-                </div>
-              )}
-
-              {/* 🆕 RÉGULARISATION — date rétroactive (Fév 2026) */}
-              {expenseForm.expense_type !== "paiement" && (
-                <div className="bg-violet-900/20 border border-violet-500/40 rounded-lg p-3" data-testid="regularization-wrap">
-                  <div className="flex items-start gap-3">
-                    <button
-                      type="button"
-                      onClick={() => setExpenseForm((p) => ({
-                        ...p,
-                        is_regularization: !p.is_regularization,
-                        // Init date à J-1 quand on active pour la première fois
-                        posting_date: !p.is_regularization
-                          ? (p.posting_date || new Date(Date.now() - 86400000).toISOString().slice(0, 10))
-                          : p.posting_date,
-                        regularization_reason: !p.is_regularization ? (p.regularization_reason || "") : p.regularization_reason,
-                      }))}
-                      className={`mt-0.5 w-10 h-6 rounded-full transition-colors flex-shrink-0 relative ${expenseForm.is_regularization ? "bg-violet-500" : "bg-slate-600"}`}
-                      data-testid="regularization-toggle"
-                      aria-pressed={!!expenseForm.is_regularization}
-                    >
-                      <span className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform ${expenseForm.is_regularization ? "translate-x-4" : ""}`} />
-                    </button>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-semibold text-violet-200 flex items-center gap-1.5">
-                        🕒 Régulariser un bon (date rétroactive)
-                        {expenseForm.is_regularization && (
-                          <span className="text-[10px] bg-violet-500/40 text-violet-100 px-2 py-0.5 rounded-full uppercase tracking-wide">Actif</span>
-                        )}
-                      </p>
-                      <p className="text-xs text-violet-100/70 mt-0.5">
-                        Utilise ce mode pour saisir un bon oublié ou un ticket retrouvé à une date passée. La demande passera <strong>quand même</strong> par la validation admin. La date saisie ci-dessous sera utilisée comptablement (statistiques, filtres par mois).
-                      </p>
-                    </div>
-                  </div>
-
-                  {expenseForm.is_regularization && (
-                    <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-3 pt-3 border-t border-violet-500/20">
-                      <div>
-                        <label className="text-[11px] uppercase font-bold text-violet-200 tracking-wide">
-                          Date comptable rétroactive <span className="text-rose-400">*</span>
-                        </label>
-                        <Input
-                          type="date"
-                          value={expenseForm.posting_date || ""}
-                          max={new Date().toISOString().slice(0, 10)}
-                          onChange={(e) => setExpenseForm((p) => ({ ...p, posting_date: e.target.value }))}
-                          className="bg-slate-900 border-violet-500/40 text-white mt-1"
-                          data-testid="regularization-posting-date"
-                          required
-                        />
-                        <p className="text-[10px] text-violet-200/60 mt-1">
-                          Doit être ≤ aujourd&apos;hui.
-                        </p>
-                      </div>
-                      <div>
-                        <label className="text-[11px] uppercase font-bold text-violet-200 tracking-wide">
-                          Motif de régularisation <span className="text-rose-400">*</span>
-                        </label>
-                        <Input
-                          type="text"
-                          value={expenseForm.regularization_reason || ""}
-                          onChange={(e) => setExpenseForm((p) => ({ ...p, regularization_reason: e.target.value }))}
-                          placeholder="Ex: Ticket retrouvé, bon oublié en fin de mois…"
-                          className="bg-slate-900 border-violet-500/40 text-white mt-1"
-                          data-testid="regularization-reason"
-                          maxLength={200}
-                          required
-                        />
-                        <p className="text-[10px] text-violet-200/60 mt-1">
-                          Obligatoire — sera visible par l&apos;administrateur au moment de la validation.
-                        </p>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              <Card className={`${expenseForm.expense_type === "paiement" ? "bg-rose-900/15 border-rose-500/30" : "bg-purple-900/20 border-purple-500/30"}`}>
-                <CardHeader className="pb-2">
-                  <CardTitle className={`text-sm flex items-center gap-2 ${expenseForm.expense_type === "paiement" ? "text-rose-200" : "text-purple-300"}`}>
-                    <Plus className="w-4 h-4" />
-                    {expenseForm.expense_type === "paiement" ? "Ajouter un paiement" : "Ajouter un article"}
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  {expenseForm.expense_type === "paiement" ? (
-                    <div className="flex flex-col sm:flex-row gap-2 flex-wrap">
-                      <Select
-                        value={commonNewItem.description || ""}
-                        onValueChange={(v) => {
-                          const preset = PREDEFINED_PAYMENTS.find((p) => p.label === v);
-                          setCommonNewItem({
-                            ...commonNewItem,
-                            description: v,
-                            category: "paiement",
-                            expense_type: "paiement",
-                            destination: preset?.destination || expenseForm.destination || "administratif",
-                          });
+              <Section icon={Layers} hex="#10b981" title="Type d'opération" hint="Achat de marchandises ou paiement d'une charge" testid="expense-type-section">
+                <div className="grid grid-cols-2 gap-2.5">
+                  {EXPENSE_TYPES.map((t) => {
+                    const TIcon = typeIcon[t.value] || ShoppingCart;
+                    const hx = t.value === "paiement" ? "#f43f5e" : "#10b981";
+                    const active = expenseForm.expense_type === t.value;
+                    return (
+                      <button
+                        key={t.value}
+                        type="button"
+                        onClick={() => {
+                          setExpenseForm((p) => ({ ...p, expense_type: t.value }));
+                          setCommonNewItem((p) => ({ ...p, expense_type: t.value, description: "" }));
                         }}
+                        data-testid={`expense-type-${t.value}-btn`}
+                        data-active={active}
+                        className="xm-choice"
+                        style={{ "--hx": hx }}
                       >
-                        <SelectTrigger className="flex-1 min-w-[200px] bg-slate-700/50 border-slate-600 text-white" data-testid="payment-preset-select">
-                          <SelectValue placeholder="Choisir un type de paiement…" />
-                        </SelectTrigger>
-                        <SelectContent className="bg-slate-800 border-slate-700 max-h-[300px]">
-                          {PAYMENT_GROUPS.map((group) => (
-                            <div key={group}>
-                              <div className="px-2 py-1 text-[10px] uppercase tracking-wider text-slate-500 bg-slate-900/50">{group}</div>
-                              {PREDEFINED_PAYMENTS.filter((p) => p.group === group).map((p) => (
-                                <SelectItem key={p.label} value={p.label} className="text-white text-sm">
-                                  {p.label}
-                                </SelectItem>
-                              ))}
-                            </div>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      <Input
-                        type="number"
-                        value={commonNewItem.unit_price || ""}
-                        onChange={(e) => setCommonNewItem({ ...commonNewItem, quantity: 1, unit_price: parseFloat(e.target.value) || 0 })}
-                        placeholder="Montant FCFA"
-                        className="w-full sm:w-[140px] bg-slate-700/50 border-slate-600 text-white"
-                        data-testid="payment-amount-input"
-                      />
-                      <Button onClick={addCommonItem} className="bg-rose-600 hover:bg-rose-700" data-testid="common-add-item-btn">
-                        <Plus className="w-4 h-4" />
-                      </Button>
+                        <MenuTile icon={TIcon} hex={hx} size="lg" active={active} />
+                        <span className="font-black text-[16px] tracking-tight">{t.label}</span>
+                        <span className="text-[11.5px] opacity-75 leading-snug">{t.desc}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </Section>
+
+              <Section icon={MapPin} hex="#0ea5e9" title="Destination" hint="Où va cet achat ?" testid="expense-destination-section">
+                <div className="grid grid-cols-3 gap-2" data-testid="expense-destination-select">
+                  {DESTINATIONS.map((d) => {
+                    const DIcon = destIcon[d.value] || Package;
+                    const active = (expenseForm.destination || "cuisine") === d.value;
+                    return (
+                      <button
+                        key={d.value}
+                        type="button"
+                        onClick={() => {
+                          setExpenseForm((p) => ({ ...p, destination: d.value }));
+                          setCommonNewItem((p) => ({ ...p, destination: d.value }));
+                        }}
+                        className="xm-choice !items-center !gap-1.5 !py-3"
+                        data-active={active}
+                        style={{ "--hx": "#0ea5e9" }}
+                        data-testid={`expense-destination-${d.value}`}
+                      >
+                        <MenuTile icon={DIcon} hex="#0ea5e9" size="md" active={active} />
+                        <span className="text-[12.5px] font-bold leading-tight text-center">{d.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </Section>
+
+              <Section icon={isPaiement ? CreditCard : PackagePlus} hex={isPaiement ? "#f43f5e" : "#a855f7"} title={isPaiement ? "Ajouter un paiement" : "Ajouter un article"} hint={isPaiement ? "Charge ou service" : "Libellé, quantité et prix unitaire"} testid="expense-add-item-section">
+                {isPaiement ? (
+                  <div className="space-y-2.5">
+                    <Select
+                      value={commonNewItem.description || ""}
+                      onValueChange={(v) => {
+                        const preset = PREDEFINED_PAYMENTS.find((p) => p.label === v);
+                        setCommonNewItem({
+                          ...commonNewItem,
+                          description: v,
+                          category: "paiement",
+                          expense_type: "paiement",
+                          destination: preset?.destination || expenseForm.destination || "administratif",
+                        });
+                      }}
+                    >
+                      <SelectTrigger className="xm-input !flex" data-testid="payment-preset-select">
+                        <SelectValue placeholder="Choisir un type de paiement…" />
+                      </SelectTrigger>
+                      <SelectContent className="bg-slate-900 border-slate-700 max-h-[300px]">
+                        {PAYMENT_GROUPS.map((group) => (
+                          <div key={group}>
+                            <div className="px-2 py-1 text-[10px] uppercase tracking-wider text-slate-500 bg-slate-950/60">{group}</div>
+                            {PREDEFINED_PAYMENTS.filter((p) => p.group === group).map((p) => (
+                              <SelectItem key={p.label} value={p.label} className="text-white text-sm">{p.label}</SelectItem>
+                            ))}
+                          </div>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <input
+                      type="number"
+                      inputMode="decimal"
+                      value={commonNewItem.unit_price || ""}
+                      onChange={(e) => setCommonNewItem({ ...commonNewItem, quantity: 1, unit_price: parseFloat(e.target.value) || 0 })}
+                      placeholder="Montant FCFA"
+                      className="xm-input"
+                      data-testid="payment-amount-input"
+                    />
+                    <Button onClick={addCommonItem} className="w-full h-12 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-[15px]" data-testid="common-add-item-btn">
+                      <Plus className="w-5 h-5 mr-2" strokeWidth={2.6} /> Ajouter le paiement
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    <div>
+                      <span className="xm-label">Catégorie</span>
+                      <div className="grid grid-cols-3 gap-2">
+                        {["cuisine", "bar", "autres"].map((c) => {
+                          const m = catMeta[c];
+                          const active = commonNewItem.category === c;
+                          return (
+                            <button key={c} type="button" onClick={() => setCommonNewItem({ ...commonNewItem, category: c })} className="xm-chip justify-center" data-active={active} style={{ "--hx": m.hex }} data-testid={`item-category-${c}`}>
+                              <MenuTile icon={m.icon} hex={m.hex} size="xs" active={active} />
+                              {m.label}
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
-                  ) : (
-                    <>
-                      <div className="flex flex-col sm:flex-row gap-2 flex-wrap">
-                        <Select value={commonNewItem.category} onValueChange={(v) => setCommonNewItem({ ...commonNewItem, category: v })}>
-                          <SelectTrigger className="w-full sm:w-[140px] bg-slate-700/50 border-slate-600 text-white">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent className="bg-slate-800 border-slate-700">
-                            <SelectItem value="cuisine">🍳 Cuisine</SelectItem>
-                            <SelectItem value="bar">🍹 Bar</SelectItem>
-                            <SelectItem value="paiement">💳 Paiement</SelectItem>
-                            <SelectItem value="autres">📦 Autres</SelectItem>
-                          </SelectContent>
-                        </Select>
-                        <Input
-                          value={commonNewItem.description}
-                          onChange={(e) => setCommonNewItem({ ...commonNewItem, description: e.target.value })}
-                          placeholder="Article / libellé"
-                          className="flex-1 min-w-[150px] bg-slate-700/50 border-slate-600 text-white"
-                          data-testid="common-new-item-desc"
-                        />
-                        <Input
+                    <div>
+                      <span className="xm-label">Article / libellé</span>
+                      <input
+                        value={commonNewItem.description}
+                        onChange={(e) => setCommonNewItem({ ...commonNewItem, description: e.target.value })}
+                        placeholder="Ex : Tomates fraîches"
+                        className="xm-input"
+                        data-testid="common-new-item-desc"
+                      />
+                    </div>
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <div>
+                        <span className="xm-label">Quantité</span>
+                        <input
                           type="number"
+                          inputMode="decimal"
                           min="0"
                           step="any"
                           value={commonNewItem.quantity === 0 || commonNewItem.quantity === null || commonNewItem.quantity === undefined ? "" : commonNewItem.quantity}
@@ -587,207 +541,222 @@ const ExpenseModal = ({
                             const v = e.target.value;
                             setCommonNewItem({ ...commonNewItem, quantity: v === "" ? 0 : parseFloat(v.replace(",", ".")) || 0 });
                           }}
-                          placeholder="Qté"
-                          className="w-full sm:w-[70px] bg-slate-700/50 border-slate-600 text-white"
+                          placeholder="0"
+                          className="xm-input"
+                          data-testid="common-new-item-qty"
                         />
-                        <Input
+                      </div>
+                      <div>
+                        <span className="xm-label">Prix unitaire (F)</span>
+                        <input
                           type="number"
+                          inputMode="decimal"
                           value={commonNewItem.unit_price || ""}
                           onChange={(e) => setCommonNewItem({ ...commonNewItem, unit_price: parseFloat(e.target.value) || 0 })}
-                          placeholder="PU"
-                          className="w-full sm:w-[100px] bg-slate-700/50 border-slate-600 text-white"
-                        />
-                        <div className="flex items-center bg-purple-900/30 rounded px-2 text-purple-300 text-sm">
-                          = {formatPrice((commonNewItem.quantity || 0) * (commonNewItem.unit_price || 0))} F
-                        </div>
-                        <Button onClick={addCommonItem} className="bg-purple-600 hover:bg-purple-700" data-testid="common-add-item-btn">
-                          <Plus className="w-4 h-4" />
-                        </Button>
-                      </div>
-                      <div className="mt-1">
-                        <InlinePriceHint
-                          description={commonNewItem.description}
-                          unitPrice={commonNewItem.unit_price}
-                          supplier={expenseForm.supplier}
+                          placeholder="0"
+                          className="xm-input"
+                          data-testid="common-new-item-price"
                         />
                       </div>
-                      <ConditioningSuggester
-                        description={commonNewItem.description}
-                        category={commonNewItem.category}
-                        quantity={commonNewItem.quantity}
-                        onApply={(desc, qty) => setCommonNewItem({ ...commonNewItem, description: desc, quantity: qty })}
-                        testIdPrefix="common"
-                      />
-                    </>
-                  )}
-                </CardContent>
-              </Card>
+                    </div>
+                    <InlinePriceHint description={commonNewItem.description} unitPrice={commonNewItem.unit_price} supplier={expenseForm.supplier} />
+                    <ConditioningSuggester
+                      description={commonNewItem.description}
+                      category={commonNewItem.category}
+                      quantity={commonNewItem.quantity}
+                      onApply={(desc, qty) => setCommonNewItem({ ...commonNewItem, description: desc, quantity: qty })}
+                      testIdPrefix="common"
+                    />
+                    <Button onClick={addCommonItem} className="w-full h-12 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-[15px] justify-between px-4" data-testid="common-add-item-btn">
+                      <span className="flex items-center"><Plus className="w-5 h-5 mr-2" strokeWidth={2.6} /> Ajouter l'article</span>
+                      <span className="text-purple-100/90" style={{ fontFamily: "'JetBrains Mono', monospace" }}>{formatPrice((commonNewItem.quantity || 0) * (commonNewItem.unit_price || 0))} F</span>
+                    </Button>
+                  </div>
+                )}
+              </Section>
 
               {commonItems.length > 0 && (
-                <Card className="bg-slate-700/30 border-slate-600">
-                  <CardHeader className="pb-2">
-                    <CardTitle className="text-slate-300 text-sm">Articles ajoutés</CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-2 max-h-[220px] overflow-y-auto">
+                <Section icon={ListChecks} hex="#22c55e" title={`Articles ajoutés (${commonItems.length})`} hint={`Total : ${formatPrice(total)} F`} testid="expense-items-section">
+                  <div className="space-y-2 max-h-[260px] overflow-y-auto xm-scroll pr-0.5">
                     {commonItems.map((it, idx) => {
-                      const catLabel =
-                        { cuisine: "🍳 Cuisine", bar: "🍹 Bar", paiement: "💳 Paiement", autres: "📦 Autres" }[it.category] || it.category;
+                      const m = catMeta[it.category] || { label: it.category, icon: Package, hex: "#64748b" };
                       return (
-                        <div key={it.id} className="flex items-center justify-between gap-2 bg-slate-600/30 rounded-lg p-2">
-                          <div className="flex items-center gap-2 flex-1 min-w-0">
-                            <span className="text-slate-400 text-sm font-mono">{idx + 1}.</span>
-                            <Badge className="text-xs shrink-0 bg-slate-700/50 text-slate-300">{catLabel}</Badge>
-                            <span className="text-white truncate">{it.description}</span>
+                        <div key={it.id} className="flex items-center gap-3 bg-slate-900 border border-slate-800 rounded-2xl p-2.5" data-testid={`expense-item-row-${idx}`}>
+                          <MenuTile icon={m.icon} hex={m.hex} size="md" />
+                          <div className="flex-1 min-w-0">
+                            <p className="text-white font-bold text-[14px] truncate">{it.description}</p>
+                            <p className="text-slate-500 text-[11.5px]">{m.label} · {it.quantity} × {formatPrice(it.unit_price)} F</p>
                           </div>
-                          <div className="flex items-center gap-2 shrink-0">
-                            <span className="text-slate-400 text-xs">
-                              {it.quantity} × {formatPrice(it.unit_price)} = {formatPrice(it.amount)} F
-                            </span>
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              onClick={() => removeCommonItem(it.id)}
-                              className="text-red-400 hover:text-red-300 hover:bg-red-500/20 h-7 w-7 p-0"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </Button>
-                          </div>
+                          <p className="text-emerald-300 font-black text-[14px] flex-shrink-0" style={{ fontFamily: "'JetBrains Mono', monospace" }}>{formatPrice(it.amount)} F</p>
+                          <button type="button" onClick={() => removeCommonItem(it.id)} className="w-10 h-10 rounded-xl flex items-center justify-center text-rose-400 hover:bg-rose-500/10 flex-shrink-0" aria-label="Retirer" data-testid={`expense-item-remove-${idx}`}>
+                            <Trash2 className="w-5 h-5" />
+                          </button>
                         </div>
                       );
                     })}
-                    <div className="flex justify-end pt-1 border-t border-slate-600 mt-2">
-                      <span className="text-purple-300 font-bold">Total : {formatPrice(getCommonTotal())} F</span>
+                  </div>
+                </Section>
+              )}
+
+              {!isPaiement && (
+                <div className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/30" data-testid="to-stock-info">
+                  <MenuTile icon={Boxes} hex="#10b981" size="sm" />
+                  <p className="text-[12px] text-emerald-100/85 leading-snug">
+                    <span className="font-bold text-emerald-200">Entrée en stock automatique</span> — les articles entrent dans le Stock dès la validation.
+                  </p>
+                </div>
+              )}
+
+              {!isPaiement && (
+                <div className="xm-sec !p-3.5" data-testid="regularization-wrap">
+                  <div className="flex items-center gap-3">
+                    <MenuTile icon={History} hex="#8b5cf6" size="md" />
+                    <div className="flex-1 min-w-0">
+                      <p className="text-white font-bold text-[14px] leading-tight">Date rétroactive</p>
+                      <p className="text-slate-500 text-[11.5px] leading-snug">
+                        {isAdmin ? "Bon oublié ou ticket retrouvé : choisir la date comptable." : "Bon oublié : la demande passe quand même par la validation admin."}
+                      </p>
                     </div>
-                  </CardContent>
-                </Card>
+                    <button
+                      type="button"
+                      onClick={() => setExpenseForm((p) => ({
+                        ...p,
+                        is_regularization: !p.is_regularization,
+                        posting_date: !p.is_regularization ? (p.posting_date || new Date(Date.now() - 86400000).toISOString().slice(0, 10)) : p.posting_date,
+                        regularization_reason: !p.is_regularization ? (p.regularization_reason || "") : p.regularization_reason,
+                      }))}
+                      className={`w-12 h-7 rounded-full transition-colors flex-shrink-0 relative ${expenseForm.is_regularization ? "bg-violet-500" : "bg-slate-700"}`}
+                      data-testid="regularization-toggle"
+                      aria-pressed={!!expenseForm.is_regularization}
+                    >
+                      <span className={`absolute top-0.5 left-0.5 w-6 h-6 bg-white rounded-full shadow transition-transform ${expenseForm.is_regularization ? "translate-x-5" : ""}`} />
+                    </button>
+                  </div>
+                  {expenseForm.is_regularization && (
+                    <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-slate-800">
+                      <div>
+                        <span className="xm-label">Date comptable <span className="text-rose-400">*</span></span>
+                        <input type="date" value={expenseForm.posting_date || ""} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setExpenseForm((p) => ({ ...p, posting_date: e.target.value }))} className="xm-input" data-testid="regularization-posting-date" required />
+                      </div>
+                      <div>
+                        <span className="xm-label">Motif <span className="text-rose-400">*</span></span>
+                        <input type="text" value={expenseForm.regularization_reason || ""} onChange={(e) => setExpenseForm((p) => ({ ...p, regularization_reason: e.target.value }))} placeholder="Ex : Ticket retrouvé" className="xm-input" data-testid="regularization-reason" maxLength={200} required />
+                      </div>
+                    </div>
+                  )}
+                </div>
               )}
             </>
           )}
 
-          <div>
-            <Label className="text-slate-300">Fournisseur</Label>
-            <Input
-              value={expenseForm.supplier}
-              onChange={(e) => setExpenseForm({ ...expenseForm, supplier: e.target.value })}
-              placeholder="Nom du fournisseur"
-              className="bg-slate-700/50 border-slate-600 text-white"
-            />
-          </div>
+          <Section icon={Truck} hex="#f59e0b" title="Fournisseur & date" hint="Informations communes à tous les articles" testid="expense-supplier-section">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <span className="xm-label">Fournisseur</span>
+                <input value={expenseForm.supplier} onChange={(e) => setExpenseForm({ ...expenseForm, supplier: e.target.value })} placeholder="Nom du fournisseur" className="xm-input" data-testid="expense-supplier-input" />
+              </div>
+              <div>
+                <span className="xm-label">{isAdmin && !editingExpense ? "Date d'achat" : "Date prévue d'achat"}</span>
+                <input type="date" value={expenseForm.planned_date} onChange={(e) => setExpenseForm({ ...expenseForm, planned_date: e.target.value })} className="xm-input" data-testid="expense-date-input" />
+              </div>
+            </div>
+            {!editingExpense && (
+              <div className="mt-3">
+                <span className="xm-label">Libellé global (optionnel)</span>
+                <input value={expenseForm.description} onChange={(e) => setExpenseForm({ ...expenseForm, description: e.target.value })} placeholder="Ex : Courses du jeudi" className="xm-input" data-testid="common-description-input" />
+              </div>
+            )}
+          </Section>
 
-          <div>
-            <Label className="text-slate-300">Date prévue d'achat</Label>
-            <Input
-              type="date"
-              value={expenseForm.planned_date}
-              onChange={(e) => setExpenseForm({ ...expenseForm, planned_date: e.target.value })}
-              className="bg-slate-700/50 border-slate-600 text-white"
-            />
-          </div>
-
-          <div className="bg-cyan-900/20 border border-cyan-500/30 rounded p-3 space-y-2">
-            <Label className="text-cyan-300 text-sm flex items-center gap-2">
-              <Wallet className="w-4 h-4" /> Payé depuis (source de financement)
-            </Label>
+          <Section icon={Wallet} hex="#06b6d4" title="Payé depuis" hint="Source de financement" testid="expense-funding-section">
             <select
               value={expenseForm.funded_by_account_id || ""}
               onChange={(e) => {
                 const id = e.target.value;
                 const acc = availableAccounts.find((a) => a.id === id);
-                setExpenseForm({
-                  ...expenseForm,
-                  funded_by_account_id: id,
-                  funded_by_account_name: acc?.name || "",
-                });
+                setExpenseForm({ ...expenseForm, funded_by_account_id: id, funded_by_account_name: acc?.name || "" });
               }}
-              className="w-full bg-slate-700/50 border border-slate-600 text-white rounded px-3 py-2 text-sm"
+              className="xm-input appearance-none"
               data-testid="expense-funded-by-select"
             >
-              <option value="">💰 Recettes de la caisse (par défaut)</option>
+              <option value="">Recettes de la caisse (par défaut)</option>
               {availableAccounts.map((acc) => (
-                <option key={acc.id} value={acc.id}>
-                  📒 {acc.name} — Dispo : {formatPrice(acc.balance_available || 0)} F
-                </option>
+                <option key={acc.id} value={acc.id}>{acc.name} — Dispo : {formatPrice(acc.balance_available || 0)} F</option>
               ))}
             </select>
             {expenseForm.funded_by_account_id && (
-              <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={!!expenseForm.funded_affects_ca}
-                  onChange={(e) => setExpenseForm({ ...expenseForm, funded_affects_ca: e.target.checked })}
-                  className="w-3.5 h-3.5 accent-cyan-400"
-                  data-testid="expense-funded-affects-ca"
-                />
+              <label className="mt-3 flex items-center gap-3 text-[13px] text-slate-300 cursor-pointer">
+                <input type="checkbox" checked={!!expenseForm.funded_affects_ca} onChange={(e) => setExpenseForm({ ...expenseForm, funded_affects_ca: e.target.checked })} className="w-5 h-5 accent-cyan-400 rounded" data-testid="expense-funded-affects-ca" />
                 Cette dépense est quand même déduite du CA journalier
               </label>
             )}
-          </div>
+          </Section>
 
-          <div>
-            <Label className="text-slate-300">Photo du reçu/bon (optionnel)</Label>
-            <Input
+          <Section icon={Camera} hex="#ec4899" title="Photo du reçu" hint="Optionnel" testid="expense-receipt-section">
+            <input
+              id="expense-receipt-file"
               type="file"
               accept="image/*"
+              className="hidden"
               onChange={(e) => {
                 const file = e.target.files?.[0];
                 if (file) {
                   const reader = new FileReader();
-                  reader.onloadend = () => {
-                    setExpenseForm({ ...expenseForm, receipt_image: reader.result });
-                  };
+                  reader.onloadend = () => setExpenseForm({ ...expenseForm, receipt_image: reader.result });
                   reader.readAsDataURL(file);
                 }
               }}
-              className="bg-slate-700/50 border-slate-600 text-white file:bg-purple-600 file:text-white file:border-0 file:rounded file:mr-2"
+              data-testid="expense-receipt-input"
             />
-            {expenseForm.receipt_image && (
-              <div className="mt-2 relative">
-                <img src={expenseForm.receipt_image} alt="Reçu" className="w-full max-h-32 object-cover rounded border border-slate-600" />
-                <Button
-                  size="sm"
-                  variant="destructive"
-                  className="absolute top-1 right-1"
-                  onClick={() => setExpenseForm({ ...expenseForm, receipt_image: null })}
-                >
-                  <X className="w-3 h-3" />
-                </Button>
+            {expenseForm.receipt_image ? (
+              <div className="relative">
+                <img src={expenseForm.receipt_image} alt="Reçu" className="w-full max-h-40 object-cover rounded-2xl border border-slate-700" />
+                <button type="button" onClick={() => setExpenseForm({ ...expenseForm, receipt_image: null })} className="absolute top-2 right-2 w-9 h-9 rounded-full bg-slate-950/80 border border-slate-700 text-rose-300 flex items-center justify-center" aria-label="Retirer la photo">
+                  <X className="w-4 h-4" />
+                </button>
               </div>
+            ) : (
+              <label htmlFor="expense-receipt-file" className="flex items-center justify-center gap-3 h-16 rounded-2xl border-2 border-dashed border-slate-700 text-slate-400 hover:border-pink-400/60 hover:text-pink-200 cursor-pointer transition" data-testid="expense-receipt-btn">
+                <Camera className="w-6 h-6" strokeWidth={2.2} />
+                <span className="font-bold text-[14px]">Ajouter une photo du reçu</span>
+              </label>
             )}
-          </div>
+          </Section>
+        </div>
 
-          <div className="flex gap-2 pt-4">
-            <Button
-              onClick={() => {
-                if (editingExpense) {
-                  updateExpense(editingExpense.id, {
-                    ...expenseForm,
-                    status: "pending",
-                  });
-                  onOpenChange(false);
-                } else {
-                  createExpense();
-                }
-              }}
-              disabled={expenseSubmitLoading}
-              className="flex-1 bg-purple-600 hover:bg-purple-700 disabled:opacity-60 disabled:cursor-wait"
-              data-testid="save-common-expense-btn"
-            >
-              {expenseSubmitLoading
-                ? "Envoi en cours..."
-                : editingExpense
-                ? "Soumettre à nouveau"
-                : isAdmin
-                ? `Valider l'achat${commonItems.length > 0 ? ` (${commonItems.length} article${commonItems.length > 1 ? "s" : ""})` : ""}`
-                : `Soumettre ${commonItems.length > 0 ? `${commonItems.length} article(s)` : "la demande"}`}
-            </Button>
-            <Button
-              variant="outline"
-              onClick={() => onOpenChange(false)}
-              className="border-slate-600 text-slate-400"
-            >
-              Annuler
-            </Button>
-          </div>
+        <div className="flex-shrink-0 border-t border-slate-800/80 bg-slate-950/95 px-4 sm:px-6 py-3 flex items-center gap-3" style={{ paddingBottom: "max(12px, env(safe-area-inset-bottom))" }}>
+          {!editingExpense && (
+            <div className="min-w-0 leading-tight">
+              <p className="text-[10px] uppercase tracking-[0.15em] text-slate-500 font-bold">Total</p>
+              <p className="text-white font-black text-lg" style={{ fontFamily: "'JetBrains Mono', monospace" }} data-testid="expense-footer-total">{formatPrice(total)} F</p>
+            </div>
+          )}
+          <Button
+            onClick={() => {
+              if (editingExpense) {
+                updateExpense(editingExpense.id, { ...expenseForm, status: "pending" });
+                onOpenChange(false);
+              } else {
+                createExpense();
+              }
+            }}
+            disabled={expenseSubmitLoading}
+            className="flex-1 h-14 sm:h-12 rounded-2xl bg-purple-600 hover:bg-purple-500 text-white font-black text-[16px] disabled:opacity-60 disabled:cursor-wait"
+            data-testid="save-common-expense-btn"
+          >
+            {expenseSubmitLoading ? (
+              <><Loader2 className="w-5 h-5 mr-2 animate-spin" /> Envoi…</>
+            ) : editingExpense ? (
+              "Soumettre à nouveau"
+            ) : isAdmin ? (
+              <><CheckCircle2 className="w-5 h-5 mr-2" strokeWidth={2.4} /> Valider l'achat{commonItems.length > 0 ? ` (${commonItems.length})` : ""}</>
+            ) : (
+              `Soumettre ${commonItems.length > 0 ? `${commonItems.length} article(s)` : "la demande"}`
+            )}
+          </Button>
+          <Button variant="ghost" onClick={() => handleOpenChange(false)} className="h-14 sm:h-12 w-14 sm:w-auto sm:px-4 rounded-2xl text-slate-400 hover:text-white hover:bg-slate-800" aria-label="Annuler" data-testid="expense-cancel-btn">
+            <X className="w-5 h-5 sm:hidden" /><span className="hidden sm:inline">Annuler</span>
+          </Button>
         </div>
       </DialogContent>
     </Dialog>
