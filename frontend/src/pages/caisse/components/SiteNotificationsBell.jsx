@@ -13,7 +13,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import axios from "axios";
 import { toast } from "sonner";
-import { Bell, BellRing, Calendar, ShoppingBag, Star, Wallet, UserPlus, Globe, Check, Truck, Trash2 } from "lucide-react";
+import { Bell, Calendar, ShoppingBag, Star, Wallet, UserPlus, Globe, Check, Truck, Trash2 } from "lucide-react";
 import { Button } from "../../../components/ui/button";
 import { Badge } from "../../../components/ui/badge";
 import {
@@ -140,14 +140,17 @@ export default function SiteNotificationsBell({ actorName = "Admin" }) {
       `}</style>
       <DropdownMenuTrigger asChild>
         <Button
-          variant="outline"
-          size="sm"
-          className={`relative border-emerald-500/40 text-emerald-200 hover:bg-emerald-500/10 hidden sm:inline-flex ${flash ? 'snb-flash-btn' : ''}`}
+          variant="ghost"
+          className={`relative h-9 w-9 p-0 rounded-lg text-emerald-300 hover:text-emerald-200 hover:bg-emerald-500/10 ${flash ? 'snb-flash-btn' : ''}`}
           data-testid="site-notifications-bell"
-          title="Notifications du site public"
+          title="Notifications du site public (espacemaxo.com)"
         >
-          <Globe className="w-4 h-4 mr-1" />
-          {unread > 0 ? <BellRing className={`w-4 h-4 ${flash ? 'text-red-300' : ''}`} /> : <Bell className="w-4 h-4" />}
+          <Globe className="w-5 h-5" />
+          {unread > 0 && (
+            <span className={`absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[9px] font-bold leading-4 text-center ring-2 ring-slate-950 ${flash ? 'snb-flash-badge' : ''}`}>
+              {unread > 99 ? '99+' : unread}
+            </span>
+          )}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent

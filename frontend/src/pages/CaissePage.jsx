@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import axios from "axios";
 import { 
   Receipt, Plus, Minus, Trash2, Printer, Save, Search,
@@ -9,7 +9,7 @@ import {
   DollarSign, Banknote, Smartphone, ChevronsUpDown, UserPlus, RefreshCw,
   MessageCircle, Send, PieChart as PieChartIcon, UtensilsCrossed,
   ShoppingCart, AlertCircle, AlertTriangle, Image, ArrowUpDown, Activity, LayoutGrid, Timer,
-  Building2, MessageSquare, Bell, BellOff, ClipboardList, ClipboardCheck, QrCode, Share2, Truck, Coins, History, BookOpen, Sunrise, CalendarClock, Sparkles, ChefHat, Globe, Pencil, Lock, KeyRound, Menu, MoreVertical, Percent
+  Building2, MessageSquare, Bell, BellOff, ClipboardList, ClipboardCheck, QrCode, Share2, Truck, Coins, History, BookOpen, Sunrise, CalendarClock, Sparkles, ChefHat, Globe, Pencil, Lock, KeyRound, Menu, MoreVertical, Percent, Wrench
 } from "lucide-react";
 import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend } from "recharts";
 import { Button } from "@/components/ui/button";
@@ -78,11 +78,12 @@ import GuestCodesManagerPanel from "../components/admin/GuestCodesManagerPanel";
 import SalariesTab from "./caisse/components/SalariesTab";
 import ValidDemandsTab from "./caisse/components/ValidDemandsTab";
 import AdminMegaMenu from "../components/admin/AdminMegaMenu";
-import AdminBottomNav from "../components/admin/AdminBottomNav";
-import AdminSidebar from "../components/admin/AdminSidebar";
-import CaisseVerticalHub from "../components/admin/CaisseVerticalHub";
+import CaisseSidebar from "../components/admin/CaisseSidebar";
+import CaisseBottomNav from "../components/admin/CaisseBottomNav";
+import HeaderToolsPanel from "../components/admin/HeaderToolsPanel";
+import { MenuTile } from "../components/admin/MenuTile";
+import { findMenuItem } from "../components/admin/caisseMenu";
 import MobileMenuHub from "../components/admin/MobileMenuHub";
-import CaisseTopNav from "../components/admin/CaisseTopNav";
 import { trySync } from "../lib/offlineSync";
 import RegularizationModal from "../components/RegularizationModal";
 import KitchenTrackerModal from "./caisse/components/KitchenTrackerModal";
@@ -303,6 +304,7 @@ const CaissePage = () => {
   const megaMenuRef = useRef(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [toolsOpen, setToolsOpen] = useState(false);
 
   // ============== VERROUILLAGE CAISSE (auto 5min + bouton manuel + override admin) ==============
   // ⚠️ Désactivé pour les sessions invité (currentUser.is_guest = true)
@@ -328,6 +330,7 @@ const CaissePage = () => {
   
   // Main state
   const [activeTab, setActiveTab] = useState("tables");
+  const currentMenu = useMemo(() => findMenuItem(activeTab), [activeTab]);
   // 🆕 (Fév 2026) Autorisation Remises
   const [discountAuthOpen, setDiscountAuthOpen] = useState(false);
   const [discountAuthActive, setDiscountAuthActive] = useState(false);
@@ -4605,428 +4608,252 @@ _Responsable Op. & Log - Espace Maxo_
     return <CoachJeuxPage currentUser={currentUser} onLogout={handleLogout} />;
   }
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 md:pb-0">
-      {/* Sidebar verticale fixe (desktop ≥ md) */}
-      {currentUser?.role === "admin" || currentUser?.role === "manager" || currentUser?.role === "server" ? (
-        <CaisseVerticalHub
+    <div className={`min-h-screen bg-slate-950 pb-24 md:pb-0 transition-[padding] duration-200 ${sidebarCollapsed ? "md:pl-[72px]" : "md:pl-[260px]"}`}>
+      {(currentUser?.role === "admin" || currentUser?.role === "manager" || currentUser?.role === "server") && (
+        <CaisseSidebar
           activeTab={activeTab}
           setActiveTab={setActiveTab}
           currentUser={currentUser}
-          badges={{
-            bons: effectiveCounts.invoices,
-            achats: effectiveCounts.expenses,
-            needs: effectiveCounts.needs,
-            po: effectiveCounts.purchase_orders,
-            stats: effectiveCounts.financial_points,
-            tips: effectiveCounts.tips_today,
-            reviews: effectiveCounts.reviews_unread,
-            notes: effectiveCounts.notes,
-          }}
-          unreadNotesCount={unreadNotesCount}
-          fieldStockPendingCount={fieldStockPendingCount}
-          cuisineNeedsPending={cuisineNeedsPending}
           onOpenPalette={() => megaMenuRef.current?.openPalette?.()}
           onCollapseChange={setSidebarCollapsed}
         />
-      ) : null}
+      )}
       {/* Bannière rouge clignotante — Demandes Invité en attente (admin uniquement) */}
       <GuestRequestsBanner currentUser={currentUser} />
       {/* Overlay de verrouillage (z-index 9999, masque tout) — bypass pour invités */}
       {caisseLocked && isAuthenticated && !currentUser?.is_guest && (
         <LockScreen currentUser={currentUser} onUnlock={handleUnlock} />
       )}
-      {/* Bottom Navigation mobile — désactivée : remplacée par CaisseTopNav en haut avec belles icônes illustrées */}
-      {false && <AdminBottomNav
+      <CaisseBottomNav
         activeTab={activeTab}
         setActiveTab={setActiveTab}
         currentUser={currentUser}
-        badges={{
-          bons: effectiveCounts.invoices,
-          stats: effectiveCounts.financial_points,
-        }}
+        menuOpen={mobileMenuOpen}
         onOpenMenu={() => setMobileMenuOpen(true)}
-        onReversement={() => {
-          setActiveTab("hebdo");
-          setHebdoSubTab("reversement");
-        }}
-      />}
-
-      {/* Page Hub Navigation mobile — plein écran avec grosses cartes */}
+      />
       <MobileMenuHub
         open={mobileMenuOpen}
         onClose={() => setMobileMenuOpen(false)}
         activeTab={activeTab}
         setActiveTab={setActiveTab}
         currentUser={currentUser}
-        badges={{
-          bons: effectiveCounts.invoices,
-          achats: effectiveCounts.expenses,
-          needs: effectiveCounts.needs,
-          po: effectiveCounts.purchase_orders,
-          stats: effectiveCounts.financial_points,
-          tips: effectiveCounts.tips_today,
-          reviews: effectiveCounts.reviews_unread,
-          notes: effectiveCounts.notes,
-        }}
-        unreadNotesCount={unreadNotesCount}
-        fieldStockPendingCount={fieldStockPendingCount}
-        cuisineNeedsPending={cuisineNeedsPending}
+        onLock={() => lockCaisse()}
+        onLogout={handleLogout}
       />
       {/* Bandeau orange "Wi-Fi faible" — visible uniquement si latence > 1500ms x3 */}
       <WeakConnectionBanner />
       {/* Header */}
-      <header className="bg-slate-800/90 border-b border-slate-700 sticky top-0 z-50 backdrop-blur-sm">
-        <div className="max-w-7xl mx-auto px-3 sm:px-4 py-2 sm:py-3">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 sm:gap-4 min-w-0">
-              {/* Bouton Menu Mobile — toujours visible dans le header sticky */}
+      <header className="bg-slate-950/90 border-b border-slate-800/80 sticky top-0 z-50 backdrop-blur-md" data-testid="caisse-header">
+        <div className="px-3 sm:px-4 lg:px-6 h-14 sm:h-16 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              className="md:hidden flex items-center justify-center w-10 h-10 rounded-xl bg-slate-900 border border-slate-800 text-amber-300 flex-shrink-0 transition active:scale-95"
+              aria-label="Ouvrir le menu"
+              data-testid="header-mobile-menu-btn"
+            >
+              <Menu className="w-5 h-5" strokeWidth={2.4} />
+            </button>
+            {currentMenu.item ? (
+              <>
+                <MenuTile icon={currentMenu.item.icon} hex={currentMenu.item.hex} size="md" active className="hidden sm:inline-flex" />
+                <div className="min-w-0 leading-tight" data-testid="header-page-title">
+                  <p className="text-slate-500 text-[10px] uppercase tracking-[0.18em] font-bold truncate hidden sm:block">{currentMenu.family?.label}</p>
+                  <h1 className="text-white font-black text-[15px] sm:text-lg tracking-tight truncate">{currentMenu.item.label}</h1>
+                </div>
+              </>
+            ) : (
+              <div className="min-w-0 leading-tight">
+                <h1 className="text-amber-400 font-black text-[15px] sm:text-lg tracking-tight">CAISSE PRO</h1>
+              </div>
+            )}
+            <p className="hidden lg:block text-slate-500 text-xs pl-3 ml-1 border-l border-slate-800 capitalize">{format(new Date(), "EEEE d MMMM yyyy", { locale: fr })}</p>
+            {currentUser?._offline && (
+              <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 border border-amber-500/40 text-amber-200" data-testid="offline-session-badge">Hors-ligne</span>
+            )}
+            {currentUser?.is_guest && (
+              <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 border border-rose-500/50 text-rose-200" data-testid="guest-session-badge">
+                <KeyRound className="w-3 h-3" /> INVITÉ
+              </span>
+            )}
+          </div>
+
+          <div className="flex items-center gap-1 sm:gap-1.5 flex-shrink-0">
+            {readyNotif.unreadCount > 0 && (
               <button
                 type="button"
-                onClick={() => setMobileMenuOpen(true)}
-                className="md:hidden flex items-center justify-center w-10 h-10 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 flex-shrink-0 transition active:scale-95"
-                aria-label="Ouvrir le menu"
-                data-testid="header-mobile-menu-btn"
+                onClick={readyNotif.clear}
+                className="flex items-center gap-1 px-2 h-9 rounded-lg bg-emerald-500/20 border border-emerald-500/40 text-emerald-200 text-[11px] font-bold animate-pulse"
+                title="Plats prêts par la cuisine — cliquer pour effacer"
+                data-testid="ready-notif-badge"
               >
-                <Menu className="w-5 h-5" strokeWidth={2.4} />
+                <ChefHat className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Plats prêts</span>
+                <span className="bg-emerald-500 text-slate-900 text-[9px] px-1 rounded">{readyNotif.unreadCount}</span>
               </button>
-              <div className="w-8 h-8 sm:w-10 sm:h-10 bg-gradient-to-br from-amber-500 to-amber-600 rounded-lg flex items-center justify-center flex-shrink-0">
-                <Receipt className="w-5 h-5 sm:w-6 sm:h-6 text-white" />
-              </div>
-              <div className="min-w-0 hidden sm:block">
-                <h1 className="text-base sm:text-xl font-bold text-amber-500 truncate">CAISSE PRO</h1>
-                <p className="text-slate-400 text-[10px] sm:text-xs truncate hidden xs:block">{format(new Date(), "EEEE d MMMM yyyy", { locale: fr })}</p>
-              </div>
-              {/* Real-time sync + offline indicator (Phase 1) — masqué sur mobile (≤ sm) pour libérer le header */}
-              <div className="hidden sm:flex items-center gap-2 sm:gap-4 min-w-0">
-                <OfflineIndicator />
-                {/* Phase 3 — pool local de numéros de factures pré-alloués */}
-                {(currentUser?.role === "admin" || currentUser?.role === "manager") && (
-                  <OfflinePreallocBadge
-                    user={{
-                      name: currentUser?.full_name || currentUser?.username,
-                      role: currentUser?.role,
-                    }}
-                  />
-                )}
-              </div>
-              {/* Cloche unifiée — notifications du site public www.espacemaxo.com (Admin + Manager Ops) — masquée mobile */}
-              {(currentUser?.role === "admin" || currentUser?.role === "manager") && (
-                <div className="hidden sm:block">
-                  <SiteNotificationsBell
-                    actorName={currentUser?.full_name || currentUser?.username || currentUser?.role || "Utilisateur"}
-                  />
-                </div>
-              )}
-              {/* Badge si l'utilisateur s'est connecté en mode hors-ligne — caché sur mobile (≤ sm) */}
-              {currentUser?._offline && (
-                <span
-                  className="hidden sm:inline-flex ml-1 items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 border border-amber-500/40 text-amber-200"
-                  title="Tu t'es connecté(e) sans Internet. Les nouvelles données se synchroniseront dès le retour du réseau."
-                  data-testid="offline-session-badge"
-                >
-                  ⚠️ Connecté hors-ligne
-                </span>
-              )}
-              {/* Badge session invité (visible pour tous, surtout l'admin) — caché sur mobile (≤ sm) */}
-              {currentUser?.is_guest && (
-                <span
-                  className="hidden sm:inline-flex ml-1 items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 border border-rose-500/50 text-rose-200"
-                  title="Session Invité — valide jusqu'à révocation ou fin de journée"
-                  data-testid="guest-session-badge"
-                >
-                  <KeyRound className="w-3 h-3" /> INVITÉ
-                </span>
-              )}
-              {/* Plats prêts depuis la cuisine — version compact mobile */}
-              {readyNotif.unreadCount > 0 && (
-                <button
-                  type="button"
-                  onClick={readyNotif.clear}
-                  className="flex items-center gap-1 px-1.5 sm:px-2 py-1 rounded-md bg-emerald-500/20 border border-emerald-500/40 text-emerald-200 text-[11px] font-bold animate-pulse flex-shrink-0"
-                  title="Plats prêts par la cuisine — cliquer pour effacer"
-                  data-testid="ready-notif-badge"
-                >
-                  <Bell className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">Plats prêts</span>
-                  <span className="bg-emerald-500 text-slate-900 text-[9px] px-1 rounded">{readyNotif.unreadCount}</span>
-                </button>
-              )}
-            </div>
-            
-            <div className="flex items-center gap-1 sm:gap-4">
-              {/* Notification Bell for Admin (Menu modifications) — caché sur mobile, dans le menu overflow */}
-              {currentUser?.role === 'admin' && (
-                <div className="relative hidden md:block">
-                  <Button 
-                    variant="ghost" 
-                    onClick={() => setShowNotificationsPanel(!showNotificationsPanel)}
-                    className="text-slate-400 hover:text-white hover:bg-slate-700/50 relative"
-                  >
-                    <Bell className="w-5 h-5" />
-                  </Button>
-                  
-                  {/* Notifications Panel */}
-                  {showNotificationsPanel && (
-                    <div className="absolute right-0 top-12 w-80 sm:w-96 bg-slate-800 border border-slate-700 rounded-lg shadow-xl z-50 max-h-96 overflow-y-auto">
-                      <div className="p-3 border-b border-slate-700 flex items-center justify-between">
-                        <h3 className="text-white font-semibold flex items-center gap-2">
-                          <Bell className="w-4 h-4" />
-                          Modifications du Menu
-                        </h3>
-                        {unreadNotificationCount > 0 && (
-                          <Button 
-                            size="sm" 
-                            variant="ghost" 
-                            onClick={markAllNotificationsRead}
-                            className="text-xs text-blue-400 hover:text-blue-300"
-                          >
-                            Tout marquer lu
-                          </Button>
-                        )}
-                      </div>
-                      <div className="p-2">
-                        {menuNotifications.length === 0 ? (
-                          <p className="text-slate-500 text-center py-4 text-sm">Aucune notification</p>
-                        ) : (
-                          menuNotifications.slice(0, 20).map(notif => (
-                            <div 
-                              key={notif.id}
-                              onClick={() => markNotificationRead(notif.id)}
-                              className={`p-3 rounded-lg mb-2 cursor-pointer transition-colors ${
-                                notif.is_read ? 'bg-slate-700/30' : 'bg-blue-900/30 border border-blue-500/30'
-                              }`}
-                            >
-                              <div className="flex items-start gap-2">
-                                <div className={`w-2 h-2 rounded-full mt-1.5 ${
-                                  notif.action === 'created' ? 'bg-green-400' :
-                                  notif.action === 'updated' ? 'bg-blue-400' :
-                                  'bg-red-400'
-                                }`}></div>
-                                <div className="flex-1 min-w-0">
-                                  <p className="text-white text-sm font-medium">
-                                    {notif.action === 'created' && '➕ Nouveau produit'}
-                                    {notif.action === 'updated' && '✏️ Produit modifié'}
-                                    {notif.action === 'deleted' && '🗑️ Produit supprimé'}
-                                  </p>
-                                  <p className="text-slate-300 text-sm truncate">{notif.product_name}</p>
-                                  <div className="flex items-center gap-2 mt-1 text-xs text-slate-400">
-                                    <span>Par: {notif.modified_by}</span>
-                                    {notif.action === 'updated' && notif.old_price !== notif.new_price && (
-                                      <span className="text-amber-400">
-                                        {formatPrice(notif.old_price)} → {formatPrice(notif.new_price)} F
-                                      </span>
-                                    )}
-                                    {notif.action === 'created' && notif.new_price && (
-                                      <span className="text-green-400">{formatPrice(notif.new_price)} F</span>
-                                    )}
-                                  </div>
-                                  <p className="text-slate-500 text-xs mt-1">
-                                    {new Date(notif.created_at).toLocaleString('fr-FR', {
-                                      day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'
-                                    })}
-                                  </p>
-                                </div>
-                              </div>
-                            </div>
-                          ))
-                        )}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
+            )}
 
-              {/* Revision Notifications for Manager (Achats à réviser) — désactivé : la Responsable Op. & Log n'a plus accès à Achats (24/05/2026) */}
-              {false && currentUser?.role === 'manager' && revisionExpensesCount > 0 && (
-                <Button 
-                  variant="ghost" 
-                  onClick={() => setActiveTab('achats')}
-                  className="text-orange-400 hover:text-orange-300 hover:bg-orange-500/20 relative"
-                  title="Achats à réviser"
-                >
-                  <AlertTriangle className="w-5 h-5" />
-                  <span className="absolute -top-1 -right-1 bg-orange-500 text-white text-xs w-5 h-5 rounded-full flex items-center justify-center font-bold animate-pulse">
-                    {revisionExpensesCount}
-                  </span>
-                </Button>
-              )}
-
-              {/* End of Service Button for Servers */}
-              {currentUser?.role === 'server' && (
-                <Button 
-                  onClick={() => {
-                    // Pre-load today's report so the modal shows the summary
-                    const serverName = currentUser?.full_name || currentUser?.username;
-                    if (serverName) fetchServerDailyReport(serverName, format(new Date(), "yyyy-MM-dd"));
-                    setShowEndOfServiceModal(true);
-                  }}
-                  className="bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white text-sm"
-                  data-testid="terminer-service-btn"
-                >
-                  <LogOut className="w-4 h-4 mr-2" />
-                  Terminer Service
-                </Button>
-              )}
-              
-              <div className="text-right hidden md:block">
-                <p className="text-white font-medium flex items-center justify-end gap-2">
-                  {currentUser?.full_name || currentUser?.username}
-                </p>
-                <Badge className={
-                  currentUser?.role === 'admin' ? 'bg-amber-500/20 text-amber-400' : 
-                  currentUser?.role === 'manager' ? 'bg-blue-500/20 text-blue-400' : 
-                  currentUser?.role === 'cuisinier' ? 'bg-green-500/20 text-green-400' :
-                  currentUser?.role === 'coach_jeux' ? 'bg-purple-500/20 text-purple-400' :
-                  'bg-slate-500/20 text-slate-400'
-                }>
-                  {currentUser?.role === 'admin' ? 'Administrateur' : 
-                   currentUser?.role === 'manager' ? 'Resp. Op.' : 
-                   currentUser?.role === 'cuisinier' ? 'Cuisinier' :
-                   currentUser?.role === 'coach_jeux' ? 'Coach Jeux' :
-                   'Agent'}
-                </Badge>
-              </div>
-
-              {/* NOTIFICATION CENTER — extracted component */}
-              <NotificationBell
-                effectiveCounts={effectiveCounts}
-                effectiveTotal={effectiveTotal}
-                notifLatest={notifLatest}
-                showNotifCenter={showNotifCenter}
-                setShowNotifCenter={setShowNotifCenter}
-                onOpenNotif={openNotifAndNavigate}
-                onMarkAllRead={markAllNotifsRead}
-              />
-
-              {/* KITCHEN TRACKER — Resp. Op. & Admin only — mobile: uniquement si urgent, sinon dans overflow */}
-              {(currentUser?.role === 'manager' || currentUser?.role === 'admin') && (
-                <Button
-                  variant="ghost"
-                  onClick={() => setShowKitchenTracker(true)}
-                  className={`text-amber-300 hover:text-amber-200 hover:bg-amber-500/10 relative ${kitchenUnreadCount > 0 ? "" : "hidden md:inline-flex"}`}
-                  title="Suivi Cuisine — Temps réel"
-                  data-testid="open-kitchen-tracker-btn"
-                >
-                  <ChefHat className="w-5 h-5" />
-                </Button>
-              )}
-
-              {/* JEUX BONS — Resp. Op. & Admin only */}
-              {(currentUser?.role === 'manager' || currentUser?.role === 'admin') && (
-                <Button
-                  variant="ghost"
-                  onClick={() => setShowJeuxBonsModal(true)}
-                  className="relative h-9 flex items-center gap-1.5 text-purple-300 hover:text-purple-200 hover:bg-purple-500/10"
-                  title="Bons Coach"
-                  data-testid="open-jeux-bons-btn"
-                >
-                  <Gamepad2 className="w-4 h-4" strokeWidth={2.4} />
-                  <span className="hidden sm:inline text-[12px] font-bold">Bons Coach</span>
-                </Button>
-              )}
-
-              {/* 🆕 Petit mot admin sur les bons client (admin uniquement) */}
-              <CustomerBonMessageButton
-                isAdmin={currentUser?.role === 'admin'}
-                adminName={currentUser?.full_name || currentUser?.username || 'Admin'}
-                dataTestId="customer-bon-msg-btn"
-              />
-
-              {/* Share QR Code Button — caché mobile (accessible via menu/écran de partage dédié) */}
-              <div className="hidden sm:block">
-                <ShareButton onClick={() => setShowShareModal(true)} />
-              </div>
-
-              {/* Toggle ding + browser notifications (admin + manager) — caché mobile */}
-              {(currentUser?.role === 'admin' || currentUser?.role === 'manager') && (
-                <Button
-                  variant="ghost"
-                  onClick={toggleNotifEnabled}
-                  title={notifEnabled ? (notifPermission === 'granted' ? "Notifications activées" : "Cliquer pour autoriser les notifications") : "Notifications muettes — cliquer pour réactiver"}
-                  className={`hidden sm:inline-flex ${notifEnabled ? "text-amber-300 hover:bg-amber-500/10" : "text-slate-500 hover:bg-slate-700/40"}`}
-                  data-testid="notif-toggle-btn"
-                >
-                  {notifEnabled ? <Bell className="w-5 h-5" /> : <BellOff className="w-5 h-5" />}
-                </Button>
-              )}
-
-              {/* Verrouiller — caché sur mobile (dans overflow) */}
+            {currentUser?.role === 'server' && (
               <Button
-                variant="ghost"
-                onClick={() => lockCaisse()}
-                className="hidden md:inline-flex text-amber-300 hover:text-amber-200 hover:bg-amber-500/10"
-                title="Verrouiller la Caisse (auto après 5 min d'inactivité)"
-                data-testid="caisse-lock-btn"
+                onClick={() => {
+                  const serverName = currentUser?.full_name || currentUser?.username;
+                  if (serverName) fetchServerDailyReport(serverName, format(new Date(), "yyyy-MM-dd"));
+                  setShowEndOfServiceModal(true);
+                }}
+                className="h-9 bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-bold rounded-lg"
+                data-testid="terminer-service-btn"
               >
-                <Lock className="w-5 h-5" />
+                <LogOut className="w-4 h-4 sm:mr-2" />
+                <span className="hidden sm:inline">Terminer Service</span>
               </Button>
+            )}
 
-              {/* Menu overflow MOBILE — regroupe Notifs admin, Cuisine, Verrouiller pour libérer la barre */}
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    className="md:hidden text-slate-300 hover:text-white hover:bg-slate-700/50 h-9 w-9 p-0 relative"
-                    title="Plus d'actions"
-                    data-testid="caisse-header-overflow"
-                  >
-                    <MoreVertical className="w-5 h-5" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="bg-slate-800 border-slate-700 text-white min-w-[220px]">
-                  {currentUser?.role === 'admin' && (
-                    <DropdownMenuItem
-                      onClick={() => setShowNotificationsPanel(true)}
-                      className="cursor-pointer focus:bg-slate-700"
-                      data-testid="overflow-admin-notif"
-                    >
-                      <Bell className="w-4 h-4 mr-2 text-slate-300" />
-                      <span>Modifications menu</span>
-                    </DropdownMenuItem>
-                  )}
-                  {(currentUser?.role === 'manager' || currentUser?.role === 'admin') && kitchenUnreadCount === 0 && (
-                    <DropdownMenuItem
-                      onClick={() => setShowKitchenTracker(true)}
-                      className="cursor-pointer focus:bg-slate-700"
-                      data-testid="overflow-kitchen-tracker"
-                    >
-                      <ChefHat className="w-4 h-4 mr-2 text-amber-300" />
-                      <span>Suivi cuisine</span>
-                    </DropdownMenuItem>
-                  )}
-                  <DropdownMenuItem
-                    onClick={() => lockCaisse()}
-                    className="cursor-pointer focus:bg-slate-700"
-                    data-testid="overflow-lock"
-                  >
-                    <Lock className="w-4 h-4 mr-2 text-amber-300" />
-                    <span>Verrouiller la caisse</span>
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-
-              {(currentUser?.role === "admin" || currentUser?.role === "manager") && (
-                <Button
-                  variant="ghost"
-                  onClick={() => setDiscountAuthOpen(true)}
-                  className="text-emerald-300 hover:text-emerald-200 hover:bg-emerald-500/10 relative"
-                  title="Autorisation Remises"
-                  data-testid="header-discount-auth-btn"
-                >
-                  <Percent className="w-5 h-5" />
-                  {discountAuthActive && (
-                    <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-emerald-400 ring-2 ring-slate-900 animate-pulse" />
-                  )}
-                </Button>
-              )}
-
-              <Button variant="ghost" onClick={handleLogout} className="text-red-400 hover:text-red-300 hover:bg-red-500/10">
-                <LogOut className="w-5 h-5" />
-              </Button>
+            <div className="hidden md:block">
+              <OfflineIndicator />
             </div>
+
+            {(currentUser?.role === "admin" || currentUser?.role === "manager") && (
+              <div className="hidden md:block">
+                <SiteNotificationsBell actorName={currentUser?.full_name || currentUser?.username || currentUser?.role || "Utilisateur"} />
+              </div>
+            )}
+
+            <NotificationBell
+              effectiveCounts={effectiveCounts}
+              effectiveTotal={effectiveTotal}
+              notifLatest={notifLatest}
+              showNotifCenter={showNotifCenter}
+              setShowNotifCenter={setShowNotifCenter}
+              onOpenNotif={openNotifAndNavigate}
+              onMarkAllRead={markAllNotifsRead}
+            />
+
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setToolsOpen((v) => !v)}
+                className={`relative h-9 px-2.5 rounded-lg flex items-center gap-1.5 text-[12px] font-bold transition ${toolsOpen ? "bg-slate-800 text-white" : "text-slate-300 hover:bg-slate-800/70 hover:text-white"}`}
+                title="Outils"
+                data-testid="header-tools-btn"
+              >
+                <Wrench className="w-5 h-5" strokeWidth={2.2} />
+                <span className="hidden lg:inline">Outils</span>
+                {(discountAuthActive || kitchenUnreadCount > 0) && (
+                  <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-emerald-400 ring-2 ring-slate-950 animate-pulse" />
+                )}
+              </button>
+              <HeaderToolsPanel
+                open={toolsOpen}
+                onClose={() => setToolsOpen(false)}
+                currentUser={currentUser}
+                onKitchenTracker={() => setShowKitchenTracker(true)}
+                kitchenUnreadCount={kitchenUnreadCount}
+                onJeuxBons={() => setShowJeuxBonsModal(true)}
+                onShare={() => setShowShareModal(true)}
+                notifEnabled={notifEnabled}
+                onToggleNotif={toggleNotifEnabled}
+                onDiscountAuth={() => setDiscountAuthOpen(true)}
+                discountAuthActive={discountAuthActive}
+                onMenuModifications={() => setShowNotificationsPanel(true)}
+                menuModifCount={unreadNotificationCount}
+                statusSlot={(
+                  <>
+                    <div className="md:hidden"><OfflineIndicator /></div>
+                    {(currentUser?.role === "admin" || currentUser?.role === "manager") && (
+                      <OfflinePreallocBadge user={{ name: currentUser?.full_name || currentUser?.username, role: currentUser?.role }} />
+                    )}
+                  </>
+                )}
+                extraSlot={(
+                  <>
+                    <CustomerBonMessageButton
+                      isAdmin={currentUser?.role === 'admin'}
+                      adminName={currentUser?.full_name || currentUser?.username || 'Admin'}
+                      dataTestId="customer-bon-msg-btn"
+                    />
+                    {(currentUser?.role === "admin" || currentUser?.role === "manager") && (
+                      <div className="md:hidden">
+                        <SiteNotificationsBell actorName={currentUser?.full_name || currentUser?.username || currentUser?.role || "Utilisateur"} />
+                      </div>
+                    )}
+                  </>
+                )}
+              />
+            </div>
+
+            <Button
+              variant="ghost"
+              onClick={() => lockCaisse()}
+              className="hidden md:inline-flex h-9 w-9 p-0 text-amber-300 hover:text-amber-200 hover:bg-amber-500/10"
+              title="Verrouiller la Caisse"
+              data-testid="caisse-lock-btn"
+            >
+              <Lock className="w-5 h-5" />
+            </Button>
+            <Button variant="ghost" onClick={handleLogout} className="hidden md:inline-flex h-9 w-9 p-0 text-red-400 hover:text-red-300 hover:bg-red-500/10" title="Se déconnecter" data-testid="header-logout-btn">
+              <LogOut className="w-5 h-5" />
+            </Button>
           </div>
         </div>
       </header>
+
+      {/* Panneau "Modifications du menu" (admin) — ouvert depuis Outils */}
+      {currentUser?.role === 'admin' && showNotificationsPanel && (
+        <>
+          <div className="fixed inset-0 z-[90]" onClick={() => setShowNotificationsPanel(false)} />
+          <div className="fixed right-3 top-16 sm:top-[72px] w-80 sm:w-96 max-w-[calc(100vw-1.5rem)] bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl z-[100] max-h-[70vh] overflow-y-auto" data-testid="menu-modifications-panel">
+            <div className="p-3 border-b border-slate-800 flex items-center justify-between">
+              <h3 className="text-white font-semibold flex items-center gap-2 text-sm">
+                <UtensilsCrossed className="w-4 h-4 text-pink-400" />
+                Modifications du Menu
+              </h3>
+              {unreadNotificationCount > 0 && (
+                <Button size="sm" variant="ghost" onClick={markAllNotificationsRead} className="text-xs text-blue-400 hover:text-blue-300">
+                  Tout marquer lu
+                </Button>
+              )}
+            </div>
+            <div className="p-2">
+              {menuNotifications.length === 0 ? (
+                <p className="text-slate-500 text-center py-4 text-sm">Aucune notification</p>
+              ) : (
+                menuNotifications.slice(0, 20).map(notif => (
+                  <div
+                    key={notif.id}
+                    onClick={() => markNotificationRead(notif.id)}
+                    className={`p-3 rounded-lg mb-2 cursor-pointer transition-colors ${notif.is_read ? 'bg-slate-800/40' : 'bg-blue-900/30 border border-blue-500/30'}`}
+                  >
+                    <div className="flex items-start gap-2">
+                      <div className={`w-2 h-2 rounded-full mt-1.5 ${notif.action === 'created' ? 'bg-green-400' : notif.action === 'updated' ? 'bg-blue-400' : 'bg-red-400'}`}></div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-white text-sm font-medium">
+                          {notif.action === 'created' && 'Nouveau produit'}
+                          {notif.action === 'updated' && 'Produit modifié'}
+                          {notif.action === 'deleted' && 'Produit supprimé'}
+                        </p>
+                        <p className="text-slate-300 text-sm truncate">{notif.product_name}</p>
+                        <div className="flex items-center gap-2 mt-1 text-xs text-slate-400">
+                          <span>Par: {notif.modified_by}</span>
+                          {notif.action === 'updated' && notif.old_price !== notif.new_price && (
+                            <span className="text-amber-400">{formatPrice(notif.old_price)} → {formatPrice(notif.new_price)} F</span>
+                          )}
+                          {notif.action === 'created' && notif.new_price && (
+                            <span className="text-green-400">{formatPrice(notif.new_price)} F</span>
+                          )}
+                        </div>
+                        <p className="text-slate-500 text-xs mt-1">
+                          {new Date(notif.created_at).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </>
+      )}
 
       {/* 🆕 (Fév 2026) Modal Autorisation Remises — Admin & Manager */}
       <Dialog open={discountAuthOpen} onOpenChange={setDiscountAuthOpen}>
@@ -5045,28 +4872,9 @@ _Responsable Op. & Log - Espace Maxo_
         </DialogContent>
       </Dialog>
 
-      {/* ===== TOP NAV MOBILE — Modules Caisse illustrés (remplace la bottom nav) ===== */}
-      <CaisseTopNav
-        activeTab={activeTab}
-        setActiveTab={setActiveTab}
-        currentUser={currentUser}
-        badges={{
-          bons: effectiveCounts.invoices,
-          stats: effectiveCounts.financial_points,
-          po: effectiveCounts.purchase_orders,
-        }}
-        fieldStockPendingCount={fieldStockPendingCount}
-        cuisineNeedsPending={cuisineNeedsPending}
-        onOpenMenu={() => setMobileMenuOpen(true)}
-        onReversement={() => {
-          setActiveTab("hebdo");
-          setHebdoSubTab("reversement");
-        }}
-      />
-
       {/* Cross-role banner removed — all notifications now consolidated in the Notifications bell menu */}
 
-      <div className="max-w-7xl mx-auto px-4 py-4">
+      <div className="max-w-7xl mx-auto px-3 sm:px-4 lg:px-6 py-4">
         {/* ==================== CUISINIER VIEW ==================== */}
         {currentUser?.role === 'cuisinier' ? (
           <div className="space-y-4">
