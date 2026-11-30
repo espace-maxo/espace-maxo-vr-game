@@ -23,6 +23,8 @@ import StockPage from "@/pages/StockPage";
 import ProformaPublicView from "@/pages/ProformaPublicView";
 import PublicTicketPage from "@/pages/PublicTicketPage";
 import VerifyBulletinPage from "@/pages/VerifyBulletinPage";
+import LotteryPublicPage from "@/pages/LotteryPublicPage";
+import LotteryLivePage from "@/pages/LotteryLivePage";
 
 function App() {
   return (
@@ -39,6 +41,10 @@ function App() {
           <Route path="/ticket/:id" element={<PublicTicketPage />} />
           {/* Public bulletin verification (QR code on payslip PDF) */}
           <Route path="/verify-bulletin/:bulletin_no" element={<VerifyBulletinPage />} />
+          {/* Tirage au sort — page publique + écran de tirage en direct */}
+          <Route path="/tirage" element={<LotteryPublicPage />} />
+          <Route path="/tirage/:slug" element={<LotteryPublicPage />} />
+          <Route path="/tirage/:slug/live" element={<LotteryLivePage />} />
           
           {/* Main website with navbar/footer */}
           <Route path="/*" element={

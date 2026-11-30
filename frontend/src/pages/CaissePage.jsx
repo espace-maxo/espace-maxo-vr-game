@@ -96,6 +96,8 @@ import NeedsTab from "./caisse/components/NeedsTab";
 import NotificationsTab from "./caisse/components/NotificationsTab";
 import CurrentAccountsTab from "./caisse/components/CurrentAccountsTab";
 import TipsTab from "./caisse/components/TipsTab";
+import LotteryTab from "./caisse/components/LotteryTab";
+import { announceLotteryTicket } from "./caisse/components/lottery/lotteryUtils";
 import BeninRestooTab from "./caisse/components/BeninRestooTab";
 import AchatsTab from "./caisse/components/AchatsTab";
 import CommandeTab from "./caisse/components/CommandeTab";
@@ -3745,6 +3747,13 @@ _Responsable Op. & Log - Espace Maxo_
             validated_at: new Date().toISOString(),
           });
           created = v.data?.invoice || v.data;
+          if (!created?.invoice_number && pendingInv) {
+            created = { ...pendingInv, validation_status: "validated", validated_by: formatValidatorLabel(currentUser) };
+          }
+          if (v.data?.lottery_ticket) {
+            created = { ...created, lottery_ticket: v.data.lottery_ticket };
+            announceLotteryTicket(v.data.lottery_ticket);
+          }
         } catch (_vErr) {
           if (_vErr?.response?.status === 409) {
             toast.error(_vErr.response.data?.detail, { duration: 7000 });
@@ -3783,6 +3792,7 @@ _Responsable Op. & Log - Espace Maxo_
         };
         const r = await axios.post(`${API}/invoices?${actorQs()}`, invoiceData);
         created = r.data?.invoice || r.data;
+        if (r.data?.lottery_ticket) announceLotteryTicket(r.data.lottery_ticket);
       }
 
       // Imprimer le ticket client
@@ -4022,13 +4032,14 @@ _Responsable Op. & Log - Espace Maxo_
       // Create the new date with time from original invoice
       const newCreatedAt = invoiceDate + 'T' + (pendingValidationInvoice.created_at?.split('T')[1] || '12:00:00.000Z');
       
-      await axios.put(`${API}/invoices/${pendingValidationInvoice.id}?${actorQs()}`, {
+      const vRes = await axios.put(`${API}/invoices/${pendingValidationInvoice.id}?${actorQs()}`, {
         validation_status: "validated",
         validated_by: formatValidatorLabel(currentUser),
         validated_at: new Date().toISOString(),
         payment_method: selectedPaymentMethod,
         created_at: newCreatedAt // Update the invoice date
       });
+      if (vRes.data?.lottery_ticket) announceLotteryTicket(vRes.data.lottery_ticket);
       
       const dateFormatted = new Date(invoiceDate).toLocaleDateString('fr-FR');
       toast.success(`Bon ${pendingValidationInvoice?.invoice_number || ''} transformé ! Date: ${dateFormatted}, Mode: ${
@@ -6030,6 +6041,11 @@ _Responsable Op. & Log - Espace Maxo_
           {/* ==================== POURBOIRES (Admin + Manager + Server) ==================== */}
           <TabsContent value="tips">
             <TipsTab currentUser={currentUser} />
+          </TabsContent>
+
+          {/* ==================== TIRAGE AU SORT (Admin + Manager) ==================== */}
+          <TabsContent value="lottery">
+            <LotteryTab currentUser={currentUser} />
           </TabsContent>
 
           {/* ==================== BENIN RESTOO (Admin + Manager) ==================== */}

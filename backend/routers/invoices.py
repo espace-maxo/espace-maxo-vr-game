@@ -288,7 +288,17 @@ async def create_invoice(
             {"name": actor_name or invoice_data.created_by, "role": actor_role or "manager"},
             None,
         )
-        return {"success": True, "invoice": {k: v for k, v in invoice_dict.items() if k != "_id"}}
+        lottery_ticket = None
+        if invoice_dict.get("validation_status") == "validated":
+            try:
+                from routers.lottery import issue_ticket_for_invoice
+                lottery_ticket = await issue_ticket_for_invoice(invoice_dict, issued_by=actor_name)
+            except Exception as _lt:
+                logger.warning(f"lottery ticket on create failed: {_lt}")
+        out = {k: v for k, v in invoice_dict.items() if k != "_id"}
+        if lottery_ticket:
+            out["lottery_ticket"] = {"id": lottery_ticket["id"], "number": lottery_ticket["number"], "pool": lottery_ticket["pool"]}
+        return {"success": True, "invoice": out, "lottery_ticket": lottery_ticket}
     except HTTPException:
         raise
     except Exception as e:
@@ -703,6 +713,7 @@ async def update_invoice(
 
         # Compute diff BEFORE applying patch
         diff = _diff_invoice(current_invoice, invoice_data)
+        lottery_ticket = None
 
         invoice_data["updated_at"] = datetime.now(timezone.utc).isoformat()
         result = await db.invoices.update_one({"id": invoice_id}, {"$set": invoice_data})
@@ -775,7 +786,14 @@ async def update_invoice(
             except Exception as stock_err:
                 logger.error(f"Error syncing invoice to stock: {stock_err}")
 
-        return {"success": True}
+            try:
+                from routers.lottery import issue_ticket_for_invoice
+                fresh_inv = await db.invoices.find_one({"id": invoice_id}, {"_id": 0})
+                lottery_ticket = await issue_ticket_for_invoice(fresh_inv, issued_by=actor_name)
+            except Exception as _lt:
+                logger.warning(f"lottery ticket on validate failed: {_lt}")
+
+        return {"success": True, "lottery_ticket": lottery_ticket}
     except HTTPException:
         raise
     except Exception as e:

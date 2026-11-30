@@ -4,7 +4,7 @@ import {
   Sunrise, BadgePercent, TrendingUp, BookOpen, Scale, Truck, Landmark, Banknote, Coins,
   PackageSearch, Users, Sparkles, MessageSquareText,
   BellRing, UserCog, KeyRound, ShieldCheck, Star, Globe, UserCheck,
-  Briefcase, Warehouse, PiggyBank, BookMarked, Bell, Shield, UserCircle,
+  Briefcase, Warehouse, PiggyBank, BookMarked, Bell, Shield, UserCircle, Ticket,
 } from "lucide-react";
 
 export const FAMILIES = [
@@ -52,6 +52,7 @@ export const FAMILIES = [
     items: [
       { value: "products", label: "Produits", sub: "Référentiel", icon: PackageSearch, hex: "#a855f7", testid: "nav-products" },
       { value: "clients", label: "Clients", sub: "Fidélité & CRM", icon: Users, hex: "#ec4899", testid: "nav-clients" },
+      { value: "lottery", label: "Tirage au sort", sub: "Tickets & gagnants", icon: Ticket, hex: "#f43f5e", roles: ["manager", "admin"], testid: "nav-lottery" },
       { value: "subscriptions", label: "Abonnements", sub: "Forfaits", icon: Sparkles, hex: "#06b6d4", roles: ["manager", "admin"], testid: "nav-subscriptions" },
       { value: "instructions", label: "Notes", sub: "Mémo équipe", icon: MessageSquareText, hex: "#14b8a6", badge: "notes", roles: ["manager", "admin"], testid: "nav-instructions" },
     ],
