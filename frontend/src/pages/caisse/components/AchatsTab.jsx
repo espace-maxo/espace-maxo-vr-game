@@ -34,6 +34,7 @@ import ExpenseCompactList from "./ExpenseCompactList";
 import { printMonthlyPurchasesPDF } from "../utils/purchasesPdf";
 import AchatsDashboard from "./AchatsDashboard";
 import AchatsToolbar from "./AchatsToolbar";
+import ApprovedItemsEditor from "./ApprovedItemsEditor";
 
 const STRIKE_REASONS = [
   { value: "pas_opportun", label: "Pas opportun" },
@@ -2457,32 +2458,8 @@ const AchatsTab = ({ ctx }) => {
                               )}
                             </div>
                           )}
-                          {/* Show sub-items for grouped lists */}
-                          {expense.is_group && expense.items && expense.items.length > 0 && (
-                            <div className="bg-slate-800/50 rounded p-2 mt-1">
-                              <p className="text-xs text-slate-400 mb-2">📋 Détails de la liste:</p>
-                              <div className="space-y-1">
-                                {sortItems(expense.items).map((item, idx) => (
-                                  <div key={idx} className="flex justify-between items-center text-sm border-b border-slate-700/50 pb-1">
-                                    <div className="flex items-center gap-2">
-                                      <span className="text-slate-500">{idx + 1}.</span>
-                                      <Badge className={`text-xs ${
-                                        item.category === 'cuisine' ? 'bg-green-500/10 text-green-500' :
-                                        item.category === 'bar' ? 'bg-orange-500/10 text-orange-500' :
-                                        item.category === 'paiement' ? 'bg-blue-500/10 text-blue-500' :
-                                        'bg-slate-500/10 text-slate-500'
-                                      }`}>{item.category}</Badge>
-                                      <span className="text-white">{item.description}</span>
-                                    </div>
-                                    <div className="text-right">
-                                      <span className="text-slate-400 text-xs">{item.quantity} × {formatPrice(item.unit_price)} = </span>
-                                      <span className="text-green-400 font-bold">{formatPrice(item.amount)} F</span>
-                                    </div>
-                                  </div>
-                                ))}
-                              </div>
-                            </div>
-                          )}
+                          {/* Lignes de l'achat (lecture + modification ligne par ligne admin) */}
+                          <ApprovedItemsEditor expense={expense} currentUser={currentUser} onSaved={() => fetchExpenses?.()} />
                         </div>
                       </div>
                     ))}

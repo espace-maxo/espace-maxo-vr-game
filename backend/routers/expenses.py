@@ -986,6 +986,127 @@ async def update_expense(expense_id: str, update: ExpenseUpdate):
         raise HTTPException(status_code=500, detail=str(e))
 
 
+class ExpenseLineEdit(BaseModel):
+    category: Optional[str] = None
+    description: str
+    quantity: Optional[float] = 1
+    unit_price: Optional[float] = 0
+    unit: Optional[str] = None
+    stock_product_id: Optional[str] = None
+    struck: Optional[bool] = False
+    strike_reason: Optional[str] = None
+    strike_note: Optional[str] = None
+
+
+class ExpenseItemsEdit(BaseModel):
+    items: List[ExpenseLineEdit]
+    edited_by: Optional[str] = None
+    reason: Optional[str] = None
+
+
+@router.put("/expenses/{expense_id}/items")
+async def edit_expense_items(expense_id: str, body: ExpenseItemsEdit):
+    """Modification ligne par ligne d'un achat déjà validé (admin). Recalcule le
+    montant, trace l'historique et resynchronise l'entrée en stock."""
+    expense = await db.expenses.find_one({"id": expense_id}, {"_id": 0})
+    if not expense:
+        raise HTTPException(status_code=404, detail="Achat introuvable")
+    if expense.get("status") not in ("approved", "completed"):
+        raise HTTPException(status_code=400, detail="Seuls les achats validés peuvent être modifiés ligne par ligne")
+    ref_date = (expense.get("completed_at") or expense.get("created_at") or "")[:10]
+    if ref_date and expense.get("status") == "completed" and await is_date_closed(ref_date):
+        raise HTTPException(status_code=423, detail=f"Caisse clôturée pour le {ref_date}. Rouvrez le Z avant de modifier cet achat.")
+
+    default_cat = expense.get("category") or "autres"
+    items = []
+    for line in body.items:
+        desc = (line.description or "").strip()
+        if not desc:
+            continue
+        qty = float(line.quantity if line.quantity is not None else 1) or 1
+        pu = float(line.unit_price or 0)
+        item = {
+            "category": (line.category or default_cat).strip() or default_cat,
+            "description": desc,
+            "quantity": qty,
+            "unit_price": pu,
+            "amount": round(qty * pu, 2),
+            "struck": bool(line.struck),
+            "strike_reason": line.strike_reason,
+            "strike_note": line.strike_note,
+            "unit": line.unit,
+            "stock_product_id": line.stock_product_id,
+            "expense_type": expense.get("expense_type") or "achat",
+        }
+        items.append(item)
+    if not items:
+        raise HTTPException(status_code=400, detail="Au moins une ligne est requise")
+
+    now_iso = datetime.now(timezone.utc).isoformat()
+    new_amount = round(sum(it["amount"] for it in items if not it["struck"]), 2)
+    before_items = expense.get("items") if expense.get("is_group") else [{
+        "category": expense.get("category", ""),
+        "description": expense.get("description", ""),
+        "quantity": expense.get("quantity") or 1,
+        "unit_price": expense.get("unit_price") or expense.get("amount") or 0,
+        "amount": expense.get("amount") or 0,
+    }]
+
+    update_data = {
+        "items": items,
+        "amount": new_amount,
+        "updated_at": now_iso,
+        "items_edited_at": now_iso,
+        "items_edited_by": body.edited_by or "Administrateur",
+    }
+    if expense.get("is_group") or len(items) > 1:
+        update_data["is_group"] = True
+    else:
+        only = items[0]
+        update_data.update({
+            "description": only["description"],
+            "quantity": only["quantity"],
+            "unit_price": only["unit_price"],
+        })
+    if not expense.get("original_items"):
+        update_data["original_items"] = before_items
+        update_data["original_amount"] = expense.get("amount")
+
+    history_entry = {
+        "at": now_iso,
+        "by": body.edited_by or "Administrateur",
+        "reason": (body.reason or "").strip() or None,
+        "before_amount": expense.get("amount"),
+        "after_amount": new_amount,
+        "before_items": before_items,
+    }
+    await db.expenses.update_one(
+        {"id": expense_id},
+        {"$set": update_data, "$push": {"items_edit_history": {"$each": [history_entry], "$slice": -20}}},
+    )
+
+    if expense.get("funded_by_account_id"):
+        try:
+            await _unallocate_expense_from_accounts(expense_id)
+            refreshed = await db.expenses.find_one({"id": expense_id}, {"_id": 0})
+            await _allocate_expense_to_account(refreshed, expense["funded_by_account_id"])
+        except Exception as alloc_err:
+            logger.warning(f"Funding re-alloc after items edit failed: {alloc_err}")
+
+    stock_synced = 0
+    if (expense.get("expense_type") or "achat") != "paiement":
+        try:
+            await reverse_expense_stock(expense_id, reason="Correction lignes achat — annulation entrée initiale")
+            await db.stock_portionnement_queue.delete_many({"expense_id": expense_id, "status": "awaiting"})
+            await db.expenses.update_one({"id": expense_id}, {"$set": {"to_stock": True}})
+            stock_synced = await sync_expense_to_stock(expense_id)
+        except Exception as _se:
+            logger.error(f"Stock resync after items edit failed for {expense_id}: {_se}")
+
+    updated = await db.expenses.find_one({"id": expense_id}, {"_id": 0})
+    return {"success": True, "expense": updated, "stock_synced": stock_synced}
+
+
 @router.delete("/expenses/{expense_id}")
 async def delete_expense(expense_id: str):
     """Delete an expense"""

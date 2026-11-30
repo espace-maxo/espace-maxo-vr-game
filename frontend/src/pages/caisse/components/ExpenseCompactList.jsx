@@ -39,6 +39,8 @@ import axios from "axios";
 import { toast } from "sonner";
 import { format, parseISO } from "date-fns";
 import { fr } from "date-fns/locale";
+import ApprovedPurchaseCard from "./ApprovedPurchaseCard";
+import ApprovedItemsEditor from "./ApprovedItemsEditor";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
@@ -238,6 +240,35 @@ const ExpenseCompactList = ({
           const c = COLOR_CLASSES[g.color];
           const Icon = g.icon;
           const total = g.items.reduce((s, e) => s + (e.amount || 0), 0);
+          if (g.key === "approved" && achatsSubView === "valides") {
+            return (
+              <div key={g.key} className="space-y-2" data-testid="approved-purchases-view">
+                <div className="flex items-center justify-between gap-2 px-1 pt-1">
+                  <span className="flex items-center gap-2 text-emerald-300 text-sm font-bold uppercase tracking-wider">
+                    <CheckCircle className="w-4 h-4" /> Achats validés
+                    <Badge className="bg-white/10 text-white text-[10px]">{g.items.length}</Badge>
+                  </span>
+                  <span className="text-sm font-black text-emerald-300 tabular-nums">{formatPrice(total)} F</span>
+                </div>
+                {g.items.map((e) => (
+                  <ApprovedPurchaseCard
+                    key={e.id}
+                    expense={e}
+                    currentUser={currentUser}
+                    updateExpense={updateExpense}
+                    deleteExpense={deleteExpense}
+                    convertExpenseToPO={convertExpenseToPO}
+                    printExpensePDF={printExpensePDF}
+                    printSingleExpenseTicket={printSingleExpenseTicket}
+                    fetchExpenses={fetchExpenses}
+                    selectionMode={selectionMode}
+                    selectedIds={selectedIds}
+                    toggleSelection={toggleSelection}
+                  />
+                ))}
+              </div>
+            );
+          }
           return (
             <Card
               key={g.key}
@@ -442,7 +473,9 @@ const ExpenseCompactList = ({
                   </div>
 
                   {/* Items if grouped */}
-                  {e.is_group && e.items?.length > 0 && (
+                  {(e.status === "approved" || e.status === "completed") ? (
+                    <ApprovedItemsEditor expense={e} currentUser={currentUser} onSaved={() => fetchExpenses?.()} />
+                  ) : e.is_group && e.items?.length > 0 && (
                     <div className="bg-slate-800/30 rounded-lg p-3 border border-slate-700/40">
                       <p className="text-slate-300 text-xs uppercase font-bold mb-2">Détails de la liste ({e.items.length} article{e.items.length > 1 ? 's' : ''})</p>
                       <div className="space-y-1 max-h-60 overflow-y-auto">
