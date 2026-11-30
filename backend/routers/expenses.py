@@ -416,6 +416,63 @@ async def create_expense(
         raise HTTPException(status_code=500, detail=str(e))
 
 
+async def reverse_expense_stock(expense_id: str, reason: str = "Annulation achat Caisse") -> int:
+    """Annule l'entrée en stock d'un achat (rejet / suppression) : mouvements de sortie
+    compensatoires, mise à jour des quantités, suppression du stock_purchase lié."""
+    reversed_count = 0
+    now_iso = datetime.now(timezone.utc).isoformat()
+    movements = await db.stock_movements.find(
+        {"expense_id": expense_id, "movement_type": "entree", "reversed": {"$ne": True}}, {"_id": 0}
+    ).to_list(500)
+    for mov in movements:
+        product = await db.stock_products.find_one({"id": mov.get("product_id")})
+        if not product:
+            continue
+        qty = float(mov.get("quantity") or 0)
+        old_qty = float(product.get("quantity") or 0)
+        new_qty = max(0.0, old_qty - qty)
+        smin = product.get("stock_min", 5)
+        new_statut = "rupture" if new_qty <= 0 else ("faible" if new_qty <= smin else "normal")
+        await db.stock_movements.insert_one({
+            "id": str(uuid.uuid4()),
+            "product_id": product["id"],
+            "product_name": product.get("name", ""),
+            "product_code": product.get("code", ""),
+            "movement_type": "sortie",
+            "quantity": qty,
+            "previous_quantity": old_qty,
+            "new_quantity": new_qty,
+            "unit": product.get("unit", ""),
+            "unit_price": mov.get("unit_price", 0),
+            "total_value": qty * float(mov.get("unit_price") or 0),
+            "reason": reason,
+            "user_name": "Caisse",
+            "expense_id": expense_id,
+            "reversal_of": mov.get("id"),
+            "created_at": now_iso,
+        })
+        await db.stock_movements.update_one({"id": mov.get("id")}, {"$set": {"reversed": True, "reversed_at": now_iso}})
+        await db.stock_products.update_one(
+            {"id": product["id"]},
+            {"$set": {
+                "quantity": new_qty,
+                "valeur_stock": new_qty * float(product.get("purchase_price") or 0),
+                "statut": new_statut,
+                "updated_at": now_iso,
+            }},
+        )
+        reversed_count += 1
+    await db.stock_purchases.delete_many({"source": "caisse", "expense_id": expense_id})
+    await db.expenses.update_one(
+        {"id": expense_id},
+        {"$set": {"stock_received": False, "stock_reception_status": "reversed", "stock_reversed_at": now_iso},
+         "$unset": {"stock_received_at": "", "stock_reception_at": ""}},
+    )
+    if reversed_count:
+        logger.info(f"Expense {expense_id}: stock reversed ({reversed_count} movements)")
+    return reversed_count
+
+
 async def sync_expense_to_stock(expense_id: str, force_all: bool = True) -> int:
     """Entrée en stock immédiate d'un achat (idempotent). force_all=True : tous les
     items de marchandises entrent en stock, sans tenir compte du toggle « passer en stock »."""
@@ -510,10 +567,10 @@ async def sync_expense_to_stock(expense_id: str, force_all: bool = True) -> int:
                             "is_active": True,
                         })
                     if not stock_product:
-                        stock_product = await db.stock_products.find_one({
-                            "name": {"$regex": escaped, "$options": "i"},
-                            "is_active": True,
-                        })
+                        _loose = await db.stock_products.find(
+                            {"name": {"$regex": escaped, "$options": "i"}, "is_active": True}
+                        ).to_list(3)
+                        stock_product = _loose[0] if len(_loose) == 1 else None
 
                 if stock_product:
                     old_qty = stock_product.get("quantity", 0)
@@ -870,9 +927,16 @@ async def update_expense(expense_id: str, update: ExpenseUpdate):
         # === SYNC WITH STOCK MODULE (Achats Caisse → Entrées Stock) ===
         # Skip stock sync for "paiement" expenses (charges/services without inventory impact).
         is_paiement = (update_data.get("expense_type") or expense.get("expense_type")) == "paiement"
+        # Rejet / annulation d'un achat déjà validé → annulation de l'entrée en stock.
+        if update.status in ("rejected", "cancelled", "annule") and expense.get("status") in ("approved", "completed") and not is_paiement:
+            try:
+                await reverse_expense_stock(expense_id, reason=f"Achat {update.status} — annulation entrée stock")
+            except Exception as _re:
+                logger.error(f"Stock reversal on {update.status} failed for {expense_id}: {_re}")
         # Entrée en stock immédiate dès la validation admin (toutes marchandises).
         if update.status == "approved" and expense.get("status") != "approved" and not is_paiement:
             try:
+                await db.expenses.update_one({"id": expense_id}, {"$set": {"to_stock": True}})
                 await sync_expense_to_stock(expense_id)
             except Exception as _se:
                 logger.error(f"Immediate stock sync on approval failed for {expense_id}: {_se}")
@@ -917,6 +981,11 @@ async def delete_expense(expense_id: str):
             await _unallocate_expense_from_accounts(expense_id)
         except Exception as alloc_err:
             logger.warning(f"Expense unalloc on delete failed: {alloc_err}")
+        if existing and existing.get("expense_type") != "paiement":
+            try:
+                await reverse_expense_stock(expense_id, reason="Achat supprimé — annulation entrée stock")
+            except Exception as _re:
+                logger.warning(f"Stock reversal on delete failed for {expense_id}: {_re}")
         result = await db.expenses.delete_one({"id": expense_id})
         if result.deleted_count == 0:
             raise HTTPException(status_code=404, detail="Expense not found")

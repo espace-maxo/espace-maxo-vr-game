@@ -282,7 +282,7 @@ export default function AchatsDashboard({ dateFilter: extDateFilter = null, onDa
           icon={PackageCheck}
           label="Entrés en stock"
           value={`${fmt(data.to_receive.total)} F`}
-          hint={`${data.to_receive.count} achat${data.to_receive.count > 1 ? 's' : ''} en stock · cliquer →`}
+          hint={`${data.to_receive.count} achat${data.to_receive.count > 1 ? 's' : ''} en stock`}
           testid="kpi-to-receive"
           onClick={() => openDetail("to_receive")}
         />

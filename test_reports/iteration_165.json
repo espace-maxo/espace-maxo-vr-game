@@ -1,0 +1,38 @@
+{
+  "summary": "Tested the merge of Achats and Appro Manager, plus automatic stock entry when a purchase is validated. Backend: 7 of 7 pytest tests passed. They cover: the manager-pending flow (no stock while pending, stock goes in when the admin approves, nothing is added twice on completed or on a second approval); admin direct purchases (approved and in stock straight away); paiement expenses (no stock); mixed paiement and achat groups (only the achat lines go in); struck lines (not added); and the dashboard 'Entrés en stock' KPI with its detail title. Frontend: everything requested passes. This covers the sidebar Stock & Appro family (4 modules, no Appro Manager), the achats/courses view switch, the 'Entrés en stock' KPI and its detail modal, and the Ctrl+K palette (no Appro Manager). It also covers the mobile hub at 390px (4 modules, no horizontal overflow) and the 'Achat direct' modal (green to-stock-info line, no toggle, no →stock or hors stock pills). I fixed one small UI bug: the KPI hint said '· cliquer →' twice.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "PUT /api/expenses/{id} (approved → rejected/cancelled) and DELETE /api/expenses/{id}", "issue": "Stock now goes in on approval, but nothing reverses it. Rejecting, cancelling or deleting an approved expense leaves its stock_movements, stock_purchases and the auto-created stock product in place, so stock quantities end up too high."},
+      {"endpoint": "sync_expense_to_stock", "issue": "Product matching falls back to an unanchored substring regex, so an item like 'Riz' can be added to the stock of any product whose name contains 'riz'. All achat items now go to stock automatically, so a wrong match is more likely. Non-merchandise achat lines (for example 'Balai' or 'Ampoule') also become stock products under 'Non classé'."},
+      {"endpoint": "GET /api/stock/receptions/awaiting", "issue": "The filter still requires to_stock == True. New expenses are saved with to_stock False, so if the stock sync fails silently (the exception is only logged), the expense never shows in the awaiting list and the failure stays hidden."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "AchatsDashboard KPI 'Entrés en stock'", "issue": "The hint showed '· cliquer →' twice because the hint string and the KpiCard suffix both added it. FIXED.", "selector": "[data-testid=kpi-to-receive]", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Expense modal", "issues": ["'Date prévue d'achat' uses the browser's native date picker instead of the shadcn Calendar (already the case before this work)."]},
+      {"screen": "Ctrl+K palette", "issues": ["Pressing Enter does not open the first result; you have to click it (already the case before this work, minor)."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_achats_appro_merge_iter165.py", "/app/test_reports/pytest/pytest_iter165.xml"],
+  "action_items": [
+    "Optional: reverse the stock entry (add a sortie movement or delete the movements, the stock_purchase and the auto-created product) when an approved expense is rejected or deleted.",
+    "Optional: drop the to_stock == True condition from /stock/receptions/awaiting, or add a sync-failure flag, so failed syncs are visible.",
+    "Optional: tighten the fuzzy product name matching in sync_expense_to_stock."
+  ],
+  "critical_code_review_comments": [
+    "expenses.py update_expense: the 'stock_reception_status=expected' block (around lines 828-846) still depends on to_stock and passer_en_stock. It is now dead or misleading code, because sync_expense_to_stock(force_all=True) sets the status to 'received' right afterwards.",
+    "sync_expense_to_stock catches and only logs every exception. The caller cannot tell 0 items synced apart from an error.",
+    "expenses.py is more than 2,100 lines long and should be split into modules."
+  ],
+  "updated_files": ["/app/frontend/src/pages/caisse/components/AchatsDashboard.jsx", "/app/backend/tests/test_achats_appro_merge_iter165.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "None left behind. The test module's teardown deletes, by created expense id, the TEST_merge_* expenses, stock_products (auto_created_from_expense), stock_movements, stock_purchases, shopping_list_items, purchase_price_history and stock_portionnement_queue rows. A check afterwards found 0 leftovers.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Caisse is at /caisse. Admin login: click 'Admin', fill input[type=password] with Nikeland2026, then 'Se connecter'. On desktop, expand the 'Stock & Appro' family before clicking nav-achats. The palette items are menu-palette-item-{value}. Mobile hub: bottomnav-menu, then hub-family-stock. The dashboard API takes year and month query params (not period). The backend test file is test_achats_appro_merge_iter165.py; run it with -p no:xdist -o addopts=''."
+}
