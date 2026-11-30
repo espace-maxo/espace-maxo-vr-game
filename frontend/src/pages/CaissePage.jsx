@@ -59,7 +59,6 @@ import ClientsTab from "./caisse/components/ClientsTab";
 import PointCaisseTab from "./caisse/components/PointCaisseTab";
 import JourneeTab from "./caisse/components/JourneeTab";
 import QuickProductPicker from "./caisse/components/QuickProductPicker";
-import CoursesTab from "./caisse/components/CoursesTab";
 import ClosureLockBanner from "./caisse/components/ClosureLockBanner";
 import ProductsTab from "./caisse/components/ProductsTab";
 import LinkStockModal from "./caisse/components/LinkStockModal";
@@ -98,7 +97,7 @@ import NotificationsTab from "./caisse/components/NotificationsTab";
 import CurrentAccountsTab from "./caisse/components/CurrentAccountsTab";
 import TipsTab from "./caisse/components/TipsTab";
 import BeninRestooTab from "./caisse/components/BeninRestooTab";
-import AchatsTab from "./caisse/components/AchatsTab";
+import AchatsApproTab from "./caisse/components/AchatsApproTab";
 import CommandeTab from "./caisse/components/CommandeTab";
 import { NotifBadge, NotificationBell, CrossRoleBanner } from "./caisse/components/NotificationCenter";
 import { useNotifications } from "./caisse/hooks/useNotifications";
@@ -5825,7 +5824,7 @@ _Responsable Op. & Log - Espace Maxo_
           {/* ==================== ACHATS/DÉPENSES TAB (Admin only) ==================== */}
           {currentUser?.role === 'admin' && (
           <TabsContent value="achats">
-            <AchatsTab ctx={{
+            <AchatsApproTab ctx={{
               currentUser,
               expenses,
               shoppingList,
@@ -5998,13 +5997,6 @@ _Responsable Op. & Log - Espace Maxo_
           {(currentUser?.role === 'admin' || currentUser?.role === 'manager') && (
           <TabsContent value="journee">
             <JourneeTab currentUser={currentUser} />
-          </TabsContent>
-          )}
-
-          {/* ==================== APPRO MANAGER TAB (Admin only) ==================== */}
-          {currentUser?.role === 'admin' && (
-          <TabsContent value="courses">
-            <CoursesTab currentUser={currentUser} />
           </TabsContent>
           )}
 

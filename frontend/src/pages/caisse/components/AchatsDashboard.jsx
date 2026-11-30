@@ -2,7 +2,7 @@
  * AchatsDashboard — Tableau de bord pro des Achats
  *
  * Hiérarchie visuelle :
- *   • Ligne 1 (grand format) : Total du mois · À payer · À traiter · À réceptionner
+ *   • Ligne 1 (grand format) : Total du mois · À payer · À traiter · Entrés en stock
  *   • Ligne 2 (format compact) : Moyenne/jour · Top catégorie · Top fournisseur · Catégories
  */
 import React, { useEffect, useState } from "react";
@@ -280,9 +280,9 @@ export default function AchatsDashboard({ dateFilter: extDateFilter = null, onDa
         <KpiCardLarge
           color="sky"
           icon={PackageCheck}
-          label="À réceptionner"
+          label="Entrés en stock"
           value={`${fmt(data.to_receive.total)} F`}
-          hint={`${data.to_receive.count} attendu${data.to_receive.count > 1 ? 's' : ''}`}
+          hint={`${data.to_receive.count} achat${data.to_receive.count > 1 ? 's' : ''} en stock · cliquer →`}
           testid="kpi-to-receive"
           onClick={() => openDetail("to_receive")}
         />
@@ -387,7 +387,7 @@ export default function AchatsDashboard({ dateFilter: extDateFilter = null, onDa
                         <td className="px-2 py-1.5">
                           <span className="text-slate-300 text-[10.5px] uppercase">{it.status}</span>
                           {it.is_paid && <span className="ml-1 px-1 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[9.5px]">payé</span>}
-                          {it.to_stock && !it.stock_received_at && <span className="ml-1 px-1 py-0.5 rounded bg-sky-500/20 text-sky-300 text-[9.5px]">à recevoir</span>}
+                          {(it.stock_received_at || it.to_stock) && <span className="ml-1 px-1 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[9.5px]">en stock</span>}
                         </td>
                         <td className="px-2 py-1.5 text-right text-white font-black tabular-nums">{fmt(it.amount)} F</td>
                       </tr>

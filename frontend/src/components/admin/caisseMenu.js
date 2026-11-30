@@ -1,6 +1,6 @@
 import {
   LayoutGrid, Calculator, Printer, Receipt, FileSignature, Building2, CalendarDays,
-  ShoppingCart, ShoppingBag, ClipboardList, CheckCheck, Boxes,
+  ShoppingCart, ClipboardList, CheckCheck, Boxes,
   Sunrise, BadgePercent, TrendingUp, BookOpen, Scale, Truck, Landmark, Banknote, Coins,
   PackageSearch, Users, Sparkles, MessageSquareText,
   BellRing, UserCog, KeyRound, ShieldCheck, Star, Globe, UserCheck,
@@ -25,8 +25,7 @@ export const FAMILIES = [
     key: "stock", label: "Stock & Appro", short: "Stock", icon: Warehouse, hex: "#0ea5e9",
     desc: "Achats, besoins, inventaire",
     items: [
-      { value: "achats", label: "Achats", sub: "Dépenses & sorties", icon: ShoppingCart, hex: "#a855f7", badge: "achats", roles: ["admin"], testid: "nav-achats" },
-      { value: "courses", label: "Appro Manager", sub: "Demandes terrain", icon: ShoppingBag, hex: "#f59e0b", roles: ["admin"], testid: "tab-appro-manager" },
+      { value: "achats", label: "Achats & Appro", sub: "Dépenses, validation, courses", icon: ShoppingCart, hex: "#a855f7", badge: "achats", roles: ["admin"], testid: "nav-achats" },
       { value: "needs", label: "Besoins", sub: "Listing du terrain", icon: ClipboardList, hex: "#6366f1", badge: "needs", roles: ["manager", "admin"], testid: "tab-needs" },
       { value: "valid_demands", label: "Demandes valides", sub: "Besoins · Achats · Crédit", icon: CheckCheck, hex: "#22c55e", roles: ["manager", "admin"], testid: "tab-valid-demands" },
       { value: "field_stock", label: "Point de stock", sub: "Inventaire", icon: Boxes, hex: "#10b981", badge: "field_stock", roles: ["manager", "admin"], testid: "tab-field-stock" },
