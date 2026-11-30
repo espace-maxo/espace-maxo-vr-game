@@ -28,6 +28,7 @@ from routers.stock import router as stock_router, set_db as set_stock_db
 from routers.field_stock import router as field_stock_router, set_db as set_field_stock_db
 from routers.financial_points import router as financial_points_router, set_db as set_financial_points_db
 from routers.partners import router as partners_router, set_db as set_partners_db
+from routers.stock_simple import router as stock_simple_router, set_db as set_stock_simple_db
 from routers.caisse_users import router as caisse_users_router, set_db as set_caisse_users_db
 from routers.reports import router as reports_router, set_db as set_reports_db
 from routers.invoices import router as invoices_router, set_db as set_invoices_db
@@ -95,6 +96,7 @@ set_stock_db(db)
 set_field_stock_db(db)
 set_financial_points_db(db)
 set_partners_db(db)
+set_stock_simple_db(db)
 set_caisse_users_db(db)
 set_reports_db(db)
 set_invoices_db(db)
@@ -228,6 +230,7 @@ api_router.include_router(product_packages_router)
 api_router.include_router(caisse_users_router)
 api_router.include_router(financial_points_router)
 api_router.include_router(partners_router)
+api_router.include_router(stock_simple_router)
 api_router.include_router(service_reports_router)
 api_router.include_router(subscriptions_router)
 api_router.include_router(stock_router)

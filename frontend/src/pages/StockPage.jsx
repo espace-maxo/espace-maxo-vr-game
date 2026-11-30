@@ -3,7 +3,7 @@ import axios from "axios";
 import {
   Package, BarChart3, TrendingUp, TrendingDown, AlertTriangle,
   Plus, Search, Filter, Edit2, Trash2, ArrowUpDown, ShoppingCart,
-  Truck, ClipboardList, Settings, LogOut, Warehouse, ArrowDown, ArrowUp,
+  Truck, ClipboardList, Settings, Hand, LogOut, Warehouse, ArrowDown, ArrowUp,
   RefreshCw, X, Save, Eye, ChevronDown, ChevronRight, Users, BookOpen, FileText, Download, ClipboardCheck, CheckSquare,
   Activity, Link2, Zap, Scale, Image as ImageIcon, Upload, Clock, PackageCheck, AlertCircle, Sparkles, Target,
   Star, StarOff, Home, Loader2, MoreHorizontal, History
@@ -26,6 +26,9 @@ import StockForecastPanel from "./stock/components/StockForecastPanel";
 import DrinksRestockTab from "./stock/DrinksRestockTab";
 import AwaitingReceptionsTab from "./stock/components/AwaitingReceptionsTab";
 import PortionnementQueueTab from "./stock/components/PortionnementQueueTab";
+import ArrivalsTab from "./stock/components/ArrivalsTab";
+import ManualDestockTab from "./stock/components/ManualDestockTab";
+import { MenuTile } from "../components/admin/MenuTile";
 import ProductMovementsModal from "./stock/components/ProductMovementsModal";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api/stock`;
@@ -112,115 +115,51 @@ const MOVEMENT_TYPES = [
 // ============================================================================
 const NAV_GROUPS = [
   {
-    id: "accueil",
-    label: "Accueil",
-    icon: BarChart3,
-    buckets: [
-      { id: "dashboard", label: "Vue d'ensemble", icon: BarChart3, children: [{ id: "dashboard", label: "Vue d'ensemble", icon: BarChart3 }] },
-      { id: "destock_live", label: "Déstockage live", icon: Activity, children: [{ id: "destock_live", label: "Déstockage live", icon: Activity }] },
-    ],
+    id: "today", label: "Aujourd'hui", hex: "#10b981", icon: BarChart3,
+    buckets: [{ id: "bk_today", label: "Aujourd'hui", icon: BarChart3, children: [
+      { id: "dashboard", label: "Vue d'ensemble", icon: BarChart3 },
+      { id: "destock_live", label: "Déstockage live", icon: Activity },
+    ] }],
   },
   {
-    id: "stock_group",
-    label: "Stock",
-    icon: Warehouse,
-    buckets: [
-      {
-        id: "bk_stock_main",
-        label: "État & Mouvements",
-        icon: Warehouse,
-        children: [
-          { id: "magasin", label: "Stock Magasin", icon: Warehouse },
-          { id: "movements", label: "Mouvements", icon: ArrowUpDown },
-          { id: "snapshot", label: "Stock à une date", icon: Clock },
-        ],
-      },
-      {
-        id: "bk_inventory_forecast",
-        label: "Inventaire & Prévisions",
-        icon: ClipboardCheck,
-        children: [
-          { id: "inventory", label: "Inventaire", icon: ClipboardCheck },
-          { id: "forecast", label: "Prévisions épuisement", icon: TrendingDown },
-        ],
-      },
-    ],
+    id: "mystock", label: "Mon stock", hex: "#3b82f6", icon: Warehouse,
+    buckets: [{ id: "bk_mystock", label: "Mon stock", icon: Warehouse, children: [
+      { id: "magasin", label: "État du stock", icon: Warehouse },
+      { id: "movements", label: "Mouvements", icon: ArrowUpDown },
+      { id: "inventory", label: "Inventaire", icon: ClipboardCheck },
+      { id: "forecast", label: "Prévisions", icon: TrendingDown },
+      { id: "snapshot", label: "Stock à une date", icon: Clock },
+    ] }],
   },
   {
-    id: "entries_group",
-    label: "Entrées",
-    icon: PackageCheck,
-    buckets: [
-      {
-        id: "bk_reception",
-        label: "Réceptions",
-        icon: PackageCheck,
-        children: [
-          { id: "receptions_awaiting", label: "À réceptionner", icon: PackageCheck },
-          { id: "purchases", label: "Réceptions récentes", icon: ShoppingCart },
-        ],
-      },
-      {
-        id: "bk_drinks",
-        label: "Appro. Boissons",
-        icon: Truck,
-        children: [{ id: "drinks_restock", label: "Appro. Boissons", icon: Truck }],
-      },
-    ],
+    id: "arrivals", label: "Arrivages & portions", hex: "#f59e0b", icon: PackageCheck,
+    buckets: [{ id: "bk_arrivals", label: "Arrivages & portions", icon: PackageCheck, children: [
+      { id: "arrivals", label: "Arrivages", icon: PackageCheck },
+      { id: "portionnement_queue", label: "File portionnement", icon: Zap },
+      { id: "drinks_restock", label: "Appro. boissons", icon: Truck },
+      { id: "receptions_awaiting", label: "À réceptionner", icon: ShoppingCart },
+      { id: "purchases", label: "Historique achats", icon: FileText },
+      { id: "portionnement", label: "Règles de portion", icon: Scale },
+    ] }],
   },
   {
-    id: "portion_group",
-    label: "Portionnement",
-    icon: Scale,
-    buckets: [
-      {
-        id: "bk_portion_queue",
-        label: "File d'attente",
-        icon: Zap,
-        children: [{ id: "portionnement_queue", label: "File d'attente", icon: Zap }],
-      },
-      {
-        id: "bk_portion_rules",
-        label: "Règles & Déductions",
-        icon: Scale,
-        children: [{ id: "portionnement", label: "Règles portionnement", icon: Scale }],
-      },
-    ],
+    id: "manual", label: "Déstockage manuel", hex: "#a855f7", icon: Hand,
+    buckets: [{ id: "bk_manual", label: "Déstockage manuel", icon: Hand, children: [
+      { id: "manual_destock", label: "Suivi manuel", icon: Hand },
+    ] }],
   },
   {
-    id: "catalog_group",
-    label: "Catalogue",
-    icon: Package,
-    buckets: [
-      {
-        id: "bk_products",
-        label: "Produits & Catégories",
-        icon: Package,
-        children: [
-          { id: "products", label: "Produits", icon: Package },
-          { id: "categories", label: "Catégories", icon: ClipboardList },
-        ],
-      },
-      {
-        id: "bk_recipes",
-        label: "Fiches & Liaisons",
-        icon: BookOpen,
-        children: [
-          { id: "recipes", label: "Fiches Techniques", icon: BookOpen },
-          { id: "caisse_links", label: "Liaisons Caisse↔Stock", icon: Link2 },
-        ],
-      },
-      {
-        id: "bk_admin",
-        label: "Rapports & Admin",
-        icon: FileText,
-        children: [
-          { id: "reports", label: "Rapports", icon: FileText },
-          { id: "product_analysis", label: "Analyse produit", icon: BarChart3 },
-          { id: "users", label: "Utilisateurs", icon: Users, adminOnly: true },
-        ],
-      },
-    ],
+    id: "settings", label: "Réglages", hex: "#f43f5e", icon: Settings,
+    buckets: [{ id: "bk_settings", label: "Réglages", icon: Settings, children: [
+      { id: "products", label: "Produits", icon: Package },
+      { id: "categories", label: "Catégories", icon: ClipboardList },
+      { id: "recipes", label: "Fiches techniques", icon: BookOpen },
+      { id: "caisse_links", label: "Liaisons Caisse", icon: Link2 },
+      { id: "suppliers", label: "Fournisseurs", icon: Truck },
+      { id: "reports", label: "Rapports", icon: FileText },
+      { id: "product_analysis", label: "Analyse produit", icon: BarChart3 },
+      { id: "users", label: "Utilisateurs", icon: Users, adminOnly: true },
+    ] }],
   },
 ];
 
@@ -1660,29 +1599,17 @@ export default function StockPage() {
               <button
                 key={group.id}
                 onClick={() => {
-                  // Aller au premier child du premier bucket visible
                   setActiveSection(visibleBuckets[0].children[0].id);
                   clearSelection();
                   setMobileMenuOpen(false);
                 }}
                 data-testid={`nav-${group.id}`}
-                className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-full text-[13px] transition-all relative group ${
-                  isActiveGroup
-                    ? 'bg-gradient-to-r from-emerald-500/15 via-emerald-500/10 to-transparent text-emerald-100 font-semibold shadow-[inset_1px_0_0_0_rgba(52,211,153,0.5)]'
-                    : 'text-slate-400 hover:text-white hover:bg-slate-800/40'
+                className={`w-full flex items-center gap-3 px-2.5 py-2 rounded-xl text-[14px] font-bold tracking-tight transition-colors ${
+                  isActiveGroup ? 'bg-slate-800/90 text-white' : 'text-slate-400 hover:text-white hover:bg-slate-800/50'
                 }`}
               >
-                <span className={`w-7 h-7 rounded-full flex items-center justify-center transition-all ${
-                  isActiveGroup
-                    ? 'bg-emerald-400/15 text-emerald-300 ring-1 ring-emerald-400/30'
-                    : 'bg-slate-800/60 text-slate-500 group-hover:bg-slate-800 group-hover:text-slate-300'
-                }`}>
-                  <group.icon className="w-3.5 h-3.5" />
-                </span>
-                {group.label}
-                {isActiveGroup && (
-                  <span className="ml-auto w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" aria-hidden="true" />
-                )}
+                <MenuTile icon={group.icon} hex={group.hex} size="md" active={isActiveGroup} />
+                <span className="truncate">{group.label}</span>
               </button>
             );
           })}
@@ -2242,6 +2169,9 @@ export default function StockPage() {
         {activeSection === "portionnement_queue" && (
           <PortionnementQueueTab currentUser={currentUser} />
         )}
+
+        {activeSection === "arrivals" && <ArrivalsTab currentUser={currentUser} />}
+        {activeSection === "manual_destock" && <ManualDestockTab currentUser={currentUser} />}
 
         {/* 🆕 ENTRÉES — À RÉCEPTIONNER (Fév 2026) */}
         {activeSection === "receptions_awaiting" && (
