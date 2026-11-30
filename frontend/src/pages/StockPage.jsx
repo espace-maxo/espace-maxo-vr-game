@@ -28,6 +28,7 @@ import AwaitingReceptionsTab from "./stock/components/AwaitingReceptionsTab";
 import PortionnementQueueTab from "./stock/components/PortionnementQueueTab";
 import ArrivalsTab from "./stock/components/ArrivalsTab";
 import StockOverviewTab from "./stock/components/StockOverviewTab";
+import MovementsSimpleTab from "./stock/components/MovementsSimpleTab";
 import ManualDestockTab from "./stock/components/ManualDestockTab";
 import { MenuTile } from "../components/admin/MenuTile";
 import ProductMovementsModal from "./stock/components/ProductMovementsModal";
@@ -159,6 +160,7 @@ const NAV_GROUPS = [
       { id: "suppliers", label: "Fournisseurs", icon: Truck },
       { id: "reports", label: "Rapports", icon: FileText },
       { id: "product_analysis", label: "Analyse produit", icon: BarChart3 },
+      { id: "movements_advanced", label: "Mouvements (avancé)", icon: ArrowUpDown, adminOnly: true },
       { id: "magasin", label: "Stock magasin (ancien)", icon: Warehouse, adminOnly: true },
       { id: "users", label: "Utilisateurs", icon: Users, adminOnly: true },
     ] }],
@@ -798,7 +800,7 @@ export default function StockPage() {
 
   // 🆕 (Fév 2026) — Auto-refetch dès que le filtre produit change (recherche instantanée).
   useEffect(() => {
-    if (activeSection !== "movements") return;
+    if (activeSection !== "movements_advanced") return;
     fetchMovements();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [movementFilters.product_id]);
@@ -877,7 +879,7 @@ export default function StockPage() {
   const [movementsLastRefresh, setMovementsLastRefresh] = useState(null);
   const [movementsAutoSyncing, setMovementsAutoSyncing] = useState(false);
   useEffect(() => {
-    if (activeSection !== "movements") return;
+    if (activeSection !== "movements_advanced") return;
     let cancelled = false;
 
     const runSync = async ({ withResync = true } = {}) => {
@@ -2173,6 +2175,7 @@ export default function StockPage() {
         )}
 
         {activeSection === "arrivals" && <ArrivalsTab currentUser={currentUser} />}
+        {activeSection === "movements" && <MovementsSimpleTab currentUser={currentUser} />}
         {activeSection === "overview" && <StockOverviewTab currentUser={currentUser} onGoProducts={() => setActiveSection("products")} />}
         {activeSection === "manual_destock" && <ManualDestockTab currentUser={currentUser} />}
 
@@ -3200,7 +3203,7 @@ export default function StockPage() {
 
 
         {/* MOVEMENTS */}
-        {activeSection === "movements" && (() => {
+        {activeSection === "movements_advanced" && (() => {
           // Filter out magasin-side movements (they live only in the "Stock Magasin" section).
           // We exclude movements whose product is in magasin zone AND transfert_sortie (magasin outflow of a transfer).
           // transfert_entree stays visible because it is a legitimate cuisine inflow.

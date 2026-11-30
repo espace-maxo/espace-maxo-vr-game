@@ -1249,6 +1249,8 @@ L'application POS ("Caisse Pro") et le module de Gestion de Stock (Espace Maxo) 
 - **P4** : Refactoring des autres fichiers monolithiques (StockPage, BookingPage, DeliveryPage)
 
 ## Changelog récent
+- **Nov 2026 — « Mouvements » simplifié (Iter 169b)** : `stock/components/MovementsSimpleTab.jsx` (section `movements`) : 4 compteurs cliquables (Entrées/Sorties/Pertes/Ajustements), période Aujourd'hui/7 j/30 j, recherche produit/motif, liste groupée par jour avec tuile par type, quantité signée en grand, avant → après, motif, utilisateur ; « Nouveau mouvement » = choix du produit puis `MoveSheet` (exporté de StockOverviewTab) ; suppression admin. L'ancienne table (Outils, Régulariser, sélection) → Réglages → « Mouvements (avancé) » (section `movements_advanced`, admin). Vérifié par screenshot + création réelle d'un mouvement.
+
 - **Nov 2026 — « État du stock » simplifié (Iter 169)** : nouveau `stock/components/StockOverviewTab.jsx` (section `overview`) : KPI (produits, valeur, stock bas, ruptures), recherche, filtres Tous/En stock/Stock bas/Ruptures/Manuel + catégorie, cartes produit avec grande quantité ; tap → bottom-sheet Entrée / Sortie / Fixer à (`POST /stock/movements`, aperçu « Après »). L'ancien « Stock Magasin » (zone manuelle séparée, vide) déplacé dans Réglages → « Stock magasin (ancien) » (admin). Test iteration_169 PASS (desktop + mobile).
 
 - **Nov 2026 — /stock simplifié : 5 menus, Arrivages & Déstockage manuel (Iter 168)** :

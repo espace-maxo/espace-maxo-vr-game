@@ -25,7 +25,7 @@ const ACTIONS = [
   { type: "ajustement", label: "Fixer à", hint: "Quantité réelle comptée", icon: Equal, hex: "#3b82f6" },
 ];
 
-function MoveSheet({ product, onClose, onDone, userName }) {
+export function MoveSheet({ product, onClose, onDone, userName }) {
   const [type, setType] = useState("entree");
   const [qty, setQty] = useState("");
   const [reason, setReason] = useState("");
