@@ -582,6 +582,21 @@ async def sync_expense_to_stock(expense_id: str, force_all: bool = True) -> int:
                         stock_product = _loose[0] if len(_loose) == 1 else None
 
                 if stock_product:
+                    # Produit déjà portionné : l'achat (kg, carton…) est converti en portions
+                    # avec le facteur mémorisé ; la confirmation réelle se fait dans « Arrivages ».
+                    _purchase_meta = {}
+                    if (stock_product.get("unit") or "") == "portion":
+                        _ov = await db.portion_product_overrides.find_one({"stock_product_id": stock_product["id"]}, {"_id": 0})
+                        _ppu = float((_ov or {}).get("portions_per_unit") or 0)
+                        if _ppu > 1 and not (_ov or {}).get("is_liquid"):
+                            _purchase_meta = {
+                                "purchase_qty": item_qty,
+                                "purchase_unit": item_unit_hint or (_ov or {}).get("purchase_unit") or stock_product.get("purchase_unit", ""),
+                                "purchase_unit_price": item_price,
+                                "portions_per_unit": _ppu,
+                            }
+                            item_qty = item_qty * _ppu
+                            item_price = item_price / _ppu if item_price else 0
                     old_qty = stock_product.get("quantity", 0)
                     new_qty = old_qty + item_qty
                     new_price = item_price if item_price > 0 else stock_product.get("purchase_price", 0)
@@ -605,6 +620,7 @@ async def sync_expense_to_stock(expense_id: str, force_all: bool = True) -> int:
                         "user_name": updated_expense.get("requested_by", "Caisse"),
                         "expense_id": expense_id,
                         "created_at": now_iso,
+                        **_purchase_meta,
                     }
                     await db.stock_movements.insert_one(stock_mov)
 

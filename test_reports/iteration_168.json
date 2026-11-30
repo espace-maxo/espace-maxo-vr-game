@@ -1,0 +1,43 @@
+{
+  "summary": "Stock simplifié (Arrivages + Déstockage manuel), backend and frontend. Backend: 10 pytest tests, 9 pass. Every check in the review request passes: arrival listing, first portioning (unit becomes portion, qty 40, price 300, ppu 5, conversion movement, override saved), second portioning returns 400, portions 0 returns 400, second purchase then portion 10 gives qty 50 with a portionnement_ajustement movement, manual flag/list/consume (start 50, end 40, avg 10, days 1, coverage 4), unflag, consume 0 returns 400, 404s. One extra test I added fails (pricing bug below). Frontend desktop 1920x900: exactly 5 nav tiles; every legacy tab is reachable and renders. Arrivages UI flow works: KPI shows 1, portion 25 gives a toast and the card moves to 'Portionnés' showing 'Portionné · 25 portions'. The manual button works. Manual page: product listed, KPI count 1, consume 1 changes qty 3 to 2 with avg 1/jour and coverage 2 j. Add-panel search and remove work. Mobile 390x844: drawer shows 5 tiles and there is no horizontal overflow. I fixed one CSS overflow of the 'Déstocker' button. All TEST_iter168 data was deleted.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "POST /api/expenses (sync_expense_to_stock) + POST /api/stock/arrivals/{id}/portion (already-portioned branch)", "issue": "Once a product is in 'portion' units, a second purchase overwrites stock_products.purchase_price with the per-kg price (1500) instead of keeping the per-portion price (300). The portion endpoint's else branch then keeps old_price (1500), so valeur_stock = 50 × 1500 = 75 000 instead of 15 000. The stock value is inflated 5×. Reproduced in test_06.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "GET /api/stock/manual-destock", "issue": "previous_cycle mixes units when the product was converted kg→portion between the two entries (start = entree.new_quantity in kg (8), end = previous_quantity in portions (40)), which gives consumed 0. avg then silently falls back to current_cycle through the `or` chain. In general a real previous avg of 0 is always replaced by the current cycle."},
+      {"endpoint": "GET /api/stock/manual-destock", "issue": "category_name is read from the product, but auto-created products only have category_id, so the UI always shows 'Sans catégorie'."},
+      {"endpoint": "POST /api/stock/arrivals/{id}/portion", "issue": "Not atomic: the guard on mov.portioned and the update happen in separate steps, so two concurrent clicks can double-convert. Use find_one_and_update with {portioned: {$ne: true}}."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "ManualDestockTab / ArrivalsTab input+button grid", "issue": "At 390px the 'Déstocker' button overflowed the card on the right, because the number input in grid-cols-[1fr_auto] had no min-w-0. FIXED by adding 'min-w-0 w-full' to both inputs and verified (button right edge 363 < card 378).", "selector": "[data-testid^=manual-consume-btn-]", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Arrivages", "issues": ["The success toast appears twice: two identical sonner toasts. A Toaster is probably mounted both in App and in StockPage."]},
+      {"screen": "Déstockage manuel", "issues": ["Barely any vertical gap between the 'Ajouter un produit' button and the first card.", "The label 'Stock moyen / jour' actually shows consumption per day. 'Conso. moyenne / jour' would be clearer."]},
+      {"screen": "nav-manual", "issues": ["Info: the group has a single child, so the flat tab bar is hidden and tab-manual_destock does not exist. Clicking nav-manual opens the section directly (by design, flatChildren.length > 1)."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_stock_simple_iter168.py", "/app/test_reports/pytest/pytest_iter168.xml"],
+  "action_items": [
+    "Fix per-portion purchase_price on later purchases of a portioned product. In sync_expense_to_stock, when the product unit is 'portion' and an override portions_per_unit exists, store price / ppu (or don't overwrite). Or recompute purchase_price = unit_price / ppu in the portion endpoint's else branch and update valeur_stock.",
+    "Make the portion endpoint idempotent and atomic (find_one_and_update with a portioned != true guard).",
+    "Fix the previous_cycle unit mismatch when a conversion happened between entries, and fix the falsy-0 fallback in avg.",
+    "Resolve category_name from category_id in GET /stock/manual-destock.",
+    "Remove the duplicate Toaster in /stock."
+  ],
+  "critical_code_review_comments": [
+    "StockPage.jsx is 6241 lines and should be split.",
+    "Console warnings about <span> inside tr/tbody/select come from the preview's visual-edit instrumentation wrappers, not from app code. I am not counting them as app bugs.",
+    "list_arrivals: to_list(len(pids)+1) is fine. The days param is capped at 365."
+  ],
+  "updated_files": ["/app/frontend/src/pages/stock/components/ManualDestockTab.jsx", "/app/frontend/src/pages/stock/components/ArrivalsTab.jsx", "/app/backend/tests/test_stock_simple_iter168.py"],
+  "success_rate": {"backend": "90% (9/10; 1 extra pricing test fails)", "frontend": "100% of requested flows (1 minor CSS fixed)"},
+  "seed_data_creation": "None kept. TEST_iter168* expenses, stock_products, stock_movements, stock_purchases, portion_product_overrides, purchase_price_history, portionnement_queue and audit_logs were all deleted by id.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && python -m pytest tests/test_stock_simple_iter168.py -v. It is self-cleaning and test_06 checks the pricing bug. Stock login: admin/Admin2026 on /stock, with the username input = first input that is not stock-login-password. Twilio notifications are disabled (TWILIO_NOTIFICATIONS_ENABLED unset), so admin-direct expenses send no SMS."
+}

@@ -62,7 +62,7 @@ function ProductCard({ p, onConsume, onRemove, busy }) {
           value={qty}
           onChange={(e) => setQty(e.target.value)}
           placeholder={`Quantité consommée (${p.unit})`}
-          className="h-12 rounded-xl bg-slate-950 border border-slate-700 text-white px-3 text-[15px] outline-none focus:border-purple-400"
+          className="h-12 min-w-0 w-full rounded-xl bg-slate-950 border border-slate-700 text-white px-3 text-[15px] outline-none focus:border-purple-400"
           data-testid={`manual-consume-input-${p.id}`}
         />
         <button

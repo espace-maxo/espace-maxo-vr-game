@@ -21,3 +21,6 @@ Pour restaurer le bootstrap en développement :
 ```python
 await db.caisse_settings.delete_many({"key": "admin_auth"})
 ```
+
+## Stock (/stock)
+- admin / Admin2026 (administrateur) · gerante / Gerante2026 · magasinier / Magasin2026 · consultation / Consult2026

@@ -50,8 +50,8 @@ function ArrivalCard({ a, onPortion, onManual, busy }) {
             step="any"
             value={portions}
             onChange={(e) => setPortions(e.target.value)}
-            placeholder={a.portions_per_unit ? `≈ ${fmt(a.quantity * a.portions_per_unit)} portions attendues` : "Nombre de portions obtenues"}
-            className="h-12 rounded-xl bg-slate-950 border border-slate-700 text-white px-3 text-[15px] outline-none focus:border-amber-400"
+            placeholder={a.expected_portions ? `≈ ${fmt(a.expected_portions)} portions attendues` : a.portions_per_unit ? `≈ ${fmt(a.quantity * a.portions_per_unit)} portions attendues` : "Nombre de portions obtenues"}
+            className="h-12 min-w-0 w-full rounded-xl bg-slate-950 border border-slate-700 text-white px-3 text-[15px] outline-none focus:border-amber-400"
             data-testid={`arrival-portions-input-${a.movement_id}`}
           />
           <button

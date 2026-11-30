@@ -57,9 +57,10 @@ async def list_arrivals(days: int = 45, limit: int = 300):
             "movement_id": m["id"],
             "product_id": m.get("product_id"),
             "product_name": m.get("product_name") or p.get("name", ""),
-            "quantity": float(m.get("quantity") or 0),
-            "unit": m.get("unit") or p.get("unit", ""),
-            "unit_price": float(m.get("unit_price") or 0),
+            "quantity": float(m.get("purchase_qty") or m.get("quantity") or 0),
+            "unit": m.get("purchase_unit") or m.get("unit") or p.get("unit", ""),
+            "unit_price": float(m.get("purchase_unit_price") or m.get("unit_price") or 0),
+            "expected_portions": float(m.get("quantity") or 0) if m.get("purchase_qty") else None,
             "supplier": (m.get("reason") or "").split(" - ")[-1] if " - " in (m.get("reason") or "") else "",
             "expense_id": m.get("expense_id"),
             "created_at": m.get("created_at"),
@@ -93,19 +94,28 @@ async def portion_arrival(movement_id: str, body: PortionBody):
     """Portionne directement un arrivage : le produit passe (ou reste) en unité « portion »."""
     if body.portions_obtained <= 0:
         raise HTTPException(400, "Le nombre de portions doit être > 0")
-    mov = await db.stock_movements.find_one({"id": movement_id}, {"_id": 0})
-    if not mov:
+    exists = await db.stock_movements.find_one({"id": movement_id}, {"_id": 0})
+    if not exists:
         raise HTTPException(404, "Arrivage introuvable")
-    if mov.get("portioned"):
+    now_iso = _now_iso()
+    # Verrou atomique : un seul portionnement par arrivage.
+    mov = await db.stock_movements.find_one_and_update(
+        {"id": movement_id, "portioned": {"$ne": True}},
+        {"$set": {"portioned": True, "portions_obtained": body.portions_obtained, "portioned_at": now_iso, "portion_notes": body.notes or ""}},
+        projection={"_id": 0},
+    )
+    if not mov:
         raise HTTPException(400, "Cet arrivage est déjà portionné")
     product = await db.stock_products.find_one({"id": mov.get("product_id")}, {"_id": 0})
     if not product:
+        await db.stock_movements.update_one({"id": movement_id}, {"$set": {"portioned": False}})
         raise HTTPException(404, "Produit introuvable")
-    qty_in = float(mov.get("quantity") or 0)
+    qty_in = float(mov.get("purchase_qty") or mov.get("quantity") or 0)
+    expected = float(mov.get("quantity") or 0) if mov.get("purchase_qty") else qty_in
     if qty_in <= 0:
+        await db.stock_movements.update_one({"id": movement_id}, {"$set": {"portioned": False}})
         raise HTTPException(400, "Quantité d'arrivage invalide")
     ppu = body.portions_obtained / qty_in
-    now_iso = _now_iso()
     old_qty = float(product.get("quantity") or 0)
     old_unit = product.get("unit", "")
     old_price = float(product.get("purchase_price") or 0)
@@ -131,13 +141,17 @@ async def portion_arrival(movement_id: str, body: PortionBody):
             "user_name": body.user_name or "Stock", "expense_id": mov.get("expense_id"), "created_at": now_iso,
         })
     else:
-        # Le produit est déjà en portions : l'arrivage a été ajouté en unités d'achat → on corrige l'écart.
-        delta = body.portions_obtained - qty_in
+        # Le produit est déjà en portions : on corrige l'écart entre portions attendues et réelles,
+        # et le prix d'achat est ramené au prix par portion réel.
+        delta = body.portions_obtained - expected
         new_qty = max(0.0, old_qty + delta)
+        ppp = float(mov.get("purchase_unit_price") or 0)
+        new_price = (ppp / ppu) if ppp > 0 else old_price
         await db.stock_products.update_one({"id": product["id"]}, {"$set": {
-            "quantity": new_qty, "valeur_stock": new_qty * old_price,
+            "quantity": new_qty, "purchase_price": new_price, "valeur_stock": new_qty * new_price,
             "statut": _statut(new_qty, float(product.get("stock_min") or 0)), "updated_at": now_iso,
         }})
+        old_price = new_price
         if abs(delta) > 1e-9:
             movements.append({
                 "id": str(uuid.uuid4()), "product_id": product["id"], "product_name": product.get("name", ""),
@@ -152,9 +166,6 @@ async def portion_arrival(movement_id: str, body: PortionBody):
         for mv in movements:
             mv.pop("_id", None)
 
-    await db.stock_movements.update_one({"id": movement_id}, {"$set": {
-        "portioned": True, "portions_obtained": body.portions_obtained, "portioned_at": now_iso, "portion_notes": body.notes or "",
-    }})
     await db.stock_portionnement_queue.update_one(
         {"movement_id": movement_id, "status": "awaiting"},
         {"$set": {"status": "confirmed", "actual_portions": body.portions_obtained, "confirmed_at": now_iso, "confirmed_by": body.user_name or "Stock"}},
@@ -197,6 +208,7 @@ async def list_manual_destock():
     """Produits suivis en déstockage manuel + déstockage moyen journalier
     = (stock après réappro − stock avant le réappro suivant) ÷ nb de jours entre les deux."""
     products = await db.stock_products.find({"is_active": True, "manual_destock": True}, {"_id": 0}).sort("name", 1).to_list(1000)
+    cats = {c["id"]: c.get("name", "") for c in await db.stock_categories.find({}, {"_id": 0, "id": 1, "name": 1}).to_list(500)}
     now = datetime.now(timezone.utc)
     items = []
     for p in products:
@@ -224,13 +236,18 @@ async def list_manual_destock():
             if len(entries) > 1:
                 e1 = entries[1]
                 d1 = _parse(e1.get("created_at")) or d0
-                previous = _cycle(float(e1.get("new_quantity") or 0), float(e0.get("previous_quantity") or 0), d1, d0)
-        avg = (previous or {}).get("avg_daily") or (current or {}).get("avg_daily") or 0
+                mixed = await db.stock_movements.find_one(
+                    {"product_id": p["id"], "movement_type": "conversion", "created_at": {"$gt": e1.get("created_at"), "$lt": e0.get("created_at")}},
+                    {"_id": 0},
+                )
+                if not mixed:
+                    previous = _cycle(float(e1.get("new_quantity") or 0), float(e0.get("previous_quantity") or 0), d1, d0)
+        avg = previous["avg_daily"] if previous is not None else ((current or {}).get("avg_daily") or 0)
         price = float(p.get("purchase_price") or 0)
         items.append({
             "id": p["id"], "name": p.get("name", ""), "code": p.get("code", ""), "unit": p.get("unit", ""),
             "quantity": qty, "stock_min": float(p.get("stock_min") or 0), "purchase_price": price,
-            "value": qty * price, "statut": p.get("statut", ""), "category_name": p.get("category_name", ""),
+            "value": qty * price, "statut": p.get("statut", ""), "category_name": p.get("category_name") or cats.get(p.get("category_id"), ""),
             "last_entry_at": entries[0].get("created_at") if entries else None,
             "last_entry_qty": float(entries[0].get("quantity") or 0) if entries else None,
             "last_sortie_at": (last_sortie or {}).get("created_at"),
