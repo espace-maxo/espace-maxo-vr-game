@@ -27,6 +27,7 @@ import DrinksRestockTab from "./stock/DrinksRestockTab";
 import AwaitingReceptionsTab from "./stock/components/AwaitingReceptionsTab";
 import PortionnementQueueTab from "./stock/components/PortionnementQueueTab";
 import ArrivalsTab from "./stock/components/ArrivalsTab";
+import StockOverviewTab from "./stock/components/StockOverviewTab";
 import ManualDestockTab from "./stock/components/ManualDestockTab";
 import { MenuTile } from "../components/admin/MenuTile";
 import ProductMovementsModal from "./stock/components/ProductMovementsModal";
@@ -124,7 +125,7 @@ const NAV_GROUPS = [
   {
     id: "mystock", label: "Mon stock", hex: "#3b82f6", icon: Warehouse,
     buckets: [{ id: "bk_mystock", label: "Mon stock", icon: Warehouse, children: [
-      { id: "magasin", label: "État du stock", icon: Warehouse },
+      { id: "overview", label: "État du stock", icon: Warehouse },
       { id: "movements", label: "Mouvements", icon: ArrowUpDown },
       { id: "inventory", label: "Inventaire", icon: ClipboardCheck },
       { id: "forecast", label: "Prévisions", icon: TrendingDown },
@@ -158,6 +159,7 @@ const NAV_GROUPS = [
       { id: "suppliers", label: "Fournisseurs", icon: Truck },
       { id: "reports", label: "Rapports", icon: FileText },
       { id: "product_analysis", label: "Analyse produit", icon: BarChart3 },
+      { id: "magasin", label: "Stock magasin (ancien)", icon: Warehouse, adminOnly: true },
       { id: "users", label: "Utilisateurs", icon: Users, adminOnly: true },
     ] }],
   },
@@ -2171,6 +2173,7 @@ export default function StockPage() {
         )}
 
         {activeSection === "arrivals" && <ArrivalsTab currentUser={currentUser} />}
+        {activeSection === "overview" && <StockOverviewTab currentUser={currentUser} onGoProducts={() => setActiveSection("products")} />}
         {activeSection === "manual_destock" && <ManualDestockTab currentUser={currentUser} />}
 
         {/* 🆕 ENTRÉES — À RÉCEPTIONNER (Fév 2026) */}
