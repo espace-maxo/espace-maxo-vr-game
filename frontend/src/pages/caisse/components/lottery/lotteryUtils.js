@@ -8,6 +8,8 @@ export const POOL_META = {
   premium: { label: "PREMIUM", short: "PRM", color: "#fbbf24", bg: "bg-amber-500/15", text: "text-amber-300", border: "border-amber-500/40" },
 };
 
+export const poolLabel = (campaign, pool) => campaign?.pool_labels?.[pool] || POOL_META[pool]?.label || pool;
+
 export const STATUS_META = {
   active: { label: "En cours", cls: "bg-emerald-500/20 text-emerald-300 border-emerald-500/40" },
   closed: { label: "Clôturée · en attente du tirage", cls: "bg-amber-500/20 text-amber-300 border-amber-500/40" },
@@ -27,8 +29,8 @@ export const fdate = (d) => {
 
 export const announceLotteryTicket = (ticket) => {
   if (!ticket?.number) return;
-  const meta = POOL_META[ticket.pool] || POOL_META.standard;
-  toast.success(`🎟️ Ticket ${meta.label} attribué : ${ticket.number}`, {
+  const label = ticket.pool_label || POOL_META[ticket.pool]?.label || "STANDARD";
+  toast.success(`🎟️ Ticket ${label} attribué : ${ticket.number}`, {
     description: "Le numéro est imprimé sur le reçu du client.",
     duration: 9000,
   });

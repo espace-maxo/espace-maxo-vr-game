@@ -73,8 +73,12 @@ class Prize(BaseModel):
     label: str
 
 
+DEFAULT_POOL_LABELS = {"standard": "STANDARD", "premium": "PREMIUM"}
+
+
 class CampaignCreate(BaseModel):
     name: str
+    pool_labels: Optional[Dict[str, str]] = None
     start_date: str
     end_date: str
     standard_min: float = 2000
@@ -86,6 +90,7 @@ class CampaignCreate(BaseModel):
 
 class CampaignUpdate(BaseModel):
     name: Optional[str] = None
+    pool_labels: Optional[Dict[str, str]] = None
     start_date: Optional[str] = None
     end_date: Optional[str] = None
     standard_min: Optional[float] = None
@@ -100,6 +105,19 @@ class TicketUpdate(BaseModel):
 
 
 # ==================== HELPERS ====================
+
+def _clean_pool_labels(raw: Optional[Dict[str, str]], base: Optional[Dict[str, str]] = None) -> Dict[str, str]:
+    out = dict(base or DEFAULT_POOL_LABELS)
+    for pool in POOLS:
+        val = (raw or {}).get(pool)
+        if isinstance(val, str) and val.strip():
+            out[pool] = val.strip()[:30]
+    return out
+
+
+def pool_label(campaign: dict, pool: str) -> str:
+    return (campaign.get("pool_labels") or {}).get(pool) or DEFAULT_POOL_LABELS[pool]
+
 
 async def get_active_campaign() -> Optional[dict]:
     today = _today()
@@ -168,7 +186,7 @@ async def issue_ticket_for_invoice(invoice: dict, issued_by: Optional[str] = Non
     ticket.pop("_id", None)
     await db.invoices.update_one(
         {"id": invoice.get("id")},
-        {"$set": {"lottery_ticket": {"id": ticket["id"], "number": ticket["number"], "pool": pool, "campaign_id": campaign["id"]}}},
+        {"$set": {"lottery_ticket": {"id": ticket["id"], "number": ticket["number"], "pool": pool, "pool_label": pool_label(campaign, pool), "campaign_id": campaign["id"], "campaign_name": campaign.get("name")}}},
     )
     logger.info(f"Lottery ticket {ticket['number']} ({pool}) issued for invoice {invoice.get('invoice_number')}")
     return ticket
@@ -198,6 +216,7 @@ def _public_view(campaign: dict, counts: dict) -> dict:
         "standard_min": campaign.get("standard_min"),
         "premium_min": campaign.get("premium_min"),
         "prizes": campaign.get("prizes") or {},
+        "pool_labels": {p: pool_label(campaign, p) for p in POOLS},
         "counts": {k: counts.get(k, 0) for k in ("standard", "premium", "total")},
         "drawn_at": campaign.get("drawn_at"),
         "winners": [
@@ -242,6 +261,7 @@ async def create_campaign(data: CampaignCreate):
         "standard_min": float(data.standard_min),
         "premium_min": float(data.premium_min),
         "prizes": {p: [x.model_dump() for x in (data.prizes.get(p) or [])] for p in POOLS},
+        "pool_labels": _clean_pool_labels(data.pool_labels),
         "status": "active",
         "winners": [],
         "drawn_at": None,
@@ -260,10 +280,35 @@ async def update_campaign(campaign_id: str, data: CampaignUpdate):
     if not campaign:
         raise HTTPException(status_code=404, detail="Campagne introuvable")
     update = {k: v for k, v in data.model_dump().items() if v is not None}
-    if campaign["status"] == "drawn":
-        update = {k: v for k, v in update.items() if k in ("name", "description")}
+    drawn = campaign["status"] == "drawn"
+    if drawn:
+        # Après tirage : renommage uniquement (campagne, urnes, lots) — pas de changement de règles
+        update = {k: v for k, v in update.items() if k in ("name", "description", "pool_labels", "prizes")}
+    if "name" in update:
+        update["name"] = update["name"].strip() or campaign["name"]
+    if "pool_labels" in update:
+        update["pool_labels"] = _clean_pool_labels(update["pool_labels"], campaign.get("pool_labels"))
     if "prizes" in update:
-        update["prizes"] = {p: [dict(x) for x in (update["prizes"].get(p) or [])] for p in POOLS}
+        new_prizes = {p: [dict(x) for x in (update["prizes"].get(p) or [])] for p in POOLS}
+        if drawn:
+            # Conserver le nombre de lots : seuls les libellés changent, et on propage aux gagnants/tickets
+            old_prizes = campaign.get("prizes") or {}
+            for p in POOLS:
+                olds = sorted(old_prizes.get(p) or [], key=lambda x: x["rank"])
+                news = sorted(new_prizes.get(p) or [], key=lambda x: x["rank"])
+                if len(news) != len(olds):
+                    raise HTTPException(status_code=400, detail="Après le tirage, on peut renommer les lots mais pas en ajouter ou en retirer")
+                for o, n in zip(olds, news):
+                    n["rank"] = o["rank"]
+                    n["label"] = (n.get("label") or "").strip() or o["label"]
+            winners = campaign.get("winners") or []
+            for w in winners:
+                match = next((x for x in new_prizes.get(w["pool"], []) if x["rank"] == w["rank"]), None)
+                if match:
+                    w["prize"] = match["label"]
+                    await db.lottery_tickets.update_one({"id": w["ticket_id"]}, {"$set": {"prize_label": match["label"]}})
+            update["winners"] = winners
+        update["prizes"] = new_prizes
     start = update.get("start_date", campaign["start_date"])
     end = update.get("end_date", campaign["end_date"])
     if end < start:
@@ -272,7 +317,15 @@ async def update_campaign(campaign_id: str, data: CampaignUpdate):
         raise HTTPException(status_code=400, detail="Le seuil PREMIUM doit être supérieur au seuil STANDARD")
     update["updated_at"] = _now_iso()
     await db.lottery_campaigns.update_one({"id": campaign_id}, {"$set": update})
-    return {"success": True, "campaign": await _with_counts(await db.lottery_campaigns.find_one({"id": campaign_id}, {"_id": 0}))}
+    fresh = await db.lottery_campaigns.find_one({"id": campaign_id}, {"_id": 0})
+    if "name" in update or "pool_labels" in update:
+        # Les reçus/factures futurs utilisent le nouveau libellé ; on met aussi à jour les factures déjà liées
+        for p in POOLS:
+            await db.invoices.update_many(
+                {"lottery_ticket.campaign_id": campaign_id, "lottery_ticket.pool": p},
+                {"$set": {"lottery_ticket.pool_label": pool_label(fresh, p), "lottery_ticket.campaign_name": fresh["name"]}},
+            )
+    return {"success": True, "campaign": await _with_counts(fresh)}
 
 
 @router.post("/campaigns/{campaign_id}/close")
@@ -427,6 +480,7 @@ async def public_check(slug: str, number: str):
         "found": True,
         "number": ticket["number"],
         "pool": ticket["pool"],
+        "pool_label": pool_label(campaign, ticket["pool"]),
         "issued_at": ticket["issued_at"][:10],
         "status": campaign["status"],
         "is_winner": bool(ticket.get("is_winner")) if campaign["status"] == "drawn" else None,

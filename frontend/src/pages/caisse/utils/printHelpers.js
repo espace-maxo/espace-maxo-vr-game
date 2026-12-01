@@ -519,8 +519,8 @@ export const printTicket = async (invoice, currentUser = null) => {
         <div class="footer">
           ${invoice.lottery_ticket?.number ? `
             <div style="margin: 10px 0 8px; padding: 8px 4px; border: 2px dashed #000; border-radius: 4px; text-align: center;">
-              <p style="font-size: 10px; letter-spacing: 1px; font-weight: bold;">TIRAGE AU SORT</p>
-              <p style="font-size: 11px; margin: 2px 0;">Ticket ${invoice.lottery_ticket.pool === 'premium' ? 'PREMIUM ★' : 'STANDARD'}</p>
+              <p style="font-size: 10px; letter-spacing: 1px; font-weight: bold;">${(invoice.lottery_ticket.campaign_name || 'TIRAGE AU SORT').toUpperCase()}</p>
+              <p style="font-size: 11px; margin: 2px 0;">Ticket ${invoice.lottery_ticket.pool_label || (invoice.lottery_ticket.pool === 'premium' ? 'PREMIUM' : 'STANDARD')}${invoice.lottery_ticket.pool === 'premium' ? ' ★' : ''}</p>
               <p style="font-size: 16px; font-weight: bold; letter-spacing: 2px; margin: 3px 0;">${invoice.lottery_ticket.number}</p>
               <p style="font-size: 9px;">Conservez ce ticket · ${window.location.origin}/tirage</p>
             </div>

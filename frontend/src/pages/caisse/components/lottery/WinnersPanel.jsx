@@ -3,7 +3,7 @@ import axios from "axios";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Trophy, Gift, Loader2, Sparkles, CheckCircle2, Lock, Unlock } from "lucide-react";
-import { API, POOL_META } from "./lotteryUtils";
+import { API, POOL_META, poolLabel } from "./lotteryUtils";
 
 const WinnersPanel = ({ campaign, currentUser, onChanged }) => {
   const [busy, setBusy] = useState("");
@@ -25,7 +25,7 @@ const WinnersPanel = ({ campaign, currentUser, onChanged }) => {
     const pl = (n, w) => `${n || 0} ${w}${(n || 0) > 1 ? "s" : ""}`;
     const msg = force
       ? `La campagne est encore en cours. Forcer le tirage maintenant ?\n\n${pl(counts.total, "ticket")} · ${pl(n, "lot")}. Cette action est définitive.`
-      : `Lancer le tirage au sort ?\n\n${pl(counts.standard, "ticket")} STANDARD · ${pl(counts.premium, "ticket")} PREMIUM · ${pl(n, "lot")}.\nCette action est définitive.`;
+      : `Lancer le tirage au sort ?\n\n${pl(counts.standard, "ticket")} ${poolLabel(campaign, "standard")} · ${pl(counts.premium, "ticket")} ${poolLabel(campaign, "premium")} · ${pl(n, "lot")}.\nCette action est définitive.`;
     if (!window.confirm(msg)) return;
     act("draw", () => axios.post(`${API}/lottery/campaigns/${campaign.id}/draw`, { force: !!force, drawn_by: by }), "🎉 Tirage effectué !");
   };
@@ -80,7 +80,7 @@ const WinnersPanel = ({ campaign, currentUser, onChanged }) => {
         const meta = POOL_META[pool];
         return (
           <div key={pool} className={`rounded-xl border ${meta.border} ${meta.bg} p-3 space-y-1.5`} data-testid={`winners-${pool}`}>
-            <p className={`text-[11px] font-black uppercase tracking-wider ${meta.text}`}>Urne {meta.label}</p>
+            <p className={`text-[11px] font-black uppercase tracking-wider ${meta.text}`}>Urne {poolLabel(campaign, pool)}</p>
             {list.map((w) => (
               <div key={w.ticket_id} className="flex items-center gap-3 bg-slate-900/60 rounded-lg px-3 py-2">
                 <span className="w-9 h-9 rounded-full bg-fuchsia-500/20 text-fuchsia-200 grid place-items-center text-xs font-black shrink-0">{w.rank}{w.rank === 1 ? "er" : "e"}</span>

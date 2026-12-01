@@ -37,7 +37,7 @@ const TicketChecker = ({ slug }) => {
           {res.found && (
             <div className="space-y-1">
               <p className="text-white font-bold font-mono tracking-widest text-lg">{res.number}</p>
-              <p className="text-emerald-100">Ticket <span className="font-bold" style={{ color: POOL[res.pool]?.color }}>{POOL[res.pool]?.label}</span> · émis le {fdate(res.issued_at)} · <span className="text-emerald-300">participation enregistrée ✓</span></p>
+              <p className="text-emerald-100">Ticket <span className="font-bold" style={{ color: POOL[res.pool]?.color }}>{res.pool_label || POOL[res.pool]?.label}</span> · émis le {fdate(res.issued_at)} · <span className="text-emerald-300">participation enregistrée ✓</span></p>
               {res.status === "drawn" && (res.is_winner
                 ? <p className="text-amber-200 font-bold flex items-center gap-1 text-base"><Trophy className="w-4 h-4" /> Félicitations ! Vous remportez le lot n°{res.prize_rank} : {res.prize_label}</p>
                 : <p className="text-white/70">Ce ticket n'a pas été tiré au sort cette fois-ci. Merci pour votre participation !</p>)}
@@ -102,7 +102,7 @@ export default function LotteryPublicPage() {
               {["standard", "premium"].map((pool) => (
                 <div key={pool} className="rounded-3xl border border-white/10 bg-white/5 p-5" data-testid={`public-pool-${pool}`}>
                   <div className="flex items-center justify-between">
-                    <p className="font-black tracking-wider" style={{ color: POOL[pool].color }}>Ticket {POOL[pool].label}</p>
+                    <p className="font-black tracking-wider" style={{ color: POOL[pool].color }}>Ticket {data.pool_labels?.[pool] || POOL[pool].label}</p>
                     <span className="text-xs text-white/60">{data.counts?.[pool] || 0} ticket{(data.counts?.[pool] || 0) > 1 ? "s" : ""}</span>
                   </div>
                   <p className="text-white/60 text-sm mt-1">Pour tout achat à partir de <b className="text-white">{fmt(data[`${pool}_min`])} F</b></p>
@@ -123,7 +123,7 @@ export default function LotteryPublicPage() {
                 <div className="mt-3 grid sm:grid-cols-2 gap-2">
                   {data.winners.sort((a, b) => (a.pool === b.pool ? a.rank - b.rank : a.pool === "premium" ? -1 : 1)).map((w) => (
                     <div key={w.ticket_number} className="rounded-2xl bg-black/30 border border-white/10 p-3">
-                      <p className="text-[11px] uppercase tracking-wider" style={{ color: POOL[w.pool].color }}>{POOL[w.pool].label} · Lot n°{w.rank}</p>
+                      <p className="text-[11px] uppercase tracking-wider" style={{ color: POOL[w.pool].color }}>{data.pool_labels?.[w.pool] || POOL[w.pool].label} · Lot n°{w.rank}</p>
                       <p className="font-mono text-xl font-black tracking-widest">{w.ticket_number}</p>
                       <p className="text-white/70 text-sm">{w.prize}</p>
                     </div>

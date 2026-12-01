@@ -8,7 +8,7 @@ import { Ticket, Settings2, Link2, MonitorPlay, Copy, Plus, History, Archive, Us
 import CampaignForm from "./lottery/CampaignForm";
 import ParticipantsList from "./lottery/ParticipantsList";
 import WinnersPanel from "./lottery/WinnersPanel";
-import { API, POOL_META, STATUS_META, fmt, fdate } from "./lottery/lotteryUtils";
+import { API, POOL_META, STATUS_META, fmt, fdate, poolLabel } from "./lottery/lotteryUtils";
 
 const KpiTile = ({ label, value, sub, color, testid }) => (
   <div className="rounded-2xl border border-slate-700/60 bg-slate-900/60 p-3 relative overflow-hidden" data-testid={testid}>
@@ -84,12 +84,12 @@ const LotteryTab = ({ currentUser }) => {
           <div className="w-12 h-12 rounded-2xl grid place-items-center bg-rose-500/20"><Ticket className="w-6 h-6 text-rose-300" /></div>
           <div>
             <h2 className="text-white font-black text-lg leading-tight">Tirage au sort</h2>
-            <p className="text-slate-400 text-xs">Un ticket STANDARD dès {fmt(campaign?.standard_min || 2000)} F d'achat, PREMIUM dès {fmt(campaign?.premium_min || 5000)} F.</p>
+            <p className="text-slate-400 text-xs">Un ticket {poolLabel(campaign, "standard")} dès {fmt(campaign?.standard_min || 2000)} F d'achat, {poolLabel(campaign, "premium")} dès {fmt(campaign?.premium_min || 5000)} F.</p>
           </div>
         </div>
         <div className="flex gap-2">
           {campaign && mode === "view" && isAdmin && (
-            <Button variant="outline" onClick={() => setMode("edit")} className="h-10 border-slate-600 text-slate-300" data-testid="edit-campaign-btn"><Settings2 className="w-4 h-4 mr-1" /> Réglages</Button>
+            <Button variant="outline" onClick={() => setMode("edit")} className="h-10 border-slate-600 text-slate-300" data-testid="edit-campaign-btn"><Settings2 className="w-4 h-4 mr-1" /> {campaign.status === "drawn" ? "Renommer" : "Réglages & renommer"}</Button>
           )}
           {canCreate && mode === "view" && (
             <Button onClick={() => setMode("create")} className="h-10 bg-rose-600 hover:bg-rose-700 font-semibold" data-testid="new-campaign-btn"><Plus className="w-4 h-4 mr-1" /> Nouvelle campagne</Button>
@@ -120,15 +120,15 @@ const LotteryTab = ({ currentUser }) => {
             </div>
             <div className="flex gap-2 text-xs text-slate-300">
               {["standard", "premium"].map((p) => (
-                <span key={p} className={`px-2 py-1 rounded-lg border ${POOL_META[p].border} ${POOL_META[p].bg} ${POOL_META[p].text}`}>{(campaign.prizes?.[p] || []).length} lot{(campaign.prizes?.[p] || []).length > 1 ? "s" : ""} {POOL_META[p].label}</span>
+                <span key={p} className={`px-2 py-1 rounded-lg border ${POOL_META[p].border} ${POOL_META[p].bg} ${POOL_META[p].text}`}>{(campaign.prizes?.[p] || []).length} lot{(campaign.prizes?.[p] || []).length > 1 ? "s" : ""} {poolLabel(campaign, p)}</span>
               ))}
             </div>
           </div>
 
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             <KpiTile label="Participants" value={counts.total || 0} sub="tickets émis" color="#f43f5e" testid="kpi-total" />
-            <KpiTile label="Tickets STANDARD" value={counts.standard || 0} sub={`≥ ${fmt(campaign.standard_min)} F`} color={POOL_META.standard.color} testid="kpi-standard" />
-            <KpiTile label="Tickets PREMIUM" value={counts.premium || 0} sub={`≥ ${fmt(campaign.premium_min)} F`} color={POOL_META.premium.color} testid="kpi-premium" />
+            <KpiTile label={`Tickets ${poolLabel(campaign, "standard")}`} value={counts.standard || 0} sub={`≥ ${fmt(campaign.standard_min)} F`} color={POOL_META.standard.color} testid="kpi-standard" />
+            <KpiTile label={`Tickets ${poolLabel(campaign, "premium")}`} value={counts.premium || 0} sub={`≥ ${fmt(campaign.premium_min)} F`} color={POOL_META.premium.color} testid="kpi-premium" />
             <KpiTile label="Achats concernés" value={`${fmt(counts.amount)} F`} sub="cumul des factures" color="#10b981" testid="kpi-amount" />
           </div>
 

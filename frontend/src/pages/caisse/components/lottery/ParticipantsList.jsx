@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Search, Pencil, Check, X, Trophy, Loader2 } from "lucide-react";
-import { API, POOL_META, fmt } from "./lotteryUtils";
+import { API, POOL_META, fmt, poolLabel } from "./lotteryUtils";
 
 const TicketRow = ({ t, canEdit, onSaved }) => {
   const [editing, setEditing] = useState(false);
@@ -99,7 +99,7 @@ const ParticipantsList = ({ campaign, currentUser, refreshKey }) => {
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="N° de ticket, client, téléphone, n° de bon…" className="h-10 pl-9 bg-slate-900 border-slate-600 text-white" data-testid="participants-search" />
         </div>
         <div className="flex gap-1">
-          {[["all", `Tous · ${counts.total || 0}`], ["standard", `STANDARD · ${counts.standard || 0}`], ["premium", `PREMIUM · ${counts.premium || 0}`]].map(([k, label]) => (
+          {[["all", `Tous · ${counts.total || 0}`], ["standard", `${poolLabel(campaign, "standard")} · ${counts.standard || 0}`], ["premium", `${poolLabel(campaign, "premium")} · ${counts.premium || 0}`]].map(([k, label]) => (
             <button key={k} type="button" onClick={() => setPool(k)} className={`h-10 px-3 rounded-lg text-xs font-bold border transition-colors ${pool === k ? "bg-rose-600 border-rose-500 text-white" : "bg-slate-900 border-slate-700 text-slate-300 hover:border-slate-500"}`} data-testid={`pool-filter-${k}`}>{label}</button>
           ))}
         </div>
