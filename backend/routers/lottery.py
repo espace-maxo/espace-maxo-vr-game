@@ -288,25 +288,41 @@ async def update_campaign(campaign_id: str, data: CampaignUpdate):
         update["name"] = update["name"].strip() or campaign["name"]
     if "pool_labels" in update:
         update["pool_labels"] = _clean_pool_labels(update["pool_labels"], campaign.get("pool_labels"))
+    extra_draw = []
     if "prizes" in update:
         new_prizes = {p: [dict(x) for x in (update["prizes"].get(p) or [])] for p in POOLS}
         if drawn:
-            # Conserver le nombre de lots : seuls les libellés changent, et on propage aux gagnants/tickets
-            old_prizes = campaign.get("prizes") or {}
+            # Après tirage : renommage libre, retrait d'un lot (son gagnant est retiré) ou ajout d'un lot
+            # (un gagnant complémentaire est tiré immédiatement parmi les tickets non gagnants).
+            winners = list(campaign.get("winners") or [])
             for p in POOLS:
-                olds = sorted(old_prizes.get(p) or [], key=lambda x: x["rank"])
-                news = sorted(new_prizes.get(p) or [], key=lambda x: x["rank"])
-                if len(news) != len(olds):
-                    raise HTTPException(status_code=400, detail="Après le tirage, on peut renommer les lots mais pas en ajouter ou en retirer")
-                for o, n in zip(olds, news):
-                    n["rank"] = o["rank"]
-                    n["label"] = (n.get("label") or "").strip() or o["label"]
-            winners = campaign.get("winners") or []
-            for w in winners:
-                match = next((x for x in new_prizes.get(w["pool"], []) if x["rank"] == w["rank"]), None)
-                if match:
-                    w["prize"] = match["label"]
-                    await db.lottery_tickets.update_one({"id": w["ticket_id"]}, {"$set": {"prize_label": match["label"]}})
+                news = [n for n in (new_prizes.get(p) or []) if (n.get("label") or "").strip()]
+                for i, n in enumerate(news):
+                    n["rank"] = i + 1
+                    n["label"] = n["label"].strip()
+                new_prizes[p] = news
+                pool_winners = sorted([w for w in winners if w["pool"] == p], key=lambda w: w["rank"])
+                # Lots retirés → gagnants retirés
+                for w in pool_winners[len(news):]:
+                    winners.remove(w)
+                    await db.lottery_tickets.update_one({"id": w["ticket_id"]}, {"$set": {"is_winner": False, "prize_rank": None, "prize_label": None}})
+                # Lots conservés → libellé propagé
+                for w in pool_winners[:len(news)]:
+                    prize = news[w["rank"] - 1] if w["rank"] - 1 < len(news) else None
+                    if prize:
+                        w["prize"] = prize["label"]
+                        await db.lottery_tickets.update_one({"id": w["ticket_id"]}, {"$set": {"prize_label": prize["label"]}})
+                # Lots ajoutés → tirage complémentaire
+                taken = {w["ticket_id"] for w in winners}
+                missing = [pr for pr in news if not any(w["pool"] == p and w["rank"] == pr["rank"] for w in winners)]
+                if missing:
+                    candidates = [t for t in await db.lottery_tickets.find({"campaign_id": campaign_id, "pool": p, "revoked": {"$ne": True}}, {"_id": 0, "id": 1, "number": 1}).to_list(100000) if t["id"] not in taken]
+                    picked = _rng.sample(candidates, min(len(missing), len(candidates)))
+                    for prize, t in zip(missing, picked):
+                        w = {"ticket_id": t["id"], "ticket_number": t["number"], "pool": p, "rank": prize["rank"], "prize": prize["label"], "claimed": False, "claimed_at": None, "drawn_at": _now_iso(), "complementary": True}
+                        winners.append(w)
+                        extra_draw.append(w)
+                        await db.lottery_tickets.update_one({"id": t["id"]}, {"$set": {"is_winner": True, "prize_rank": prize["rank"], "prize_label": prize["label"]}})
             update["winners"] = winners
         update["prizes"] = new_prizes
     start = update.get("start_date", campaign["start_date"])
@@ -325,7 +341,7 @@ async def update_campaign(campaign_id: str, data: CampaignUpdate):
                 {"lottery_ticket.campaign_id": campaign_id, "lottery_ticket.pool": p},
                 {"$set": {"lottery_ticket.pool_label": pool_label(fresh, p), "lottery_ticket.campaign_name": fresh["name"]}},
             )
-    return {"success": True, "campaign": await _with_counts(fresh)}
+    return {"success": True, "campaign": await _with_counts(fresh), "extra_winners": extra_draw}
 
 
 @router.post("/campaigns/{campaign_id}/close")

@@ -61,9 +61,7 @@ const CampaignForm = ({ campaign, currentUser, onSaved, onCancel }) => {
 
   const save = async () => {
     if (!form.name.trim()) return toast.error("Donnez un nom à la campagne");
-    const prizes = locked
-      ? form.prizes
-      : { standard: form.prizes.standard.filter((p) => p.label.trim()), premium: form.prizes.premium.filter((p) => p.label.trim()) };
+    const prizes = { standard: form.prizes.standard.filter((p) => p.label.trim()), premium: form.prizes.premium.filter((p) => p.label.trim()) };
     if (!prizes.standard.length && !prizes.premium.length) return toast.error("Ajoutez au moins un lot");
     if (!form.pool_labels.standard.trim() || !form.pool_labels.premium.trim()) return toast.error("Donnez un nom à chaque type de ticket");
     setSaving(true);
@@ -72,7 +70,9 @@ const CampaignForm = ({ campaign, currentUser, onSaved, onCancel }) => {
       const res = campaign
         ? await axios.put(`${API}/lottery/campaigns/${campaign.id}`, payload)
         : await axios.post(`${API}/lottery/campaigns`, payload);
+      const extra = res.data?.extra_winners || [];
       toast.success(campaign ? "Campagne mise à jour — nouveaux noms appliqués partout (reçus, page publique, écran)" : "Campagne lancée ! Les tickets sont désormais émis automatiquement.");
+      if (extra.length) toast.info(`🎉 ${extra.length} lot${extra.length > 1 ? "s" : ""} ajouté${extra.length > 1 ? "s" : ""} : gagnant${extra.length > 1 ? "s" : ""} tiré${extra.length > 1 ? "s" : ""} parmi les tickets non gagnants → ${extra.map((w) => w.ticket_number).join(", ")}`, { duration: 12000 });
       onSaved?.(res.data.campaign);
     } catch (err) {
       toast.error(err?.response?.data?.detail || "Erreur lors de l'enregistrement");
@@ -118,10 +118,10 @@ const CampaignForm = ({ campaign, currentUser, onSaved, onCancel }) => {
         </div>
       </div>
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-        <PrizeList pool="standard" label={form.pool_labels.standard || "STANDARD"} prizes={form.prizes.standard} lockStructure={locked} onChange={(l) => upd({ prizes: { ...form.prizes, standard: l } })} />
-        <PrizeList pool="premium" label={form.pool_labels.premium || "PREMIUM"} prizes={form.prizes.premium} lockStructure={locked} onChange={(l) => upd({ prizes: { ...form.prizes, premium: l } })} />
+        <PrizeList pool="standard" label={form.pool_labels.standard || "STANDARD"} prizes={form.prizes.standard} onChange={(l) => upd({ prizes: { ...form.prizes, standard: l } })} />
+        <PrizeList pool="premium" label={form.pool_labels.premium || "PREMIUM"} prizes={form.prizes.premium} onChange={(l) => upd({ prizes: { ...form.prizes, premium: l } })} />
       </div>
-      {locked && <p className="text-xs text-amber-300/90">Tirage déjà effectué : vous pouvez renommer la campagne, les types de tickets et les lots. Les dates, seuils et nombre de lots ne changent plus.</p>}
+      {locked && <p className="text-xs text-amber-300/90" data-testid="locked-note">Tirage déjà effectué : vous pouvez renommer la campagne, les types de tickets et les lots, retirer un lot (son gagnant est retiré) ou en ajouter (un gagnant complémentaire est tiré aussitôt parmi les tickets non gagnants). Les dates et seuils ne changent plus.</p>}
       <div className="flex justify-end gap-2">
         {onCancel && <Button variant="outline" onClick={onCancel} className="border-slate-600 text-slate-300" data-testid="campaign-cancel">Annuler</Button>}
         <Button onClick={save} disabled={saving} className="bg-rose-600 hover:bg-rose-700 font-semibold" data-testid="campaign-save">
