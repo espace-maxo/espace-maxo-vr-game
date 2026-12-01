@@ -97,6 +97,7 @@ import NotificationsTab from "./caisse/components/NotificationsTab";
 import CurrentAccountsTab from "./caisse/components/CurrentAccountsTab";
 import TipsTab from "./caisse/components/TipsTab";
 import LotteryTab from "./caisse/components/LotteryTab";
+import MonthlyHistoryView from "./caisse/components/MonthlyHistoryView";
 import { announceLotteryTicket } from "./caisse/components/lottery/lotteryUtils";
 import BeninRestooTab from "./caisse/components/BeninRestooTab";
 import AchatsTab from "./caisse/components/AchatsTab";
@@ -6041,6 +6042,11 @@ _Responsable Op. & Log - Espace Maxo_
           {/* ==================== POURBOIRES (Admin + Manager + Server) ==================== */}
           <TabsContent value="tips">
             <TipsTab currentUser={currentUser} />
+          </TabsContent>
+
+          {/* ==================== HISTORIQUE MENSUEL DES VENTES (Admin) ==================== */}
+          <TabsContent value="monthly_history">
+            <MonthlyHistoryView />
           </TabsContent>
 
           {/* ==================== TIRAGE AU SORT (Admin + Manager) ==================== */}

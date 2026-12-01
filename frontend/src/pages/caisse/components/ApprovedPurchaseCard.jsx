@@ -14,9 +14,9 @@ const DEST = { cuisine: "🍳 Cuisine", bar: "🍹 Bar", salle: "🪑 Salle", je
 const ApprovedPurchaseCard = ({
   expense: e, currentUser, updateExpense, deleteExpense, convertExpenseToPO,
   printExpensePDF, printSingleExpenseTicket, fetchExpenses,
-  selectionMode = false, selectedIds, toggleSelection,
+  selectionMode = false, selectedIds, toggleSelection, defaultOpen = true,
 }) => {
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(defaultOpen);
   const isAdmin = currentUser?.role === "admin";
   const canAct = isAdmin || currentUser?.role === "manager";
   const nItems = e.is_group ? (e.items || []).filter((it) => !it.struck).length : 1;
@@ -30,7 +30,7 @@ const ApprovedPurchaseCard = ({
       data-testid={`approved-card-${e.id}`}
     >
       <div className="absolute inset-y-0 left-0 w-1.5 bg-emerald-500/80" />
-      <div className="pl-4 pr-3 pt-3 pb-2">
+      <div className="pl-4 pr-3 pt-3 pb-2 cursor-pointer" onClick={selectionMode ? undefined : () => setOpen((v) => !v)} data-testid={`approved-head-${e.id}`}>
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2 flex-wrap">

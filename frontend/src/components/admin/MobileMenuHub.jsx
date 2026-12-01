@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, ChevronRight, Search, X, Lock, LogOut } from "lucide-react";
-import { familiesForRole, findMenuItem, flatItemsForRole } from "./caisseMenu";
+import { familiesForRole, findMenuItem, flatItemsForRole, itemVisible, MOBILE_QUICK_ACCESS } from "./caisseMenu";
 import { MenuTile } from "./MenuTile";
 
 const ROLE_LABEL = { admin: "Administrateur", manager: "Resp. Op.", server: "Agent" };
@@ -23,6 +23,7 @@ export default function MobileMenuHub({ open, onClose, activeTab, setActiveTab, 
   const q = search.trim().toLowerCase();
   const results = q ? allItems.filter((i) => i.label.toLowerCase().includes(q) || (i.sub || "").toLowerCase().includes(q) || i.familyLabel.toLowerCase().includes(q)) : [];
   const { item: current } = findMenuItem(activeTab);
+  const quick = MOBILE_QUICK_ACCESS.map((q) => ({ ...findMenuItem(q.value).item, quickLabel: q.label })).filter((it) => it?.value && itemVisible(it, role));
   const name = currentUser?.full_name || currentUser?.username || "—";
 
   const ItemRow = ({ it, showFamily = false }) => {
@@ -115,6 +116,26 @@ export default function MobileMenuHub({ open, onClose, activeTab, setActiveTab, 
                 </div>
               </button>
             )}
+            {quick.length > 0 && (
+              <div className="mb-5" data-testid="hub-quick-access">
+                <p className="text-slate-500 text-[10px] uppercase tracking-[0.18em] font-bold mb-2 px-1">Accès rapides</p>
+                <div className="grid grid-cols-2 gap-3">
+                  {quick.map((it) => {
+                    const active = activeTab === it.value;
+                    return (
+                      <button key={it.value} type="button" onClick={() => go(it.value)} className="mmh-card" data-active={active} style={{ "--hex": it.hex, minHeight: 104 }} data-testid={`hub-quick-${it.value}`}>
+                        <MenuTile icon={it.icon} hex={it.hex} size="lg" active={active} />
+                        <div className="min-w-0 w-full">
+                          <p className="text-white text-[14.5px] font-bold tracking-tight leading-tight">{it.quickLabel}</p>
+                          <p className="text-slate-500 text-[11.5px] leading-snug mt-0.5">{it.sub}</p>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+            <p className="text-slate-500 text-[10px] uppercase tracking-[0.18em] font-bold mb-2 px-1">Tous les modules</p>
             <div className="grid grid-cols-2 gap-3">
               {families.map((f) => {
                 const famActive = f.items.some((i) => i.value === activeTab);

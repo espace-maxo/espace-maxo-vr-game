@@ -4,7 +4,7 @@ import {
   Sunrise, BadgePercent, TrendingUp, BookOpen, Scale, Truck, Landmark, Banknote, Coins,
   PackageSearch, Users, Sparkles, MessageSquareText,
   BellRing, UserCog, KeyRound, ShieldCheck, Star, Globe, UserCheck,
-  Briefcase, Warehouse, PiggyBank, BookMarked, Bell, Shield, UserCircle, Ticket,
+  Briefcase, Warehouse, PiggyBank, BookMarked, Bell, Shield, UserCircle, Ticket, CalendarRange,
 } from "lucide-react";
 
 export const FAMILIES = [
@@ -38,6 +38,7 @@ export const FAMILIES = [
       { value: "journee", label: "Journée", sub: "Ouverture / Clôture", icon: Sunrise, hex: "#f59e0b", roles: ["admin", "manager"], testid: "tab-journee" },
       { value: "point_caisse", label: "Point de la Caisse", sub: "Fin de journée", icon: BadgePercent, hex: "#10b981", roles: ["admin", "manager"], testid: "tab-point-caisse" },
       { value: "stats", label: "Statistiques", sub: "Performance", icon: TrendingUp, hex: "#22c55e", badge: "stats", roles: ["admin"], testid: "nav-stats" },
+      { value: "monthly_history", label: "Historique mensuel", sub: "Ventes mois par mois", icon: CalendarRange, hex: "#0ea5e9", roles: ["admin"], testid: "nav-monthly-history" },
       { value: "forecasts", label: "Journal", sub: "Mouvements", icon: BookOpen, hex: "#a855f7", roles: ["admin"], testid: "tab-forecasts" },
       { value: "hebdo", label: "Faire le point", sub: "Synthèse hebdo", icon: Scale, hex: "#06b6d4", roles: ["manager", "admin"], testid: "caisse-tab-hebdo" },
       { value: "benin_restoo", label: "Benin Restoo", sub: "Paiements différés", icon: Truck, hex: "#14b8a6", roles: ["admin", "manager"], testid: "tab-benin-restoo" },
@@ -111,4 +112,12 @@ export const BOTTOM_NAV = [
   { value: "mon_point", roles: ["server"] },
   { value: "bons" },
   { value: "invoices" },
+];
+
+// Accès rapides affichés en tête du menu téléphone
+export const MOBILE_QUICK_ACCESS = [
+  { value: "achats", label: "Achats" },
+  { value: "monthly_history", label: "Historique mensuel" },
+  { value: "journee", label: "Ouverture de la journée" },
+  { value: "invoices", label: "Factures" },
 ];

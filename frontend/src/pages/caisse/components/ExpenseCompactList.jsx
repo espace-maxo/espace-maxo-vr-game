@@ -241,8 +241,10 @@ const ExpenseCompactList = ({
           const Icon = g.icon;
           const total = g.items.reduce((s, e) => s + (e.amount || 0), 0);
           if (g.key === "approved" && achatsSubView === "valides") {
+            const months = groupExpensesByMonth(g.items);
+            const currentYm = new Date().toISOString().slice(0, 7);
             return (
-              <div key={g.key} className="space-y-2" data-testid="approved-purchases-view">
+              <div key={g.key} className="space-y-3" data-testid="approved-purchases-view">
                 <div className="flex items-center justify-between gap-2 px-1 pt-1">
                   <span className="flex items-center gap-2 text-emerald-300 text-sm font-bold uppercase tracking-wider">
                     <CheckCircle className="w-4 h-4" /> Achats validés
@@ -250,22 +252,59 @@ const ExpenseCompactList = ({
                   </span>
                   <span className="text-sm font-black text-emerald-300 tabular-nums">{formatPrice(total)} F</span>
                 </div>
-                {g.items.map((e) => (
-                  <ApprovedPurchaseCard
-                    key={e.id}
-                    expense={e}
-                    currentUser={currentUser}
-                    updateExpense={updateExpense}
-                    deleteExpense={deleteExpense}
-                    convertExpenseToPO={convertExpenseToPO}
-                    printExpensePDF={printExpensePDF}
-                    printSingleExpenseTicket={printSingleExpenseTicket}
-                    fetchExpenses={fetchExpenses}
-                    selectionMode={selectionMode}
-                    selectedIds={selectedIds}
-                    toggleSelection={toggleSelection}
-                  />
-                ))}
+                {months.map((mgroup) => {
+                  const compoundKey = `approved-${mgroup.key}`;
+                  const monthOpen = openMonths.has(compoundKey) || (!openMonths.has(`closed-${compoundKey}`) && mgroup.key === currentYm);
+                  const toggle = () => setOpenMonths((prev) => {
+                    const next = new Set(prev);
+                    if (monthOpen) { next.delete(compoundKey); next.add(`closed-${compoundKey}`); }
+                    else { next.add(compoundKey); next.delete(`closed-${compoundKey}`); }
+                    return next;
+                  });
+                  return (
+                    <div key={mgroup.key} className="rounded-2xl border border-slate-700/60 bg-slate-900/40 overflow-hidden" data-testid={`approved-month-${mgroup.key}`}>
+                      <button
+                        type="button"
+                        onClick={toggle}
+                        className="w-full flex items-center justify-between gap-3 px-4 py-3 text-left active:bg-slate-800/60"
+                        aria-expanded={monthOpen}
+                        data-testid={`approved-month-header-${mgroup.key}`}
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/30 grid place-items-center shrink-0">
+                            {monthOpen ? <ChevronDown className="w-5 h-5 text-emerald-300" /> : <ChevronRight className="w-5 h-5 text-emerald-300" />}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-white font-bold text-base capitalize truncate">{monthLabel(mgroup.key)}</p>
+                            <p className="text-slate-400 text-xs">{mgroup.items.length} achat{mgroup.items.length > 1 ? "s" : ""} · {mgroup.top_categories.map(([c]) => c).join(", ")}</p>
+                          </div>
+                        </div>
+                        <span className="text-emerald-300 font-black text-base sm:text-lg tabular-nums shrink-0">{formatPrice(mgroup.total)} F</span>
+                      </button>
+                      {monthOpen && (
+                        <div className="px-2 pb-2 space-y-2">
+                          {mgroup.items.map((e) => (
+                            <ApprovedPurchaseCard
+                              key={e.id}
+                              expense={e}
+                              currentUser={currentUser}
+                              updateExpense={updateExpense}
+                              deleteExpense={deleteExpense}
+                              convertExpenseToPO={convertExpenseToPO}
+                              printExpensePDF={printExpensePDF}
+                              printSingleExpenseTicket={printSingleExpenseTicket}
+                              fetchExpenses={fetchExpenses}
+                              selectionMode={selectionMode}
+                              selectedIds={selectedIds}
+                              toggleSelection={toggleSelection}
+                              defaultOpen={false}
+                            />
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             );
           }
