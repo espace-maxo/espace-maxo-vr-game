@@ -206,6 +206,16 @@ async def _seed_initial_data():
             await _lottery_idx()
         except Exception as e:
             logger.error(f"Lottery indexes failed: {e}")
+        try:
+            # Index pour l'historique mensuel (regex ancrée ^YYYY-MM sur created_at, bornes de dates)
+            await db.invoices.create_index([("validation_status", 1), ("created_at", 1)])
+            await db.invoices.create_index("assigned_week")
+            await db.expenses.create_index("created_at")
+            await db.expenses.create_index("posting_date")
+            await db.location_reservations.create_index("reservation_date")
+            await db.financial_points.create_index("date")
+        except Exception as e:
+            logger.error(f"Report indexes failed: {e}")
 
     try:
         asyncio.create_task(_bg_seed())

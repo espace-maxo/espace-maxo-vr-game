@@ -652,8 +652,12 @@ async def get_revenue_by_payment_method(week_start: str = None, date: str = None
 
 # ==================== HISTORIQUE MENSUEL (Admin) ====================
 
+_MONTHLY_CACHE: dict = {}
+_MONTHLY_CACHE_TTL = 300  # 5 min pour les mois passés (le mois courant n'est jamais mis en cache)
+
+
 @router.get("/reports/monthly-history")
-async def get_monthly_history(start_year: int = 2026, start_month: int = 1):
+async def get_monthly_history(start_year: int = 2026, start_month: int = 1, end_year: int = None, end_month: int = None):
     """Historique consolidé mois par mois pour l'Admin.
 
     Pour chaque mois depuis (start_year, start_month) jusqu'à mois en cours :
@@ -669,11 +673,14 @@ async def get_monthly_history(start_year: int = 2026, start_month: int = 1):
     try:
         now = datetime.now(timezone.utc)
         cur_year, cur_month = now.year, now.month
+        last_year, last_month = cur_year, cur_month
+        if end_year and end_month and (end_year, end_month) < (cur_year, cur_month):
+            last_year, last_month = end_year, end_month
 
-        # Liste des (year, month) entre start et maintenant
+        # Liste des (year, month) entre start et fin (par défaut : maintenant)
         months = []
         y, m = start_year, start_month
-        while (y, m) <= (cur_year, cur_month):
+        while (y, m) <= (last_year, last_month):
             months.append((y, m))
             m += 1
             if m > 12:
@@ -681,6 +688,11 @@ async def get_monthly_history(start_year: int = 2026, start_month: int = 1):
 
         out = []
         for y, m in months:
+            is_current = (y, m) == (cur_year, cur_month)
+            cached = _MONTHLY_CACHE.get((y, m))
+            if cached and not is_current and (now.timestamp() - cached[0]) < _MONTHLY_CACHE_TTL:
+                out.append(cached[1])
+                continue
             date_prefix = f"{y}-{m:02d}"
             last_day_num = calendar.monthrange(y, m)[1]
             month_start = f"{date_prefix}-01"
@@ -788,18 +800,10 @@ async def get_monthly_history(start_year: int = 2026, start_month: int = 1):
             # 🆕 Période effective = posting_date (régularisations) si défini, sinon created_at.
             expenses = await db.expenses.find({
                 "status": {"$in": ["paid", "approved", "purchased", "fulfilled", "completed"]},
-                "$expr": {
-                    "$and": [
-                        {"$gte": [
-                            {"$ifNull": ["$posting_date", {"$substr": ["$created_at", 0, 10]}]},
-                            month_start,
-                        ]},
-                        {"$lte": [
-                            {"$ifNull": ["$posting_date", {"$substr": ["$created_at", 0, 10]}]},
-                            month_end,
-                        ]},
-                    ]
-                },
+                "$or": [
+                    {"posting_date": {"$gte": month_start, "$lte": month_end}},
+                    {"posting_date": {"$in": [None]}, "created_at": {"$regex": f"^{date_prefix}"}},
+                ],
             }, {"_id": 0}).to_list(5000)
             expenses_total = 0
             expenses_count = 0
@@ -895,6 +899,8 @@ async def get_monthly_history(start_year: int = 2026, start_month: int = 1):
                     "total": sum(inv.get("total", 0) for inv in personnel_bons),
                 },
             })
+            if not is_current:
+                _MONTHLY_CACHE[(y, m)] = (now.timestamp(), out[-1])
 
         # Plus récent en premier
         out.reverse()

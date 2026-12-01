@@ -418,32 +418,76 @@ const MonthCard = ({ m, open, onToggle }) => {
   );
 };
 
+const START = { year: 2026, month: 1 };
+const monthsToLoad = () => {
+  const now = new Date();
+  const list = [];
+  let y = now.getFullYear(), m = now.getMonth() + 1;
+  while (y > START.year || (y === START.year && m >= START.month)) {
+    list.push({ year: y, month: m, key: `${y}-${String(m).padStart(2, "0")}` });
+    m -= 1;
+    if (m < 1) { m = 12; y -= 1; }
+  }
+  return list;
+};
+
 const MonthlyHistoryView = () => {
   const [months, setMonths] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [progress, setProgress] = useState({ done: 0, total: 0 });
+  const [failed, setFailed] = useState([]);
   const [openIds, setOpenIds] = useState(new Set());
+  const runRef = React.useRef(0);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const r = await axios.get(`${API}/reports/monthly-history`, {
-        params: { start_year: 2026, start_month: 1 },
-        timeout: 60000,
-      });
-      const list = r.data.months || [];
-      setMonths(list);
-      // Ouvrir automatiquement le mois en cours
-      if (list.length > 0) {
-        setOpenIds(new Set([list[0].month_label]));
-      }
-    } catch (e) {
-      toast.error("Erreur chargement historique mensuel");
-    } finally {
-      setLoading(false);
-    }
+  const fetchMonth = useCallback(async (mo) => {
+    const r = await axios.get(`${API}/reports/monthly-history`, {
+      params: { start_year: mo.year, start_month: mo.month, end_year: mo.year, end_month: mo.month },
+      timeout: 45000,
+    });
+    return (r.data.months || [])[0] || null;
   }, []);
 
-  useEffect(() => { load(); }, [load]);
+  // Chargement progressif, mois par mois (du plus récent au plus ancien) :
+  // chaque mois s'affiche dès qu'il est prêt au lieu d'attendre une seule grosse requête.
+  const load = useCallback(async () => {
+    const run = ++runRef.current;
+    const todo = monthsToLoad();
+    setLoading(true);
+    setMonths([]);
+    setFailed([]);
+    setProgress({ done: 0, total: todo.length });
+    let first = true;
+    for (const mo of todo) {
+      if (runRef.current !== run) return;
+      try {
+        const data = await fetchMonth(mo);
+        if (runRef.current !== run) return;
+        if (data) {
+          setMonths((prev) => [...prev.filter((x) => x.month_label !== data.month_label), data].sort((a, b) => b.month_label.localeCompare(a.month_label)));
+          if (first) { setOpenIds(new Set([data.month_label])); first = false; }
+        }
+      } catch (e) {
+        if (runRef.current !== run) return;
+        setFailed((prev) => [...prev, mo]);
+      } finally {
+        if (runRef.current === run) setProgress((p) => ({ ...p, done: p.done + 1 }));
+      }
+    }
+    if (runRef.current === run) setLoading(false);
+  }, [fetchMonth]);
+
+  const retryMonth = useCallback(async (mo) => {
+    setFailed((prev) => prev.filter((x) => x.key !== mo.key));
+    try {
+      const data = await fetchMonth(mo);
+      if (data) setMonths((prev) => [...prev.filter((x) => x.month_label !== data.month_label), data].sort((a, b) => b.month_label.localeCompare(a.month_label)));
+    } catch (e) {
+      setFailed((prev) => [...prev, mo]);
+      toast.error(`Impossible de charger ${MONTH_NAMES[mo.month - 1]} ${mo.year}`);
+    }
+  }, [fetchMonth]);
+
+  useEffect(() => { load(); return () => { runRef.current += 1; }; }, [load]);
 
   const toggle = (id) => {
     setOpenIds((prev) => {
@@ -540,13 +584,26 @@ const MonthlyHistoryView = () => {
         </div>
       </div>
 
-      {loading && months.length === 0 && (
-        <div className="flex items-center justify-center py-12 text-slate-400">
-          <Loader2 className="w-5 h-5 animate-spin mr-2" /> Chargement…
+      {loading && (
+        <div className="flex items-center gap-3 px-3 py-2 rounded-lg bg-slate-900/60 border border-slate-800/60 text-slate-400 text-[12px]" data-testid="monthly-progress">
+          <Loader2 className="w-4 h-4 animate-spin text-amber-400 flex-shrink-0" />
+          <span className="flex-1">Chargement des mois… {progress.done}/{progress.total}</span>
+          <div className="w-28 h-1.5 rounded-full bg-slate-800 overflow-hidden"><div className="h-full bg-amber-400 transition-all" style={{ width: `${progress.total ? (progress.done / progress.total) * 100 : 0}%` }} /></div>
         </div>
       )}
 
-      {!loading && months.length === 0 && (
+      {failed.length > 0 && (
+        <div className="space-y-1.5" data-testid="monthly-failed">
+          {failed.sort((a, b) => b.key.localeCompare(a.key)).map((mo) => (
+            <div key={mo.key} className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-rose-950/30 border border-rose-500/30 text-[12px]">
+              <span className="text-rose-200">{MONTH_NAMES[mo.month - 1]} {mo.year} — chargement trop long</span>
+              <button type="button" onClick={() => retryMonth(mo)} className="h-7 px-2.5 rounded-md bg-rose-500/20 hover:bg-rose-500/30 text-rose-100 font-semibold" data-testid={`monthly-retry-${mo.key}`}>Réessayer</button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {!loading && months.length === 0 && failed.length === 0 && (
         <div className="py-12 text-center text-slate-500 rounded-xl bg-slate-900/40 border border-dashed border-slate-800/60">
           <Calendar className="w-10 h-10 mx-auto mb-2 opacity-40" />
           <p className="text-[13px]">Aucun mois disponible depuis Janvier 2026.</p>
