@@ -17,7 +17,7 @@ import { Badge } from "@/components/ui/badge";
 import {
   Calendar, TrendingUp, ChevronDown, ChevronRight, FileText,
   Wine, Utensils, Gamepad2, Receipt, Wallet, CreditCard, Smartphone,
-  RefreshCw, Loader2, Printer, Banknote,
+  RefreshCw, Loader2, Printer, Banknote, AlertTriangle,
 } from "lucide-react";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
@@ -110,6 +110,7 @@ function openMonthlyPdf(m) {
     <div class="kpi" style="background:#fdecec"><span>Dépenses & Achats</span><b style="color:#a01010">${fmt(m.expenses_total)} F</b></div>
     <div class="kpi" style="background:${marge >= 0 ? "#e7f5ec" : "#fde2e2"}"><span>Marge brute</span><b style="color:${marge >= 0 ? "#197d3a" : "#a01010"}">${fmt(marge)} F</b></div>
     <div class="kpi"><span>Factures validées</span><b>${m.invoice_count}</b></div>
+    ${(m.benin_restoo?.total || 0) > 0 ? `<div class="kpi" style="background:#fff1e6;border:2px dashed #f97316"><span style="color:#c2410c;font-weight:bold">⚠ NON ENCAISSÉ · Benin Restoo (${m.benin_restoo.count} fact.)</span><b style="color:#c2410c">${fmt(m.benin_restoo.total)} F</b></div>` : ""}
   </div>
   <div class="two-col">
     <div>
@@ -139,6 +140,7 @@ function openMonthlyPdf(m) {
   </div>
   <div class="footer">
     Rapport généré par Caisse Pro — Espace Maxo. Toutes les valeurs sont en F CFA.<br>
+    ${(m.benin_restoo?.total || 0) > 0 ? `<b style="color:#c2410c">Benin Restoo</b> : ${fmt(m.benin_restoo.total)} F en paiement différé, <b>non encaissé</b>, exclu du CA caisse et de la marge.<br>` : ""}
     <b>Total Locations</b> = montant total facturé sur le mois. <b>Avances</b> = effectivement encaissé. <b>Solde</b> = reste dû par les clients.<br>
     Les factures transférées (assigned_week) sont prises en compte sur leur mois cible.
   </div>
@@ -182,6 +184,13 @@ const MonthCard = ({ m, open, onToggle }) => {
               </>
             )}
           </p>
+          {(m.benin_restoo?.total || 0) > 0 && (
+            <p className="mt-1 inline-flex items-center gap-1.5 rounded-md bg-orange-500/15 border border-orange-500/40 px-2 py-0.5 text-[11px] text-orange-200" data-testid={`monthly-benin-badge-${m.month_label}`}>
+              <AlertTriangle className="w-3 h-3 text-orange-300 flex-shrink-0" strokeWidth={2.4} />
+              <span className="font-bold uppercase tracking-wider text-[9.5px]">Non encaissé · Benin Restoo</span>
+              <span className="font-mono font-bold text-orange-100">{fmt(m.benin_restoo.total)} F</span>
+            </p>
+          )}
         </div>
         <button
           type="button"
@@ -259,9 +268,34 @@ const MonthCard = ({ m, open, onToggle }) => {
               </div>
             )}
             <div className="mhc-bilan-row mhc-bilan-total">
-              <span className="mhc-bilan-lbl">Total Recettes</span>
+              <span className="mhc-bilan-lbl">Total Recettes encaissées</span>
               <span className="mhc-bilan-val text-emerald-300">{fmt(totalIncome)} F</span>
             </div>
+
+            {/* ── BENIN RESTOO — recette NON ENCAISSÉE (paiement différé, hors CA) ── */}
+            {(m.benin_restoo?.total || 0) > 0 && (
+              <div className="mhc-bilan-benin" data-testid={`monthly-benin-${m.month_label}`}>
+                <style>{`
+                  .mhc-bilan-benin { background: linear-gradient(90deg, rgba(234, 88, 12, 0.18) 0%, rgba(245, 158, 11, 0.10) 100%); border-top: 2px dashed rgba(251, 146, 60, 0.6); border-bottom: 1px solid rgba(251, 146, 60, 0.35); }
+                  .mhc-bilan-benin .mhc-bilan-lbl { color: rgb(254, 215, 170); }
+                `}</style>
+                <div className="mhc-bilan-row">
+                  <AlertTriangle className="w-4 h-4 text-orange-300 flex-shrink-0" strokeWidth={2.4} />
+                  <span className="mhc-bilan-lbl" style={{ fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', fontSize: '11px' }}>
+                    Recette non encaissée — Benin Restoo
+                  </span>
+                  <span className="mhc-bilan-val text-orange-200" style={{ fontSize: '14px' }}>{fmt(m.benin_restoo.total)} F</span>
+                </div>
+                <div className="mhc-bilan-row indent" style={{ paddingTop: 0 }}>
+                  <span className="mhc-bilan-lbl text-[11px]" style={{ color: 'rgb(253, 186, 116)' }}>
+                    {m.benin_restoo.count} facture{m.benin_restoo.count > 1 ? "s" : ""} en paiement différé · hors CA caisse et hors marge
+                  </span>
+                  {(m.benin_restoo.settled || 0) > 0 && (
+                    <span className="mhc-bilan-val text-emerald-300 text-[11px]">réglé ce mois : {fmt(m.benin_restoo.settled)} F</span>
+                  )}
+                </div>
+              </div>
+            )}
 
             {/* ── DÉPENSES (toujours affichées) ── */}
             <div className="mhc-bilan-row mhc-bilan-section">
@@ -411,6 +445,41 @@ const MonthCard = ({ m, open, onToggle }) => {
             </div>
           )}
 
+          {/* BENIN RESTOO — détail des factures non encaissées */}
+          {(m.benin_restoo?.invoices || []).length > 0 && (
+            <div data-testid={`monthly-benin-detail-${m.month_label}`}>
+              <p className="text-[10px] uppercase tracking-wider text-orange-300 font-bold mb-1.5 flex items-center gap-1.5">
+                <AlertTriangle className="w-3 h-3" strokeWidth={2.4} /> Benin Restoo — non encaissé · <span className="font-mono normal-case">{m.benin_restoo.count}</span>
+              </p>
+              <div className="bg-orange-950/20 rounded-lg border border-orange-500/30 max-h-44 overflow-y-auto">
+                <table className="w-full text-[10px]">
+                  <thead className="sticky top-0 bg-slate-900">
+                    <tr className="text-slate-500">
+                      <th className="text-left py-1.5 px-2 font-semibold">Date</th>
+                      <th className="text-left py-1.5 px-2 font-semibold">Bon / Facture</th>
+                      <th className="text-right py-1.5 px-2 font-semibold">Montant</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {m.benin_restoo.invoices.map((inv) => (
+                      <tr key={inv.id} className="border-t border-orange-500/15">
+                        <td className="py-1 px-2 text-slate-400 font-mono">{(inv.created_at || "").slice(0, 10)}</td>
+                        <td className="py-1 px-2 text-slate-200 font-mono">{inv.bon_number || inv.invoice_number || "—"}</td>
+                        <td className="py-1 px-2 text-right font-mono text-orange-200">{fmt(inv.total)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot>
+                    <tr className="border-t-2 border-orange-500/40 bg-orange-950/40">
+                      <td className="py-1.5 px-2 text-[10px] uppercase text-orange-300 font-bold" colSpan={2}>Total non encaissé</td>
+                      <td className="py-1.5 px-2 text-right font-mono font-bold text-orange-100">{fmt(m.benin_restoo.total)}</td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            </div>
+          )}
+
           {/* Dépenses — intégrées dans le Bilan mensuel plus haut */}
         </div>
       )}
@@ -505,8 +574,9 @@ const MonthlyHistoryView = () => {
       acc.locations_balance_due += m.locations_balance_due || 0;
       acc.expenses += m.expenses_total || 0;
       acc.invoices += m.invoice_count || 0;
+      acc.benin += m.benin_restoo?.total || 0;
       return acc;
-    }, { revenue: 0, locations_total: 0, locations_advances: 0, locations_balance_due: 0, expenses: 0, invoices: 0 });
+    }, { revenue: 0, locations_total: 0, locations_advances: 0, locations_balance_due: 0, expenses: 0, invoices: 0, benin: 0 });
   }, [months]);
 
   return (
@@ -582,6 +652,15 @@ const MonthlyHistoryView = () => {
             <p className="mhv-kpi-value text-rose-300">{fmt(totals.expenses)}<span className="text-[10px] text-rose-400/70 ml-0.5">F</span></p>
           </div>
         </div>
+        {totals.benin > 0 && (
+          <div className="mhv-kpi" style={{ borderLeftColor: '#f97316', background: 'rgba(124, 45, 18, 0.25)', borderColor: 'rgba(251, 146, 60, 0.4)' }} data-testid="monthly-kpi-benin">
+            <AlertTriangle className="w-4 h-4 text-orange-400 flex-shrink-0" strokeWidth={2.2} />
+            <div className="min-w-0 flex-1">
+              <p className="mhv-kpi-label" style={{ color: 'rgb(253, 186, 116)' }}>Non encaissé · Benin Restoo</p>
+              <p className="mhv-kpi-value text-orange-200">{fmt(totals.benin)}<span className="text-[10px] text-orange-400/70 ml-0.5">F</span></p>
+            </div>
+          </div>
+        )}
       </div>
 
       {loading && (

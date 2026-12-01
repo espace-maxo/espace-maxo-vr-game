@@ -745,6 +745,28 @@ async def get_monthly_history(start_year: int = 2026, start_month: int = 1, end_
             personnel_bons = [inv for inv in invoices if _is_personnel_bon(inv)]
             invoices = [inv for inv in invoices if not _is_personnel_bon(inv)]
 
+            # 🆕 Déc 2026 — BENIN RESTOO (paiement différé) = recette NON ENCAISSÉE, hors CA caisse
+            benin_invoices = [inv for inv in invoices if (inv.get("partner_account") or "") == "benin_restoo"]
+            invoices = [inv for inv in invoices if (inv.get("partner_account") or "") != "benin_restoo"]
+            benin_settlements = await db.partner_settlements.find(
+                {"partner": "benin_restoo", "date": {"$gte": month_start, "$lte": month_end}}, {"_id": 0, "amount": 1}
+            ).to_list(2000)
+            benin_restoo = {
+                "count": len(benin_invoices),
+                "total": sum(float(inv.get("total") or 0) for inv in benin_invoices),
+                "settled": sum(float(s_.get("amount") or 0) for s_ in benin_settlements),
+                "invoices": [
+                    {
+                        "id": inv.get("id"),
+                        "invoice_number": inv.get("invoice_number") or "",
+                        "bon_number": inv.get("bon_number") or "",
+                        "total": float(inv.get("total") or 0),
+                        "created_at": (inv.get("created_at") or "")[:16],
+                    }
+                    for inv in sorted(benin_invoices, key=lambda x: x.get("created_at") or "", reverse=True)[:100]
+                ],
+            }
+
             total_revenue = sum(inv.get("total", 0) for inv in invoices)
             by_department = {"salle_jardin": 0, "accompagnements": 0, "jeux": 0, "bar": 0, "location": 0, "autres": 0}
             by_revenue_group = {"bar": 0, "menu_combos": 0, "jeux": 0, "autres": 0}
@@ -856,20 +878,6 @@ async def get_monthly_history(start_year: int = 2026, start_month: int = 1, end_
                     cat_label = f"Reversement · {reason[:40]}"
                     by_expense_category[cat_label] = by_expense_category.get(cat_label, 0) + delta
 
-            # === NOUVEAU : intégration de la charge Salaires du mois ===
-            # Le total des salaires actifs pour le mois est ajouté aux dépenses
-            # sous la catégorie "Salaires" (mode de paiement : caisse_restau par convention).
-            try:
-                from routers.salaries import compute_salaries_expense_for_month
-                salaries_total = await compute_salaries_expense_for_month(db, y, m)
-            except Exception:
-                salaries_total = 0.0
-            if salaries_total > 0.5:
-                expenses_total += salaries_total
-                expenses_count += 1
-                by_expense_category["Salaires"] = by_expense_category.get("Salaires", 0) + salaries_total
-                by_expense_payment_mode["caisse_restau"] += salaries_total
-
             out.append({
                 "year": y,
                 "month": m,
@@ -898,6 +906,8 @@ async def get_monthly_history(start_year: int = 2026, start_month: int = 1, end_
                     "count": len(personnel_bons),
                     "total": sum(inv.get("total", 0) for inv in personnel_bons),
                 },
+                # 🆕 BENIN RESTOO — recette non encaissée (paiement différé), hors CA
+                "benin_restoo": benin_restoo,
             })
             if not is_current:
                 _MONTHLY_CACHE[(y, m)] = (now.timestamp(), out[-1])
