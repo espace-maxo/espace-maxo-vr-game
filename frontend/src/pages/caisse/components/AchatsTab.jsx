@@ -8,6 +8,8 @@
  * Ainsi l'extraction ne change rien au comportement existant (itérations 42-49).
  */
 import React from "react";
+import axios from "axios";
+import { toast } from "sonner";
 import { format, parseISO } from "date-fns";
 import { fr } from "date-fns/locale";
 import { Button } from "@/components/ui/button";
@@ -22,6 +24,7 @@ import {
   MoreVertical, SlidersHorizontal, ArrowUpDown, LayoutList, FileDown, Loader2, ClipboardList,
 } from "lucide-react";
 import ExpenseAnalysisBadges from "./ExpenseAnalysisBadges";
+const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 import DrinkPurchaseDialog from "./DrinkPurchaseDialog";
 import PurchasePriceHistoryTab from "./PurchasePriceHistoryTab";
 import ExpensesByProductTab from "./ExpensesByProductTab";
@@ -226,6 +229,25 @@ const AchatsTab = ({ ctx }) => {
   };
 
   const clearSelection = () => setSelectedIds(new Set());
+  const [bulkDeleting, setBulkDeleting] = React.useState(false);
+  const bulkDeleteSelected = async () => {
+    const ids = Array.from(selectedIds);
+    if (!ids.length) return;
+    const total = ids.reduce((s, id) => s + ((expenses || []).find((e) => e.id === id)?.amount || 0), 0);
+    // eslint-disable-next-line no-restricted-globals, no-alert
+    if (!window.confirm(`Supprimer définitivement ${ids.length} achat${ids.length > 1 ? "s" : ""} (${formatPrice(total)} F) ?\n\nLes entrées en stock liées seront annulées. Cette action est irréversible.`)) return;
+    setBulkDeleting(true);
+    let ok = 0, ko = 0;
+    for (const id of ids) {
+      try { await axios.delete(`${API}/expenses/${id}`); ok += 1; } catch { ko += 1; }
+    }
+    setBulkDeleting(false);
+    if (ok) toast.success(`${ok} achat${ok > 1 ? "s" : ""} supprimé${ok > 1 ? "s" : ""}`);
+    if (ko) toast.error(`${ko} suppression${ko > 1 ? "s" : ""} en échec`);
+    clearSelection();
+    setSelectionMode(false);
+    fetchExpenses?.();
+  };
 
   // Toggle which list to display for admin_review expenses: 'original' | 'corrected'.
   // Defaults to 'corrected' for admin (their work-in-progress) and 'original' for manager.
@@ -1119,7 +1141,7 @@ const AchatsTab = ({ ctx }) => {
                       {selectedIds.size} sélectionné{selectedIds.size > 1 ? 's' : ''}
                     </p>
                     <p className="text-white/80 text-[11px] leading-tight">
-                      Mode sélection actif · cochez les demandes
+                      Mode sélection actif · cochez les achats à rattacher ou supprimer
                     </p>
                   </div>
                   {selectedIds.size > 0 && (
@@ -1131,6 +1153,18 @@ const AchatsTab = ({ ctx }) => {
                     >
                       <Calendar className="w-3.5 h-3.5 mr-1" />
                       Rattacher…
+                    </Button>
+                  )}
+                  {selectedIds.size > 0 && (
+                    <Button
+                      size="sm"
+                      onClick={bulkDeleteSelected}
+                      disabled={bulkDeleting}
+                      className="bg-red-600 hover:bg-red-700 text-white font-bold h-9 text-[12.5px]"
+                      data-testid="bulk-delete-btn"
+                    >
+                      <Trash2 className="w-3.5 h-3.5 mr-1" />
+                      {bulkDeleting ? "Suppression…" : `Supprimer (${selectedIds.size})`}
                     </Button>
                   )}
                   {selectedIds.size > 0 && (

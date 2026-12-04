@@ -97,7 +97,7 @@ const ApprovedPurchaseCard = ({
             </Button>
           )}
           {isAdmin && (
-            <Button size="sm" variant="ghost" onClick={() => { if (window.confirm("Supprimer définitivement cet achat ?")) deleteExpense?.(e.id); }} className="h-9 text-red-400 hover:bg-red-500/10 ml-auto" data-testid={`delete-${e.id}`}>
+            <Button size="sm" variant="ghost" onClick={() => deleteExpense?.(e.id)} className="h-9 text-red-400 hover:bg-red-500/10 ml-auto" data-testid={`delete-${e.id}`}>
               <Trash2 className="w-4 h-4" />
             </Button>
           )}

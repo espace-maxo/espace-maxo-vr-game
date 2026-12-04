@@ -652,6 +652,17 @@ const ExpenseCompactList = ({
                         </Button>
                       </>
                     )}
+                    {isAdmin && finished && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => { deleteExpense?.(e.id); setSelected(null); }}
+                        className="border-red-500/50 text-red-300 hover:bg-red-500/10"
+                        data-testid={`detail-delete-${e.id}`}
+                      >
+                        <Trash2 className="w-4 h-4 mr-1" /> Supprimer
+                      </Button>
+                    )}
 
                     {/* 🆕 Archiver individuellement (admin) */}
                     {isAdmin && (
