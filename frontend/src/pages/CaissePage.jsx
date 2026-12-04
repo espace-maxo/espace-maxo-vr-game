@@ -295,10 +295,27 @@ const PAYMENT_METHODS = [
   { value: "check", label: "Chèque", icon: FileText },
 ];
 
+// Session caisse persistée dans l'onglet (sessionStorage) : survit au bouton Retour,
+// au rechargement et aux allers-retours vers d'autres pages, expire avec l'onglet ou après 12 h.
+const CAISSE_SESSION_KEY = "caisse_session_v1";
+const CAISSE_SESSION_TTL_MS = 12 * 60 * 60 * 1000;
+const readCaisseSession = () => {
+  try {
+    const raw = window.sessionStorage.getItem(CAISSE_SESSION_KEY);
+    if (!raw) return null;
+    const saved = JSON.parse(raw);
+    if (!saved?.user || Date.now() - (saved.at || 0) > CAISSE_SESSION_TTL_MS) return null;
+    return saved;
+  } catch {
+    return null;
+  }
+};
+
 const CaissePage = () => {
-  // Auth state
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [currentUser, setCurrentUser] = useState(null);
+  // Auth state (restaurée depuis la session de l'onglet si présente)
+  const restoredSessionRef = useRef(readCaisseSession());
+  const [isAuthenticated, setIsAuthenticated] = useState(!!restoredSessionRef.current?.user);
+  const [currentUser, setCurrentUser] = useState(restoredSessionRef.current?.user || null);
   const [loginForm, setLoginForm] = useState({ pin: "", password: "" });
   const [loginMode, setLoginMode] = useState("pin"); // pin or admin
   const [showForgotCodeModal, setShowForgotCodeModal] = useState(false);
@@ -331,7 +348,44 @@ const CaissePage = () => {
   };
   
   // Main state
-  const [activeTab, setActiveTab] = useState("tables");
+  const [activeTab, setActiveTab] = useState(() => restoredSessionRef.current?.tab || "tables");
+  const popNavRef = useRef(false);
+
+  // Persistance de la session + onglet courant
+  useEffect(() => {
+    try {
+      if (isAuthenticated && currentUser) {
+        window.sessionStorage.setItem(CAISSE_SESSION_KEY, JSON.stringify({ user: currentUser, tab: activeTab, at: Date.now() }));
+      } else {
+        window.sessionStorage.removeItem(CAISSE_SESSION_KEY);
+      }
+    } catch { /* storage indisponible */ }
+  }, [isAuthenticated, currentUser, activeTab]);
+
+  // Bouton Retour du navigateur : revient à l'onglet précédent de la caisse au lieu de quitter la page
+  useEffect(() => {
+    const onPop = (ev) => {
+      const tab = ev.state?.caisseTab;
+      if (tab) {
+        popNavRef.current = true;
+        setActiveTab(tab);
+      }
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    if (popNavRef.current) { popNavRef.current = false; return; }
+    const st = window.history.state || {};
+    if (st.caisseTab === activeTab) return;
+    if (st.caisseTab == null) {
+      window.history.replaceState({ ...st, caisseTab: activeTab }, "");
+    } else {
+      window.history.pushState({ ...st, idx: (st.idx ?? 0) + 1, caisseTab: activeTab }, "");
+    }
+  }, [activeTab, isAuthenticated]);
   const currentMenu = useMemo(() => findMenuItem(activeTab), [activeTab]);
   // 🆕 (Fév 2026) Autorisation Remises
   const [discountAuthOpen, setDiscountAuthOpen] = useState(false);
@@ -1119,6 +1173,14 @@ const CaissePage = () => {
       console.error("Error fetching data:", error);
     }
   };
+
+  // Session restaurée (Retour / rechargement) : recharge les données comme après une connexion
+  useEffect(() => {
+    if (!restoredSessionRef.current?.user) return;
+    restoredSessionRef.current = null;
+    fetchAllData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   
   // Helper function to build catalog from database products
   const buildCatalogFromProducts = (dbProducts) => {
